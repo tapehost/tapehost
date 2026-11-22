@@ -9,8 +9,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const short = (a) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 const fmtBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`);
 
-/** @type {{ chainId: number, rpcProxyPath: string, siteRegistry: string, defaultContainer: string, seedPaths: string[] }} */
+/** @type {{ chainId: number, rpcProxyPath: string, siteRegistry: string, defaultContainer: string, seedPaths: string[], savvieManifestBase?: string }} */
 let cfg;
+let trustedManifest = null;
 
 async function loadConfig() {
   const r = await fetch('../../config/testnet-viewer.json', { cache: 'no-store' });
@@ -83,19 +84,43 @@ async function fallbackPath(container) {
   }
 }
 
+async function fetchSavvieManifest(container) {
+  const base = cfg.savvieManifestBase;
+  if (!base) return null;
+  const url = `${base.replace(/\/$/, '')}/${encodeURIComponent(container)}/manifest`;
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) return null;
+  const doc = await r.json();
+  if (!doc?.container || doc.container.toLowerCase() !== container.toLowerCase()) {
+    throw new Error('Savvie manifest container mismatch');
+  }
+  if (doc.chainId && Number(doc.chainId) !== Number(cfg.chainId)) {
+    throw new Error('Savvie manifest chain mismatch');
+  }
+  return doc;
+}
+
 async function discoverPaths(container) {
+  trustedManifest = await fetchSavvieManifest(container);
   const paths = new Set(cfg.seedPaths || []);
-  const fb = await fallbackPath(container);
+  if (trustedManifest?.files?.length) {
+    for (const f of trustedManifest.files) paths.add(f.path);
+  }
+  const fb = trustedManifest?.fallbackPath || (await fallbackPath(container));
   if (fb) paths.add(fb);
   if (!paths.size) paths.add('index.html');
   const out = [];
+  const expect = new Map();
+  if (trustedManifest?.files) {
+    for (const f of trustedManifest.files) expect.set(f.path, String(f.sha256 || '').toLowerCase());
+  }
   for (const p of paths) {
     try {
       const info = await fileInfo(container, p);
       if (info.stored > 0 || info.size > 0) out.push(p);
     } catch { /* skip missing */ }
   }
-  return { paths: out, pathSet: new Set(out), fallback: fb || 'index.html' };
+  return { paths: out, pathSet: new Set(out), fallback: fb || 'index.html', expectedSHA: expect };
 }
 
 let current = null;
@@ -129,7 +154,10 @@ async function loadSite(container) {
     const bytes = await readFile(container, p);
     const actual = await sha256Hex(bytes);
     const declared = info.sha.replace(/^0x/, '').toLowerCase();
-    const verified = declared.length === 64 && declared === actual;
+    let verified = declared.length === 64 && declared === actual;
+    const want = man.expectedSHA?.get(p);
+    if (want && want.length === 64 && want !== actual) verified = false;
+    if (want && want.length === 64 && want === actual && declared.length === 64) verified = declared === actual;
     files.set(p, {
       path: p,
       bytes,
@@ -194,7 +222,9 @@ async function open(input) {
   message('', 'Reading from chain…', `<p>${esc(input)}</p>`);
   try {
     const site = await loadSite(input);
-    if (!site.files.size) return message('bad', 'No files', `<p>No paths in seed list for this container. Add paths to config/testnet-viewer.json.</p>`);
+    if (!site.files.size) {
+      return message('bad', 'No files', `<p>No published paths found. Configure Savvie manifest API or seedPaths.</p>`);
+    }
     current = { site };
     setIdentity(input, [...site.files.values()]);
     $('addr').value = input;

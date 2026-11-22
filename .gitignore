@@ -11,3 +11,6 @@ broadcast/
 cache/
 out/
 node_modules/
+.savvie-data/
+apps/savvie-platform/web/dist/
+apps/savvie-platform/web/tsconfig.tsbuildinfo

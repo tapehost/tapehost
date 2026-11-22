@@ -5,8 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
+
+var castTxHashRE = regexp.MustCompile(`0x[a-fA-F0-9]{64}`)
 
 func Tool(foundryBin, name string) (string, error) {
 	if foundryBin != "" {
@@ -51,13 +54,55 @@ func CastRPC(bin, rpcURL, method string, params ...string) error {
 }
 
 func CastSend(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...string) error {
+	_, err := CastSendTx(bin, rpcURL, from, contract, sig, valueWei, callArgs...)
+	return err
+}
+
+// CastSendTx sends a transaction from an unlocked Anvil account and returns a tx hash when present in cast output.
+func CastSendTx(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...string) (string, error) {
 	args := []string{"send", "--from", from, "--unlocked", contract, sig}
 	args = append(args, callArgs...)
 	if valueWei != "" {
 		args = append(args, "--value", valueWei)
 	}
-	_, err := CastOutput(bin, rpcURL, args...)
-	return err
+	out, err := CastOutput(bin, rpcURL, args...)
+	return extractCastTxHash(out), err
+}
+
+// CastSendWithKeyTx broadcasts with a private key and returns a tx hash when present in cast output.
+func CastSendWithKeyTx(bin, rpc, pk, contract, sig, valueWei string, callArgs ...string) (string, error) {
+	cast, err := Tool(bin, "cast")
+	if err != nil {
+		return "", err
+	}
+	pk = strings.TrimSpace(pk)
+	if !strings.HasPrefix(pk, "0x") {
+		pk = "0x" + pk
+	}
+	args := []string{"send", "--private-key", pk, "--rpc-url", rpc, contract, sig}
+	args = append(args, callArgs...)
+	if valueWei != "" {
+		args = append(args, "--value", valueWei)
+	}
+	cmd := exec.Command(cast, args...)
+	cmd.Env = os.Environ()
+	out, err := cmd.CombinedOutput()
+	s := strings.TrimSpace(string(out))
+	if err != nil {
+		if s != "" {
+			return extractCastTxHash(s), fmt.Errorf("%s", s)
+		}
+		return "", err
+	}
+	return extractCastTxHash(s), nil
+}
+
+func extractCastTxHash(output string) string {
+	all := castTxHashRE.FindAllString(output, -1)
+	if len(all) == 0 {
+		return ""
+	}
+	return all[len(all)-1]
 }
 
 func RunAnvil(bin string, args ...string) error {

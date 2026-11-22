@@ -1,0 +1,72 @@
+package api
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+
+	"tapeout/apps/savvie-platform/internal/config"
+	"tapeout/apps/savvie-platform/internal/service"
+	"tapeout/apps/savvie-platform/internal/store"
+)
+
+// Server exposes the Savvie HTTP API using net/http ServeMux (Go 1.22+).
+// No third-party router: path patterns and middleware chains stay explicit and small.
+type Server struct {
+	log     *slog.Logger
+	cfg     config.Config
+	handler http.Handler
+}
+
+func NewServer(log *slog.Logger, cfg config.Config, db *store.DB,
+	authSvc *service.AuthService, projects *service.ProjectService, deployments *service.DeploymentService,
+	uploads *service.UploadService, sites *service.SiteManifestService) *Server {
+	h := NewHandlers(authSvc, projects, deployments, uploads, sites, cfg)
+	sa := newSessionAuth(authSvc, cfg)
+	limit := NewAuthRateLimiter(cfg.RateLimitAuthPerM)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", h.Health)
+	mux.HandleFunc("GET /readyz", h.Ready(func() error { return db.Ping(context.Background()) }))
+
+	v1 := http.NewServeMux()
+	v1.Handle("POST /auth/register", limit.middleware(http.HandlerFunc(h.Register)))
+	v1.Handle("POST /auth/login", limit.middleware(http.HandlerFunc(h.Login)))
+	v1.Handle("POST /auth/logout", chain(sa.middleware, sa.csrf)(http.HandlerFunc(h.Logout)))
+	v1.HandleFunc("GET /auth/me", h.Me)
+
+	needAuth := sa.middleware
+	needMutate := chain(sa.middleware, sa.csrf)
+
+	v1.Handle("POST /projects", needMutate(http.HandlerFunc(h.CreateProject)))
+	v1.Handle("GET /projects", needAuth(http.HandlerFunc(h.ListProjects)))
+	v1.Handle("GET /projects/{projectID}", needAuth(http.HandlerFunc(h.GetProject)))
+	v1.Handle("PATCH /projects/{projectID}", needMutate(http.HandlerFunc(h.UpdateProject)))
+	v1.Handle("DELETE /projects/{projectID}", needMutate(http.HandlerFunc(h.DeleteProject)))
+
+	v1.Handle("POST /projects/{projectID}/uploads", needMutate(http.HandlerFunc(h.UploadSource)))
+	v1.Handle("POST /projects/{projectID}/deployments", needMutate(http.HandlerFunc(h.CreateDeployment)))
+	v1.Handle("GET /projects/{projectID}/deployments", needAuth(http.HandlerFunc(h.ListDeployments)))
+	v1.Handle("GET /deployments/{deploymentID}", needAuth(http.HandlerFunc(h.GetDeployment)))
+	v1.Handle("GET /deployments/{deploymentID}/logs", needAuth(http.HandlerFunc(h.DeploymentLogs)))
+	v1.HandleFunc("GET /public/sites/{container}/manifest", h.PublicSiteManifest)
+
+	mux.Handle("/api/v1/", http.StripPrefix("/api/v1", v1))
+	mux.HandleFunc("GET /open/{container}", h.OpenSite)
+
+	handler := withCORS(cfg)(withRecover(log)(withLogging(log)(withRequestID(mux))))
+
+	return &Server{log: log, cfg: cfg, handler: handler}
+}
+
+func (s *Server) Handler() http.Handler { return s.handler }
+
+func chain(mw ...func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+	return func(final http.Handler) http.Handler {
+		h := final
+		for i := len(mw) - 1; i >= 0; i-- {
+			h = mw[i](h)
+		}
+		return h
+	}
+}

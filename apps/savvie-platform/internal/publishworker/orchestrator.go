@@ -1,0 +1,259 @@
+package publishworker
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"tapeout/apps/deweb-deployer/deployer/publish"
+	"tapeout/apps/savvie-platform/internal/config"
+	"tapeout/apps/savvie-platform/internal/deployment"
+	"tapeout/apps/savvie-platform/internal/store"
+
+	"github.com/google/uuid"
+)
+
+// Publisher publishes validated artifacts (injected in tests).
+type Publisher interface {
+	Publish(ctx context.Context, req publish.PublishRequest) (publish.PublishResult, error)
+}
+
+type sitePublisher struct{}
+
+func (sitePublisher) Publish(ctx context.Context, req publish.PublishRequest) (publish.PublishResult, error) {
+	return publish.PublishSite(ctx, req)
+}
+
+// Orchestrator publishes validated bundles to DeWEB.
+type Orchestrator struct {
+	log         *slog.Logger
+	cfg         config.Config
+	deployments *store.DeploymentRepo
+	artifacts   *store.ArtifactRepo
+	pub         Publisher
+}
+
+func NewOrchestrator(log *slog.Logger, cfg config.Config, deployments *store.DeploymentRepo, artifacts *store.ArtifactRepo) *Orchestrator {
+	return &Orchestrator{
+		log: log, cfg: cfg, deployments: deployments, artifacts: artifacts, pub: sitePublisher{},
+	}
+}
+
+func (o *Orchestrator) WithPublisher(p Publisher) *Orchestrator {
+	o.pub = p
+	return o
+}
+
+func (o *Orchestrator) Run(ctx context.Context) {
+	if !o.cfg.PublishEnabled {
+		o.log.Info("publish worker idle: SAVVIE_PUBLISH_ENABLED is false")
+	}
+	ticker := time.NewTicker(3 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if o.cfg.PublishEnabled {
+				o.tick(ctx)
+			}
+		}
+	}
+}
+
+func (o *Orchestrator) tick(ctx context.Context) {
+	d, err := o.deployments.ClaimNextValidatingForPublish(ctx)
+	if err != nil {
+		if err == store.ErrNotFound {
+			return
+		}
+		o.log.Error("claim publish", "err", err)
+		return
+	}
+	if err := o.runOne(ctx, d); err != nil {
+		o.log.Error("publish failed", "deployment", d.ID, "err", err)
+	}
+}
+
+func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
+	if d.NetworkProfile == nil || *d.NetworkProfile != string(publish.ProfilePublicTestnet1952) {
+		phase := deployment.FailurePublish
+		msg := "only public-testnet-1952 publishing is supported"
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", msg)
+		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
+		return errors.New(msg)
+	}
+	if d.ArtifactRef == nil || *d.ArtifactRef == "" {
+		phase := deployment.FailurePublish
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", "missing artifact bundle")
+		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
+		return fmt.Errorf("missing artifact")
+	}
+	art, err := o.artifacts.ByDeployment(ctx, d.ID)
+	if err != nil {
+		phase := deployment.FailurePublish
+		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
+		return err
+	}
+	bundleDir := art.StorageRef
+	if _, err := os.Stat(bundleDir); err != nil {
+		if d.ArtifactRef != nil {
+			bundleDir = *d.ArtifactRef
+		}
+	}
+	fallback := pickFallback(art.Manifest)
+
+	_, _ = o.deployments.AddLog(ctx, d.ID, "info", "publishing to public testnet")
+
+	root := o.cfg.RepoRoot
+	if root == "" {
+		root = findRepoRoot()
+	}
+	req := publish.PublishRequest{
+		Profile:             publish.ProfilePublicTestnet1952,
+		ArtifactDir:         bundleDir,
+		DeploymentID:        d.ID.String(),
+		ContainerPolicy:     publish.ContainerNewPerDeployment,
+		RepoRoot:            root,
+		FallbackPath:        fallback,
+		PrivateKey:          o.cfg.TestnetPrivateKey,
+		PatchViewerDefaults: false,
+	}
+
+	res, pubErr := o.pub.Publish(ctx, req)
+	meta, _ := json.Marshal(res)
+
+	if pubErr != nil {
+		var partial *publish.PartialPublishError
+		if errors.As(pubErr, &partial) {
+			res = partial.Result
+			meta, _ = json.Marshal(res)
+		}
+		phase := deployment.FailurePublish
+		msg := pubErr.Error()
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", msg)
+		for _, tx := range res.TransactionHashes {
+			_, _ = o.deployments.AddLog(ctx, d.ID, "info", "tx "+tx)
+		}
+		_ = o.failPublishing(ctx, d.ID, phase, meta, res.PublishedAt)
+		return pubErr
+	}
+
+	if err := o.deployments.TransitionStatus(ctx, d.ID, deployment.StatusPublishing, deployment.StatusVerifying, nil); err != nil {
+		return err
+	}
+	_, _ = o.deployments.AddLog(ctx, d.ID, "info", "verifying on-chain publication")
+
+	verified := allVerified(res)
+	for _, f := range res.Files {
+		line := fmt.Sprintf("%s verified=%v size=%d", f.Path, f.Verified, f.Size)
+		if f.TxHash != "" {
+			line += " tx=" + f.TxHash
+		}
+		_, _ = o.deployments.AddLog(ctx, d.ID, "info", line)
+	}
+	for _, tx := range res.TransactionHashes {
+		_, _ = o.deployments.AddLog(ctx, d.ID, "info", "tx "+tx)
+	}
+
+	if !verified {
+		phase := deployment.FailureVerify
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", "not all files verified on chain")
+		return o.apply(ctx, d.ID, deployment.StatusVerifying, res, meta, verified, &phase, deployment.StatusFailed)
+	}
+
+	_, _ = o.deployments.AddLog(ctx, d.ID, "info", fmt.Sprintf("container %s ready", res.Container))
+	return o.apply(ctx, d.ID, deployment.StatusVerifying, res, meta, true, nil, deployment.StatusReady)
+}
+
+func (o *Orchestrator) apply(ctx context.Context, id uuid.UUID, from string, res publish.PublishResult, meta []byte, verified bool, fail *string, to string) error {
+	out := store.PublishOutcome{
+		Processor:   res.Processor,
+		TokenID:     res.TokenID,
+		Container:   res.Container,
+		Registry:    res.SiteRegistry,
+		Metadata:    meta,
+		Verified:    verified,
+		PublishedAt: res.PublishedAt,
+	}
+	if out.PublishedAt.IsZero() {
+		out.PublishedAt = time.Now().UTC()
+	}
+	return o.deployments.ApplyPublishOutcome(ctx, id, from, out, to, fail)
+}
+
+func (o *Orchestrator) failPublishing(ctx context.Context, id uuid.UUID, phase string, meta []byte, at time.Time) error {
+	if meta == nil {
+		meta = []byte("{}")
+	}
+	out := store.PublishOutcome{Metadata: meta, Verified: false, PublishedAt: at}
+	if out.PublishedAt.IsZero() && !at.IsZero() {
+		out.PublishedAt = at
+	}
+	return o.deployments.ApplyPublishOutcome(ctx, id, deployment.StatusPublishing, out, deployment.StatusFailed, &phase)
+}
+
+func allVerified(res publish.PublishResult) bool {
+	if len(res.Files) == 0 {
+		return false
+	}
+	for _, f := range res.Files {
+		if !f.Verified || f.PublishErr != "" {
+			return false
+		}
+	}
+	return !res.PartialFailure
+}
+
+func pickFallback(manifestJSON json.RawMessage) string {
+	var m struct {
+		Files []struct {
+			Path string `json:"path"`
+		} `json:"files"`
+	}
+	if json.Unmarshal(manifestJSON, &m) != nil {
+		return "index.html"
+	}
+	for _, f := range m.Files {
+		if strings.EqualFold(f.Path, "index.html") {
+			return "index.html"
+		}
+	}
+	if len(m.Files) > 0 {
+		return m.Files[0].Path
+	}
+	return "index.html"
+}
+
+func findRepoRoot() string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return "."
+	}
+	dir := wd
+	for i := 0; i < 6; i++ {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return wd
+}
+
+// TickOnce for tests.
+func (o *Orchestrator) TickOnce(ctx context.Context) {
+	if o.cfg.PublishEnabled {
+		o.tick(ctx)
+	}
+}

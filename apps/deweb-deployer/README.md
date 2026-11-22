@@ -19,6 +19,8 @@ Or via workspace CLI: `proof-deweb-deploy`, `deweb-publish-local`, `deploy-testn
 
 Override site directory: `DEWEB_BUILD_DIR=/path/to/site`.
 
+Programmatic publishing uses `apps/deweb-deployer/deployer/publish` (`PublishSite`). Legacy proof only: `DEWEB_PATCH_VIEWER_DEFAULTS=1` re-enables global testnet viewer JSON mutation after `proof-testnet`.
+
 ```bash
 go build -o bin/deweb-deployer ./apps/deweb-deployer/cmd/deweb-deployer
 ```
