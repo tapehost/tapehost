@@ -1,0 +1,18 @@
+{
+  "name": "X Layer Testnet",
+  "chainId": 1952,
+  "nativeSymbol": "OKB",
+  "deploymentMode": "testnet-only",
+  "tapekitArea": 2,
+  "forkSource": {
+    "name": "X Layer mainnet",
+    "chainId": 196,
+    "defaultRpc": "https://rpc.xlayer.tech"
+  },
+  "rpcs": [
+    "https://testrpc.xlayer.tech/terigon",
+    "https://xlayertestrpc.okx.com/terigon"
+  ],
+  "explorer": "https://www.okx.com/web3/explorer/xlayer-test",
+  "faucet": "https://web3.okx.com/xlayer/faucet"
+}

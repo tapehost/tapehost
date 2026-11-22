@@ -1,0 +1,6 @@
+[submodule "vendor/TapeKit"]
+	path = vendor/TapeKit
+	url = https://github.com/TapeOutProtocol/TapeKit
+[submodule "lib/forge-std"]
+	path = apps/testnet-contracts/lib/forge-std
+	url = https://github.com/foundry-rs/forge-std

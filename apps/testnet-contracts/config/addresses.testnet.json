@@ -1,0 +1,13 @@
+{
+  "deployedAt": "/Users/admin/Workspace/tapeout/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
+  "deployer": "0xe8BD343CbF75420b443A8620D8020B263E4798E5",
+  "deploymentMode": "testnet-minimal",
+  "description": "Minimal DeWEB harness on X Layer testnet 1952 (not TapeOut production).",
+  "domainBinding": "0x0000000000000000000000000000000000000000",
+  "factory": "0xd528a9166adffeec4587a683909c4e687af837fb",
+  "opener": "0x207866d1348c43b9b2e479d4021876bb3d665749",
+  "processor": "0x3d5b4c4c4c05d9b463b9ed5c2509710574168437",
+  "siteRegistry": "0xc0614c69ca4cec1b6c73d705a55b11af669e8ddf",
+  "defaultContainer": "0x11489B9712457F14355Bc534aDF4dD545d0eb9d9",
+  "defaultTokenId": "1"
+}

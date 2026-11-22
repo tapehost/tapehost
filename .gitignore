@@ -1,0 +1,12 @@
+.env
+.env.local
+testnet-wallet.txt
+apps/deweb-deployer/testnet-wallet.txt
+/bin/
+apps/testnet-contracts/broadcast/
+apps/testnet-contracts/cache/
+apps/testnet-contracts/out/
+broadcast/
+cache/
+out/
+node_modules/
