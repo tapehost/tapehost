@@ -1,0 +1,141 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+)
+
+// Defaults match .env.example.
+const (
+	defaultChainID    = 1952
+	defaultTestnetRPC = "https://testrpc.xlayer.tech/terigon"
+	defaultMainnetRPC = "https://rpc.xlayer.tech"
+	defaultLocalRPC   = "http://127.0.0.1:8545"
+	defaultAnvilHost  = "127.0.0.1"
+	defaultAnvilPort  = 8545
+	defaultViewerPort = 4173
+)
+
+// addresses are TapeKit L2 pins (valid on a mainnet fork).
+type addresses struct {
+	Factory         string `json:"factory"`
+	Opener          string `json:"opener"`
+	SiteRegistry    string `json:"siteRegistry"`
+	DomainBinding   string `json:"domainBinding"`
+	Create2Deployer string `json:"create2Deployer"`
+	Multicall3      string `json:"multicall3"`
+}
+
+// env holds resolved paths and network settings for CLI commands.
+type env struct {
+	RepoRoot          string
+	ChainID           uint64
+	XLayerTestnetRPC  string
+	XLayerMainnetRPC  string
+	LocalRPC          string
+	AnvilForkURL      string
+	AnvilHost         string
+	AnvilPort         int
+	ViewerPort        int
+	FoundryBin        string
+	Addresses         addresses
+	AddressesJSONPath string
+}
+
+// loadEnv discovers the repo root (directory containing config/network.json) and applies env overrides.
+func loadEnv() (*env, error) {
+	root, err := findRepoRoot()
+	if err != nil {
+		return nil, err
+	}
+	addrPath := filepath.Join(root, "config", "addresses.mainnet-fork.json")
+	data, err := os.ReadFile(addrPath)
+	if err != nil {
+		return nil, fmt.Errorf("read addresses: %w", err)
+	}
+	var addrs addresses
+	if err := json.Unmarshal(data, &addrs); err != nil {
+		return nil, fmt.Errorf("parse addresses: %w", err)
+	}
+
+	chainID := uint64(defaultChainID)
+	if s := os.Getenv("CHAIN_ID"); s != "" {
+		n, err := strconv.ParseUint(s, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid CHAIN_ID %q: %w", s, err)
+		}
+		chainID = n
+	}
+
+	mainnetRPC := envOr("X_LAYER_MAINNET_RPC", defaultMainnetRPC)
+	port := defaultAnvilPort
+	if s := os.Getenv("ANVIL_PORT"); s != "" {
+		if p, err := strconv.Atoi(s); err == nil {
+			port = p
+		}
+	}
+	viewerPort := defaultViewerPort
+	if s := os.Getenv("LOCAL_VIEWER_PORT"); s != "" {
+		if p, err := strconv.Atoi(s); err == nil {
+			viewerPort = p
+		}
+	}
+
+	return &env{
+		RepoRoot:          root,
+		ChainID:           chainID,
+		XLayerTestnetRPC:  envOr("X_LAYER_TESTNET_RPC", defaultTestnetRPC),
+		XLayerMainnetRPC:  mainnetRPC,
+		LocalRPC:          envOr("LOCAL_RPC", defaultLocalRPC),
+		AnvilForkURL:      envOr("ANVIL_FORK_URL", mainnetRPC),
+		AnvilHost:         envOr("ANVIL_HOST", defaultAnvilHost),
+		AnvilPort:         port,
+		ViewerPort:        viewerPort,
+		FoundryBin:        envOr("FOUNDRY_BIN", defaultFoundryBin()),
+		Addresses:         addrs,
+		AddressesJSONPath: addrPath,
+	}, nil
+}
+
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func defaultFoundryBin() string {
+	home, _ := os.UserHomeDir()
+	if home != "" {
+		return filepath.Join(home, ".foundry", "bin")
+	}
+	return ""
+}
+
+func findRepoRoot() (string, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "config", "network.json")); err == nil {
+			return dir, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return "", fmt.Errorf("repo root not found (no config/network.json above cwd)")
+}
+
+func localAnvilRPC() string {
+	if u := os.Getenv("FORGE_RPC_URL"); u != "" {
+		return u
+	}
+	return envOr("LOCAL_RPC", defaultLocalRPC)
+}

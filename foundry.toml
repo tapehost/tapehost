@@ -1,0 +1,12 @@
+[profile.default]
+src = "contracts"
+out = "out"
+libs = ["lib"]
+# Never set a default eth_rpc_url — broadcasts must pass --rpc-url explicitly.
+
+[profile.local]
+chain_id = 1952
+
+[rpc_endpoints]
+xlayer_testnet = "${X_LAYER_TESTNET_RPC}"
+xlayer_mainnet = "${X_LAYER_MAINNET_RPC}"
