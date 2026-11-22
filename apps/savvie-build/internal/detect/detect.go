@@ -45,8 +45,7 @@ func Detect(sourceRoot string) (Result, error) {
 		return Result{}, err
 	}
 	all := mergeDeps(pkg.Deps, pkg.DevDeps)
-	build := pkg.Scripts["build"]
-	if build == "" {
+	if pkg.Scripts["build"] == "" {
 		return Result{}, fmt.Errorf("package.json missing scripts.build")
 	}
 	install := "pnpm install --frozen-lockfile"
@@ -55,6 +54,7 @@ func Detect(sourceRoot string) (Result, error) {
 	} else if _, err := os.Stat(filepath.Join(sourceRoot, "yarn.lock")); err == nil {
 		install = "yarn install --frozen-lockfile"
 	}
+	build := buildRunForInstall(install)
 	outDir := "dist"
 	if has(all, "astro") {
 		return Result{Framework: "astro", InstallCommand: install, BuildCommand: build, OutputDir: outDir, NodeVersion: "20"}, nil
@@ -112,6 +112,18 @@ func DetectWithFallback(sourceRoot, userBuild, userOutput string) (Result, error
 		OutputDir:      out,
 		NodeVersion:    "20",
 	}, nil
+}
+
+// buildRunForInstall runs scripts.build via the package manager so node_modules/.bin is on PATH.
+func buildRunForInstall(install string) string {
+	switch {
+	case strings.HasPrefix(install, "npm "):
+		return "npm run build"
+	case strings.HasPrefix(install, "yarn "):
+		return "yarn run build"
+	default:
+		return "pnpm run build"
+	}
 }
 
 func defaultInstallCmd(sourceRoot string) string {

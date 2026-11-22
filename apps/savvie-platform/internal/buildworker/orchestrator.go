@@ -122,6 +122,7 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 		if err != nil {
 			return err
 		}
+		spec = mergeProjectGitHubBuildSpec(spec, p, d)
 		if p.GitHubRepoOwner == nil || p.GitHubRepoName == nil {
 			return o.failBuild(ctx, d, "project github repo not configured")
 		}
@@ -292,6 +293,28 @@ func findRepoRoot() string {
 
 // TickOnce exposes one scheduler iteration for tests.
 func (o *Orchestrator) TickOnce(ctx context.Context) { o.tick(ctx) }
+
+func mergeProjectGitHubBuildSpec(spec buildJobSpec, p store.Project, d store.Deployment) buildJobSpec {
+	if spec.InstallCommand == "" && p.GitHubInstallCommand != nil && *p.GitHubInstallCommand != "" {
+		spec.InstallCommand = *p.GitHubInstallCommand
+	}
+	if spec.BuildCommand == "" && p.GitHubBuildCommand != nil && *p.GitHubBuildCommand != "" {
+		spec.BuildCommand = *p.GitHubBuildCommand
+	}
+	if spec.OutputDirectory == "" && p.GitHubOutputDirectory != "" {
+		spec.OutputDirectory = p.GitHubOutputDirectory
+	}
+	if spec.NodeVersion == "" && p.GitHubNodeVersion != nil && *p.GitHubNodeVersion != "" {
+		spec.NodeVersion = *p.GitHubNodeVersion
+	}
+	if spec.RootDirectory == "" && p.GitHubRootDirectory != "" {
+		spec.RootDirectory = p.GitHubRootDirectory
+	}
+	if spec.OutputDirectory == "" && d.OutputDirectory != "" {
+		spec.OutputDirectory = d.OutputDirectory
+	}
+	return spec
+}
 
 // JSON shapes for build-runner (kept here to avoid importing savvie-build/internal).
 type buildJobSpec struct {

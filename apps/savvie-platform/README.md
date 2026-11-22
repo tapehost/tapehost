@@ -32,6 +32,8 @@ Configure `SAVVIE_GITHUB_APP_ID`, `SAVVIE_GITHUB_APP_SLUG`, `SAVVIE_GITHUB_APP_P
 
 ## Publishing (Stage 4)
 
+With `SAVVIE_PUBLISH_ENABLED=false` (default for local dev), the build pipeline still runs through **validating**; the publish worker then marks the deployment **ready** with `verification_status=local` (artifact on disk only, no testnet viewer link).
+
 With `SAVVIE_PUBLISH_ENABLED=true`, validated deployments are published via `publish.PublishSite` (public testnet 1952 only). Set `SAVVIE_REPO_ROOT` and either `SAVVIE_TESTNET_PRIVATE_KEY` or the repo `testnet-wallet.txt`.
 
 - Public manifest for the testnet viewer: `GET /api/v1/public/sites/{container}/manifest`

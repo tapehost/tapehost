@@ -114,7 +114,8 @@ func (d *DockerExecutor) Run(ctx context.Context, workspace, installCmd, buildCm
 func runShell(ctx context.Context, dir, command string, log func(LogLine)) error {
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", command)
 	cmd.Dir = dir
-	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=/tmp", "CI=true"}
+	// Inherit the host PATH so Homebrew/nvm/fnm Node installs work on local executor (e.g. /opt/homebrew/bin).
+	cmd.Env = shellEnv()
 	var combined bytes.Buffer
 	cmd.Stdout = io.MultiWriter(&combined, &logWriter{log, "info"})
 	cmd.Stderr = io.MultiWriter(&combined, &logWriter{log, "warn"})
@@ -132,6 +133,16 @@ func (w *logWriter) Write(p []byte) (int, error) {
 		w.log(LogLine{Level: w.level, Message: msg})
 	}
 	return len(p), nil
+}
+
+func shellEnv() []string {
+	env := os.Environ()
+	for _, e := range env {
+		if strings.HasPrefix(e, "CI=") {
+			return env
+		}
+	}
+	return append(env, "CI=true")
 }
 
 func buildScript(install, build string) string {

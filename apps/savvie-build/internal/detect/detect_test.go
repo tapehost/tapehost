@@ -33,6 +33,27 @@ func TestDetectVite(t *testing.T) {
 	if res.Framework != "vite" {
 		t.Fatalf("framework %s", res.Framework)
 	}
+	if res.BuildCommand != "pnpm run build" {
+		t.Fatalf("build %q", res.BuildCommand)
+	}
+}
+
+func TestDetectViteNpmLockUsesNpmRunBuild(t *testing.T) {
+	root := t.TempDir()
+	pkg := `{"scripts":{"build":"tsc -b && vite build"},"devDependencies":{"vite":"^8.0.0","typescript":"^7.0.0"}}`
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte(pkg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "package-lock.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Detect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Framework != "vite" || res.InstallCommand != "npm ci" || res.BuildCommand != "npm run build" {
+		t.Fatalf("%#v", res)
+	}
 }
 
 func TestDetectWithFallbackMonorepoRoot(t *testing.T) {

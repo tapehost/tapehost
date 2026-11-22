@@ -27,6 +27,65 @@ func (m mockPublisher) Publish(context.Context, publish.PublishRequest) (publish
 	return m.res, m.err
 }
 
+func TestPublishWorkerLocalWhenPublishDisabled(t *testing.T) {
+	if os.Getenv("SAVVIE_TEST_DATABASE_URL") == "" {
+		t.Skip("SAVVIE_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := store.Connect(ctx, os.Getenv("SAVVIE_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	dir := filepath.Join("..", "..", "migrations")
+	if err := store.MigrateUp(ctx, db, dir); err != nil {
+		t.Fatal(err)
+	}
+	deployments := store.NewDeploymentRepo(db)
+	artifacts := store.NewArtifactRepo(db)
+	users := store.NewUserRepo(db)
+	u, err := users.Create(ctx, "loc-"+uuid.NewString()+"@example.com", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := store.NewProjectRepo(db)
+	p, err := projects.Create(ctx, u.ID, "loc-proj", "loc-proj", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prof := "public-testnet-1952"
+	d, err := deployments.CreateQueued(ctx, p.ID, prof, 1952)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := deployments.TransitionStatus(ctx, d.ID, deployment.StatusQueued, deployment.StatusBuilding, nil); err != nil {
+		t.Fatal(err)
+	}
+	ref := t.TempDir()
+	manifest := json.RawMessage(`{"files":[{"path":"index.html","sha256":"abc","size":3,"contentType":"text/html"}]}`)
+	_, err = artifacts.Create(ctx, p.ID, d.ID, ref, manifest, 3, 1, "abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := deployments.SetBuildSuccess(ctx, d.ID, "static", ref); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := config.Config{PublishEnabled: false}
+	orch := NewOrchestrator(slog.New(slog.NewTextHandler(io.Discard, nil)), cfg, deployments, artifacts, projects)
+	orch.TickOnce(ctx)
+	got, err := deployments.ByID(ctx, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != deployment.StatusReady {
+		t.Fatalf("status %s", got.Status)
+	}
+	if got.VerificationStatus == nil || *got.VerificationStatus != "local" {
+		t.Fatalf("verification %#v", got.VerificationStatus)
+	}
+}
+
 func TestPublishWorkerHappyPath(t *testing.T) {
 	if os.Getenv("SAVVIE_TEST_DATABASE_URL") == "" {
 		t.Skip("SAVVIE_TEST_DATABASE_URL not set")

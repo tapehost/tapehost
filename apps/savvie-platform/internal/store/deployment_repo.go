@@ -226,6 +226,30 @@ func (r *DeploymentRepo) ClaimNextValidatingForPublish(ctx context.Context) (Dep
 	return d, err
 }
 
+// ClaimAndCompleteLocal marks a validated artifact as ready without on-chain publish (dev when publishing is disabled).
+func (r *DeploymentRepo) ClaimAndCompleteLocal(ctx context.Context, verificationStatus string) (Deployment, error) {
+	row := r.db.Pool.QueryRow(ctx, `
+		UPDATE deployments d SET
+			status=$1,
+			verification_status=$2,
+			completed_at=now()
+		FROM (
+			SELECT id FROM deployments
+			WHERE status=$3 AND artifact_ref IS NOT NULL AND artifact_ref <> ''
+			ORDER BY created_at ASC
+			FOR UPDATE SKIP LOCKED
+			LIMIT 1
+		) pick
+		WHERE d.id = pick.id
+		RETURNING `+deploymentReturning,
+		depl.StatusReady, verificationStatus, depl.StatusValidating)
+	d, err := scanDeployment(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Deployment{}, ErrNotFound
+	}
+	return d, err
+}
+
 type PublishOutcome struct {
 	Processor    string
 	TokenID      string

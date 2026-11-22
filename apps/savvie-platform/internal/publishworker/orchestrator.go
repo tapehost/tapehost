@@ -55,7 +55,7 @@ func (o *Orchestrator) WithPublisher(p Publisher) *Orchestrator {
 
 func (o *Orchestrator) Run(ctx context.Context) {
 	if !o.cfg.PublishEnabled {
-		o.log.Info("publish worker idle: SAVVIE_PUBLISH_ENABLED is false")
+		o.log.Info("publish worker: on-chain publish disabled; completing builds locally (SAVVIE_PUBLISH_ENABLED=false)")
 	}
 	ticker := time.NewTicker(3 * time.Second)
 	defer ticker.Stop()
@@ -66,9 +66,24 @@ func (o *Orchestrator) Run(ctx context.Context) {
 		case <-ticker.C:
 			if o.cfg.PublishEnabled {
 				o.tick(ctx)
+			} else {
+				o.tickLocalOnly(ctx)
 			}
 		}
 	}
+}
+
+func (o *Orchestrator) tickLocalOnly(ctx context.Context) {
+	d, err := o.deployments.ClaimAndCompleteLocal(ctx, "local")
+	if err != nil {
+		if err == store.ErrNotFound {
+			return
+		}
+		o.log.Error("complete local deployment", "err", err)
+		return
+	}
+	_, _ = o.deployments.AddLog(ctx, d.ID, "info", "publish skipped (SAVVIE_PUBLISH_ENABLED=false); artifact stored locally")
+	_, _ = o.deployments.AddLog(ctx, d.ID, "info", "set SAVVIE_PUBLISH_ENABLED=true and SAVVIE_TESTNET_PRIVATE_KEY for on-chain deployment")
 }
 
 func (o *Orchestrator) tick(ctx context.Context) {
@@ -292,5 +307,7 @@ func findRepoRoot() string {
 func (o *Orchestrator) TickOnce(ctx context.Context) {
 	if o.cfg.PublishEnabled {
 		o.tick(ctx)
+	} else {
+		o.tickLocalOnly(ctx)
 	}
 }
