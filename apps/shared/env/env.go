@@ -1,4 +1,4 @@
-package main
+package env
 
 import (
 	"encoding/json"
@@ -7,9 +7,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"tapeout/apps/shared/paths"
 )
 
-// Defaults match .env.example.
 const (
 	defaultChainID    = 1952
 	defaultTestnetRPC = "https://testrpc.xlayer.tech/terigon"
@@ -20,8 +21,8 @@ const (
 	defaultViewerPort = 4173
 )
 
-// addresses are TapeKit L2 pins (valid on a mainnet fork).
-type addresses struct {
+// Addresses are TapeKit L2 pins (valid on a mainnet fork).
+type Addresses struct {
 	Factory         string `json:"factory"`
 	Opener          string `json:"opener"`
 	SiteRegistry    string `json:"siteRegistry"`
@@ -30,8 +31,8 @@ type addresses struct {
 	Multicall3      string `json:"multicall3"`
 }
 
-// env holds resolved paths and network settings for CLI commands.
-type env struct {
+// Config holds resolved paths and network settings for CLI commands.
+type Config struct {
 	RepoRoot          string
 	ChainID           uint64
 	XLayerTestnetRPC  string
@@ -42,13 +43,13 @@ type env struct {
 	AnvilPort         int
 	ViewerPort        int
 	FoundryBin        string
-	Addresses         addresses
+	Addresses         Addresses
 	AddressesJSONPath string
 }
 
-// loadEnv discovers the repo root (directory containing config/network.json) and applies env overrides.
-func loadEnv() (*env, error) {
-	root, err := findRepoRoot()
+// Load discovers the repo root (directory containing config/network.json) and applies env overrides.
+func Load() (*Config, error) {
+	root, err := FindRepoRoot()
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +59,7 @@ func loadEnv() (*env, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read addresses: %w", err)
 	}
-	var addrs addresses
+	var addrs Addresses
 	if err := json.Unmarshal(data, &addrs); err != nil {
 		return nil, fmt.Errorf("parse addresses: %w", err)
 	}
@@ -72,7 +73,7 @@ func loadEnv() (*env, error) {
 		chainID = n
 	}
 
-	mainnetRPC := envOr("X_LAYER_MAINNET_RPC", defaultMainnetRPC)
+	mainnetRPC := EnvOr("X_LAYER_MAINNET_RPC", defaultMainnetRPC)
 	port := defaultAnvilPort
 	if s := os.Getenv("ANVIL_PORT"); s != "" {
 		if p, err := strconv.Atoi(s); err == nil {
@@ -86,30 +87,29 @@ func loadEnv() (*env, error) {
 		}
 	}
 
-	return &env{
+	return &Config{
 		RepoRoot:          root,
 		ChainID:           chainID,
-		XLayerTestnetRPC:  envOr("X_LAYER_TESTNET_RPC", defaultTestnetRPC),
+		XLayerTestnetRPC:  EnvOr("X_LAYER_TESTNET_RPC", defaultTestnetRPC),
 		XLayerMainnetRPC:  mainnetRPC,
-		LocalRPC:          envOr("LOCAL_RPC", defaultLocalRPC),
-		AnvilForkURL:      envOr("ANVIL_FORK_URL", mainnetRPC),
-		AnvilHost:         envOr("ANVIL_HOST", defaultAnvilHost),
+		LocalRPC:          EnvOr("LOCAL_RPC", defaultLocalRPC),
+		AnvilForkURL:      EnvOr("ANVIL_FORK_URL", mainnetRPC),
+		AnvilHost:         EnvOr("ANVIL_HOST", defaultAnvilHost),
 		AnvilPort:         port,
 		ViewerPort:        viewerPort,
-		FoundryBin:        envOr("FOUNDRY_BIN", defaultFoundryBin()),
+		FoundryBin:        EnvOr("FOUNDRY_BIN", defaultFoundryBin()),
 		Addresses:         addrs,
 		AddressesJSONPath: addrPath,
 	}, nil
 }
 
-func envOr(key, def string) string {
+func EnvOr(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
 	}
 	return def
 }
 
-// loadDotEnv sets variables from .env and .env.local (.env.local wins). Does not override the process environment.
 func loadDotEnv(root string) {
 	vars := map[string]string{}
 	for _, name := range []string{".env", ".env.local"} {
@@ -151,11 +151,6 @@ func mergeDotEnvFile(path string, dest map[string]string) {
 	}
 }
 
-func parseUintField(s string) (uint64, error) {
-	s = strings.TrimSpace(strings.Fields(s)[0])
-	return strconv.ParseUint(s, 10, 64)
-}
-
 func defaultFoundryBin() string {
 	home, _ := os.UserHomeDir()
 	if home != "" {
@@ -164,7 +159,8 @@ func defaultFoundryBin() string {
 	return ""
 }
 
-func findRepoRoot() (string, error) {
+// FindRepoRoot walks up from cwd until config/network.json exists.
+func FindRepoRoot() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return "", err
@@ -182,9 +178,38 @@ func findRepoRoot() (string, error) {
 	return "", fmt.Errorf("repo root not found (no config/network.json above cwd)")
 }
 
-func localAnvilRPC() string {
+// LocalAnvilRPC returns FORGE_RPC_URL or LOCAL_RPC.
+func LocalAnvilRPC() string {
 	if u := os.Getenv("FORGE_RPC_URL"); u != "" {
 		return u
 	}
-	return envOr("LOCAL_RPC", defaultLocalRPC)
+	return EnvOr("LOCAL_RPC", defaultLocalRPC)
+}
+
+// TestnetPrivateKey reads TESTNET_PRIVATE_KEY or apps/deweb-deployer/testnet-wallet.txt.
+func TestnetPrivateKey(repoRoot string) (string, error) {
+	if pk := strings.TrimSpace(os.Getenv("TESTNET_PRIVATE_KEY")); pk != "" {
+		return pk, nil
+	}
+	for _, path := range []string{
+		filepath.Join(repoRoot, paths.DewebDeployer, "testnet-wallet.txt"),
+		filepath.Join(repoRoot, "testnet-wallet.txt"),
+	} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "0x") && len(line) >= 66 {
+				return line, nil
+			}
+			if !strings.HasPrefix(line, "0x") && len(line) == 64 {
+				return "0x" + line, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("set TESTNET_PRIVATE_KEY in .env (see .env.example) or write %s/testnet-wallet.txt — see README",
+		paths.DewebDeployer)
 }

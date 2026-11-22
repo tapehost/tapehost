@@ -1,17 +1,20 @@
-package main
+package localfork
 
 import (
 	"fmt"
 	"os"
+
+	"tapeout/apps/shared/env"
+	"tapeout/apps/shared/foundry"
 )
 
-// runStartLocal runs Anvil with chain ID 1952 while forking X Layer mainnet (196).
-func runStartLocal() error {
-	cfg, err := loadEnv()
+// Start runs Anvil with chain ID 1952 while forking X Layer mainnet (196).
+func Start() error {
+	cfg, err := env.Load()
 	if err != nil {
 		return err
 	}
-	if _, err := foundryTool(cfg.FoundryBin, "anvil"); err != nil {
+	if _, err := foundry.Tool(cfg.FoundryBin, "anvil"); err != nil {
 		fmt.Fprintln(os.Stderr, "ABORT:", err)
 		fmt.Fprintln(os.Stderr, "Install Foundry only with your approval — see README.md")
 		return err
@@ -39,8 +42,8 @@ func runStartLocal() error {
 	fmt.Println("Forking will fetch chain data from the fork URL. Stop with Ctrl+C.")
 	fmt.Println("Default Anvil accounts are prefunded — no real or testnet OKB required.")
 	fmt.Println("After start, run:")
-	fmt.Printf("  VERIFY_TARGET=local-fork FORGE_RPC_URL=%s go run ./cmd/tapeout verify-env --rpc %s\n", listen, listen)
+	fmt.Printf("  VERIFY_TARGET=local-fork FORGE_RPC_URL=%s go run ./apps/shared/cmd/tapeout verify-env --rpc %s\n", listen, listen)
 	fmt.Println()
 
-	return runAnvil(cfg.FoundryBin, args...)
+	return foundry.RunAnvil(cfg.FoundryBin, args...)
 }

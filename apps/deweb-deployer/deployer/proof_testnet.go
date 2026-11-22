@@ -1,4 +1,4 @@
-package main
+package deployer
 
 import (
 	"crypto/sha256"
@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"tapeout/apps/shared/env"
+	"tapeout/apps/shared/foundry"
+	"tapeout/apps/shared/paths"
 )
 
 type testnetAddrs struct {
@@ -20,24 +23,25 @@ type testnetAddrs struct {
 	Processor    string `json:"processor"`
 }
 
-func runProofDewebTestnet() error {
-	cfg, err := loadEnv()
+// ProofDewebTestnet mints a circuit, opens a container, and putFile's the proof site on public 1952.
+func ProofDewebTestnet() error {
+	cfg, err := env.Load()
 	if err != nil {
 		return err
 	}
-	pk, err := testnetPrivateKey(cfg.RepoRoot)
+	pk, err := env.TestnetPrivateKey(cfg.RepoRoot)
 	if err != nil {
 		return err
 	}
 	rpc := cfg.XLayerTestnetRPC
-	buildDir := envOr("DEWEB_BUILD_DIR", filepath.Join(cfg.RepoRoot, "fixtures", "proof-site"))
+	buildDir := env.EnvOr("DEWEB_BUILD_DIR", paths.ProofSiteDir(cfg.RepoRoot))
 
 	addrs, err := loadTestnetAddresses(cfg.RepoRoot)
 	if err != nil {
 		return err
 	}
 
-	chainID, err := castOutput(cfg.FoundryBin, rpc, "chain-id")
+	chainID, err := foundry.CastOutput(cfg.FoundryBin, rpc, "chain-id")
 	if err != nil {
 		return err
 	}
@@ -45,7 +49,7 @@ func runProofDewebTestnet() error {
 		return fmt.Errorf("rpc chain id %s, expected %d", chainID, cfg.ChainID)
 	}
 
-	from, err := castOutput(cfg.FoundryBin, "", "wallet", "address", "--private-key", normalizePK(pk))
+	from, err := foundry.CastOutput(cfg.FoundryBin, "", "wallet", "address", "--private-key", normalizePK(pk))
 	if err != nil {
 		return err
 	}
@@ -54,11 +58,11 @@ func runProofDewebTestnet() error {
 	if err := castSendWithKey(cfg.FoundryBin, rpc, pk, addrs.Processor, "mint()", ""); err != nil {
 		return fmt.Errorf("mint circuit: %w", err)
 	}
-	tokenID, err := castOutput(cfg.FoundryBin, rpc, "call", addrs.Processor, "nextTokenId()(uint256)")
+	tokenID, err := foundry.CastOutput(cfg.FoundryBin, rpc, "call", addrs.Processor, "nextTokenId()(uint256)")
 	if err != nil {
 		return fmt.Errorf("read token id: %w", err)
 	}
-	tid, err := parseUintField(tokenID)
+	tid, err := env.ParseUintField(tokenID)
 	if err != nil {
 		return err
 	}
@@ -68,12 +72,12 @@ func runProofDewebTestnet() error {
 	tokenID = strconv.FormatUint(tid-1, 10)
 	fmt.Printf("minted processor circuit #%s for %s\n", tokenID, from)
 
-	opened, err := castOutput(cfg.FoundryBin, rpc, "call", addrs.Opener,
+	opened, err := foundry.CastOutput(cfg.FoundryBin, rpc, "call", addrs.Opener,
 		"isOpened(address,uint256)(bool)", addrs.Processor, tokenID)
 	if err != nil {
 		return err
 	}
-	container, err := castOutput(cfg.FoundryBin, rpc, "call", addrs.Opener,
+	container, err := foundry.CastOutput(cfg.FoundryBin, rpc, "call", addrs.Opener,
 		"accountOf(address,uint256)(address)", addrs.Processor, tokenID)
 	if err != nil {
 		return err
@@ -86,7 +90,7 @@ func runProofDewebTestnet() error {
 			"open(address,uint256)", "", addrs.Processor, tokenID); err != nil {
 			return err
 		}
-		container, _ = castOutput(cfg.FoundryBin, rpc, "call", addrs.Opener,
+		container, _ = foundry.CastOutput(cfg.FoundryBin, rpc, "call", addrs.Opener,
 			"accountOf(address,uint256)(address)", addrs.Processor, tokenID)
 	}
 
@@ -113,11 +117,8 @@ func runProofDewebTestnet() error {
 			return fmt.Errorf("putFile %s: %w", relpath, err)
 		}
 
-		chainSHA, _ := castOutput(cfg.FoundryBin, rpc, "call", addrs.SiteRegistry,
+		chainSHA, _ := foundry.CastOutput(cfg.FoundryBin, rpc, "call", addrs.SiteRegistry,
 			"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, relpath)
-		chainSize, _ := castOutput(cfg.FoundryBin, rpc, "call", addrs.SiteRegistry,
-			"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, relpath)
-		_ = chainSize
 		lines := strings.Split(chainSHA, "\n")
 		var onChain string
 		if len(lines) >= 3 {
@@ -146,7 +147,7 @@ func runProofDewebTestnet() error {
 }
 
 func patchTestnetViewerDefaults(root, container, tokenID string) error {
-	addrPath := filepath.Join(root, "config", "addresses.testnet.json")
+	addrPath := paths.TestnetAddressesJSON(root)
 	data, err := os.ReadFile(addrPath)
 	if err != nil {
 		return err
@@ -164,7 +165,7 @@ func patchTestnetViewerDefaults(root, container, tokenID string) error {
 	if err := os.WriteFile(addrPath, out, 0o644); err != nil {
 		return err
 	}
-	viewPath := filepath.Join(root, "config", "testnet-viewer.json")
+	viewPath := paths.TestnetViewerJSON(root)
 	vdata, err := os.ReadFile(viewPath)
 	if err != nil {
 		return nil
@@ -183,7 +184,7 @@ func patchTestnetViewerDefaults(root, container, tokenID string) error {
 }
 
 func loadTestnetAddresses(root string) (*testnetAddrs, error) {
-	path := filepath.Join(root, "config", "addresses.testnet.json")
+	path := paths.TestnetAddressesJSON(root)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -196,36 +197,4 @@ func loadTestnetAddresses(root string) (*testnetAddrs, error) {
 		return nil, fmt.Errorf("incomplete %s — run deploy-testnet first", path)
 	}
 	return &t, nil
-}
-
-func castSendWithKey(bin, rpc, pk, contract, sig, valueWei string, callArgs ...string) error {
-	cast, err := foundryTool(bin, "cast")
-	if err != nil {
-		return err
-	}
-	args := []string{"send", "--private-key", normalizePK(pk), "--rpc-url", rpc, contract, sig}
-	args = append(args, callArgs...)
-	if valueWei != "" {
-		args = append(args, "--value", valueWei)
-	}
-	cmd := exec.Command(cast, args...)
-	cmd.Env = os.Environ()
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%s", strings.TrimSpace(string(out)))
-	}
-	return nil
-}
-
-func mimeForPath(p string) string {
-	switch {
-	case strings.HasSuffix(p, ".html"):
-		return "text/html; charset=utf-8"
-	case strings.HasSuffix(p, ".css"):
-		return "text/css; charset=utf-8"
-	case strings.HasSuffix(p, ".js"), strings.HasSuffix(p, ".mjs"):
-		return "text/javascript; charset=utf-8"
-	default:
-		return "application/octet-stream"
-	}
 }

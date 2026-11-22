@@ -1,4 +1,4 @@
-package main
+package foundry
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-func foundryTool(foundryBin, name string) (string, error) {
+func Tool(foundryBin, name string) (string, error) {
 	if foundryBin != "" {
 		p := filepath.Join(foundryBin, name)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
@@ -22,8 +22,8 @@ func foundryTool(foundryBin, name string) (string, error) {
 	return p, nil
 }
 
-func castOutput(bin, rpcURL string, args ...string) (string, error) {
-	cast, err := foundryTool(bin, "cast")
+func CastOutput(bin, rpcURL string, args ...string) (string, error) {
+	cast, err := Tool(bin, "cast")
 	if err != nil {
 		return "", err
 	}
@@ -44,24 +44,24 @@ func castOutput(bin, rpcURL string, args ...string) (string, error) {
 	return s, nil
 }
 
-func castRPC(bin, rpcURL, method string, params ...string) error {
+func CastRPC(bin, rpcURL, method string, params ...string) error {
 	args := append([]string{"rpc", method}, params...)
-	_, err := castOutput(bin, rpcURL, args...)
+	_, err := CastOutput(bin, rpcURL, args...)
 	return err
 }
 
-func castSend(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...string) error {
+func CastSend(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...string) error {
 	args := []string{"send", "--from", from, "--unlocked", contract, sig}
 	args = append(args, callArgs...)
 	if valueWei != "" {
 		args = append(args, "--value", valueWei)
 	}
-	_, err := castOutput(bin, rpcURL, args...)
+	_, err := CastOutput(bin, rpcURL, args...)
 	return err
 }
 
-func runAnvil(bin string, args ...string) error {
-	anvil, err := foundryTool(bin, "anvil")
+func RunAnvil(bin string, args ...string) error {
+	anvil, err := Tool(bin, "anvil")
 	if err != nil {
 		return err
 	}

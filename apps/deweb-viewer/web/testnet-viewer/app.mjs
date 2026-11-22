@@ -1,8 +1,8 @@
 // Minimal on-chain site viewer for TapeoutTestnet SiteRegistry (public X Layer 1952).
-import { encodeCall, decodeResult } from '../vendor/TapeKit/kernel/src/abi.js';
-import { SEL } from '../vendor/TapeKit/kernel/src/selectors.js';
-import { toChecksumAddress } from '../vendor/TapeKit/kernel/src/keccak.js';
-import { resolvePath } from '../vendor/TapeKit/kernel/src/path.js';
+import { encodeCall, decodeResult } from '../../../../vendor/TapeKit/kernel/src/abi.js';
+import { SEL } from '../../../../vendor/TapeKit/kernel/src/selectors.js';
+import { toChecksumAddress } from '../../../../vendor/TapeKit/kernel/src/keccak.js';
+import { resolvePath } from '../../../../vendor/TapeKit/kernel/src/path.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,10 +13,10 @@ const fmtBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFix
 let cfg;
 
 async function loadConfig() {
-  const r = await fetch('../config/testnet-viewer.json', { cache: 'no-store' });
-  if (!r.ok) throw new Error('missing config/testnet-viewer.json (run deploy-testnet + proof-deweb-testnet)');
+  const r = await fetch('../../config/testnet-viewer.json', { cache: 'no-store' });
+  if (!r.ok) throw new Error('missing apps/deweb-viewer/config/testnet-viewer.json (run deploy-testnet + proof-deweb-testnet)');
   cfg = await r.json();
-  const ar = await fetch('../config/addresses.testnet.json', { cache: 'no-store' });
+  const ar = await fetch('../../../testnet-contracts/config/addresses.testnet.json', { cache: 'no-store' });
   if (ar.ok) {
     const addrs = await ar.json();
     if (addrs.siteRegistry) cfg.siteRegistry = addrs.siteRegistry;

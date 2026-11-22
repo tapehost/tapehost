@@ -1,4 +1,4 @@
-package main
+package verify
 
 import (
 	"context"
@@ -10,14 +10,17 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
+
+	"tapeout/apps/shared/env"
 )
 
-func runVerifyEnv(args []string) error {
+// Env runs read-only RPC and protocol bytecode checks.
+func Env(args []string) error {
 	fs := flag.NewFlagSet("verify-env", flag.ExitOnError)
 	rpcFlag := fs.String("rpc", "", "JSON-RPC URL (optional)")
 	_ = fs.Parse(args)
 
-	cfg, err := loadEnv()
+	cfg, err := env.Load()
 	if err != nil {
 		return err
 	}
@@ -140,7 +143,8 @@ func runVerifyEnv(args []string) error {
 	return fmt.Errorf("%d check(s) failed", fail)
 }
 
-func runCastCheck(args []string) error {
+// CastCheck is a read-only RPC helper (chain-id, block-number, gas-price, code).
+func CastCheck(args []string) error {
 	if len(args) < 2 {
 		return fmt.Errorf("usage: cast-check <rpc-url> <chain-id|block-number|gas-price|code> [address]")
 	}

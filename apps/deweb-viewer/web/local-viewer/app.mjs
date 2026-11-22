@@ -15,7 +15,7 @@ import {
   detectLocale,
   getLocale,
   t,
-} from '../vendor/TapeKit/kernel/src/index.js';
+} from '../../../../vendor/TapeKit/kernel/src/index.js';
 
 const $ = (id) => document.getElementById(id);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);

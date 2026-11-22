@@ -1,11 +1,14 @@
-// tapeout CLI — local fork, verify, viewer, and DeWEB proof tooling.
-//
-// All commands live in this package (cmd/tapeout/).
+// tapeout CLI — local fork, verify, viewers, and DeWEB deploy tooling.
 package main
 
 import (
 	"fmt"
 	"os"
+
+	"tapeout/apps/deweb-deployer/deployer"
+	"tapeout/apps/shared/localfork"
+	"tapeout/apps/shared/verify"
+	"tapeout/apps/deweb-viewer/viewer"
 )
 
 func main() {
@@ -16,23 +19,23 @@ func main() {
 	var err error
 	switch os.Args[1] {
 	case "start-local":
-		err = runStartLocal()
+		err = localfork.Start()
 	case "start-local-viewer":
-		err = runStartViewer()
+		err = viewer.StartLocal()
 	case "start-testnet-viewer":
-		err = runStartTestnetViewer()
+		err = viewer.StartTestnet()
 	case "verify-env":
-		err = runVerifyEnv(os.Args[2:])
+		err = verify.Env(os.Args[2:])
 	case "cast-check":
-		err = runCastCheck(os.Args[2:])
+		err = verify.CastCheck(os.Args[2:])
 	case "proof-deweb-deploy":
-		err = runProofDewebDeploy()
+		err = deployer.ProofDewebDeploy()
 	case "deweb-publish-local":
-		err = runDewebPublishLocal(os.Args[2:])
+		err = deployer.DewebPublishLocal(os.Args[2:])
 	case "deploy-testnet":
-		err = runDeployTestnet()
+		err = deployer.DeployTestnet()
 	case "proof-deweb-testnet":
-		err = runProofDewebTestnet()
+		err = deployer.ProofDewebTestnet()
 	case "help", "-h", "--help":
 		usage()
 		return
@@ -52,8 +55,8 @@ func usage() {
 
 Commands:
   start-local           Anvil on 1952, fork X Layer mainnet (196)
-  start-local-viewer    HTTP server for local-viewer/ (Anvil fork)
-  start-testnet-viewer  HTTP server for testnet-viewer/ (public 1952)
+  start-local-viewer    HTTP server for apps/deweb-viewer (Anvil fork)
+  start-testnet-viewer  HTTP server for apps/deweb-viewer (public 1952)
   verify-env            Read-only RPC + protocol bytecode checks
   cast-check            chain-id | block-number | gas-price | code
   proof-deweb-deploy    Stage-1 DeWEB open + putFile proof on local fork
@@ -61,13 +64,15 @@ Commands:
   deploy-testnet        Deploy minimal DeWEB harness to public 1952 (TESTNET_PRIVATE_KEY)
   proof-deweb-testnet   Mint circuit, open, putFile on public 1952
 
+Monorepo apps: apps/deweb-viewer, apps/testnet-contracts, apps/deweb-deployer, apps/shared
+
 Environment: see .env.example (CHAIN_ID, FORGE_RPC_URL, VERIFY_TARGET, FOUNDRY_BIN, TESTNET_PRIVATE_KEY, …)
 
 Examples:
-  go run ./cmd/tapeout start-local
-  VERIFY_TARGET=local-fork go run ./cmd/tapeout verify-env --rpc http://127.0.0.1:8545
-  VERIFY_TARGET=public ALLOW_EMPTY_PROTOCOL=1 go run ./cmd/tapeout verify-env
+  go run ./apps/shared/cmd/tapeout start-local
+  VERIFY_TARGET=local-fork go run ./apps/shared/cmd/tapeout verify-env --rpc http://127.0.0.1:8545
+  VERIFY_TARGET=public ALLOW_EMPTY_PROTOCOL=1 go run ./apps/shared/cmd/tapeout verify-env
 
-Build binary: go build -o bin/tapeout ./cmd/tapeout
+Build binary: go build -o bin/tapeout ./apps/shared/cmd/tapeout
 `)
 }

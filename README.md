@@ -17,17 +17,17 @@ Stock [TapeKit](https://github.com/TapeOutProtocol/TapeKit) only lists mainnet c
 
 ## Prerequisites
 
-- **Go 1.22+** — [`cmd/tapeout`](cmd/tapeout) CLI (all commands in that package).
+- **Go 1.22+** — [`tapeout`](apps/shared/cmd/tapeout) CLI (libraries + commands under [`apps/shared`](apps/shared/)).
 - **Foundry** (`anvil`, `cast`) — install only if you approve ([foundry.paradigm.xyz](https://book.getfoundry.sh/getting-started/installation)); required for Anvil and for `proof-deweb-deploy` / `deweb-publish-local`.
 
 Build once (`GOFLAGS=-mod=mod` avoids conflicting with the git submodule directory `vendor/`):
 
 ```bash
-GOFLAGS=-mod=mod go build -o bin/tapeout ./cmd/tapeout
+GOFLAGS=-mod=mod go build -o bin/tapeout ./apps/shared/cmd/tapeout
 ./bin/tapeout help
 ```
 
-Or without building: `GOFLAGS=-mod=mod go run ./cmd/tapeout <command>`
+Or without building: `GOFLAGS=-mod=mod go run ./apps/shared/cmd/tapeout <command>`
 
 Copy env template (no secrets):
 
@@ -73,11 +73,22 @@ ALLOW_EMPTY_PROTOCOL=1 VERIFY_TARGET=public ./bin/tapeout verify-env
 | Currency | `OKB` |
 | Explorer | `https://www.okx.com/web3/explorer/xlayer-test` |
 
+## Monorepo (`apps/`)
+
+| App | Purpose |
+|-----|---------|
+| [`apps/deweb-viewer`](apps/deweb-viewer/) | Browser clients (`web/local-viewer`, `web/testnet-viewer`) |
+| [`apps/testnet-contracts`](apps/testnet-contracts/) | Foundry harness + deploy script for public **1952** |
+| [`apps/deweb-deployer`](apps/deweb-deployer/) | `putFile` proofs, vendor publish wrapper, `fixtures/proof-site` |
+| [`apps/shared`](apps/shared/) | Shared Go libs + `cmd/tapeout` (Anvil, verify, orchestration) |
+
+Each app owns its Go code (`deweb-viewer/viewer`, `deweb-deployer/deployer`). [`apps/shared/`](apps/shared/) has cross-cutting libs and [`cmd/tapeout`](apps/shared/cmd/tapeout). Overview: [`apps/README.md`](apps/README.md).
+
 ## Configuration
 
 - [`config/network.json`](config/network.json) — chain metadata, RPCs, faucet, TapeKit area code `2`
 - [`config/addresses.mainnet-fork.json`](config/addresses.mainnet-fork.json) — L2 contract pins (valid on mainnet fork)
-- [`foundry.toml`](foundry.toml) — `profile.local` uses chain `1952`; RPC endpoints from env
+- [`apps/testnet-contracts/foundry.toml`](apps/testnet-contracts/foundry.toml) — chain `1952` profile for the testnet harness
 
 ## Optional vendor clones
 
@@ -85,14 +96,14 @@ See [`vendor/README.md`](vendor/README.md). TapeKit and tapeout-forge are **not*
 
 ## CLI (`bin/tapeout`)
 
-Implementation: [`cmd/tapeout/`](cmd/tapeout/) (`main.go` + one file per command).
+Source: [`apps/shared/cmd/tapeout/`](apps/shared/cmd/tapeout/).
 
 | Command | Purpose |
 |---------|---------|
 | `start-local` | Anvil on 1952 + X Layer mainnet fork |
 | `verify-env` | Read-only RPC + protocol presence checks (`go-ethereum`) |
 | `cast-check` | Read-only RPC helpers (replaces `cast` for docs) |
-| `start-local-viewer` | Static HTTP server for `local-viewer/` |
+| `start-local-viewer` | Static HTTP server for `apps/deweb-viewer/web/` |
 | `proof-deweb-deploy` | Stage-1 open + `putFile` proof (uses `cast` + Anvil impersonation) |
 | `deweb-publish-local` | Vendor `deweb-publish.sh` with `CHAIN_ID=1952` |
 | `deploy-testnet` | Broadcast minimal DeWEB harness to **public** 1952 |
@@ -101,18 +112,18 @@ Implementation: [`cmd/tapeout/`](cmd/tapeout/) (`main.go` + one file per command
 
 ## Public testnet DeWEB (minimal harness)
 
-Official TapeOut bytecode is **not** on public 1952. This repo can deploy a **practice stack** (`contracts/TapeoutTestnet*.sol`) and publish `fixtures/proof-site` the same way as the local proof.
+Official TapeOut bytecode is **not** on public 1952. This repo can deploy a **practice stack** (`apps/testnet-contracts/contracts/TapeoutTestnet*.sol`) and publish `apps/deweb-deployer/fixtures/proof-site` the same way as the local proof.
 
 1. Fund a test wallet with [testnet OKB](https://web3.okx.com/xlayer/faucet) (0.2 OKB/day is enough for deploy + one site).
 2. Copy `.env.example` to `.env` and set `TESTNET_PRIVATE_KEY=0x…` (gitignored; the CLI loads `.env` automatically).
 3. Deploy and proof:
 
 ```bash
-WAIT_FOR_FUNDS_SEC=600 go run -mod=mod ./cmd/tapeout deploy-testnet
-go run -mod=mod ./cmd/tapeout proof-deweb-testnet
+WAIT_FOR_FUNDS_SEC=600 go run -mod=mod ./apps/shared/cmd/tapeout deploy-testnet
+go run -mod=mod ./apps/shared/cmd/tapeout proof-deweb-testnet
 ```
 
-`config/addresses.testnet.json` is written from the broadcast. This is **not** compatible with stock TapeKit pins — use cast/`proof-deweb-testnet` or the testnet viewer below.
+`apps/testnet-contracts/config/addresses.testnet.json` is written from the broadcast. This is **not** compatible with stock TapeKit pins — use cast/`proof-deweb-testnet` or the testnet viewer below.
 
 ### Browser preview (public testnet)
 
@@ -120,9 +131,9 @@ go run -mod=mod ./cmd/tapeout proof-deweb-testnet
 ./bin/tapeout start-testnet-viewer
 ```
 
-Open **http://127.0.0.1:4173/testnet-viewer/** — loads your published container from `config/testnet-viewer.json` (updated after `proof-deweb-testnet`). Chain reads go through a local `/testnet-rpc` proxy so the browser avoids CORS limits on public RPCs.
+Open **http://127.0.0.1:4173/apps/deweb-viewer/web/testnet-viewer/** — loads your published container from `apps/deweb-viewer/config/testnet-viewer.json` (updated after `proof-deweb-testnet`). Chain reads go through a local `/testnet-rpc` proxy so the browser avoids CORS limits on public RPCs.
 
-Dry-run (no gas): `forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url https://testrpc.xlayer.tech/terigon`
+Dry-run (no gas): `cd apps/testnet-contracts && forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url https://testrpc.xlayer.tech/terigon`
 
 ## X Layer testnet (1952) protocol
 
@@ -147,7 +158,7 @@ With **Anvil** running (`./bin/tapeout start-local`), open the forked site in a 
 
 Then in your browser:
 
-**http://127.0.0.1:4173/local-viewer/**
+**http://127.0.0.1:4173/apps/deweb-viewer/web/local-viewer/**
 
 It auto-opens the proof container `0x1B491EB28732EF354c2F81DC115575aDAC700D7C` (circuit **#6** on OrderGuard). Uses chain **1952** and RPC **http://127.0.0.1:8545** (single-node quorum for local only).
 
@@ -164,7 +175,7 @@ Yes — on **local Anvil** (chain **1952**, forked from X Layer mainnet):
 What it does:
 
 - Circuit **OrderGuard** `#6` (holder impersonated via `anvil_impersonateAccount` — these ERC-721s reject transfer to a plain EOA)
-- `open()` on the container opener, then `putFile` for [`fixtures/proof-site/index.html`](fixtures/proof-site/index.html)
+- `open()` on the container opener, then `putFile` for [`apps/deweb-deployer/fixtures/proof-site/index.html`](apps/deweb-deployer/fixtures/proof-site/index.html)
 - Confirms `SiteRegistry.fileInfo` **size** and **SHA-256** match the local file
 
 Example verified tx (local fork): `putFile` tx `0x5f4903fba4099842ba2923b8c46ee3f8ab6176815a2573ef9879c75dee601623`, container `0x1B491EB28732EF354c2F81DC115575aDAC700D7C`.

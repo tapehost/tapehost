@@ -1,8 +1,12 @@
 .env
 .env.local
 testnet-wallet.txt
-/bin/tapeout
+apps/deweb-deployer/testnet-wallet.txt
+/bin/
 vendor/tapeout-forge/tools/deweb-publish/.deweb-publish-1952.sh
+apps/testnet-contracts/broadcast/
+apps/testnet-contracts/cache/
+apps/testnet-contracts/out/
 broadcast/
 cache/
 out/

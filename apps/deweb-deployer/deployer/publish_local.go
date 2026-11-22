@@ -1,4 +1,4 @@
-package main
+package deployer
 
 import (
 	"fmt"
@@ -6,10 +6,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"tapeout/apps/shared/env"
 )
 
-func runDewebPublishLocal(args []string) error {
-	cfg, err := loadEnv()
+// DewebPublishLocal runs vendor deweb-publish.sh with CHAIN_ID=1952 against local Anvil.
+func DewebPublishLocal(args []string) error {
+	cfg, err := env.Load()
 	if err != nil {
 		return err
 	}
@@ -18,7 +21,7 @@ func runDewebPublishLocal(args []string) error {
 		return fmt.Errorf("ABORT: missing %s (run git submodule update --init): %w", upstream, err)
 	}
 
-	rpc := localAnvilRPC()
+	rpc := env.LocalAnvilRPC()
 	if os.Getenv("FORGE_RPC_URL") == "" {
 		_ = os.Setenv("FORGE_RPC_URL", rpc)
 	}
@@ -38,7 +41,7 @@ func runDewebPublishLocal(args []string) error {
 	}
 
 	cmd := exec.Command("bash", append([]string{wrapper}, args...)...)
-	cmd.Env = append(os.Environ(), "FORGE_RPC_URL="+localAnvilRPC(), "PATH="+pathEnv)
+	cmd.Env = append(os.Environ(), "FORGE_RPC_URL="+env.LocalAnvilRPC(), "PATH="+pathEnv)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Stdin = os.Stdin

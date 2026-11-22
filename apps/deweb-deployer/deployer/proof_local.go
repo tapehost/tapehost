@@ -1,4 +1,4 @@
-package main
+package deployer
 
 import (
 	"crypto/sha256"
@@ -9,6 +9,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"tapeout/apps/shared/env"
+	"tapeout/apps/shared/foundry"
+	"tapeout/apps/shared/paths"
 )
 
 const (
@@ -19,36 +23,37 @@ const (
 	siteRegAddr       = "0xd6efb7adcc9c83dc4924ad56f6a8e4e969b9adb6"
 )
 
-func runProofDewebDeploy() error {
-	cfg, err := loadEnv()
+// ProofDewebDeploy runs open + putFile proof on a local Anvil fork (chain 1952).
+func ProofDewebDeploy() error {
+	cfg, err := env.Load()
 	if err != nil {
 		return err
 	}
-	rpc := localAnvilRPC()
-	processor := envOr("DEWEB_PROCESSOR", defaultProcessor)
-	tokenID := envOr("DEWEB_TOKEN_ID", defaultTokenID)
-	buildDir := envOr("DEWEB_BUILD_DIR", filepath.Join(cfg.RepoRoot, "fixtures", "proof-site"))
-	openFee := envOr("DEWEB_OPEN_FEE_WEI", defaultOpenFeeWei)
+	rpc := env.LocalAnvilRPC()
+	processor := env.EnvOr("DEWEB_PROCESSOR", defaultProcessor)
+	tokenID := env.EnvOr("DEWEB_TOKEN_ID", defaultTokenID)
+	buildDir := env.EnvOr("DEWEB_BUILD_DIR", paths.ProofSiteDir(cfg.RepoRoot))
+	openFee := env.EnvOr("DEWEB_OPEN_FEE_WEI", defaultOpenFeeWei)
 
 	st, err := os.Stat(buildDir)
 	if err != nil || !st.IsDir() {
 		return fmt.Errorf("ABORT: missing build dir %s", buildDir)
 	}
 
-	chainID, err := castOutput(cfg.FoundryBin, rpc, "chain-id")
+	chainID, err := foundry.CastOutput(cfg.FoundryBin, rpc, "chain-id")
 	if err != nil {
 		return err
 	}
 	if chainID != "1952" {
-		return fmt.Errorf("ABORT: RPC chain id %s, need 1952 (run: go run ./cmd/tapeout start-local)", chainID)
+		return fmt.Errorf("ABORT: RPC chain id %s, need 1952 (run: go run ./apps/shared/cmd/tapeout start-local)", chainID)
 	}
 
-	owner, err := castOutput(cfg.FoundryBin, rpc, "call", processor,
+	owner, err := foundry.CastOutput(cfg.FoundryBin, rpc, "call", processor,
 		"ownerOf(uint256)(address)", tokenID)
 	if err != nil {
 		return err
 	}
-	container, err := castOutput(cfg.FoundryBin, rpc, "call", openerAddr,
+	container, err := foundry.CastOutput(cfg.FoundryBin, rpc, "call", openerAddr,
 		"accountOf(address,uint256)(address)", processor, tokenID)
 	if err != nil {
 		return err
@@ -57,28 +62,28 @@ func runProofDewebDeploy() error {
 	fmt.Printf("circuit #%s holder: %s\n", tokenID, owner)
 	fmt.Printf("container:          %s\n", container)
 
-	if err := castRPC(cfg.FoundryBin, rpc, "anvil_impersonateAccount", owner); err != nil {
+	if err := foundry.CastRPC(cfg.FoundryBin, rpc, "anvil_impersonateAccount", owner); err != nil {
 		return fmt.Errorf("impersonate holder: %w", err)
 	}
-	defer func() { _ = castRPC(cfg.FoundryBin, rpc, "anvil_stopImpersonatingAccount", owner) }()
+	defer func() { _ = foundry.CastRPC(cfg.FoundryBin, rpc, "anvil_stopImpersonatingAccount", owner) }()
 
-	if err := castRPC(cfg.FoundryBin, rpc, "anvil_setBalance", owner, "0x3635C9ADC5DEA00000"); err != nil {
+	if err := foundry.CastRPC(cfg.FoundryBin, rpc, "anvil_setBalance", owner, "0x3635C9ADC5DEA00000"); err != nil {
 		return fmt.Errorf("fund holder on fork: %w", err)
 	}
 
-	opened, err := castOutput(cfg.FoundryBin, rpc, "call", openerAddr,
+	opened, err := foundry.CastOutput(cfg.FoundryBin, rpc, "call", openerAddr,
 		"isOpened(address,uint256)(bool)", processor, tokenID)
 	if err != nil {
 		return err
 	}
 	if opened == "false" {
 		fmt.Printf("Opening container (fee %s wei)...\n", openFee)
-		if err := castSend(cfg.FoundryBin, rpc, owner, openerAddr,
+		if err := foundry.CastSend(cfg.FoundryBin, rpc, owner, openerAddr,
 			"open(address,uint256)", openFee, processor, tokenID); err != nil {
 			return err
 		}
 	}
-	opened, err = castOutput(cfg.FoundryBin, rpc, "call", openerAddr,
+	opened, err = foundry.CastOutput(cfg.FoundryBin, rpc, "call", openerAddr,
 		"isOpened(address,uint256)(bool)", processor, tokenID)
 	if err != nil || opened != "true" {
 		return fmt.Errorf("ABORT: container still not opened")
@@ -105,17 +110,17 @@ func runProofDewebDeploy() error {
 		}
 		sum := sha256.Sum256(raw)
 		shaHex := hex.EncodeToString(sum[:])
-		ctype := mimeFor(rel)
+		ctype := mimeForLocal(rel)
 		dataHex := "0x" + hex.EncodeToString(raw)
 
 		fmt.Printf("putFile %s ...\n", rel)
-		if err := castSend(cfg.FoundryBin, rpc, owner, siteRegAddr,
+		if err := foundry.CastSend(cfg.FoundryBin, rpc, owner, siteRegAddr,
 			"putFile(address,string,string,bytes32,bytes)",
 			"", container, rel, ctype, shaHex, dataHex); err != nil {
 			return err
 		}
 
-		info, err := castOutput(cfg.FoundryBin, rpc, "call", siteRegAddr,
+		info, err := foundry.CastOutput(cfg.FoundryBin, rpc, "call", siteRegAddr,
 			"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, rel)
 		if err != nil {
 			return err
@@ -147,11 +152,11 @@ func runProofDewebDeploy() error {
 	fmt.Println("PROOF OK: DeWEB publish on local fork (chain 1952)")
 	fmt.Println("  open + putFile via SiteRegistry")
 	fmt.Printf("  processor %s token #%s\n", processor, tokenID)
-	fmt.Printf("  view in browser: go run ./cmd/tapeout start-local-viewer → open container %s\n", container)
+	fmt.Printf("  view in browser: %s#%s\n", paths.LocalViewerURL(cfg.ViewerPort), container)
 	return nil
 }
 
-func mimeFor(path string) string {
+func mimeForLocal(path string) string {
 	ext := strings.ToLower(filepath.Ext(path))
 	if len(ext) > 0 {
 		ext = ext[1:]
