@@ -87,17 +87,22 @@ async function fallbackPath(container) {
 async function fetchSavvieManifest(container) {
   const base = cfg.savvieManifestBase;
   if (!base) return null;
-  const url = `${base.replace(/\/$/, '')}/${encodeURIComponent(container)}/manifest`;
-  const r = await fetch(url, { cache: 'no-store' });
-  if (!r.ok) return null;
-  const doc = await r.json();
-  if (!doc?.container || doc.container.toLowerCase() !== container.toLowerCase()) {
-    throw new Error('Savvie manifest container mismatch');
+  try {
+    const url = `${base.replace(/\/$/, '')}/${encodeURIComponent(container)}/manifest`;
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const doc = await r.json();
+    if (!doc?.container || doc.container.toLowerCase() !== container.toLowerCase()) {
+      throw new Error('Savvie manifest container mismatch');
+    }
+    if (doc.chainId && Number(doc.chainId) !== Number(cfg.chainId)) {
+      throw new Error('Savvie manifest chain mismatch');
+    }
+    return doc;
+  } catch (err) {
+    if (err?.message?.includes('mismatch')) throw err;
+    return null;
   }
-  if (doc.chainId && Number(doc.chainId) !== Number(cfg.chainId)) {
-    throw new Error('Savvie manifest chain mismatch');
-  }
-  return doc;
 }
 
 async function discoverPaths(container) {

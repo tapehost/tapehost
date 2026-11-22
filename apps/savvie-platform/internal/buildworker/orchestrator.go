@@ -13,9 +13,15 @@ import (
 	"strings"
 	"time"
 
+	gh "tapeout/apps/savvie-platform/internal/github"
+	"tapeout/apps/savvie-platform/internal/buildenv"
 	"tapeout/apps/savvie-platform/internal/config"
+	"tapeout/apps/savvie-platform/internal/ops"
 	"tapeout/apps/savvie-platform/internal/deployment"
+	"tapeout/apps/savvie-platform/internal/service"
 	"tapeout/apps/savvie-platform/internal/store"
+
+	"github.com/google/uuid"
 )
 
 // Orchestrator runs build-runner subprocesses for queued deployments.
@@ -25,10 +31,23 @@ type Orchestrator struct {
 	deployments *store.DeploymentRepo
 	uploads     *store.UploadRepo
 	artifacts   *store.ArtifactRepo
+	projects    *store.ProjectRepo
+	github      *service.GitHubService
 }
 
-func NewOrchestrator(log *slog.Logger, cfg config.Config, deployments *store.DeploymentRepo, uploads *store.UploadRepo, artifacts *store.ArtifactRepo) *Orchestrator {
-	return &Orchestrator{log: log, cfg: cfg, deployments: deployments, uploads: uploads, artifacts: artifacts}
+func NewOrchestrator(
+	log *slog.Logger,
+	cfg config.Config,
+	deployments *store.DeploymentRepo,
+	uploads *store.UploadRepo,
+	artifacts *store.ArtifactRepo,
+	projects *store.ProjectRepo,
+	github *service.GitHubService,
+) *Orchestrator {
+	return &Orchestrator{
+		log: log, cfg: cfg, deployments: deployments, uploads: uploads,
+		artifacts: artifacts, projects: projects, github: github,
+	}
 }
 
 func (o *Orchestrator) Run(ctx context.Context) {
@@ -59,16 +78,7 @@ func (o *Orchestrator) tick(ctx context.Context) {
 }
 
 func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
-	if d.SourceUploadID == nil {
-		phase := deployment.FailureBuild
-		_ = o.deployments.TransitionStatus(ctx, d.ID, deployment.StatusBuilding, deployment.StatusFailed, &phase)
-		return fmt.Errorf("missing source upload")
-	}
-	upload, err := o.uploads.ByID(ctx, *d.SourceUploadID)
-	if err != nil {
-		return err
-	}
-	zipPath := filepath.Join(o.cfg.DataDir, upload.StorageRef)
+	defer o.cleanupWorkspace(d.ID)
 	network := ""
 	if d.NetworkProfile != nil {
 		network = *d.NetworkProfile
@@ -85,7 +95,6 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 	spec := buildJobSpec{
 		DeploymentID:    d.ID.String(),
 		ProjectID:       d.ProjectID.String(),
-		SourceZip:       zipPath,
 		NetworkProfile:  network,
 		WorkspaceRoot:   workRoot,
 		ArtifactRoot:    artifactRoot,
@@ -101,6 +110,48 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 		spec.NodeVersion = *d.NodeVersion
 	}
 
+	switch d.SourceKind {
+	case "github":
+		if d.SourceCommitSHA == nil || *d.SourceCommitSHA == "" {
+			return o.failBuild(ctx, d, "missing commit sha")
+		}
+		if o.github == nil || !o.github.Enabled() {
+			return o.failBuild(ctx, d, "github integration disabled")
+		}
+		p, err := o.projects.ByID(ctx, d.ProjectID)
+		if err != nil {
+			return err
+		}
+		if p.GitHubRepoOwner == nil || p.GitHubRepoName == nil {
+			return o.failBuild(ctx, d, "project github repo not configured")
+		}
+		tok, err := o.github.InstallationTokenForProject(ctx, p)
+		if err != nil {
+			return o.failBuild(ctx, d, gh.RedactSecrets(err.Error()))
+		}
+		cloneDir := filepath.Join(workRoot, d.ID.String(), "github-src")
+		_, _ = o.deployments.AddLog(ctx, d.ID, "info", "cloning repository at pinned commit")
+		if err := gh.ClonePinned(ctx, *p.GitHubRepoOwner, *p.GitHubRepoName, *d.SourceCommitSHA, cloneDir, tok.Token); err != nil {
+			return o.failBuild(ctx, d, gh.RedactSecrets(err.Error()))
+		}
+		spec.SourceDir = cloneDir
+		spec.RootDirectory = p.GitHubRootDirectory
+	case "upload", "":
+		if d.SourceUploadID == nil {
+			return o.failBuild(ctx, d, "missing source upload")
+		}
+		upload, err := o.uploads.ByID(ctx, *d.SourceUploadID)
+		if err != nil {
+			return err
+		}
+		if upload.ProjectID != d.ProjectID {
+			return o.failBuild(ctx, d, "upload does not belong to project")
+		}
+		spec.SourceZip = filepath.Join(o.cfg.DataDir, upload.StorageRef)
+	default:
+		return o.failBuild(ctx, d, "unknown source kind")
+	}
+
 	specDir := filepath.Join(workRoot, d.ID.String())
 	_ = os.MkdirAll(specDir, 0o750)
 	specPath := filepath.Join(specDir, "spec.json")
@@ -113,8 +164,10 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 	_, _ = o.deployments.AddLog(ctx, d.ID, "info", "build worker started")
 
 	runner := o.cfg.BuildRunnerBin
-	if _, err := exec.LookPath(runner); err != nil {
-		runner = "go"
+	if _, err := os.Stat(runner); err != nil && runner != "go" {
+		if _, err := exec.LookPath(runner); err != nil {
+			runner = "go"
+		}
 	}
 
 	var cmd *exec.Cmd
@@ -124,12 +177,7 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 	} else {
 		cmd = exec.CommandContext(ctx, runner, specPath)
 	}
-	cmd.Env = append(os.Environ(),
-		"SAVVIE_BUILD_SPEC="+specPath,
-		"SAVVIE_BUILD_RESULT="+resultPath,
-		"SAVVIE_BUILD_EXECUTOR="+o.cfg.BuildExecutor,
-		"SAVVIE_ALLOW_NODE_BUILD="+allowNodeEnv(o.cfg.BuildExecutor),
-	)
+	cmd.Env = buildenv.IsolatedBuildEnv(o.cfg.BuildExecutor, specPath, resultPath, allowNodeEnv(o.cfg.BuildExecutor))
 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -148,7 +196,7 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 			Message string `json:"message"`
 		}
 		if json.Unmarshal([]byte(line), &entry) == nil && entry.Message != "" {
-			_, _ = o.deployments.AddLog(ctx, d.ID, entry.Level, entry.Message)
+			_, _ = o.deployments.AddLog(ctx, d.ID, entry.Level, gh.RedactSecrets(entry.Message))
 		}
 	}
 	waitErr := cmd.Wait()
@@ -158,8 +206,9 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 		if msg == "" {
 			msg = waitErr.Error()
 		}
-		_, _ = o.deployments.AddLog(ctx, d.ID, "error", msg)
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", gh.RedactSecrets(msg))
 		_ = o.deployments.TransitionStatus(ctx, d.ID, deployment.StatusBuilding, deployment.StatusFailed, &fail)
+		ops.Default.BuildFailures.Add(1)
 		return fmt.Errorf("%s", msg)
 	}
 
@@ -202,6 +251,19 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 	return nil
 }
 
+func (o *Orchestrator) failBuild(ctx context.Context, d store.Deployment, msg string) error {
+	fail := deployment.FailureBuild
+	_, _ = o.deployments.AddLog(ctx, d.ID, "error", gh.RedactSecrets(msg))
+	_ = o.deployments.TransitionStatus(ctx, d.ID, deployment.StatusBuilding, deployment.StatusFailed, &fail)
+	ops.Default.BuildFailures.Add(1)
+	return fmt.Errorf("%s", msg)
+}
+
+func (o *Orchestrator) cleanupWorkspace(deploymentID uuid.UUID) {
+	root := filepath.Join(o.cfg.DataDir, "build-workspaces", deploymentID.String())
+	_ = os.RemoveAll(root)
+}
+
 func allowNodeEnv(executor string) string {
 	if executor == "local" {
 		return "1"
@@ -236,6 +298,8 @@ type buildJobSpec struct {
 	DeploymentID    string `json:"deploymentId"`
 	ProjectID       string `json:"projectId"`
 	SourceZip       string `json:"sourceZipPath"`
+	SourceDir       string `json:"sourceDirPath,omitempty"`
+	RootDirectory   string `json:"rootDirectory,omitempty"`
 	NetworkProfile  string `json:"networkProfile"`
 	InstallCommand  string `json:"installCommand,omitempty"`
 	BuildCommand    string `json:"buildCommand,omitempty"`
@@ -243,15 +307,4 @@ type buildJobSpec struct {
 	NodeVersion     string `json:"nodeVersion,omitempty"`
 	WorkspaceRoot   string `json:"workspaceRoot"`
 	ArtifactRoot    string `json:"artifactRoot"`
-}
-
-type buildJobResult struct {
-	Manifest struct {
-		Framework      string `json:"frameworkDetected"`
-		TotalSize      int64  `json:"totalSize"`
-		FileCount      int    `json:"fileCount"`
-		ArtifactSHA256 string `json:"artifactSha256"`
-	} `json:"manifest"`
-	BundleRef   string `json:"bundleRef"`
-	ManifestRef string `json:"manifestRef"`
 }

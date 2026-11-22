@@ -14,6 +14,8 @@ import (
 	"tapeout/apps/deweb-deployer/deployer/publish"
 	"tapeout/apps/savvie-platform/internal/config"
 	"tapeout/apps/savvie-platform/internal/deployment"
+	"tapeout/apps/savvie-platform/internal/ops"
+	"tapeout/apps/savvie-platform/internal/security"
 	"tapeout/apps/savvie-platform/internal/store"
 
 	"github.com/google/uuid"
@@ -36,12 +38,13 @@ type Orchestrator struct {
 	cfg         config.Config
 	deployments *store.DeploymentRepo
 	artifacts   *store.ArtifactRepo
+	projects    *store.ProjectRepo
 	pub         Publisher
 }
 
-func NewOrchestrator(log *slog.Logger, cfg config.Config, deployments *store.DeploymentRepo, artifacts *store.ArtifactRepo) *Orchestrator {
+func NewOrchestrator(log *slog.Logger, cfg config.Config, deployments *store.DeploymentRepo, artifacts *store.ArtifactRepo, projects *store.ProjectRepo) *Orchestrator {
 	return &Orchestrator{
-		log: log, cfg: cfg, deployments: deployments, artifacts: artifacts, pub: sitePublisher{},
+		log: log, cfg: cfg, deployments: deployments, artifacts: artifacts, projects: projects, pub: sitePublisher{},
 	}
 }
 
@@ -83,6 +86,21 @@ func (o *Orchestrator) tick(ctx context.Context) {
 }
 
 func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
+	chain := int64(0)
+	if d.ChainID != nil {
+		chain = *d.ChainID
+	}
+	profile := ""
+	if d.NetworkProfile != nil {
+		profile = *d.NetworkProfile
+	}
+	if err := security.ValidatePublishTarget(profile, chain); err != nil {
+		phase := deployment.FailurePublish
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", err.Error())
+		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
+		ops.Default.PublishFailures.Add(1)
+		return err
+	}
 	if d.NetworkProfile == nil || *d.NetworkProfile != string(publish.ProfilePublicTestnet1952) {
 		phase := deployment.FailurePublish
 		msg := "only public-testnet-1952 publishing is supported"
@@ -101,6 +119,13 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 		phase := deployment.FailurePublish
 		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
 		return err
+	}
+	if art.ProjectID != d.ProjectID {
+		phase := deployment.FailurePublish
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", "artifact project mismatch")
+		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
+		ops.Default.PublishFailures.Add(1)
+		return fmt.Errorf("artifact project mismatch")
 	}
 	bundleDir := art.StorageRef
 	if _, err := os.Stat(bundleDir); err != nil {
@@ -143,6 +168,7 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 			_, _ = o.deployments.AddLog(ctx, d.ID, "info", "tx "+tx)
 		}
 		_ = o.failPublishing(ctx, d.ID, phase, meta, res.PublishedAt)
+		ops.Default.PublishFailures.Add(1)
 		return pubErr
 	}
 
@@ -170,7 +196,18 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 	}
 
 	_, _ = o.deployments.AddLog(ctx, d.ID, "info", fmt.Sprintf("container %s ready", res.Container))
-	return o.apply(ctx, d.ID, deployment.StatusVerifying, res, meta, true, nil, deployment.StatusReady)
+	if err := o.apply(ctx, d.ID, deployment.StatusVerifying, res, meta, true, nil, deployment.StatusReady); err != nil {
+		return err
+	}
+	if o.projects != nil {
+		promoted, err := o.projects.PromoteProductionIfNewer(ctx, d.ProjectID, d.ID)
+		if err != nil {
+			o.log.Error("promote production", "deployment", d.ID, "err", err)
+		} else if promoted {
+			_, _ = o.deployments.AddLog(ctx, d.ID, "info", "marked active production deployment")
+		}
+	}
+	return nil
 }
 
 func (o *Orchestrator) apply(ctx context.Context, id uuid.UUID, from string, res publish.PublishResult, meta []byte, verified bool, fail *string, to string) error {

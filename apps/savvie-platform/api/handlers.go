@@ -8,6 +8,7 @@ import (
 
 	"tapeout/apps/savvie-platform/internal/auth"
 	"tapeout/apps/savvie-platform/internal/config"
+	"tapeout/apps/savvie-platform/internal/ops"
 	"tapeout/apps/savvie-platform/internal/service"
 
 	"github.com/google/uuid"
@@ -19,11 +20,12 @@ type Handlers struct {
 	deployments *service.DeploymentService
 	uploads     *service.UploadService
 	sites       *service.SiteManifestService
+	redeploy    *service.RedeployService
 	cfg         config.Config
 }
 
-func NewHandlers(authSvc *service.AuthService, projects *service.ProjectService, deployments *service.DeploymentService, uploads *service.UploadService, sites *service.SiteManifestService, cfg config.Config) *Handlers {
-	return &Handlers{auth: authSvc, projects: projects, deployments: deployments, uploads: uploads, sites: sites, cfg: cfg}
+func NewHandlers(authSvc *service.AuthService, projects *service.ProjectService, deployments *service.DeploymentService, uploads *service.UploadService, sites *service.SiteManifestService, redeploy *service.RedeployService, cfg config.Config) *Handlers {
+	return &Handlers{auth: authSvc, projects: projects, deployments: deployments, uploads: uploads, sites: sites, redeploy: redeploy, cfg: cfg}
 }
 
 func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
@@ -222,6 +224,8 @@ func (h *Handlers) CreateDeployment(w http.ResponseWriter, r *http.Request) {
 		NetworkProfile  string  `json:"networkProfile"`
 		ChainID         int64   `json:"chainId"`
 		UploadID        *string `json:"uploadId,omitempty"`
+		SourceGitHub    bool    `json:"sourceGitHub,omitempty"`
+		CommitSHA       *string `json:"commitSha,omitempty"`
 		InstallCommand  *string `json:"installCommand,omitempty"`
 		BuildCommand    *string `json:"buildCommand,omitempty"`
 		OutputDirectory *string `json:"outputDirectory,omitempty"`
@@ -232,12 +236,14 @@ func (h *Handlers) CreateDeployment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := service.CreateDeploymentInput{
-		NetworkProfile: body.NetworkProfile,
-		ChainID:        body.ChainID,
-		InstallCommand: body.InstallCommand,
-		BuildCommand:   body.BuildCommand,
+		NetworkProfile:  body.NetworkProfile,
+		ChainID:         body.ChainID,
+		SourceGitHub:    body.SourceGitHub,
+		CommitSHA:       body.CommitSHA,
+		InstallCommand:  body.InstallCommand,
+		BuildCommand:    body.BuildCommand,
 		OutputDirectory: body.OutputDirectory,
-		NodeVersion:    body.NodeVersion,
+		NodeVersion:     body.NodeVersion,
 	}
 	if body.UploadID != nil {
 		id, err := uuid.Parse(*body.UploadID)
@@ -307,6 +313,49 @@ func (h *Handlers) OpenSite(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, u, http.StatusFound)
 }
 
+func (h *Handlers) Redeploy(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("deploymentID"))
+	if err != nil {
+		writeError(w, r, http.StatusBadRequest, "bad_request", "invalid deployment id")
+		return
+	}
+	if h.redeploy == nil {
+		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "redeploy not configured")
+		return
+	}
+	d, err := h.redeploy.Redeploy(r.Context(), userID(r), id, "redeploy")
+	if err != nil {
+		mapServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toDeploymentDTO(d))
+}
+
+func (h *Handlers) Rollback(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("deploymentID"))
+	if err != nil {
+		writeError(w, r, http.StatusBadRequest, "bad_request", "invalid deployment id")
+		return
+	}
+	var body struct {
+		Confirm bool `json:"confirm"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<10)).Decode(&body); err != nil || !body.Confirm {
+		writeError(w, r, http.StatusBadRequest, "bad_request", "confirm rollback with {\"confirm\":true}")
+		return
+	}
+	if h.redeploy == nil {
+		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "rollback not configured")
+		return
+	}
+	d, err := h.redeploy.Rollback(r.Context(), userID(r), id)
+	if err != nil {
+		mapServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toDeploymentDTO(d))
+}
+
 func (h *Handlers) DeploymentLogs(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(r.PathValue("deploymentID"))
 	if err != nil {
@@ -326,7 +375,7 @@ func (h *Handlers) DeploymentLogs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "metrics": ops.Default.Snapshot()})
 }
 
 func (h *Handlers) Ready(dbPing func() error) http.HandlerFunc {

@@ -26,13 +26,45 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export type User = { id: string; email: string; createdAt: string };
+export type ProjectGitHub = {
+  installationId?: number;
+  repoOwner?: string;
+  repoName?: string;
+  repoId?: number;
+  branch?: string;
+  rootDirectory: string;
+  installCommand?: string;
+  buildCommand?: string;
+  outputDirectory: string;
+  nodeVersion?: string;
+  autoDeploy: boolean;
+  lastCommitSha?: string;
+};
+
 export type Project = {
   id: string;
   name: string;
   slug: string;
   description?: string;
+  github?: ProjectGitHub;
+  activeProductionDeploymentId?: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type GitHubInstallation = {
+  installationId: number;
+  accountLogin: string;
+  accountType: string;
+  suspended: boolean;
+};
+
+export type GitHubRepository = {
+  id: number;
+  name: string;
+  fullName: string;
+  owner: string;
+  defaultBranch: string;
 };
 export type Deployment = {
   id: string;
@@ -51,6 +83,11 @@ export type Deployment = {
   publishedAt?: string;
   transactionHashes?: string[];
   openSiteUrl?: string;
+  sourceKind?: string;
+  sourceCommitSha?: string;
+  deploymentKind?: string;
+  parentDeploymentId?: string;
+  isActiveProduction?: boolean;
   createdAt: string;
   startedAt?: string;
   completedAt?: string;
@@ -117,6 +154,8 @@ export const api = {
     chainId: number,
     opts?: {
       uploadId?: string;
+      sourceGitHub?: boolean;
+      commitSha?: string;
       installCommand?: string;
       buildCommand?: string;
       outputDirectory?: string;
@@ -129,6 +168,8 @@ export const api = {
         networkProfile,
         chainId,
         uploadId: opts?.uploadId,
+        sourceGitHub: opts?.sourceGitHub,
+        commitSha: opts?.commitSha,
         installCommand: opts?.installCommand,
         buildCommand: opts?.buildCommand,
         outputDirectory: opts?.outputDirectory,
@@ -137,4 +178,34 @@ export const api = {
     }),
   getDeployment: (id: string) => request<Deployment>(`/deployments/${id}`),
   deploymentLogs: (id: string) => request<{ logs: LogLine[] }>(`/deployments/${id}/logs`),
+  redeploy: (deploymentId: string) =>
+    request<Deployment>(`/deployments/${deploymentId}/redeploy`, { method: 'POST', body: '{}' }),
+  rollback: (deploymentId: string) =>
+    request<Deployment>(`/deployments/${deploymentId}/rollback`, {
+      method: 'POST',
+      body: JSON.stringify({ confirm: true }),
+    }),
+  githubInstallURL: () => request<{ url: string }>('/github/install'),
+  listGitHubInstallations: () => request<{ installations: GitHubInstallation[] }>('/github/installations'),
+  listGitHubRepos: (installationId: number) =>
+    request<{ repositories: GitHubRepository[] }>(`/github/installations/${installationId}/repositories`),
+  connectGitHub: (
+    projectId: string,
+    body: {
+      installationId: number;
+      repoOwner: string;
+      repoName: string;
+      repoId: number;
+      branch: string;
+      rootDirectory?: string;
+      installCommand?: string;
+      buildCommand?: string;
+      outputDirectory?: string;
+      nodeVersion?: string;
+      autoDeploy: boolean;
+    },
+  ) =>
+    request<Project>(`/projects/${projectId}/github`, { method: 'PUT', body: JSON.stringify(body) }),
+  disconnectGitHub: (projectId: string) =>
+    request<Project>(`/projects/${projectId}/github`, { method: 'DELETE' }),
 };

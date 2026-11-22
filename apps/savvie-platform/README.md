@@ -18,6 +18,18 @@ Build pipeline (Stage 3) also uses:
 
 Build the worker: `go build -o bin/build-runner ./apps/savvie-build/cmd/build-runner`
 
+## Versions & rollback (Stage 6)
+
+Each successful deployment is immutable. Redeploy/rollback reuses the validated artifact bundle, creates a **new** deployment record and **new** on-chain container, and updates `active_production_deployment_id` only after verified publish (newer `created_at` wins).
+
+## GitHub (Stage 5)
+
+Optional GitHub App integration feeds repository checkouts into the same build → validate → publish pipeline as ZIP uploads.
+
+Configure `SAVVIE_GITHUB_APP_ID`, `SAVVIE_GITHUB_APP_SLUG`, `SAVVIE_GITHUB_APP_PRIVATE_KEY` (or `_PATH`), and `SAVVIE_GITHUB_WEBHOOK_SECRET`. Point the app webhook to `POST /api/v1/github/webhook`.
+
+**GitHub App permissions (minimum):** Repository metadata (read), Contents (read). **Subscribed events:** `push`, `installation`, `installation_repositories`.
+
 ## Publishing (Stage 4)
 
 With `SAVVIE_PUBLISH_ENABLED=true`, validated deployments are published via `publish.PublishSite` (public testnet 1952 only). Set `SAVVIE_REPO_ROOT` and either `SAVVIE_TESTNET_PRIVATE_KEY` or the repo `testnet-wallet.txt`.

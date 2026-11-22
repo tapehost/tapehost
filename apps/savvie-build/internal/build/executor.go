@@ -85,6 +85,7 @@ func (d *DockerExecutor) Run(ctx context.Context, workspace, installCmd, buildCm
 		"--cpus", fmt.Sprintf("%.2f", d.Opts.CPUs),
 		"--pids-limit", fmt.Sprintf("%d", d.Opts.PidsLimit),
 		"--user", "1000:1000",
+		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
 		"-v", workspace + ":/work:rw",
 		"-w", "/work",

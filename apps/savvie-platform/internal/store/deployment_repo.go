@@ -13,14 +13,16 @@ import (
 
 const deploymentColumns = `id, project_id, status, failure_phase, network_profile, chain_id,
 	processor_address, token_id, container_address, registry_address, artifact_ref,
-	source_upload_id, install_command, build_command, output_directory, framework_detected, node_version,
-	verification_status, transaction_metadata, published_at, created_at, started_at, completed_at`
+	source_kind, source_commit_sha, source_upload_id, install_command, build_command, output_directory, framework_detected, node_version,
+	verification_status, transaction_metadata, published_at, created_at, started_at, completed_at,
+	parent_deployment_id, deployment_kind`
 
 // deploymentReturning qualifies columns for UPDATE…FROM (avoids ambiguous "id" in RETURNING).
 const deploymentReturning = `d.id, d.project_id, d.status, d.failure_phase, d.network_profile, d.chain_id,
 	d.processor_address, d.token_id, d.container_address, d.registry_address, d.artifact_ref,
-	d.source_upload_id, d.install_command, d.build_command, d.output_directory, d.framework_detected, d.node_version,
-	d.verification_status, d.transaction_metadata, d.published_at, d.created_at, d.started_at, d.completed_at`
+	d.source_kind, d.source_commit_sha, d.source_upload_id, d.install_command, d.build_command, d.output_directory, d.framework_detected, d.node_version,
+	d.verification_status, d.transaction_metadata, d.published_at, d.created_at, d.started_at, d.completed_at,
+	d.parent_deployment_id, d.deployment_kind`
 
 type DeploymentRepo struct {
 	db *DB
@@ -59,6 +61,64 @@ func (r *DeploymentRepo) CreateWithSource(ctx context.Context, projectID uuid.UU
 		RETURNING `+deploymentColumns,
 		projectID, depl.StatusQueued, networkProfile, chainID,
 		in.UploadID, in.InstallCommand, in.BuildCommand, outDir, in.NodeVersion)
+	return scanDeployment(row)
+}
+
+func (r *DeploymentRepo) CreateWithGitHub(ctx context.Context, projectID uuid.UUID, networkProfile string, chainID int64, commitSHA string, in CreateWithSourceInput) (Deployment, error) {
+	outDir := in.OutputDirectory
+	if outDir == "" {
+		outDir = "dist"
+	}
+	row := r.db.Pool.QueryRow(ctx, `
+		INSERT INTO deployments (
+			project_id, status, network_profile, chain_id,
+			source_kind, source_commit_sha,
+			install_command, build_command, output_directory, node_version
+		)
+		VALUES ($1, $2, $3, $4, 'github', $5, $6, $7, $8, $9)
+		RETURNING `+deploymentColumns,
+		projectID, depl.StatusQueued, networkProfile, chainID, commitSHA,
+		in.InstallCommand, in.BuildCommand, outDir, in.NodeVersion)
+	return scanDeployment(row)
+}
+
+type RedeployInput struct {
+	ParentID      uuid.UUID
+	Kind          string
+	Network       string
+	ChainID       int64
+	ArtifactRef   string
+	Framework     *string
+	SourceKind    string
+	SourceCommit  *string
+	Install       *string
+	Build         *string
+	OutputDir     string
+	Node          *string
+}
+
+func (r *DeploymentRepo) CreateRedeploy(ctx context.Context, projectID uuid.UUID, in RedeployInput) (Deployment, error) {
+	outDir := in.OutputDir
+	if outDir == "" {
+		outDir = "dist"
+	}
+	kind := in.Kind
+	if kind == "" {
+		kind = "redeploy"
+	}
+	row := r.db.Pool.QueryRow(ctx, `
+		INSERT INTO deployments (
+			project_id, status, network_profile, chain_id,
+			source_kind, source_commit_sha,
+			install_command, build_command, output_directory, node_version,
+			framework_detected, artifact_ref,
+			parent_deployment_id, deployment_kind
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		RETURNING `+deploymentColumns,
+		projectID, depl.StatusValidating, in.Network, in.ChainID,
+		in.SourceKind, in.SourceCommit, in.Install, in.Build, outDir, in.Node,
+		in.Framework, in.ArtifactRef, in.ParentID, kind)
 	return scanDeployment(row)
 }
 
@@ -108,7 +168,10 @@ func (r *DeploymentRepo) ClaimNextQueuedBuild(ctx context.Context) (Deployment, 
 			started_at = COALESCE(started_at, now())
 		FROM (
 			SELECT id FROM deployments
-			WHERE status=$2 AND source_upload_id IS NOT NULL
+			WHERE status=$2 AND (
+				source_upload_id IS NOT NULL
+				OR (source_kind = 'github' AND source_commit_sha IS NOT NULL AND source_commit_sha <> '')
+			)
 			ORDER BY created_at ASC
 			FOR UPDATE SKIP LOCKED
 			LIMIT 1
@@ -283,8 +346,9 @@ func scanDeployment(row scannable) (Deployment, error) {
 	err := row.Scan(
 		&d.ID, &d.ProjectID, &d.Status, &d.FailurePhase, &d.NetworkProfile, &d.ChainID,
 		&d.ProcessorAddress, &d.TokenID, &d.ContainerAddress, &d.RegistryAddress, &d.ArtifactRef,
-		&d.SourceUploadID, &d.InstallCommand, &d.BuildCommand, &d.OutputDirectory, &d.FrameworkDetected, &d.NodeVersion,
+		&d.SourceKind, &d.SourceCommitSHA, &d.SourceUploadID, &d.InstallCommand, &d.BuildCommand, &d.OutputDirectory, &d.FrameworkDetected, &d.NodeVersion,
 		&d.VerificationStatus, &d.TransactionMetadata, &d.PublishedAt, &d.CreatedAt, &d.StartedAt, &d.CompletedAt,
+		&d.ParentDeploymentID, &d.DeploymentKind,
 	)
 	return d, err
 }

@@ -29,6 +29,14 @@ type Config struct {
 	PublishEnabled    bool
 	TestnetPrivateKey string
 	TestnetViewerURL  string
+
+	GitHubAppID          int64
+	GitHubAppPrivateKey  []byte
+	GitHubAppSlug        string
+	GitHubWebhookSecret  string
+	GitHubStateSecret    []byte
+	DefaultNetworkProfile string
+	DefaultChainID        int64
 }
 
 // Load reads environment variables for local and production runs.
@@ -52,7 +60,34 @@ func Load() (Config, error) {
 		PublishEnabled:    env("SAVVIE_PUBLISH_ENABLED", "false") == "true",
 		TestnetPrivateKey: os.Getenv("SAVVIE_TESTNET_PRIVATE_KEY"),
 		TestnetViewerURL:  env("SAVVIE_TESTNET_VIEWER_URL", "http://127.0.0.1:4173/apps/deweb-viewer/web/testnet-viewer/index.html"),
+		GitHubAppSlug:         env("SAVVIE_GITHUB_APP_SLUG", ""),
+		DefaultNetworkProfile: env("SAVVIE_DEFAULT_NETWORK_PROFILE", "public-testnet-1952"),
+		DefaultChainID:        1952,
 	}
+	if v := os.Getenv("SAVVIE_DEFAULT_CHAIN_ID"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return Config{}, err
+		}
+		c.DefaultChainID = n
+	}
+	if v := os.Getenv("SAVVIE_GITHUB_APP_ID"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return Config{}, err
+		}
+		c.GitHubAppID = n
+	}
+	if pem := os.Getenv("SAVVIE_GITHUB_APP_PRIVATE_KEY"); pem != "" {
+		c.GitHubAppPrivateKey = []byte(pem)
+	} else if path := os.Getenv("SAVVIE_GITHUB_APP_PRIVATE_KEY_PATH"); path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return Config{}, fmt.Errorf("github app private key: %w", err)
+		}
+		c.GitHubAppPrivateKey = data
+	}
+	c.GitHubWebhookSecret = os.Getenv("SAVVIE_GITHUB_WEBHOOK_SECRET")
 	if v := os.Getenv("SAVVIE_MAX_UPLOAD_BYTES"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
@@ -65,6 +100,14 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("SAVVIE_SESSION_SECRET must be at least 32 bytes")
 	}
 	c.SessionSecret = []byte(secret)
+	if ws := os.Getenv("SAVVIE_GITHUB_STATE_SECRET"); ws != "" {
+		if len(ws) < 16 {
+			return Config{}, fmt.Errorf("SAVVIE_GITHUB_STATE_SECRET must be at least 16 bytes")
+		}
+		c.GitHubStateSecret = []byte(ws)
+	} else {
+		c.GitHubStateSecret = c.SessionSecret
+	}
 	if c.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("SAVVIE_DATABASE_URL is required")
 	}

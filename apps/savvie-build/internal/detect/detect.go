@@ -91,6 +91,39 @@ func has(deps map[string]string, name string) bool {
 	return false
 }
 
+// DetectWithFallback runs Detect. If detection fails but userBuild is set (monorepo root, custom pipeline),
+// returns a minimal result so MergeUser can apply explicit install/build/output from the control plane.
+func DetectWithFallback(sourceRoot, userBuild, userOutput string) (Result, error) {
+	res, err := Detect(sourceRoot)
+	if err == nil {
+		return res, nil
+	}
+	if strings.TrimSpace(userBuild) == "" {
+		return Result{}, err
+	}
+	out := "dist"
+	if strings.TrimSpace(userOutput) != "" {
+		out = userOutput
+	}
+	install := defaultInstallCmd(sourceRoot)
+	return Result{
+		Framework:      "configured",
+		InstallCommand: install,
+		OutputDir:      out,
+		NodeVersion:    "20",
+	}, nil
+}
+
+func defaultInstallCmd(sourceRoot string) string {
+	if _, err := os.Stat(filepath.Join(sourceRoot, "package-lock.json")); err == nil {
+		return "npm ci"
+	}
+	if _, err := os.Stat(filepath.Join(sourceRoot, "yarn.lock")); err == nil {
+		return "yarn install --frozen-lockfile"
+	}
+	return "pnpm install --frozen-lockfile"
+}
+
 // MergeUser overrides detection with explicit user configuration.
 func MergeUser(detected Result, install, build, output, node string) Result {
 	if install != "" {

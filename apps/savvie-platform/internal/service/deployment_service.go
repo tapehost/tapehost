@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"tapeout/apps/savvie-platform/internal/deployment"
+	"tapeout/apps/savvie-platform/internal/security"
 	"tapeout/apps/savvie-platform/internal/store"
 
 	"github.com/google/uuid"
@@ -17,16 +18,19 @@ type DeploymentService struct {
 	deployments *store.DeploymentRepo
 	uploads     *store.UploadRepo
 	artifacts   *store.ArtifactRepo
+	github      *GitHubService
 }
 
-func NewDeploymentService(projects *store.ProjectRepo, deployments *store.DeploymentRepo, uploads *store.UploadRepo, artifacts *store.ArtifactRepo) *DeploymentService {
-	return &DeploymentService{projects: projects, deployments: deployments, uploads: uploads, artifacts: artifacts}
+func NewDeploymentService(projects *store.ProjectRepo, deployments *store.DeploymentRepo, uploads *store.UploadRepo, artifacts *store.ArtifactRepo, github *GitHubService) *DeploymentService {
+	return &DeploymentService{projects: projects, deployments: deployments, uploads: uploads, artifacts: artifacts, github: github}
 }
 
 type CreateDeploymentInput struct {
 	NetworkProfile  string
 	ChainID         int64
 	UploadID        *uuid.UUID
+	SourceGitHub    bool
+	CommitSHA       *string
 	InstallCommand  *string
 	BuildCommand    *string
 	OutputDirectory *string
@@ -35,11 +39,13 @@ type CreateDeploymentInput struct {
 
 type DeploymentView struct {
 	store.Deployment
-	ArtifactFileCount *int
-	ArtifactTotalSize *int64
-	ArtifactHash      *string
-	TransactionHashes []string
-	PublishedAt       *time.Time
+	ArtifactFileCount    *int
+	ArtifactTotalSize    *int64
+	ArtifactHash         *string
+	TransactionHashes    []string
+	PublishedAt          *time.Time
+	IsActiveProduction bool
+	ParentDeploymentID *string
 }
 
 func (s *DeploymentService) Create(ctx context.Context, ownerID, projectID uuid.UUID, in CreateDeploymentInput) (store.Deployment, error) {
@@ -53,8 +59,32 @@ func (s *DeploymentService) Create(ctx context.Context, ownerID, projectID uuid.
 	if in.NetworkProfile == "" {
 		return store.Deployment{}, fmt.Errorf("network_profile required")
 	}
+	if err := security.ValidateDeploymentNetwork(in.NetworkProfile, in.ChainID); err != nil {
+		return store.Deployment{}, err
+	}
+	if in.ChainID == 0 {
+		in.ChainID = security.AllowedChainID
+	}
 	var d store.Deployment
-	if in.UploadID != nil {
+	if in.SourceGitHub {
+		if s.github == nil || !s.github.Enabled() {
+			return store.Deployment{}, fmt.Errorf("github integration disabled")
+		}
+		if p.GitHubRepoID == nil {
+			return store.Deployment{}, fmt.Errorf("project has no github repository connection")
+		}
+		commit := ""
+		if in.CommitSHA != nil {
+			commit = *in.CommitSHA
+		}
+		if commit == "" {
+			commit, err = s.github.ResolveBranchHead(ctx, p)
+			if err != nil {
+				return store.Deployment{}, err
+			}
+		}
+		d, err = s.github.EnqueueGitHubDeployment(ctx, p, commit)
+	} else if in.UploadID != nil {
 		u, err := s.uploads.ByID(ctx, *in.UploadID)
 		if err != nil {
 			return store.Deployment{}, err
@@ -88,7 +118,15 @@ func (s *DeploymentService) GetView(ctx context.Context, ownerID, deploymentID u
 	if err != nil {
 		return DeploymentView{}, err
 	}
+	p, _ := s.projects.ByID(ctx, d.ProjectID)
 	view := DeploymentView{Deployment: d}
+	if d.ParentDeploymentID != nil {
+		pid := d.ParentDeploymentID.String()
+		view.ParentDeploymentID = &pid
+	}
+	if p.ActiveProductionDeploymentID != nil && *p.ActiveProductionDeploymentID == d.ID {
+		view.IsActiveProduction = true
+	}
 	a, err := s.artifacts.ByDeployment(ctx, deploymentID)
 	if err == nil {
 		view.ArtifactFileCount = &a.FileCount

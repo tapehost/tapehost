@@ -6,6 +6,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+type scannable interface {
+	Scan(dest ...any) error
+}
+
 func isUniqueViolation(err error) bool {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {

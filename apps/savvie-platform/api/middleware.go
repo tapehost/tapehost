@@ -10,6 +10,7 @@ import (
 
 	"tapeout/apps/savvie-platform/internal/auth"
 	"tapeout/apps/savvie-platform/internal/config"
+	"tapeout/apps/savvie-platform/internal/ops"
 	"tapeout/apps/savvie-platform/internal/service"
 	"tapeout/apps/savvie-platform/internal/store"
 
@@ -59,6 +60,7 @@ func withLogging(log *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
+			ops.Default.HTTPRequests.Add(1)
 			next.ServeHTTP(w, r)
 			log.Info("request",
 				"method", r.Method,

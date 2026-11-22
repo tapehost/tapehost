@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"tapeout/apps/savvie-platform/api"
+	"tapeout/apps/savvie-platform/internal/artifactstore"
 	"tapeout/apps/savvie-platform/internal/buildworker"
 	"tapeout/apps/savvie-platform/internal/publishworker"
 	"tapeout/apps/savvie-platform/internal/config"
@@ -54,6 +55,8 @@ func main() {
 	deployments := store.NewDeploymentRepo(db)
 	uploads := store.NewUploadRepo(db)
 	artifacts := store.NewArtifactRepo(db)
+	ghInstallations := store.NewGitHubInstallationRepo(db)
+	ghDeliveries := store.NewGitHubWebhookRepo(db)
 
 	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 		log.Error("data dir", "err", err)
@@ -63,15 +66,36 @@ func main() {
 	authSvc := service.NewAuthService(users, sessions, cfg)
 	projectSvc := service.NewProjectService(projects, deployments)
 	uploadSvc := service.NewUploadService(projects, uploads, cfg.DataDir, cfg.MaxUploadBytes)
-	deploymentSvc := service.NewDeploymentService(projects, deployments, uploads, artifacts)
+
+	ghClient, err := config.GitHubClient(cfg)
+	if err != nil {
+		log.Error("github client", "err", err)
+		os.Exit(1)
+	}
+	ghSvc := service.NewGitHubService(
+		projects, ghInstallations, deployments, ghClient,
+		cfg.GitHubAppSlug, cfg.GitHubStateSecret, "https://github.com/apps",
+		cfg.DefaultNetworkProfile, cfg.DefaultChainID,
+	)
+	ghWebhook := service.NewGitHubWebhookService(log, ghDeliveries, projects, ghInstallations, ghSvc)
+	ghHandlers := api.NewGitHubHandlers(ghSvc, ghWebhook, cfg.GitHubWebhookSecret, cfg.AllowedOrigin)
+
+	artifactStore, err := artifactstore.New(cfg.DataDir)
+	if err != nil {
+		log.Error("artifact store", "err", err)
+		os.Exit(1)
+	}
+	redeploySvc := service.NewRedeployService(projects, deployments, artifacts, artifactStore)
+
+	deploymentSvc := service.NewDeploymentService(projects, deployments, uploads, artifacts, ghSvc)
 	siteSvc := service.NewSiteManifestService(deployments, artifacts)
 
 	workerCtx, workerStop := context.WithCancel(ctx)
 	defer workerStop()
-	go buildworker.NewOrchestrator(log, cfg, deployments, uploads, artifacts).Run(workerCtx)
-	go publishworker.NewOrchestrator(log, cfg, deployments, artifacts).Run(workerCtx)
+	go buildworker.NewOrchestrator(log, cfg, deployments, uploads, artifacts, projects, ghSvc).Run(workerCtx)
+	go publishworker.NewOrchestrator(log, cfg, deployments, artifacts, projects).Run(workerCtx)
 
-	srv := api.NewServer(log, cfg, db, authSvc, projectSvc, deploymentSvc, uploadSvc, siteSvc)
+	srv := api.NewServer(log, cfg, db, authSvc, projectSvc, deploymentSvc, uploadSvc, siteSvc, redeploySvc, ghHandlers)
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           srv.Handler(),

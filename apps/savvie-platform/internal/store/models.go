@@ -32,6 +32,32 @@ type Project struct {
 	Description *string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+
+	GitHubInstallationID  *int64
+	GitHubRepoOwner       *string
+	GitHubRepoName        *string
+	GitHubRepoID          *int64
+	GitHubBranch          *string
+	GitHubRootDirectory   string
+	GitHubInstallCommand  *string
+	GitHubBuildCommand    *string
+	GitHubOutputDirectory string
+	GitHubNodeVersion     *string
+	GitHubAutoDeploy      bool
+	GitHubLastCommitSHA   *string
+	DefaultNetworkProfile          *string
+	DefaultChainID                   *int64
+	ActiveProductionDeploymentID     *uuid.UUID
+}
+
+type GitHubInstallation struct {
+	InstallationID int64
+	AccountLogin   string
+	AccountType    string
+	SavvieUserID   uuid.UUID
+	Suspended      bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type Deployment struct {
@@ -46,6 +72,8 @@ type Deployment struct {
 	ContainerAddress     *string
 	RegistryAddress      *string
 	ArtifactRef          *string
+	SourceKind           string
+	SourceCommitSHA      *string
 	SourceUploadID       *uuid.UUID
 	InstallCommand       *string
 	BuildCommand         *string
@@ -58,6 +86,8 @@ type Deployment struct {
 	CreatedAt            time.Time
 	StartedAt            *time.Time
 	CompletedAt          *time.Time
+	ParentDeploymentID   *uuid.UUID
+	DeploymentKind     string
 }
 
 type Artifact struct {
@@ -68,8 +98,11 @@ type Artifact struct {
 	Manifest     json.RawMessage
 	TotalSize    int64
 	FileCount    int
-	ArtifactHash string
-	CreatedAt    time.Time
+	ArtifactHash     string
+	SourceArtifactID *uuid.UUID
+	Retained         bool
+	RetentionExpires *time.Time
+	CreatedAt        time.Time
 }
 
 type DeploymentLog struct {

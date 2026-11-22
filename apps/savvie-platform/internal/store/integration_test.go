@@ -10,6 +10,7 @@ import (
 
 	"tapeout/apps/savvie-platform/internal/auth"
 	"tapeout/apps/savvie-platform/internal/deployment"
+	"tapeout/apps/savvie-platform/internal/service"
 	"tapeout/apps/savvie-platform/internal/store"
 
 	"github.com/google/uuid"
@@ -77,6 +78,32 @@ func TestIntegrationProjectCRUDAndAuthz(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = u2
+}
+
+func TestIntegrationCrossUserProjectForbidden(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	users := store.NewUserRepo(db)
+	projects := store.NewProjectRepo(db)
+	deployments := store.NewDeploymentRepo(db)
+	svc := service.NewDeploymentService(projects, deployments, store.NewUploadRepo(db), store.NewArtifactRepo(db), nil)
+
+	hash, _ := auth.HashPassword("password1234")
+	u1, _ := users.Create(ctx, "a-"+uuid.NewString()+"@example.com", hash)
+	u2, _ := users.Create(ctx, "b-"+uuid.NewString()+"@example.com", hash)
+	p, _ := projects.Create(ctx, u1.ID, "Owned", "owned-"+uuid.NewString()[:8], nil)
+
+	_, err := svc.ListByProject(ctx, u2.ID, p.ID)
+	if err != service.ErrForbidden {
+		t.Fatalf("list: got %v", err)
+	}
+	_, err = svc.Create(ctx, u2.ID, p.ID, service.CreateDeploymentInput{
+		NetworkProfile: "public-testnet-1952",
+		ChainID:        1952,
+	})
+	if err != service.ErrForbidden {
+		t.Fatalf("create: got %v", err)
+	}
 }
 
 func TestIntegrationDeploymentTransition(t *testing.T) {

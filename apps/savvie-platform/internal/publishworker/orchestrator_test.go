@@ -82,7 +82,7 @@ func TestPublishWorkerHappyPath(t *testing.T) {
 		PublishedAt:  time.Now().UTC(),
 		Files:        []publish.PublishedFile{{Path: "index.html", Verified: true, Size: 3}},
 	}}
-	orch := NewOrchestrator(slog.New(slog.NewTextHandler(io.Discard, nil)), cfg, deployments, artifacts).WithPublisher(mock)
+	orch := NewOrchestrator(slog.New(slog.NewTextHandler(io.Discard, nil)), cfg, deployments, artifacts, projects).WithPublisher(mock)
 	orch.TickOnce(ctx)
 	got, err := deployments.ByID(ctx, d.ID)
 	if err != nil {

@@ -19,7 +19,7 @@ func TestHealthEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandlers(nil, nil, nil, nil, nil, cfg)
+	h := NewHandlers(nil, nil, nil, nil, nil, nil, cfg)
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 	h.Health(rec, req)

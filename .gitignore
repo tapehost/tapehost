@@ -1,5 +1,6 @@
 .env
 .env.local
+*.pem
 testnet-wallet.txt
 apps/deweb-deployer/testnet-wallet.txt
 /bin/

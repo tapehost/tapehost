@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"tapeout/apps/savvie-platform/internal/auth"
+	"tapeout/apps/savvie-platform/internal/security"
 	"tapeout/apps/savvie-platform/internal/service"
 	"tapeout/apps/savvie-platform/internal/store"
 )
@@ -32,6 +33,10 @@ func mapServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusNotFound, "not_found", "resource not found")
 	case errors.Is(err, store.ErrConflict):
 		writeError(w, r, http.StatusConflict, "conflict", "resource already exists")
+	case errors.Is(err, service.ErrNotRedeployable):
+		writeError(w, r, http.StatusConflict, "not_redeployable", err.Error())
+	case errors.Is(err, service.ErrArtifactMissing):
+		writeError(w, r, http.StatusUnprocessableEntity, "artifact_missing", err.Error())
 	case errors.Is(err, service.ErrForbidden):
 		writeError(w, r, http.StatusForbidden, "forbidden", "not allowed")
 	case errors.Is(err, service.ErrInvalidCredentials):
@@ -46,6 +51,10 @@ func mapServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusBadRequest, "bad_request", auth.ErrPasswordTooShort.Error())
 	case errors.Is(err, service.ErrInvalidInput):
 		writeError(w, r, http.StatusBadRequest, "bad_request", err.Error())
+	case errors.Is(err, security.ErrMainnetDisabled), errors.Is(err, security.ErrUnsupportedNetwork), errors.Is(err, security.ErrChainIDMismatch):
+		writeError(w, r, http.StatusBadRequest, "bad_request", err.Error())
+	case errors.Is(err, service.ErrGitHubNotConfigured):
+		writeError(w, r, http.StatusServiceUnavailable, "github_disabled", "GitHub integration is not configured")
 	default:
 		writeError(w, r, http.StatusInternalServerError, "internal", "internal error")
 	}

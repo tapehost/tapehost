@@ -19,6 +19,8 @@ type Spec struct {
 	DeploymentID    string `json:"deploymentId"`
 	ProjectID       string `json:"projectId"`
 	SourceZip       string `json:"sourceZipPath"`
+	SourceDir       string `json:"sourceDirPath,omitempty"`
+	RootDirectory   string `json:"rootDirectory,omitempty"`
 	NetworkProfile  string `json:"networkProfile"`
 	InstallCommand  string `json:"installCommand,omitempty"`
 	BuildCommand    string `json:"buildCommand,omitempty"`
@@ -44,23 +46,33 @@ type Runner struct {
 
 // Run performs extract → detect → build → validate → store.
 func (r *Runner) Run(ctx context.Context, spec Spec) (Result, error) {
-	if err := archive.InspectZip(spec.SourceZip); err != nil {
-		return Result{}, fmt.Errorf("zip inspect: %w", err)
-	}
 	work := filepath.Join(spec.WorkspaceRoot, spec.DeploymentID)
 	src := filepath.Join(work, "src")
 	out := filepath.Join(work, "out")
 	bundle := filepath.Join(work, "bundle")
-	for _, p := range []string{src, out, bundle} {
+	for _, p := range []string{out, bundle} {
 		_ = os.RemoveAll(p)
 	}
-	if err := os.MkdirAll(src, 0o755); err != nil {
-		return Result{}, err
+	if spec.SourceDir != "" {
+		src = spec.SourceDir
+		if spec.RootDirectory != "" {
+			src = filepath.Join(src, filepath.FromSlash(spec.RootDirectory))
+		}
+	} else if spec.SourceZip == "" {
+		return Result{}, fmt.Errorf("source: missing sourceDirPath (GitHub) or sourceZipPath (upload); rebuild bin/build-runner if using GitHub")
+	} else {
+		if err := archive.InspectZip(spec.SourceZip); err != nil {
+			return Result{}, fmt.Errorf("zip inspect: %w", err)
+		}
+		_ = os.RemoveAll(src)
+		if err := os.MkdirAll(src, 0o755); err != nil {
+			return Result{}, err
+		}
+		if err := archive.ExtractZip(spec.SourceZip, src); err != nil {
+			return Result{}, fmt.Errorf("extract: %w", err)
+		}
 	}
-	if err := archive.ExtractZip(spec.SourceZip, src); err != nil {
-		return Result{}, fmt.Errorf("extract: %w", err)
-	}
-	detected, err := detect.Detect(src)
+	detected, err := detect.DetectWithFallback(src, spec.BuildCommand, spec.OutputDirectory)
 	if err != nil {
 		return Result{}, fmt.Errorf("detect: %w", err)
 	}
