@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// testnetPrivateKey reads TESTNET_PRIVATE_KEY or testnet-wallet.txt (gitignored) in repo root.
+// testnetPrivateKey reads TESTNET_PRIVATE_KEY (.env is loaded in loadEnv) or testnet-wallet.txt as fallback.
 func testnetPrivateKey(repoRoot string) (string, error) {
 	if pk := strings.TrimSpace(os.Getenv("TESTNET_PRIVATE_KEY")); pk != "" {
 		return pk, nil
@@ -15,7 +15,7 @@ func testnetPrivateKey(repoRoot string) (string, error) {
 	path := filepath.Join(repoRoot, "testnet-wallet.txt")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("TESTNET_PRIVATE_KEY required (or fund + write %s — see README)", path)
+		return "", fmt.Errorf("set TESTNET_PRIVATE_KEY in .env (see .env.example) or write %s — see README", path)
 	}
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 	for _, line := range lines {

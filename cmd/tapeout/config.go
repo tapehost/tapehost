@@ -52,6 +52,7 @@ func loadEnv() (*env, error) {
 	if err != nil {
 		return nil, err
 	}
+	loadDotEnv(root)
 	addrPath := filepath.Join(root, "config", "addresses.mainnet-fork.json")
 	data, err := os.ReadFile(addrPath)
 	if err != nil {
@@ -106,6 +107,48 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// loadDotEnv sets variables from .env and .env.local (.env.local wins). Does not override the process environment.
+func loadDotEnv(root string) {
+	vars := map[string]string{}
+	for _, name := range []string{".env", ".env.local"} {
+		mergeDotEnvFile(filepath.Join(root, name), vars)
+	}
+	for k, v := range vars {
+		if os.Getenv(k) == "" {
+			_ = os.Setenv(k, v)
+		}
+	}
+}
+
+func mergeDotEnvFile(path string, dest map[string]string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		eq := strings.IndexByte(line, '=')
+		if eq <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:eq])
+		val := strings.TrimSpace(line[eq+1:])
+		if len(val) >= 2 {
+			if val[0] == '"' && val[len(val)-1] == '"' {
+				val = val[1 : len(val)-1]
+			} else if val[0] == '\'' && val[len(val)-1] == '\'' {
+				val = val[1 : len(val)-1]
+			}
+		}
+		if key != "" {
+			dest[key] = val
+		}
+	}
 }
 
 func parseUintField(s string) (uint64, error) {

@@ -5,5 +5,5 @@
 	path = vendor/tapeout-forge
 	url = https://github.com/davieslennox0/tapeout-forge
 [submodule "lib/forge-std"]
-	path = lib/forge-std
+	path = apps/testnet-contracts/lib/forge-std
 	url = https://github.com/foundry-rs/forge-std

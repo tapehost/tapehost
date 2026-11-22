@@ -104,7 +104,7 @@ Implementation: [`cmd/tapeout/`](cmd/tapeout/) (`main.go` + one file per command
 Official TapeOut bytecode is **not** on public 1952. This repo can deploy a **practice stack** (`contracts/TapeoutTestnet*.sol`) and publish `fixtures/proof-site` the same way as the local proof.
 
 1. Fund a test wallet with [testnet OKB](https://web3.okx.com/xlayer/faucet) (0.2 OKB/day is enough for deploy + one site).
-2. Put the hex private key in `TESTNET_PRIVATE_KEY` or in gitignored `testnet-wallet.txt` (one `0x…` line).
+2. Copy `.env.example` to `.env` and set `TESTNET_PRIVATE_KEY=0x…` (gitignored; the CLI loads `.env` automatically).
 3. Deploy and proof:
 
 ```bash
