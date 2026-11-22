@@ -19,6 +19,8 @@ func main() {
 		err = runStartLocal()
 	case "start-local-viewer":
 		err = runStartViewer()
+	case "start-testnet-viewer":
+		err = runStartTestnetViewer()
 	case "verify-env":
 		err = runVerifyEnv(os.Args[2:])
 	case "cast-check":
@@ -27,6 +29,10 @@ func main() {
 		err = runProofDewebDeploy()
 	case "deweb-publish-local":
 		err = runDewebPublishLocal(os.Args[2:])
+	case "deploy-testnet":
+		err = runDeployTestnet()
+	case "proof-deweb-testnet":
+		err = runProofDewebTestnet()
 	case "help", "-h", "--help":
 		usage()
 		return
@@ -46,13 +52,16 @@ func usage() {
 
 Commands:
   start-local           Anvil on 1952, fork X Layer mainnet (196)
-  start-local-viewer    HTTP server for local-viewer/
+  start-local-viewer    HTTP server for local-viewer/ (Anvil fork)
+  start-testnet-viewer  HTTP server for testnet-viewer/ (public 1952)
   verify-env            Read-only RPC + protocol bytecode checks
   cast-check            chain-id | block-number | gas-price | code
   proof-deweb-deploy    Stage-1 DeWEB open + putFile proof on local fork
   deweb-publish-local   Run vendor deweb-publish.sh with CHAIN_ID=1952
+  deploy-testnet        Deploy minimal DeWEB harness to public 1952 (TESTNET_PRIVATE_KEY)
+  proof-deweb-testnet   Mint circuit, open, putFile on public 1952
 
-Environment: see .env.example (CHAIN_ID, FORGE_RPC_URL, VERIFY_TARGET, FOUNDRY_BIN, …)
+Environment: see .env.example (CHAIN_ID, FORGE_RPC_URL, VERIFY_TARGET, FOUNDRY_BIN, TESTNET_PRIVATE_KEY, …)
 
 Examples:
   go run ./cmd/tapeout start-local

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // Defaults match .env.example.
@@ -105,6 +106,11 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+func parseUintField(s string) (uint64, error) {
+	s = strings.TrimSpace(strings.Fields(s)[0])
+	return strconv.ParseUint(s, 10, 64)
 }
 
 func defaultFoundryBin() string {

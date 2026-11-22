@@ -1,5 +1,6 @@
 .env
 .env.local
+testnet-wallet.txt
 /bin/tapeout
 vendor/tapeout-forge/tools/deweb-publish/.deweb-publish-1952.sh
 broadcast/

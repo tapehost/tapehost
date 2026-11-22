@@ -95,6 +95,34 @@ Implementation: [`cmd/tapeout/`](cmd/tapeout/) (`main.go` + one file per command
 | `start-local-viewer` | Static HTTP server for `local-viewer/` |
 | `proof-deweb-deploy` | Stage-1 open + `putFile` proof (uses `cast` + Anvil impersonation) |
 | `deweb-publish-local` | Vendor `deweb-publish.sh` with `CHAIN_ID=1952` |
+| `deploy-testnet` | Broadcast minimal DeWEB harness to **public** 1952 |
+| `proof-deweb-testnet` | Mint circuit, `open`, `putFile` on public 1952 |
+| `start-testnet-viewer` | Browser preview for testnet harness (RPC proxy) |
+
+## Public testnet DeWEB (minimal harness)
+
+Official TapeOut bytecode is **not** on public 1952. This repo can deploy a **practice stack** (`contracts/TapeoutTestnet*.sol`) and publish `fixtures/proof-site` the same way as the local proof.
+
+1. Fund a test wallet with [testnet OKB](https://web3.okx.com/xlayer/faucet) (0.2 OKB/day is enough for deploy + one site).
+2. Put the hex private key in `TESTNET_PRIVATE_KEY` or in gitignored `testnet-wallet.txt` (one `0x…` line).
+3. Deploy and proof:
+
+```bash
+WAIT_FOR_FUNDS_SEC=600 go run -mod=mod ./cmd/tapeout deploy-testnet
+go run -mod=mod ./cmd/tapeout proof-deweb-testnet
+```
+
+`config/addresses.testnet.json` is written from the broadcast. This is **not** compatible with stock TapeKit pins — use cast/`proof-deweb-testnet` or the testnet viewer below.
+
+### Browser preview (public testnet)
+
+```bash
+./bin/tapeout start-testnet-viewer
+```
+
+Open **http://127.0.0.1:4173/testnet-viewer/** — loads your published container from `config/testnet-viewer.json` (updated after `proof-deweb-testnet`). Chain reads go through a local `/testnet-rpc` proxy so the browser avoids CORS limits on public RPCs.
+
+Dry-run (no gas): `forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url https://testrpc.xlayer.tech/terigon`
 
 ## X Layer testnet (1952) protocol
 
