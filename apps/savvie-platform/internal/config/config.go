@@ -128,6 +128,30 @@ func Load() (Config, error) {
 	return c, nil
 }
 
+// PublicAPIBase is the browser-reachable origin for API routes (GitHub redirects here after install).
+func (c Config) PublicAPIBase() string {
+	if u := strings.TrimSpace(os.Getenv("SAVVIE_PUBLIC_API_URL")); u != "" {
+		return strings.TrimRight(u, "/")
+	}
+	addr := strings.TrimSpace(c.HTTPAddr)
+	if addr == "" {
+		addr = ":8080"
+	}
+	if strings.HasPrefix(addr, ":") {
+		return "http://127.0.0.1" + addr
+	}
+	if strings.HasPrefix(addr, "127.0.0.1") || strings.HasPrefix(addr, "localhost") {
+		if !strings.HasPrefix(addr, "http") {
+			return "http://" + strings.TrimRight(addr, "/")
+		}
+	}
+	return "http://" + strings.TrimRight(addr, "/")
+}
+
+func (c Config) GitHubInstallCallbackURL() string {
+	return c.PublicAPIBase() + "/api/v1/github/installations/callback"
+}
+
 func env(key, def string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v

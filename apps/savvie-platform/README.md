@@ -26,7 +26,9 @@ Each successful deployment is immutable. Redeploy/rollback reuses the validated 
 
 Optional GitHub App integration feeds repository checkouts into the same build → validate → publish pipeline as ZIP uploads.
 
-Configure `SAVVIE_GITHUB_APP_ID`, `SAVVIE_GITHUB_APP_SLUG`, `SAVVIE_GITHUB_APP_PRIVATE_KEY` (or `_PATH`), and `SAVVIE_GITHUB_WEBHOOK_SECRET`. Point the app webhook to `POST /api/v1/github/webhook`.
+Configure `SAVVIE_GITHUB_APP_ID`, `SAVVIE_GITHUB_APP_SLUG`, `SAVVIE_GITHUB_APP_PRIVATE_KEY` (or `_PATH`), and `SAVVIE_GITHUB_WEBHOOK_SECRET`. Point the app webhook to `POST /api/v1/github/webhook` on your API base (e.g. `http://127.0.0.1:8080/api/v1/github/webhook` locally).
+
+**GitHub App Setup URL** (redirect after install): use the **API** origin (`http://127.0.0.1:8080/api/v1/github/installations/callback`), not Vite `:5173`, unless `pnpm dev` stays running through the redirect. `savvie-api` logs `setupCallbackURL` at startup when GitHub is configured.
 
 **GitHub App permissions (minimum):** Repository metadata (read), Contents (read). **Subscribed events:** `push`, `installation`, `installation_repositories`.
 

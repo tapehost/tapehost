@@ -104,6 +104,10 @@ func main() {
 
 	go func() {
 		log.Info("savvie-api listening", "addr", cfg.HTTPAddr)
+		if cfg.GitHubAppID > 0 && cfg.GitHubAppSlug != "" {
+			log.Info("github app", "setupCallbackURL", cfg.GitHubInstallCallbackURL(),
+				"hint", "Set this URL as the GitHub App Setup URL (API port, not Vite unless pnpm dev stays up)")
+		}
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Error("listen", "err", err)
 			os.Exit(1)

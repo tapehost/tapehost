@@ -2,6 +2,8 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"strconv"
@@ -55,8 +57,36 @@ func (h *GitHubHandlers) InstallCallback(w http.ResponseWriter, r *http.Request)
 		mapServiceError(w, r, err)
 		return
 	}
-	loc := strings.TrimRight(h.allowedOrigin, "/") + "/projects?github=installed"
-	http.Redirect(w, r, loc, http.StatusFound)
+	dashboard := strings.TrimRight(h.allowedOrigin, "/") + "/projects?github=installed"
+	writeGitHubInstallSuccess(w, dashboard)
+}
+
+func writeGitHubInstallSuccess(w http.ResponseWriter, dashboardURL string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	dashOrigin := dashboardURL
+	if i := strings.Index(dashOrigin, "/projects"); i > 0 {
+		dashOrigin = dashOrigin[:i]
+	}
+	fmt.Fprintf(w, `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub connected — Savvie</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1.5rem; line-height: 1.5; color: #e8e6e3; background: #0c0e10; }
+  a.btn { display: inline-block; margin-top: 1rem; padding: 0.75rem 1.25rem; background: #e85d3a; color: #0c0e10; text-decoration: none; font-weight: 600; border-radius: 4px; }
+  p.muted { color: #8a9299; font-size: 0.95rem; }
+</style>
+</head>
+<body>
+  <h1>GitHub App installed</h1>
+  <p>Your Savvie account is linked to this installation. Open the dashboard to pick a repository.</p>
+  <p><a class="btn" href="%s">Open Savvie dashboard</a></p>
+  <p class="muted">If the dashboard does not load, start it with <code>pnpm dev</code> in <code>apps/savvie-platform/web</code> (usually %s).</p>
+</body>
+</html>`, html.EscapeString(dashboardURL), html.EscapeString(dashOrigin))
 }
 
 func (h *GitHubHandlers) ListInstallations(w http.ResponseWriter, r *http.Request) {
