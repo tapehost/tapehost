@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var castTxHashRE = regexp.MustCompile(`0x[a-fA-F0-9]{64}`)
@@ -65,12 +66,42 @@ func CastSendTx(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...s
 	if valueWei != "" {
 		args = append(args, "--value", valueWei)
 	}
+	args = append(args, "--confirmations", "1")
 	out, err := CastOutput(bin, rpcURL, args...)
 	return extractCastTxHash(out), err
 }
 
 // CastSendWithKeyTx broadcasts with a private key and returns a tx hash when present in cast output.
+// Waits for one confirmation and retries on nonce races (common when publishing many chunks).
 func CastSendWithKeyTx(bin, rpc, pk, contract, sig, valueWei string, callArgs ...string) (string, error) {
+	const maxAttempts = 8
+	var lastErr error
+	var lastHash string
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt) * 2 * time.Second)
+		}
+		hash, err := castSendWithKeyOnce(bin, rpc, pk, contract, sig, valueWei, callArgs...)
+		if err == nil {
+			return hash, nil
+		}
+		lastErr = err
+		lastHash = hash
+		msg := strings.ToLower(err.Error())
+		if !strings.Contains(msg, "nonce too low") &&
+			!strings.Contains(msg, "already known") &&
+			!strings.Contains(msg, "nonce too high") &&
+			!strings.Contains(msg, "replacement transaction underpriced") {
+			return hash, err
+		}
+	}
+	if lastHash != "" && lastErr != nil {
+		return lastHash, lastErr
+	}
+	return "", lastErr
+}
+
+func castSendWithKeyOnce(bin, rpc, pk, contract, sig, valueWei string, callArgs ...string) (string, error) {
 	cast, err := Tool(bin, "cast")
 	if err != nil {
 		return "", err
@@ -79,22 +110,46 @@ func CastSendWithKeyTx(bin, rpc, pk, contract, sig, valueWei string, callArgs ..
 	if !strings.HasPrefix(pk, "0x") {
 		pk = "0x" + pk
 	}
-	args := []string{"send", "--private-key", pk, "--rpc-url", rpc, contract, sig}
+	args := []string{
+		"send", "--private-key", pk, "--rpc-url", rpc,
+		"--confirmations", "1",
+		contract, sig,
+	}
 	args = append(args, callArgs...)
 	if valueWei != "" {
 		args = append(args, "--value", valueWei)
 	}
 	cmd := exec.Command(cast, args...)
-	cmd.Env = os.Environ()
+	cmd.Env = castSubprocessEnv()
 	out, err := cmd.CombinedOutput()
 	s := strings.TrimSpace(string(out))
 	if err != nil {
+		msg := strings.ToLower(s)
 		if s != "" {
-			return extractCastTxHash(s), fmt.Errorf("%s", s)
+			// Keep hash only for nonce races where the tx may already be in the mempool.
+			if strings.Contains(msg, "nonce too low") ||
+				strings.Contains(msg, "already known") ||
+				strings.Contains(msg, "nonce too high") ||
+				strings.Contains(msg, "replacement transaction underpriced") {
+				return extractCastTxHash(s), fmt.Errorf("%s", s)
+			}
+			return "", fmt.Errorf("%s", s)
 		}
 		return "", err
 	}
 	return extractCastTxHash(s), nil
+}
+
+func castSubprocessEnv() []string {
+	env := os.Environ()
+	out := make([]string, 0, len(env))
+	for _, e := range env {
+		if strings.HasPrefix(e, "CAST_ASYNC=") {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 func extractCastTxHash(output string) string {

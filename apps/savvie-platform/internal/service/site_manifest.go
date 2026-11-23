@@ -61,16 +61,7 @@ func (s *SiteManifestService) ByContainer(ctx context.Context, container string)
 	if err := json.Unmarshal(art.Manifest, &built); err != nil {
 		return PublicSiteManifest{}, err
 	}
-	fallback := "index.html"
-	for _, f := range built.Files {
-		if strings.EqualFold(f.Path, "index.html") {
-			fallback = f.Path
-			break
-		}
-	}
-	if fallback == "index.html" && len(built.Files) > 0 {
-		fallback = built.Files[0].Path
-	}
+	fallback := fallbackFromArtifactFiles(built.Files)
 	chainID := int64(0)
 	if d.ChainID != nil {
 		chainID = *d.ChainID
@@ -88,4 +79,16 @@ func (s *SiteManifestService) ByContainer(ctx context.Context, container string)
 		FallbackPath:   fallback,
 		Files:          built.Files,
 	}, nil
+}
+
+func fallbackFromArtifactFiles(files []manifestFileEntry) string {
+	for _, f := range files {
+		if strings.EqualFold(f.Path, "index.html") {
+			return f.Path
+		}
+	}
+	if len(files) > 0 {
+		return files[0].Path
+	}
+	return "index.html"
 }

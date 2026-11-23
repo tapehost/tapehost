@@ -47,9 +47,14 @@ func (m *mockChain) Call(ctx context.Context, contract, sig string, args ...stri
 		return "0x00000000000000000000000000000000000000aa", nil
 	case sig == "nextTokenId()(uint256)":
 		if m.tokenNext == 0 {
-			m.tokenNext = 2
+			m.tokenNext = 1
 		}
 		return fmt.Sprintf("%d", m.tokenNext), nil
+	case sig == "isOpenedContainer(address)(bool)":
+		if m.opened {
+			return "true", nil
+		}
+		return "false", nil
 	case sig == "fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)":
 		path := args[1]
 		if m.files != nil {
@@ -101,8 +106,9 @@ func (m *mockChain) SendWithKey(ctx context.Context, privateKey, contract, sig, 
 	_ = privateKey
 	if sig == "mint()" {
 		if m.tokenNext == 0 {
-			m.tokenNext = 2
+			m.tokenNext = 1
 		}
+		m.tokenNext++
 		return "0x3333333333333333333333333333333333333333333333333333333333333333", nil
 	}
 	return m.Send(ctx, "", contract, sig, valueWei, args...)
@@ -225,7 +231,7 @@ func TestTestnetHarnessMintFlowMock(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeHarnessConfig(t, root)
-	mc := &mockChain{chainID: 1952}
+	mc := &mockChain{chainID: 1952, tokenNext: 1}
 	req := PublishRequest{
 		Profile:         ProfilePublicTestnet1952,
 		ArtifactDir:     site,

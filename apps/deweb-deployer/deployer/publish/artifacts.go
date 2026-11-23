@@ -10,8 +10,11 @@ import (
 	"strings"
 )
 
-// TestnetHarnessMaxFileBytes is from TapeoutTestnetSiteRegistry.putFile (8_400_000).
+// TestnetHarnessMaxFileBytes is from TapeoutTestnetSiteRegistry (8_400_000).
 const TestnetHarnessMaxFileBytes = 8_400_000
+
+// TestnetHarnessChunkBytes matches TapeoutTestnetSiteRegistry.CHUNK_MAX (RPC tx size on 1952).
+const TestnetHarnessChunkBytes = 24_000
 
 // Artifact is a validated file ready for putFile.
 type Artifact struct {
