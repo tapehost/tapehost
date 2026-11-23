@@ -4,5 +4,6 @@
   "rpcProxyPath": "/testnet-rpc",
   "siteRegistry": "0xc0614c69ca4cec1b6c73d705a55b11af669e8ddf",
   "defaultContainer": "0x11489B9712457F14355Bc534aDF4dD545d0eb9d9",
-  "seedPaths": ["index.html"]
+  "seedPaths": ["index.html"],
+  "savvieManifestBase": "/savvie-manifest"
 }

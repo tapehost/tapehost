@@ -92,7 +92,7 @@ Each app owns its Go code (`deweb-viewer/viewer`, `deweb-deployer/deployer`). [`
 
 ## Optional vendor clones
 
-See [`vendor/README.md`](vendor/README.md). TapeKit is a submodule (optional until you `git submodule update --init`).
+See [`vendor/README.md`](vendor/README.md). TapeKit and tapeout-forge are **not** downloaded until you approve.
 
 ## CLI (`bin/tapeout`)
 
@@ -105,7 +105,7 @@ Source: [`apps/shared/cmd/tapeout/`](apps/shared/cmd/tapeout/).
 | `cast-check` | Read-only RPC helpers (replaces `cast` for docs) |
 | `start-local-viewer` | Static HTTP server for `apps/deweb-viewer/web/` |
 | `proof-deweb-deploy` | Stage-1 open + `putFile` proof (uses `cast` + Anvil impersonation) |
-| `deweb-publish-local` | Publish static site to DeWEB (Go; dry-run default) |
+| `deweb-publish-local` | Vendor `deweb-publish.sh` with `CHAIN_ID=1952` |
 | `deploy-testnet` | Broadcast minimal DeWEB harness to **public** 1952 |
 | `proof-deweb-testnet` | Mint circuit, `open`, `putFile` on public 1952 |
 | `start-testnet-viewer` | Browser preview for testnet harness (RPC proxy) |
@@ -146,7 +146,7 @@ Dry-run (no gas): `cd apps/testnet-contracts && forge script script/DeployTestne
 | Repo scaffold + CLI | Done |
 | Public RPC `eth_chainId` | Verified `0x7a0` (1952) via read-only HTTP |
 | `verify-env` / local fork | **PASS** (with CREATE2 deployer WARN on fork) |
-| Vendor submodules | TapeKit under `vendor/` |
+| Vendor submodules | TapeKit + tapeout-forge under `vendor/` |
 
 ## Local TapeKit viewer
 
@@ -180,9 +180,12 @@ What it does:
 
 Example verified tx (local fork): `putFile` tx `0x5f4903fba4099842ba2923b8c46ee3f8ab6176815a2573ef9879c75dee601623`, container `0x1B491EB28732EF354c2F81DC115575aDAC700D7C`.
 
-`./bin/tapeout deweb-publish-local` runs the Go publisher (dry-run by default; `--broadcast` on a local fork uses Anvil impersonation, or set `TESTNET_PRIVATE_KEY` on public RPC).
+This is **not** yet `deweb-publish.sh --broadcast` with a local keystore (same on-chain calls). Public **1952** without a fork still needs protocol + your own circuit.
+
+`./bin/tapeout deweb-publish-local` wraps the forge publisher with `CHAIN_ID=1952` for dry-run / future keyed broadcast.
 
 ## What’s next (not Stage 1)
 
 - Deploy protocol to bare public **1952**
+- Parameterize `deweb-publish` for chain **1952**
 - Add `xlayer-testnet` to a forked TapeKit `kernel/src/config.js`

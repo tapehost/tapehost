@@ -1,8 +1,10 @@
 .env
 .env.local
+*.pem
 testnet-wallet.txt
 apps/deweb-deployer/testnet-wallet.txt
 /bin/
+vendor/tapeout-forge/tools/deweb-publish/.deweb-publish-1952.sh
 apps/testnet-contracts/broadcast/
 apps/testnet-contracts/cache/
 apps/testnet-contracts/out/
@@ -10,3 +12,6 @@ broadcast/
 cache/
 out/
 node_modules/
+.savvie-data/
+apps/savvie-platform/web/dist/
+apps/savvie-platform/web/tsconfig.tsbuildinfo

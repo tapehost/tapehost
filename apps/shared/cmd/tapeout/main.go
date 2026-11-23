@@ -60,7 +60,7 @@ Commands:
   verify-env            Read-only RPC + protocol bytecode checks
   cast-check            chain-id | block-number | gas-price | code
   proof-deweb-deploy    Stage-1 DeWEB open + putFile proof on local fork
-  deweb-publish-local   Publish static site to DeWEB (Go, dry-run by default)
+  deweb-publish-local   Run vendor deweb-publish.sh with CHAIN_ID=1952
   deploy-testnet        Deploy minimal DeWEB harness to public 1952 (TESTNET_PRIVATE_KEY)
   proof-deweb-testnet   Mint circuit, open, putFile on public 1952
 
