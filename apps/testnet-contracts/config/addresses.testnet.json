@@ -1,13 +1,11 @@
 {
-  "deployedAt": "/Users/admin/Workspace/tapeout/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
-  "deployer": "0xe8BD343CbF75420b443A8620D8020B263E4798E5",
+  "deployedAt": "/Users/ugochukwu/Desktop/projects/savvie/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
+  "deployer": "0x74F548d6d654274682933cB896394Bbb855d22E5",
   "deploymentMode": "testnet-minimal",
   "description": "Minimal DeWEB harness on X Layer testnet 1952 (not TapeOut production).",
   "domainBinding": "0x0000000000000000000000000000000000000000",
-  "factory": "0xd528a9166adffeec4587a683909c4e687af837fb",
-  "opener": "0x207866d1348c43b9b2e479d4021876bb3d665749",
-  "processor": "0x3d5b4c4c4c05d9b463b9ed5c2509710574168437",
-  "siteRegistry": "0xc0614c69ca4cec1b6c73d705a55b11af669e8ddf",
-  "defaultContainer": "0x11489B9712457F14355Bc534aDF4dD545d0eb9d9",
-  "defaultTokenId": "1"
+  "factory": "0x754f6dd0294c1b701516cc560abeb0f720fc5ec7",
+  "opener": "0xfa37f7ed3206129d5c2939ff6da5a5d66dff7cc5",
+  "processor": "0x062794acf5ba132417173a91e8fb20b737a399cb",
+  "siteRegistry": "0x1e86ebde9ed6f4cbe6074f9ed65117ea07563a3c"
 }

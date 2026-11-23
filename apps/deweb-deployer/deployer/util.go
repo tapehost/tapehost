@@ -3,7 +3,6 @@ package deployer
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 
@@ -44,33 +43,6 @@ func parseDeployBroadcast(path string) (map[string]string, error) {
 }
 
 func castSendWithKey(bin, rpc, pk, contract, sig, valueWei string, callArgs ...string) error {
-	cast, err := foundry.Tool(bin, "cast")
-	if err != nil {
-		return err
-	}
-	args := []string{"send", "--private-key", normalizePK(pk), "--rpc-url", rpc, contract, sig}
-	args = append(args, callArgs...)
-	if valueWei != "" {
-		args = append(args, "--value", valueWei)
-	}
-	cmd := exec.Command(cast, args...)
-	cmd.Env = os.Environ()
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%s", strings.TrimSpace(string(out)))
-	}
-	return nil
-}
-
-func mimeForPath(p string) string {
-	switch {
-	case strings.HasSuffix(p, ".html"):
-		return "text/html; charset=utf-8"
-	case strings.HasSuffix(p, ".css"):
-		return "text/css; charset=utf-8"
-	case strings.HasSuffix(p, ".js"), strings.HasSuffix(p, ".mjs"):
-		return "text/javascript; charset=utf-8"
-	default:
-		return "application/octet-stream"
-	}
+	_, err := foundry.CastSendWithKeyTx(bin, rpc, pk, contract, sig, valueWei, callArgs...)
+	return err
 }

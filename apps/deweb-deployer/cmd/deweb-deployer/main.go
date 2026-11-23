@@ -42,7 +42,7 @@ func usage() {
 
 Commands:
   proof-local      open + putFile on local Anvil fork (chain 1952)
-  publish-local    publish static site to DeWEB (Go, dry-run by default)
+  publish-local    vendor deweb-publish.sh wrapper (CHAIN_ID=1952)
   deploy-testnet   broadcast apps/testnet-contracts to public 1952
   proof-testnet    mint circuit, open, putFile on public 1952
 

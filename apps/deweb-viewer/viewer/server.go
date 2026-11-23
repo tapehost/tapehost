@@ -59,12 +59,14 @@ func StartTestnet() error {
 	addr := fmt.Sprintf("127.0.0.1:%d", cfg.ViewerPort)
 	base := paths.TestnetViewerURL(cfg.ViewerPort)
 	rpcUpstream := cfg.XLayerTestnetRPC
+	manifestUpstream := strings.TrimRight(env.EnvOr("SAVVIE_MANIFEST_UPSTREAM", "http://127.0.0.1:8080/api/v1/public/sites"), "/")
 
 	fmt.Println("X Layer testnet DeWEB viewer")
 	fmt.Printf("  repo root: %s\n", cfg.RepoRoot)
 	fmt.Printf("  URL:       %s\n", base)
 	fmt.Printf("  direct:    %s#%s\n", base, defaultTestnetContainer(cfg.RepoRoot))
 	fmt.Printf("  RPC proxy: http://%s/testnet-rpc → %s\n", addr, rpcUpstream)
+	fmt.Printf("  Savvie manifest proxy: http://%s/savvie-manifest/{container}/manifest → %s\n", addr, manifestUpstream)
 	fmt.Println()
 	fmt.Println("Uses apps/deweb-viewer/config/testnet-viewer.json + apps/testnet-contracts/config/addresses.testnet.json.")
 	fmt.Println("Press Ctrl+C to stop.")
@@ -87,6 +89,35 @@ func StartTestnet() error {
 			return
 		}
 		up.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(up)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer res.Body.Close()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(res.StatusCode)
+		_, _ = io.Copy(w, res.Body)
+	})
+	mux.HandleFunc("/savvie-manifest/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "GET only", http.StatusMethodNotAllowed)
+			return
+		}
+		rest := strings.TrimPrefix(r.URL.Path, "/savvie-manifest/")
+		if rest == "" || strings.Contains(rest, "..") {
+			http.Error(w, "bad path", http.StatusBadRequest)
+			return
+		}
+		upURL := manifestUpstream + "/" + rest
+		if !strings.HasSuffix(rest, "/manifest") {
+			upURL = manifestUpstream + "/" + strings.TrimSuffix(rest, "/") + "/manifest"
+		}
+		up, err := http.NewRequestWithContext(r.Context(), http.MethodGet, upURL, nil)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 		res, err := http.DefaultClient.Do(up)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadGateway)
