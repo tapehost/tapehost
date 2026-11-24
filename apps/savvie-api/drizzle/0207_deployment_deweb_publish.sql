@@ -1,0 +1,1 @@
+ALTER TABLE "deployment" ADD COLUMN IF NOT EXISTS "dewebPublish" jsonb;

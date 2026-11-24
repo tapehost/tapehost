@@ -6,7 +6,9 @@
 | **testnet-contracts** | [`testnet-contracts/`](testnet-contracts/) | Foundry harness for public chain **1952** |
 | **deweb-deployer** | [`deweb-deployer/`](deweb-deployer/) | `fixtures/`, `deployer/`, `cmd/deweb-deployer` |
 | **shared** | [`shared/`](shared/) | `env`, `foundry`, `localfork`, `verify`, `cmd/tapeout` |
-| **savvie-platform** | [`savvie-platform/`](savvie-platform/) | Hosting control plane API, PostgreSQL, React dashboard |
+| **platform** | [`platform/`](platform/) | Savvie hosting control plane (Next.js, serverless on Vercel) |
+| **savvie-build** | [`savvie-build/`](savvie-build/) | Isolated static-site build worker |
+| **savvie-platform** | [`savvie-platform/`](savvie-platform/) | Legacy Go control plane (retained) |
 
 Workspace CLI:
 

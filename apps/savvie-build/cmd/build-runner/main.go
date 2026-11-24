@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"time"
 
-	"tapeout/apps/savvie-build/internal/build"
 	"tapeout/apps/savvie-build/internal/job"
-	"tapeout/apps/savvie-build/internal/storage"
+	"tapeout/apps/savvie-build/internal/runnerenv"
 )
 
 func main() {
@@ -29,32 +27,10 @@ func main() {
 	if err := json.Unmarshal(data, &spec); err != nil {
 		exitErr(err)
 	}
-	store, err := storage.NewFSStore(spec.ArtifactRoot)
-	if err != nil {
-		exitErr(err)
-	}
-	var exec build.Executor
-	switch os.Getenv("SAVVIE_BUILD_EXECUTOR") {
-	case "local":
-		exec = &build.LocalExecutor{AllowNode: os.Getenv("SAVVIE_ALLOW_NODE_BUILD") == "1"}
-	default:
-		exec = &build.DockerExecutor{Opts: build.Options{
-			DockerImage: envOr("SAVVIE_BUILD_DOCKER_IMAGE", "node:20-bookworm-slim"),
-			MemoryMB:    2048,
-			CPUs:        1.0,
-			PidsLimit:   256,
-			Timeout:     15 * time.Minute,
-		}}
-	}
-	runner := &job.Runner{
-		Executor: exec,
-		Store:    store,
-		Log: func(level, msg string) {
-			fmt.Printf("{\"level\":%q,\"message\":%q}\n", level, msg)
-		},
-	}
 	ctx := context.Background()
-	res, err := runner.Run(ctx, spec)
+	res, err := runnerenv.Run(ctx, spec, func(level, msg string) {
+		fmt.Printf("{\"level\":%q,\"message\":%q}\n", level, msg)
+	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
@@ -73,11 +49,4 @@ func main() {
 func exitErr(err error) {
 	fmt.Fprintln(os.Stderr, err)
 	os.Exit(1)
-}
-
-func envOr(k, def string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
-	}
-	return def
 }

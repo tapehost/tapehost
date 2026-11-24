@@ -3,11 +3,13 @@ import { encodeCall, decodeResult } from '../../../../vendor/TapeKit/kernel/src/
 import { SEL } from '../../../../vendor/TapeKit/kernel/src/selectors.js';
 import { toChecksumAddress } from '../../../../vendor/TapeKit/kernel/src/keccak.js';
 import { resolvePath } from '../../../../vendor/TapeKit/kernel/src/path.js';
+import { collectReferences } from '../../../../vendor/TapeKit/kernel/src/purity.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const short = (a) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
 const fmtBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`);
+const td = new TextDecoder('utf-8', { fatal: false });
 
 /** @type {{ chainId: number, rpcProxyPath: string, siteRegistry: string, defaultContainer: string, seedPaths: string[], savvieManifestBase?: string }} */
 let cfg;
@@ -105,7 +107,7 @@ async function fetchSavvieManifest(container) {
   }
 }
 
-async function discoverPaths(container) {
+async function discoverSeedPaths(container) {
   trustedManifest = await fetchSavvieManifest(container);
   const paths = new Set(cfg.seedPaths || []);
   if (trustedManifest?.files?.length) {
@@ -114,18 +116,11 @@ async function discoverPaths(container) {
   const fb = trustedManifest?.fallbackPath || (await fallbackPath(container));
   if (fb) paths.add(fb);
   if (!paths.size) paths.add('index.html');
-  const out = [];
   const expect = new Map();
   if (trustedManifest?.files) {
     for (const f of trustedManifest.files) expect.set(f.path, String(f.sha256 || '').toLowerCase());
   }
-  for (const p of paths) {
-    try {
-      const info = await fileInfo(container, p);
-      if (info.stored > 0 || info.size > 0) out.push(p);
-    } catch { /* skip missing */ }
-  }
-  return { paths: out, pathSet: new Set(out), fallback: fb || 'index.html', expectedSHA: expect };
+  return { seeds: [...paths], fallback: fb || 'index.html', expectedSHA: expect };
 }
 
 let current = null;
@@ -149,31 +144,113 @@ function setIdentity(container, files) {
 }
 
 const isHtml = (f) => /html/i.test(f.contentType) || /\.html?$/i.test(f.path);
+const isCss = (f) => /css/i.test(f.contentType) || /\.css$/i.test(f.path);
+const isJs = (f) => /javascript|ecmascript/i.test(f.contentType) || /\.(m?js)$/i.test(f.path);
+const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
 
-async function loadSite(container) {
-  const man = await discoverPaths(container);
-  const files = new Map();
-  for (const p of man.paths) {
-    const info = await fileInfo(container, p);
-    if (info.chunkCount === 0 && info.stored === 0) continue;
-    const bytes = await readFile(container, p);
-    const actual = await sha256Hex(bytes);
-    const declared = info.sha.replace(/^0x/, '').toLowerCase();
-    let verified = declared.length === 64 && declared === actual;
-    const want = man.expectedSHA?.get(p);
-    if (want && want.length === 64 && want !== actual) verified = false;
-    if (want && want.length === 64 && want === actual && declared.length === 64) verified = declared === actual;
-    files.set(p, {
-      path: p,
-      bytes,
-      size: bytes.length,
-      contentType: info.contentType || 'application/octet-stream',
-      sha256: actual,
-      verified,
-      status: verified ? 'ok' : 'incomplete',
-    });
+async function loadOneFile(container, path, expectedSHA) {
+  const info = await fileInfo(container, path);
+  if (info.chunkCount === 0 && info.stored === 0) {
+    throw new Error(`empty on chain: ${path}`);
   }
-  return { container, manifest: man, files };
+  const bytes = await readFile(container, path);
+  const actual = await sha256Hex(bytes);
+  const declared = info.sha.replace(/^0x/, '').toLowerCase();
+  let verified = declared.length === 64 && declared === actual;
+  const want = expectedSHA?.get(path);
+  if (want && want.length === 64 && want !== actual) verified = false;
+  if (want && want.length === 64 && want === actual && declared.length === 64) {
+    verified = declared === actual;
+  }
+  return {
+    path,
+    bytes,
+    size: bytes.length,
+    contentType: info.contentType || 'application/octet-stream',
+    sha256: actual,
+    verified,
+    status: verified ? 'ok' : 'incomplete',
+  };
+}
+
+function refsFromFile(f) {
+  if (isHtml(f)) return collectReferences(td.decode(f.bytes), 'html', dirOf(f.path));
+  if (isCss(f)) return collectReferences(td.decode(f.bytes), 'css', dirOf(f.path));
+  return [];
+}
+
+/** Load seed HTML/CSS then crawl script/link/url refs (Vite /assets/*.js etc.). */
+async function loadSite(container) {
+  const seed = await discoverSeedPaths(container);
+  const files = new Map();
+  const pathSet = new Set();
+  const progress = (msg) => {
+    message('', 'Reading from chain…', `<p>${esc(container)}</p><p class="hint">${esc(msg)}</p>`);
+  };
+
+  const ensure = async (path) => {
+    if (files.has(path)) return files.get(path);
+    progress(`loading ${path}`);
+    try {
+      const f = await loadOneFile(container, path, seed.expectedSHA);
+      files.set(path, f);
+      pathSet.add(path);
+      return f;
+    } catch {
+      return null;
+    }
+  };
+
+  for (const p of seed.seeds) {
+    await ensure(p);
+  }
+
+  // Crawl HTML/CSS references; always prefetch every .js/.mjs we discover (import maps need them up front).
+  let frontier = [...files.values()].flatMap(refsFromFile);
+  for (let depth = 0; depth < 6 && frontier.length; depth++) {
+    const next = [];
+    for (const p of frontier) {
+      if (files.has(p)) continue;
+      const f = await ensure(p);
+      if (f) next.push(...refsFromFile(f));
+    }
+    frontier = next;
+  }
+
+  // If any JS file is listed only via absolute /assets paths and crawl missed it, try common Vite names from HTML.
+  for (const f of [...files.values()].filter(isHtml)) {
+    const html = td.decode(f.bytes);
+    for (const m of html.matchAll(/(?:src|href)=["']([^"']+\.(?:m?js|css))["']/gi)) {
+      const raw = m[1];
+      const cleaned = raw.replace(/^\.\//, '').replace(/^\//, '');
+      if (cleaned && !files.has(cleaned)) await ensure(cleaned);
+    }
+  }
+
+  return {
+    container,
+    manifest: {
+      paths: [...pathSet],
+      pathSet,
+      fallback: seed.fallback,
+      expectedSHA: seed.expectedSHA,
+    },
+    files,
+  };
+}
+
+async function fetchOnDemand(site, path) {
+  if (site.files.has(path)) return site.files.get(path);
+  try {
+    const f = await loadOneFile(site.container, path, site.manifest.expectedSHA);
+    site.files.set(path, f);
+    site.manifest.pathSet.add(path);
+    site.manifest.paths = [...site.manifest.pathSet];
+    setIdentity(site.container, [...site.files.values()]);
+    return f;
+  } catch {
+    return null;
+  }
 }
 
 function renderFrame(entryPath) {
@@ -185,13 +262,26 @@ function renderFrame(entryPath) {
   if (!isHtml(file)) {
     return message('', entry, `<p>${esc(file.contentType)} · ${fmtBytes(file.size)}</p>`);
   }
+  const missingJs = [...site.files.values()].filter(isJs).length === 0
+    && /<script[^>]+src=/i.test(td.decode(file.bytes));
+  if (missingJs) {
+    return message(
+      'bad',
+      'Assets missing on chain',
+      `<p>HTML references JS/CSS that were not fully published (deploy may have failed mid-upload). Redeploy after funding the publisher wallet.</p>`,
+    );
+  }
   frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('referrerpolicy', 'no-referrer');
   frame.src = '../local-viewer/frame.html';
   $('stage').replaceChildren(frame);
   const target = frame;
-  const onMsg = (ev) => {
+  const onMsg = async (ev) => {
+    if (!target.isConnected) {
+      removeEventListener('message', onMsg);
+      return;
+    }
     if (ev.source !== target.contentWindow || !ev.data?.type) return;
     const m = ev.data;
     if (m.type === 'hp-ready') {
@@ -205,7 +295,9 @@ function renderFrame(entryPath) {
         known: [...site.manifest.pathSet],
       }, '*', payload.map((f) => f.bytes));
     } else if (m.type === 'hp-need' && typeof m.path === 'string') {
-      const f = site.files.get(m.path);
+      let f = site.files.get(m.path);
+      if (!f) f = await fetchOnDemand(site, m.path);
+      if (!target.isConnected) return;
       if (f) {
         const bytes = f.bytes.slice().buffer;
         target.contentWindow.postMessage({
@@ -228,7 +320,7 @@ async function open(input) {
   try {
     const site = await loadSite(input);
     if (!site.files.size) {
-      return message('bad', 'No files', `<p>No published paths found. Configure Savvie manifest API or seedPaths.</p>`);
+      return message('bad', 'No files', `<p>No published paths found for this container.</p>`);
     }
     current = { site };
     setIdentity(input, [...site.files.values()]);
@@ -257,5 +349,5 @@ try {
     open(initial);
   }
 } catch (e) {
-  message('bad', 'Viewer setup failed', `<p>${esc(e.message)}</p><p class="hint">Run <code>./bin/tapeout start-testnet-viewer</code> (not start-local-viewer). If port 4173 is busy, use <code>LOCAL_VIEWER_PORT=4174</code>.</p>`);
+  message('bad', 'Viewer setup failed', `<p>${esc(e.message)}</p>`);
 }

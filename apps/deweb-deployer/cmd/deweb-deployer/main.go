@@ -23,6 +23,8 @@ func main() {
 		err = deployer.DeployTestnet()
 	case "proof-testnet":
 		err = deployer.ProofDewebTestnet()
+	case "publish-site":
+		err = deployer.PublishSiteCLI(os.Args[2:])
 	case "help", "-h", "--help":
 		usage()
 		return
@@ -45,6 +47,7 @@ Commands:
   publish-local    vendor deweb-publish.sh wrapper (CHAIN_ID=1952)
   deploy-testnet   broadcast apps/testnet-contracts to public 1952
   proof-testnet    mint circuit, open, putFile on public 1952
+  publish-site     publish artifact dir to DeWEB (spec JSON; see deployer/publish_site_cli.go)
 
 Fixture site: apps/deweb-deployer/fixtures/proof-site/
 

@@ -1,0 +1,5 @@
+packages:
+  - "apps/savvie-api"
+  - "apps/savvie-web"
+  - "packages/server"
+  - "packages/trpc-openapi"

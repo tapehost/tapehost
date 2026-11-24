@@ -1,0 +1,27 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"outDir": "dist",
+		"rootDir": ".",
+		"strict": true,
+		"skipLibCheck": true,
+		"esModuleInterop": true,
+		"baseUrl": ".",
+		"paths": {
+			"@savvie/server": ["./server/index.ts"],
+			"@savvie/server/*": ["./server/*"],
+			"@/server/*": ["./server/*"],
+			"@/lib/*": ["./lib/*"],
+			"@/utils/*": ["./utils/*"],
+			"@/templates/*": ["./templates/*"]
+		}
+	},
+	"include": [
+		"src/**/*.ts",
+		"src/next-api/**/*.ts",
+		"server/**/*.ts",
+		"server/**/*.tsx"
+	]
+}

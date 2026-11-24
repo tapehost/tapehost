@@ -40,11 +40,11 @@ func (m *mockChain) Call(ctx context.Context, contract, sig string, args ...stri
 		return "false", nil
 	case sig == "accountOf(address,uint256)(address)":
 		if m.container == "" {
-			m.container = "0x0000000000000000000000000000c0ffee"
+			m.container = "0x000000000000000000000000000000000000c0ffee"
 		}
 		return m.container, nil
 	case sig == "ownerOf(uint256)(address)":
-		return "0x00000000000000000000000000000000000000aa", nil
+		return "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", nil
 	case sig == "nextTokenId()(uint256)":
 		if m.tokenNext == 0 {
 			m.tokenNext = 1

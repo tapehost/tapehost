@@ -1,0 +1,48 @@
+{
+	"name": "@savvie/trpc-openapi",
+	"version": "0.0.18",
+	"description": "tRPC OpenAPI (vendored)",
+	"private": true,
+	"license": "MIT",
+	"keywords": ["trpc", "openapi", "swagger"],
+	"main": "dist/cjs/index.js",
+	"module": "dist/esm/index.mjs",
+	"typings": "dist/cjs/index.d.ts",
+	"files": ["dist/cjs", "dist/esm"],
+	"exports": {
+		".": {
+			"require": "./dist/cjs/index.js",
+			"import": "./dist/esm/index.mjs",
+			"types": "./dist/cjs/index.d.ts"
+		}
+	},
+	"scripts": {
+		"build": "rimraf dist && pnpm run build:cjs && pnpm run build:esm && node rename.js",
+		"build:cjs": "tsc -p tsconfig.build.cjs.json",
+		"build:esm": "tsc -p tsconfig.build.esm.json",
+		"typecheck": "tsc --noEmit"
+	},
+	"peerDependencies": {
+		"@trpc/server": "^11.1.0",
+		"zod": "^4.0.0",
+		"zod-openapi": "^5.0.0"
+	},
+	"dependencies": {
+		"co-body": "6.2.0",
+		"h3": "1.15.1",
+		"openapi3-ts": "4.4.0"
+	},
+	"devDependencies": {
+		"@trpc/client": "^11.10.0",
+		"@types/co-body": "^6.1.0",
+		"@types/express": "^4.17.17",
+		"@types/koa": "^2.15.0",
+		"@types/node": "^22",
+		"express": "^4.21.2",
+		"fastify": "^5.1.0",
+		"koa": "^2.15.3",
+		"next": "^15.3.1",
+		"rimraf": "^6.0.1",
+		"typescript": "5.8.3"
+	}
+}

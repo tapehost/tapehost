@@ -30,6 +30,16 @@ type testnetHarnessPublisher struct {
 	pk     string
 }
 
+func (p *testnetHarnessPublisher) rpcURL() string {
+	if p.rpc != "" {
+		return p.rpc
+	}
+	if fc, ok := p.client.(*FoundryClient); ok && fc.RPC != "" {
+		return fc.RPC
+	}
+	return ""
+}
+
 func loadHarnessAddrs(root string) (harnessAddrs, error) {
 	path := paths.TestnetAddressesJSON(root)
 	data, err := os.ReadFile(path)
@@ -64,10 +74,12 @@ func (p *testnetHarnessPublisher) publish(ctx context.Context, arts []Artifact) 
 		return PublishResult{}, err
 	}
 
+	publishLog("minting circuit on testnet (processor %s)…", p.addrs.Processor)
 	txMint, err := p.client.SendWithKey(ctx, p.pk, p.addrs.Processor, "mint()", "")
 	if err != nil {
 		return PublishResult{}, fmt.Errorf("mint circuit: %w", err)
 	}
+	publishLog("mint confirmed %s", txMint)
 
 	tokenID, err := p.waitMintedToken(ctx, beforeMint)
 	if err != nil {
@@ -91,22 +103,71 @@ func (p *testnetHarnessPublisher) publish(ctx context.Context, arts []Artifact) 
 		TransactionHashes: appendUnique(nil, txMint),
 	}
 
-	if !isCastTrue(opened) {
+	if !castBoolTrue(opened) {
+		ownerRaw, err := p.client.Call(ctx, p.addrs.Processor, "ownerOf(uint256)(address)", tokenID)
+		if err != nil {
+			return res, fmt.Errorf("ownerOf token %s: %w", tokenID, err)
+		}
+		signer, err := signerAddressFromPK(p.pk)
+		if err != nil {
+			return res, fmt.Errorf("signer address: %w", err)
+		}
+		owner, err := parseEthAddress(ownerRaw)
+		if err != nil {
+			return res, fmt.Errorf("ownerOf token %s: %w", tokenID, err)
+		}
+		publishLog("token %s owner %s signer %s", tokenID, owner, signer)
+		if !strings.EqualFold(owner, signer) {
+			return res, fmt.Errorf("signer %s does not own token %s (owner %s)", signer, tokenID, owner)
+		}
+		publishLog("opening processor token %s…", tokenID)
 		txOpen, err := p.client.SendWithKey(ctx, p.pk, p.addrs.Opener, "open(address,uint256)", "", p.addrs.Processor, tokenID)
 		if err != nil {
 			return res, err
 		}
 		res.TransactionHashes = appendUnique(res.TransactionHashes, txOpen)
+		publishLog("open tx %s", txOpen)
+		if _, ok := p.client.(*FoundryClient); ok {
+			if err := foundry.TxReceiptSuccessful(p.bin, p.rpcURL(), txOpen); err != nil {
+				return res, fmt.Errorf("open transaction failed: %w", err)
+			}
+		}
+		if err := p.waitTokenOpened(ctx, tokenID); err != nil {
+			return res, err
+		}
+	} else {
+		publishLog("processor token %s already open", tokenID)
 	}
 
+	publishLog("waiting for site container for token %s…", tokenID)
 	container, err := p.waitContainer(ctx, tokenID)
 	if err != nil {
 		return res, err
 	}
 	res.Container = container
 
+	totalTxs := 0
 	for _, art := range arts {
-		pf, err := p.putOne(ctx, container, art)
+		totalTxs += chunkCountForBytes(len(art.Bytes))
+	}
+	if p.req.FallbackPath != "" {
+		totalTxs++
+	}
+	progress := &publishProgress{
+		started:  time.Now(),
+		totalTxs: totalTxs,
+		files:    len(arts),
+	}
+	publishLog(
+		"uploading %d file(s) ≈ %d transaction(s) to container %s (~%ds if ~1.5s/tx)",
+		len(arts),
+		totalTxs,
+		container,
+		int(float64(totalTxs)*1.5),
+	)
+
+	for i, art := range arts {
+		pf, err := p.putOne(ctx, container, art, i+1, progress)
 		res.Files = append(res.Files, pf)
 		if pf.TxHash != "" {
 			res.TransactionHashes = appendUnique(res.TransactionHashes, pf.TxHash)
@@ -122,26 +183,92 @@ func (p *testnetHarnessPublisher) publish(ctx context.Context, arts []Artifact) 
 	}
 
 	if p.req.FallbackPath != "" {
+		progress.logStep(fmt.Sprintf("setFallback → %s", p.req.FallbackPath))
 		tx, err := p.client.SendWithKey(ctx, p.pk, p.addrs.SiteRegistry, "setFallback(address,string)", "", container, p.req.FallbackPath)
 		if err != nil {
 			res.PartialFailure = true
 			return res, &PartialPublishError{Result: res, Cause: fmt.Errorf("setFallback: %w", err)}
 		}
 		res.TransactionHashes = appendUnique(res.TransactionHashes, tx)
+		progress.doneTx()
 	}
 
+	publishLog(
+		"upload complete — %d file(s), %d tx(s) in %s",
+		len(arts),
+		progress.done,
+		time.Since(progress.started).Round(time.Second),
+	)
 	return res, nil
 }
 
-func (p *testnetHarnessPublisher) putOne(ctx context.Context, container string, art Artifact) (PublishedFile, error) {
+type publishProgress struct {
+	started  time.Time
+	totalTxs int
+	done     int
+	files    int
+}
+
+func chunkCountForBytes(n int) int {
+	if n <= 0 {
+		return 1
+	}
+	return (n + TestnetHarnessChunkBytes - 1) / TestnetHarnessChunkBytes
+}
+
+func (p *publishProgress) doneTx() {
+	p.done++
+}
+
+func (p *publishProgress) eta() string {
+	if p.done == 0 || p.totalTxs == 0 {
+		return "estimating…"
+	}
+	remaining := p.totalTxs - p.done
+	if remaining <= 0 {
+		return "finishing…"
+	}
+	per := time.Since(p.started) / time.Duration(p.done)
+	left := per * time.Duration(remaining)
+	if left < time.Second {
+		return "<1s left"
+	}
+	return fmt.Sprintf("~%s left", left.Round(time.Second))
+}
+
+func (p *publishProgress) logStep(detail string) {
+	pct := 0
+	if p.totalTxs > 0 {
+		pct = (p.done * 100) / p.totalTxs
+	}
+	publishLog(
+		"publish %d/%d txs (%d%%) — %s — %s",
+		p.done,
+		p.totalTxs,
+		pct,
+		detail,
+		p.eta(),
+	)
+}
+
+func (p *testnetHarnessPublisher) putOne(ctx context.Context, container string, art Artifact, fileIndex int, progress *publishProgress) (PublishedFile, error) {
 	data := art.Bytes
 	shaArg := "0x" + art.SHA256Hex
+	chunks := chunkCountForBytes(len(data))
 	pf := PublishedFile{
 		Path:        art.RelPath,
 		ContentType: art.ContentType,
 		Size:        int64(len(data)),
 		SHA256:      art.SHA256Hex,
 	}
+	progress.logStep(fmt.Sprintf(
+		"file %d/%d %s (%s, %d chunk(s))",
+		fileIndex,
+		progress.files,
+		art.RelPath,
+		fmtBytes(len(data)),
+		chunks,
+	))
 	first := data
 	if len(first) > TestnetHarnessChunkBytes {
 		first = data[:TestnetHarnessChunkBytes]
@@ -154,6 +281,9 @@ func (p *testnetHarnessPublisher) putOne(ctx context.Context, container string, 
 		return pf, fmt.Errorf("putFile %s: %w", art.RelPath, err)
 	}
 	pf.TxHash = tx
+	progress.doneTx()
+	progress.logStep(fmt.Sprintf("file %d/%d %s chunk 1/%d", fileIndex, progress.files, art.RelPath, chunks))
+
 	for off, expect := TestnetHarnessChunkBytes, uint64(1); off < len(data); off, expect = off+TestnetHarnessChunkBytes, expect+1 {
 		end := off + TestnetHarnessChunkBytes
 		if end > len(data) {
@@ -170,84 +300,142 @@ func (p *testnetHarnessPublisher) putOne(ctx context.Context, container string, 
 		if pf.TxHash == "" {
 			pf.TxHash = tx
 		}
+		progress.doneTx()
+		progress.logStep(fmt.Sprintf(
+			"file %d/%d %s chunk %d/%d",
+			fileIndex,
+			progress.files,
+			art.RelPath,
+			expect+1,
+			chunks,
+		))
 	}
 	pf.Verified, err = p.verifyFile(ctx, container, art)
 	if err != nil {
 		pf.PublishErr = err.Error()
 		return pf, err
 	}
+	publishLog("verified %s", art.RelPath)
 	return pf, nil
 }
 
+func fmtBytes(n int) string {
+	switch {
+	case n < 1024:
+		return fmt.Sprintf("%d B", n)
+	case n < 1024*1024:
+		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	default:
+		return fmt.Sprintf("%.2f MB", float64(n)/(1024*1024))
+	}
+}
+
+func publishLog(format string, args ...any) {
+	fmt.Fprintln(os.Stderr, fmt.Sprintf(format, args...))
+}
+
 func (p *testnetHarnessPublisher) waitMintedToken(ctx context.Context, before uint64) (string, error) {
-	const attempts = 12
+	const attempts = 24
 	for i := 0; i < attempts; i++ {
 		if i > 0 {
-			time.Sleep(time.Duration(i) * 300 * time.Millisecond)
+			time.Sleep(2 * time.Second)
 		}
 		raw, err := p.client.Call(ctx, p.addrs.Processor, "nextTokenId()(uint256)")
 		if err != nil {
+			publishLog("waiting for mint indexing (%d/%d): %v", i+1, attempts, err)
 			continue
 		}
 		tid, err := parseUintDecimal(raw)
 		if err != nil || tid <= before {
+			publishLog("waiting for mint indexing (%d/%d) nextTokenId=%s", i+1, attempts, strings.TrimSpace(raw))
 			continue
 		}
-		return fmt.Sprintf("%d", tid-1), nil
+		tokenID := fmt.Sprintf("%d", tid-1)
+		publishLog("minted token %s", tokenID)
+		return tokenID, nil
 	}
 	return "", fmt.Errorf("mint not visible on rpc (nextTokenId still %d)", before)
 }
 
-func (p *testnetHarnessPublisher) waitContainer(ctx context.Context, tokenID string) (string, error) {
-	const attempts = 12
-	var lastErr error
+func (p *testnetHarnessPublisher) waitTokenOpened(ctx context.Context, tokenID string) error {
+	const attempts = 36
 	for i := 0; i < attempts; i++ {
 		if i > 0 {
-			time.Sleep(time.Duration(i) * 400 * time.Millisecond)
+			time.Sleep(2 * time.Second)
+		}
+		opened, err := p.client.Call(ctx, p.addrs.Opener, "isOpened(address,uint256)(bool)", p.addrs.Processor, tokenID)
+		if err != nil {
+			publishLog("waiting for opener (%d/%d): %v", i+1, attempts, err)
+			continue
+		}
+		if castBoolTrue(opened) {
+			publishLog("opener confirmed token %s open", tokenID)
+			return nil
+		}
+		publishLog("waiting for opener isOpened token %s (%d/%d) raw=%q", tokenID, i+1, attempts, strings.Join(strings.Fields(opened), " "))
+	}
+	return fmt.Errorf("opener never marked token %s open after open tx", tokenID)
+}
+
+func (p *testnetHarnessPublisher) waitContainer(ctx context.Context, tokenID string) (string, error) {
+	const attempts = 36
+	var lastErr error
+	var lastOpened, lastContainer, lastReg string
+	for i := 0; i < attempts; i++ {
+		if i > 0 {
+			time.Sleep(2 * time.Second)
 		}
 		opened, err := p.client.Call(ctx, p.addrs.Opener, "isOpened(address,uint256)(bool)", p.addrs.Processor, tokenID)
 		if err != nil {
 			lastErr = err
+			publishLog("container wait (%d/%d) isOpened call: %v", i+1, attempts, err)
 			continue
 		}
-		if !isCastTrue(opened) {
+		lastOpened = strings.TrimSpace(opened)
+		if !castBoolTrue(opened) {
+			publishLog("container wait (%d/%d) opener not open yet", i+1, attempts)
 			continue
 		}
 		raw, err := p.client.Call(ctx, p.addrs.Opener, "accountOf(address,uint256)(address)", p.addrs.Processor, tokenID)
 		if err != nil {
 			lastErr = err
+			publishLog("container wait (%d/%d) accountOf: %v", i+1, attempts, err)
 			continue
 		}
-		container := normalizeEthAddress(raw)
+		container, err := parseEthAddress(raw)
+		if err != nil {
+			lastErr = err
+			publishLog("container wait (%d/%d) accountOf parse: %v", i+1, attempts, err)
+			continue
+		}
+		lastContainer = container
 		if container == "" || isZeroAddress(container) {
+			publishLog("container wait (%d/%d) account address not set", i+1, attempts)
 			continue
 		}
 		regOpen, err := p.client.Call(ctx, p.addrs.SiteRegistry, "isOpenedContainer(address)(bool)", container)
 		if err != nil {
 			lastErr = err
+			publishLog("container wait (%d/%d) site registry: %v", i+1, attempts, err)
 			continue
 		}
-		if isCastTrue(regOpen) {
+		lastReg = strings.TrimSpace(regOpen)
+		if castBoolTrue(regOpen) {
+			publishLog("site container ready %s (token %s)", container, tokenID)
 			return container, nil
 		}
+		publishLog("container wait (%d/%d) registry not open for %s", i+1, attempts, container)
 	}
 	if lastErr != nil {
-		return "", fmt.Errorf("container not ready for token %s: %w", tokenID, lastErr)
+		return "", fmt.Errorf(
+			"container not ready for token %s (isOpened=%s account=%s regOpen=%s): %w",
+			tokenID, lastOpened, lastContainer, lastReg, lastErr,
+		)
 	}
-	return "", fmt.Errorf("container not ready for token %s", tokenID)
-}
-
-func isCastTrue(s string) bool {
-	f := strings.Fields(strings.ToLower(strings.TrimSpace(s)))
-	return len(f) > 0 && f[0] == "true"
-}
-
-func normalizeEthAddress(s string) string {
-	f := strings.Fields(strings.Trim(strings.TrimSpace(s), `"`))
-	if len(f) == 0 {
-		return ""
-	}
-	return f[0]
+	return "", fmt.Errorf(
+		"container not ready for token %s (isOpened=%s account=%s regOpen=%s); testnet RPC may be lagging — retry deploy in a minute",
+		tokenID, lastOpened, lastContainer, lastReg,
+	)
 }
 
 func isZeroAddress(addr string) bool {

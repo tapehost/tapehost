@@ -2,9 +2,12 @@ package publish
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 )
+
+var castAddressRE = regexp.MustCompile(`0x[a-fA-F0-9]{40}`)
 
 func validateRequest(req *PublishRequest) error {
 	switch req.Profile {
@@ -38,9 +41,93 @@ func validateRequest(req *PublishRequest) error {
 }
 
 func parseUintDecimal(s string) (uint64, error) {
-	fields := strings.Fields(strings.TrimSpace(s))
-	if len(fields) == 0 {
+	s = strings.TrimSpace(s)
+	if s == "" {
 		return 0, fmt.Errorf("empty uint")
 	}
-	return strconv.ParseUint(fields[0], 10, 64)
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		lower := strings.ToLower(line)
+		if strings.HasPrefix(lower, "warning") || strings.HasPrefix(lower, "error") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		tok := fields[0]
+		if strings.HasPrefix(tok, "0x") || strings.HasPrefix(tok, "0X") {
+			n, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimPrefix(tok, "0x"), "0X"), 16, 64)
+			if err == nil {
+				return n, nil
+			}
+		}
+		if n, err := strconv.ParseUint(tok, 10, 64); err == nil {
+			return n, nil
+		}
+	}
+	return 0, fmt.Errorf("no uint in cast output: %q", s)
+}
+
+func parseCastBool(s string) (bool, error) {
+	var saw bool
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		lower := strings.ToLower(line)
+		if strings.HasPrefix(lower, "warning") || strings.HasPrefix(lower, "error:") {
+			continue
+		}
+		for _, tok := range strings.Fields(line) {
+			t := strings.ToLower(strings.Trim(strings.TrimSpace(tok), `"`))
+			if t == "true" {
+				return true, nil
+			}
+			if t == "false" {
+				saw = true
+				continue
+			}
+			if strings.HasPrefix(t, "0x") {
+				saw = true
+				hex := strings.TrimLeft(strings.TrimPrefix(t, "0x"), "0")
+				if hex != "" {
+					return true, nil
+				}
+			}
+		}
+	}
+	if saw {
+		return false, nil
+	}
+	return false, fmt.Errorf("no bool in cast output: %q", s)
+}
+
+func castBoolTrue(s string) bool {
+	v, err := parseCastBool(s)
+	return err == nil && v
+}
+
+func parseEthAddress(s string) (string, error) {
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		lower := strings.ToLower(line)
+		if strings.HasPrefix(lower, "warning") || strings.HasPrefix(lower, "error:") {
+			continue
+		}
+		if m := castAddressRE.FindString(line); m != "" {
+			return m, nil
+		}
+	}
+	if m := castAddressRE.FindString(s); m != "" {
+		return m, nil
+	}
+	return "", fmt.Errorf("no address in cast output: %q", s)
 }

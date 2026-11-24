@@ -1,0 +1,34 @@
+{
+	"private": true,
+	"name": "tapeout",
+	"scripts": {
+		"build": "pnpm run build:go && pnpm run build:stack",
+		"build:go": "go build -mod=mod -o bin/deweb-deployer ./apps/deweb-deployer/cmd/deweb-deployer && go build -mod=mod -o bin/build-runner ./apps/savvie-build/cmd/build-runner && go build -mod=mod -o bin/build-service ./apps/savvie-build/cmd/build-service && go build -mod=mod -o bin/deployment-worker ./apps/savvie-build/cmd/deployment-worker",
+		"build:stack": "pnpm --filter savvie-api run build && pnpm --filter savvie-web run build",
+		"db:push": "pnpm --filter savvie-api run db:push",
+		"db:migrate": "pnpm --filter savvie-api run migration:run",
+		"db:apply-serverless-queue": "pnpm --filter savvie-api run db:apply-serverless-queue",
+		"db:apply-deweb-publish": "pnpm --filter savvie-api exec tsx scripts/apply-0207.ts",
+		"stack:dev": "pnpm --filter @savvie/trpc-openapi run build && pnpm --filter savvie-api --filter savvie-web --parallel dev",
+		"test": "pnpm run test:go",
+		"test:go": "go test -mod=mod ./apps/savvie-build/... ./apps/deweb-deployer/... ./apps/savvie-platform/... ./apps/shared/foundry/...",
+		"test:publish-testnet": "pnpm run build:go && pnpm run test:go && go run -mod=mod ./apps/shared/cmd/tapeout proof-deweb-testnet"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.5.7",
+		"tsx": "4.22.4",
+		"vitest": "^4.1.11"
+	},
+	"packageManager": "pnpm@10.34.9",
+	"engines": {
+		"node": "^24.22.1",
+		"pnpm": ">=9.12.0"
+	},
+	"pnpm": {
+		"overrides": {
+			"@trpc/client": "11.10.0",
+			"@trpc/react-query": "11.10.0",
+			"@trpc/server": "11.10.0"
+		}
+	}
+}

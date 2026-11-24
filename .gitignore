@@ -1,5 +1,6 @@
 .env
 .env.local
+apps/savvie-api/.env
 *.pem
 testnet-wallet.txt
 apps/deweb-deployer/testnet-wallet.txt
@@ -15,3 +16,5 @@ node_modules/
 .savvie-data/
 apps/savvie-platform/web/dist/
 apps/savvie-platform/web/tsconfig.tsbuildinfo
+.docker
+.savvie-build-data/

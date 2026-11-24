@@ -1,0 +1,12 @@
+# Local parity with Cloud Run / containerized Lambda: HTTP build worker on :8090.
+# From repo root: docker compose -f apps/savvie-build/docker-compose.yml up --build
+services:
+  build-worker:
+    build:
+      context: ../..
+      dockerfile: apps/savvie-build/docker/Dockerfile.worker
+    ports:
+      - "8090:8090"
+    environment:
+      SAVVIE_BUILD_HTTP_ADDR: ":8090"
+      # Optional: SAVVIE_BUILD_HTTP_TOKEN=dev-token

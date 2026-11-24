@@ -81,8 +81,20 @@ ALLOW_EMPTY_PROTOCOL=1 VERIFY_TARGET=public ./bin/tapeout verify-env
 | [`apps/testnet-contracts`](apps/testnet-contracts/) | Foundry harness + deploy script for public **1952** |
 | [`apps/deweb-deployer`](apps/deweb-deployer/) | `putFile` proofs, vendor publish wrapper, `fixtures/proof-site` |
 | [`apps/shared`](apps/shared/) | Shared Go libs + `cmd/tapeout` (Anvil, verify, orchestration) |
+| [`apps/savvie-api`](apps/savvie-api/) | TapeOut control plane (Express + tRPC, static → DeWEB deploy) |
+| [`apps/savvie-web`](apps/savvie-web/) | Vite dashboard (talks to savvie-api) |
 
 Each app owns its Go code (`deweb-viewer/viewer`, `deweb-deployer/deployer`). [`apps/shared/`](apps/shared/) has cross-cutting libs and [`cmd/tapeout`](apps/shared/cmd/tapeout). Overview: [`apps/README.md`](apps/README.md).
+
+### Savvie stack (dev)
+
+```bash
+pnpm install
+pnpm run build:go
+cp apps/savvie-api/.env.example apps/savvie-api/.env   # then set DATABASE_URL
+pnpm db:migrate
+pnpm stack:dev   # API :4000 + web :5173
+```
 
 ## Configuration
 
