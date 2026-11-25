@@ -27,6 +27,7 @@ import {
 	getUserByToken,
 } from "../services/admin";
 import { createAuditLog } from "../services/proprietary/audit-log";
+import { auditUserEmailLabel, isDeliverableUserEmail } from "./wallet-auth/user-contact";
 import { resolveOrganizationDefaultRole } from "../services/proprietary/license-key";
 import {
 	getWebServerSettings,
@@ -45,6 +46,11 @@ import {
 import { getPublicIpWithFallback } from "../wss/utils";
 import { ac, adminRole, memberRole, ownerRole } from "./access-control";
 import { betterAuthSecret } from "./auth-secret";
+import {
+	isWalletFirstProductLane,
+	SAVVIE_WALLET_AUTH_ENABLED,
+} from "../constants/wallet-auth";
+import { savvieWalletAuthPlugin } from "./wallet-auth/plugin";
 
 const withLocalDevOrigins = (origins: string[]) => {
 	const merged = [...origins];
@@ -140,6 +146,8 @@ const recordSessionActivity = async (session: {
 		console.error("Failed to record session activity:", error);
 	}
 };
+
+const WALLET_FIRST_LANE = isWalletFirstProductLane();
 
 const createBetterAuth = () =>
 	betterAuth({
@@ -277,6 +285,25 @@ const createBetterAuth = () =>
 					}
 				}
 
+				if (WALLET_FIRST_LANE) {
+					const disabledCredentialPath =
+						ctx.path.startsWith("/sign-in/email") ||
+						ctx.path.startsWith("/sign-up/email") ||
+						ctx.path.startsWith("/forget-password") ||
+						ctx.path.startsWith("/reset-password");
+
+					const allowScimOrInvitation =
+						ctx.path.includes("/scim") ||
+						ctx.request?.headers?.get("x-savvie-token");
+
+					if (disabledCredentialPath && !allowScimOrInvitation) {
+						throw new APIError("FORBIDDEN", {
+							message:
+								"Email and password authentication is disabled on the wallet-first product. Connect your wallet, use a passkey, or use enterprise SSO where configured.",
+						});
+					}
+				}
+
 				if (isWeakNewPassword(ctx.path, ctx.body)) {
 					throw new APIError("BAD_REQUEST", {
 						message: STRONG_PASSWORD_MESSAGE,
@@ -289,7 +316,7 @@ const createBetterAuth = () =>
 			autoSignInAfterVerification: true,
 			sendOnSignIn: true,
 			sendVerificationEmail: async ({ user, url }) => {
-				if (!IS_CLOUD) return;
+				if (!IS_CLOUD || !isDeliverableUserEmail(user.email)) return;
 				const verificationUrl = await rewriteToCanonicalOrigin(url);
 				if (
 					process.env.NODE_ENV === "development" &&
@@ -308,7 +335,7 @@ const createBetterAuth = () =>
 			},
 		},
 		emailAndPassword: {
-			enabled: true,
+			enabled: !WALLET_FIRST_LANE,
 			autoSignIn: !IS_CLOUD,
 			requireEmailVerification:
 				IS_CLOUD && process.env.NODE_ENV === "production",
@@ -321,6 +348,7 @@ const createBetterAuth = () =>
 				},
 			},
 			sendResetPassword: async ({ user, url }) => {
+				if (!isDeliverableUserEmail(user.email)) return;
 				const safeUrl = await rewriteToCanonicalOrigin(url);
 				await sendEmail({
 					email: user.email,
@@ -397,7 +425,7 @@ const createBetterAuth = () =>
 							});
 						}
 
-						if (IS_CLOUD) {
+						if (IS_CLOUD && isDeliverableUserEmail(user.email)) {
 							try {
 								const hutk = getHubSpotUTK(
 									context?.request?.headers?.get("cookie") || undefined,
@@ -558,7 +586,10 @@ const createBetterAuth = () =>
 						await createAuditLog({
 							organizationId: orgId,
 							userId: session.userId,
-							userEmail: memberRecord.user.email,
+							userEmail: auditUserEmailLabel({
+								email: memberRecord.user.email,
+								primaryWalletAddress: memberRecord.user.primaryWalletAddress,
+							}),
 							userRole: memberRecord.role,
 							action: "login",
 							resourceType: "session",
@@ -588,7 +619,10 @@ const createBetterAuth = () =>
 						await createAuditLog({
 							organizationId: orgId,
 							userId: session.userId,
-							userEmail: memberRecord.user.email,
+							userEmail: auditUserEmailLabel({
+								email: memberRecord.user.email,
+								primaryWalletAddress: memberRecord.user.primaryWalletAddress,
+							}),
 							userRole: memberRecord.role,
 							action: "logout",
 							resourceType: "session",
@@ -641,6 +675,7 @@ const createBetterAuth = () =>
 			},
 		},
 		plugins: [
+			...(SAVVIE_WALLET_AUTH_ENABLED ? [savvieWalletAuthPlugin()] : []),
 			apiKey({
 				enableMetadata: true,
 				references: "user",
@@ -815,6 +850,7 @@ const resolveRequest = async (request: IncomingMessage) => {
 					id: userFromDb.id,
 					name: userFromDb.firstName, // Map firstName back to name for better-auth
 					email: userFromDb.email,
+					primaryWalletAddress: userFromDb.primaryWalletAddress,
 					emailVerified: userFromDb.emailVerified,
 					image: userFromDb.image,
 					createdAt: userFromDb.createdAt,
@@ -879,6 +915,11 @@ const resolveRequest = async (request: IncomingMessage) => {
 		}
 
 		session.user.role = member?.role || "member";
+		(
+			session.user as typeof session.user & {
+				primaryWalletAddress?: string | null;
+			}
+		).primaryWalletAddress = member?.user.primaryWalletAddress ?? null;
 		session.user.enableEnterpriseFeatures =
 			member?.user.enableEnterpriseFeatures || false;
 		session.user.isValidEnterpriseLicense =

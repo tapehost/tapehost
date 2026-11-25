@@ -56,6 +56,8 @@ const GENERIC_DEPLOYMENT_TITLES = new Set([
 	"manual deployment",
 	"initial deployment",
 	"rebuild deployment",
+	"retry deployment",
+	"redeploy",
 ]);
 
 const isGenericDeploymentTitle = (title: string) =>
@@ -132,9 +134,13 @@ export const ShowDeployments = ({
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canRedeploy = permissions?.deployment.create ?? false;
 
 	const { mutateAsync: rollback, isPending: isRollingBack } =
 		api.rollback.rollback.useMutation();
+	const { mutateAsync: retryDeploy, isPending: isRetrying } =
+		api.application.redeploy.useMutation();
 	const { mutateAsync: killProcess, isPending: isKillingProcess } =
 		api.deployment.killProcess.useMutation();
 	const { mutateAsync: removeDeployment } =
@@ -340,7 +346,7 @@ export const ShowDeployments = ({
 									className="overflow-hidden rounded-xl border bg-card shadow-sm transition-colors hover:bg-muted/30"
 								>
 									<div className="flex flex-col gap-3 p-4 sm:p-5">
-										<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+										<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 											<div className="flex min-w-0 flex-1 flex-col gap-2">
 												<div className="flex flex-wrap items-center gap-2">
 													<Badge
@@ -470,6 +476,40 @@ export const ShowDeployments = ({
 											>
 												Logs
 											</Button>
+
+											{deployment.status === "error" &&
+												type === "application" &&
+												canRedeploy && (
+													<DialogAction
+														title="Redeploy"
+														description="Start a new build with the current branch, root directory, and build settings?"
+														type="default"
+														onClick={async () => {
+															try {
+																await retryDeploy({
+																	applicationId: id,
+																});
+																toast.success("Deployment started");
+															} catch (error) {
+																toast.error(
+																	error instanceof Error
+																		? error.message
+																		: "Failed to start redeploy",
+																);
+															}
+														}}
+													>
+														<Button
+															variant="default"
+															size="sm"
+															isLoading={isRetrying}
+															className="w-full gap-1.5 sm:w-auto"
+														>
+															<RefreshCcw className="size-4" />
+															Redeploy
+														</Button>
+													</DialogAction>
+												)}
 
 											{canDelete && (
 												<DialogAction

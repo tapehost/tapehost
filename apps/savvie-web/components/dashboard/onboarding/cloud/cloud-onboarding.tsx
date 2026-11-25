@@ -83,8 +83,8 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 	const finish = (project?: OnboardingProject) =>
 		leave(
 			project?.projectId && project.environmentId
-				? `/dashboard/project/${project.projectId}/environment/${project.environmentId}`
-				: "/dashboard/home",
+				? `/project/${project.projectId}/environment/${project.environmentId}`
+				: "/home",
 		);
 
 	const skip = () => {

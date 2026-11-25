@@ -33,7 +33,6 @@ import { ComposePaidMonitoring } from "@/components/dashboard/monitoring/paid/co
 import { AssignComposeNetworks } from "@/components/dashboard/networks/assign-compose-networks";
 import { TransferService } from "@/components/dashboard/shared/transfer-service";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -93,13 +92,12 @@ const Service = () => {
 	const environmentDropdownItems =
 		environments?.map((env) => ({
 			name: env.name,
-			href: `/dashboard/project/${projectId}/environment/${env.environmentId}`,
+			href: `/project/${projectId}/environment/${env.environmentId}`,
 		})) || [];
 
 	return (
 		<div className="pb-10">
 			<UseKeyboardNav forPage="compose" />
-			<AdvanceBreadcrumb />
 			<Head>
 				<title>
 					Compose: {data?.name} - {data?.environment?.project?.name} | {appName}
@@ -213,7 +211,7 @@ const Service = () => {
 										<span className="text-center text-base text-muted-foreground">
 											Go to{" "}
 											<Link
-												href="/dashboard/settings/billing"
+												href="/billing"
 												className="text-primary"
 											>
 												Billing
@@ -228,7 +226,7 @@ const Service = () => {
 									className="w-full"
 									onValueChange={(e) => {
 										setTab(e as TabState);
-										const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/compose/${composeId}?tab=${e}`;
+										const newPath = `/project/${projectId}/environment/${environmentId}/services/compose/${composeId}?tab=${e}`;
 										router.push(newPath);
 									}}
 								>

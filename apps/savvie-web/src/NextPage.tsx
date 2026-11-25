@@ -5,6 +5,7 @@ import {
 	type LazyExoticComponent,
 	type ReactElement,
 } from "react";
+import { RouteLoading } from "@/components/shared/route-loading";
 import type { PageWithLayout } from "./AppProviders";
 
 export type NextPageComponent = ComponentType<Record<string, never>> & PageWithLayout;
@@ -31,7 +32,7 @@ export const createLazyPage = (
 	);
 
 export const NextPage = ({ Page }: { Page: LazyExoticComponent<ComponentType> }) => (
-	<Suspense fallback={null}>
+	<Suspense fallback={<RouteLoading label="Loading page…" minHeight="min-h-[50vh]" />}>
 		<Page />
 	</Suspense>
 );

@@ -23,7 +23,6 @@ import { ShowDatabaseAdvancedSettings } from "@/components/dashboard/shared/show
 import { TransferService } from "@/components/dashboard/shared/transfer-service";
 import { MongodbIcon } from "@/components/icons/data-tools-icons";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -70,13 +69,12 @@ const Mongo = () => {
 	const environmentDropdownItems =
 		environments?.map((env) => ({
 			name: env.name,
-			href: `/dashboard/project/${projectId}/environment/${env.environmentId}`,
+			href: `/project/${projectId}/environment/${env.environmentId}`,
 		})) || [];
 
 	return (
 		<div className="pb-10">
 			<UseKeyboardNav forPage="mongodb" />
-			<AdvanceBreadcrumb />
 			<Head>
 				<title>
 					Database: {data?.name} - {data?.environment?.project?.name} |{" "}
@@ -186,7 +184,7 @@ const Mongo = () => {
 										<span className="text-center text-base text-muted-foreground">
 											Go to{" "}
 											<Link
-												href="/dashboard/settings/billing"
+												href="/billing"
 												className="text-primary"
 											>
 												Billing
@@ -201,7 +199,7 @@ const Mongo = () => {
 									className="w-full"
 									onValueChange={(e) => {
 										setSab(e as TabState);
-										const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/mongo/${mongoId}?tab=${e}`;
+										const newPath = `/project/${projectId}/environment/${environmentId}/services/mongo/${mongoId}?tab=${e}`;
 
 										router.push(newPath, undefined, { shallow: true });
 									}}

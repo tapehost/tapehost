@@ -400,7 +400,7 @@ export const ShowOverviewServices = () => {
 							</TableHeader>
 							<TableBody>
 								{pagedServices.map((service) => {
-									const href = `/dashboard/project/${service.projectId}/environment/${service.environmentId}/services/${service.type}/${service.id}`;
+									const href = `/project/${service.projectId}/environment/${service.environmentId}/services/${service.type}/${service.id}`;
 									const hasActions = service.type in actionsByType;
 									return (
 										<TableRow key={service.id}>

@@ -3,8 +3,9 @@ import { useRouter } from "next/router";
 import { useEffect } from "react";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
-import { ImpersonationBar } from "../dashboard/impersonation/impersonation-bar";
-import { useHubSpotChat } from "../shared/analytics";
+import { WalletProfileOnboardingDialog } from "@/components/dashboard/onboarding/wallet-profile-onboarding-dialog";
+import { ImpersonationBar } from "@/components/dashboard/impersonation/impersonation-bar";
+import { useHubSpotChat } from "@/components/shared/analytics";
 import Page from "./side";
 
 interface Props {
@@ -29,19 +30,17 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 	useHubSpotChat(isChatEnabled);
 
 	const { data: onboardingStatus } = api.project.onboardingStatus.useQuery();
+	const onSettingsRoute = router.pathname === "/profile";
 	const shouldRedirectToOnboarding =
-		router.pathname !== "/dashboard/home" &&
+		router.pathname !== "/home" &&
+		!onSettingsRoute &&
 		onboardingStatus?.shouldShowOnboarding === true;
 
 	useEffect(() => {
 		if (shouldRedirectToOnboarding) {
-			router.replace("/dashboard/home");
+			router.replace("/home");
 		}
 	}, [shouldRedirectToOnboarding, router]);
-
-	if (shouldRedirectToOnboarding) {
-		return null;
-	}
 
 	return (
 		<>
@@ -53,6 +52,7 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 				</Head>
 			)}
 			<Page>{children}</Page>
+			<WalletProfileOnboardingDialog />
 			{haveRootAccess === true && <ImpersonationBar />}
 		</>
 	);

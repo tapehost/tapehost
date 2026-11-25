@@ -58,7 +58,7 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<div className="flex flex-1 flex-row items-center gap-3">
 							<Button variant="ghost" size="icon" asChild>
-								<Link href="/dashboard/settings/dns">
+								<Link href="/dns">
 									<ArrowLeft className="size-4" />
 									<span className="sr-only">Back to DNS providers</span>
 								</Link>
@@ -100,7 +100,7 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 								{data?.map((zone) => (
 									<Link
 										key={zone.id}
-										href={`/dashboard/settings/dns/${dnsProviderId}/${zone.id}`}
+										href={`/dns/${dnsProviderId}/${zone.id}`}
 										className="group flex flex-col justify-between gap-6 rounded-xl border bg-background p-4 outline-none transition-colors duration-150 ease-out hover:border-foreground/20 hover:bg-muted/40 focus-visible:border-ring"
 									>
 										<div className="flex items-start gap-3">

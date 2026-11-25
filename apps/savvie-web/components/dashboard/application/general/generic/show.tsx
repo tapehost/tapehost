@@ -225,7 +225,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 								<span className="text-base text-muted-foreground text-center max-w-md">
 									No GitHub provider is ready yet. In{" "}
 									<Link
-										href="/dashboard/settings/git-providers"
+										href="/git-providers"
 										className="text-foreground underline"
 									>
 										Settings → Git Providers
@@ -252,7 +252,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 									To deploy using GitLab, you need to configure your account
 									first. Please, go to{" "}
 									<Link
-										href="/dashboard/settings/git-providers"
+										href="/git-providers"
 										className="text-foreground"
 									>
 										Settings
@@ -277,7 +277,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 									To deploy using Bitbucket, you need to configure your account
 									first. Please, go to{" "}
 									<Link
-										href="/dashboard/settings/git-providers"
+										href="/git-providers"
 										className="text-foreground"
 									>
 										Settings
@@ -302,7 +302,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 									To deploy using Gitea, you need to configure your account
 									first. Please, go to{" "}
 									<Link
-										href="/dashboard/settings/git-providers"
+										href="/git-providers"
 										className="text-foreground"
 									>
 										Settings

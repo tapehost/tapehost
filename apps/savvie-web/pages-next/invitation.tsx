@@ -30,6 +30,8 @@ import { authClient } from "@/lib/auth-client";
 import { api } from "@/utils/api";
 import { generateServerSideHelper } from "@/utils/create-server-helpers";
 import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
+import { useWalletAuthEnabled } from "@/src/hooks/use-wallet-auth-enabled";
+import { AcceptInvitationWallet } from "@/components/proprietary/auth/accept-invitation-wallet";
 
 const registerSchema = z
 	.object({
@@ -89,6 +91,7 @@ const Invitation = ({
 }: Props) => {
 	const router = useRouter();
 	const { config: whitelabeling } = useWhitelabelingPublic();
+	const walletAuthEnabled = useWalletAuthEnabled();
 	const { data } = api.user.getUserByToken.useQuery(
 		{
 			token,
@@ -147,7 +150,7 @@ const Invitation = ({
 			if (isCloud) {
 				pushToDataLayer("sign_up", { method: "invitation" });
 			}
-			router.push("/dashboard/home");
+			router.push("/home");
 		} catch {
 			toast.error("An error occurred while creating your account");
 		}
@@ -188,8 +191,19 @@ const Invitation = ({
 							</AlertBlock>
 
 							<Button asChild variant="default" className="w-full">
-								<Link href="/">Sign In</Link>
+								<Link
+									href={walletAuthEnabled ? "/home" : "/"}
+								>
+									Sign In
+								</Link>
 							</Button>
+						</div>
+					) : walletAuthEnabled ? (
+						<div className="w-full max-w-md mx-auto">
+							<AcceptInvitationWallet
+								token={token}
+								inviteEmail={data?.email}
+							/>
 						</div>
 					) : (
 						<>
@@ -308,15 +322,9 @@ const Invitation = ({
 													<>
 														<Link
 															className="hover:underline text-muted-foreground"
-															href="/"
+															href="/home"
 														>
-															Login
-														</Link>
-														<Link
-															className="hover:underline text-muted-foreground"
-															href="/send-reset-password"
-														>
-															Lost your password?
+															Open app
 														</Link>
 													</>
 												)}

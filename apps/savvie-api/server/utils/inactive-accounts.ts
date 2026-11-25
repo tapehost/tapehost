@@ -1,4 +1,5 @@
 import { getRootAdminIds } from "@savvie/server/constants";
+import { SAVVIE_WALLET_PROFILE_ONBOARDING_STEP } from "@savvie/server/constants/wallet-auth";
 import { db } from "@savvie/server/db";
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { scheduleJob } from "node-schedule";
@@ -33,6 +34,8 @@ export const deactivateInactiveAccounts = async (now = new Date()) => {
 						where m."user_id" = ${user.id}
 							and (owner."stripeSubscriptionId" is not null or owner."isEnterpriseCloud")
 					)`,
+					// Optional wallet profile onboarding — not an inactivity signal.
+					sql`coalesce(${user.onboardingStep}, '') <> ${SAVVIE_WALLET_PROFILE_ONBOARDING_STEP}`,
 				),
 			)
 			.returning({ id: user.id });

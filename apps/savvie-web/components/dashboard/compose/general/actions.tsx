@@ -51,7 +51,7 @@ export const ComposeActions = ({ composeId }: Props) => {
 									toast.success("Compose deployed successfully");
 									refetch();
 									router.push(
-										`/dashboard/project/${data?.environment.projectId}/environment/${data?.environmentId}/services/compose/${composeId}?tab=deployments`,
+										`/project/${data?.environment.projectId}/environment/${data?.environmentId}/services/compose/${composeId}?tab=deployments`,
 									);
 								})
 								.catch(() => {

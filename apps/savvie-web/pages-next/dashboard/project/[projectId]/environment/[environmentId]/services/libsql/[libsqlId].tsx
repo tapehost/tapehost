@@ -23,7 +23,6 @@ import { ShowDatabaseAdvancedSettings } from "@/components/dashboard/shared/show
 import { TransferService } from "@/components/dashboard/shared/transfer-service";
 import { LibsqlIcon } from "@/components/icons/data-tools-icons";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -64,7 +63,6 @@ const Libsql = () => {
 	return (
 		<div className="pb-10">
 			<UseKeyboardNav forPage="libsql" />
-			<AdvanceBreadcrumb />
 
 			<div className="flex flex-col gap-4">
 				<Head>
@@ -172,7 +170,7 @@ const Libsql = () => {
 										<span className="text-center text-base text-muted-foreground">
 											Go to{" "}
 											<Link
-												href="/dashboard/settings/billing"
+												href="/billing"
 												className="text-primary"
 											>
 												Billing
@@ -187,7 +185,7 @@ const Libsql = () => {
 									className="w-full"
 									onValueChange={(e) => {
 										setSab(e as TabState);
-										const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/libsql/${libsqlId}?tab=${e}`;
+										const newPath = `/project/${projectId}/environment/${environmentId}/services/libsql/${libsqlId}?tab=${e}`;
 
 										router.push(newPath, undefined, { shallow: true });
 									}}

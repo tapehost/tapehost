@@ -10,30 +10,41 @@ import { Button } from "@/components/ui/button";
 type Props = {
 	snapshot: DewebPublishSnapshot;
 	compact?: boolean;
+	/** When true with `compact`, only show the Tape site action (home hero). */
+	minimal?: boolean;
 };
 
-export const DewebPublishLinks = ({ snapshot, compact }: Props) => {
+export const DewebPublishLinks = ({ snapshot, compact, minimal }: Props) => {
 	const viewer = tapeViewerUrl(snapshot.container);
 
 	return (
 		<div
 			className={
 				compact
-					? "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+					? minimal
+						? "w-full sm:w-auto"
+						: "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
 					: "flex flex-col gap-3 rounded-lg border bg-muted/30 p-4"
 			}
 		>
 			{!compact ? (
 				<p className="text-sm font-medium">DeWEB on X Layer testnet (chain 1952)</p>
 			) : null}
-			<Button asChild size="sm" variant={compact ? "secondary" : "default"}>
+			<Button
+				asChild
+				size="sm"
+				variant={compact && !minimal ? "secondary" : "default"}
+				className={minimal ? "w-full sm:w-auto" : undefined}
+			>
 				<Link href={viewer} target="_blank" rel="noopener noreferrer">
 					<Globe className="size-4" />
 					Open Tape site
 					<ExternalLink className="size-3 opacity-70" />
 				</Link>
 			</Button>
-			{snapshot.transactionHashes && snapshot.transactionHashes.length > 0 ? (
+			{!minimal &&
+			snapshot.transactionHashes &&
+			snapshot.transactionHashes.length > 0 ? (
 				<details className="min-w-0 text-xs sm:ml-auto">
 					<summary className="cursor-pointer list-none text-muted-foreground transition-colors hover:text-foreground">
 						{snapshot.transactionHashes.length} on-chain transaction

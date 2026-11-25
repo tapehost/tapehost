@@ -35,7 +35,6 @@ import { ContainerPaidMonitoring } from "@/components/dashboard/monitoring/paid/
 import { AssignNetworks } from "@/components/dashboard/networks/assign-networks";
 import { TransferService } from "@/components/dashboard/shared/transfer-service";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -90,7 +89,7 @@ const Service = () => {
 				typeof router.query.tab === "string" ? router.query.tab : "deployments";
 			const search =
 				queryTab === "deployments" ? "" : `?tab=${encodeURIComponent(queryTab)}`;
-			router.replace(`/dashboard/project/${projectId}${search}`);
+			router.replace(`/project/${projectId}${search}`);
 		}
 	}, [isServerless, projectId, router, router.query.tab]);
 
@@ -115,13 +114,12 @@ const Service = () => {
 	const environmentDropdownItems =
 		environments?.map((env) => ({
 			name: env.name,
-			href: `/dashboard/project/${projectId}/environment/${env.environmentId}`,
+			href: `/project/${projectId}/environment/${env.environmentId}`,
 		})) || [];
 
 	return (
 		<div className="pb-10">
 			<UseKeyboardNav forPage="application" />
-			<AdvanceBreadcrumb />
 			<Head>
 				<title>
 					Application: {data?.name} - {data?.environment.project.name} |{" "}
@@ -234,7 +232,7 @@ const Service = () => {
 										<span className="text-center text-base text-muted-foreground">
 											Go to{" "}
 											<Link
-												href="/dashboard/settings/billing"
+												href="/billing"
 												className="text-primary"
 											>
 												Billing
@@ -249,7 +247,7 @@ const Service = () => {
 									className="w-full"
 									onValueChange={(e) => {
 										setTab(e as TabState);
-										const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/application/${applicationId}?tab=${e}`;
+										const newPath = `/project/${projectId}/environment/${environmentId}/services/application/${applicationId}?tab=${e}`;
 										router.push(newPath);
 									}}
 								>

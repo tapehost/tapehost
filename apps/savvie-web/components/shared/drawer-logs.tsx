@@ -6,8 +6,8 @@ import {
 	SheetHeader,
 	SheetTitle,
 } from "@/components/ui/sheet";
-import type { LogLine } from "../dashboard/docker/logs/utils";
-import { VirtualLogList } from "../dashboard/docker/logs/virtual-log-list";
+import type { LogLine } from "@/components/dashboard/docker/logs/utils";
+import { VirtualLogList } from "@/components/dashboard/docker/logs/virtual-log-list";
 
 interface Props {
 	isOpen: boolean;

@@ -19,7 +19,7 @@ interface EnterpriseFeatureLockedProps {
 	description?: string;
 	/** Optional custom CTA label */
 	ctaLabel?: string;
-	/** Optional CTA href (default: /dashboard/settings/license) */
+	/** Optional CTA href (default: /license) */
 	ctaHref?: string;
 	/** Compact variant (less padding, smaller icon) */
 	compact?: boolean;
@@ -33,7 +33,7 @@ export function EnterpriseFeatureLocked({
 	title = "Enterprise feature",
 	description = "This feature is part of Savvie Enterprise. Add a valid license to use it.",
 	ctaLabel = "Go to License",
-	ctaHref = "/dashboard/settings/license",
+	ctaHref = "/license",
 	compact = false,
 }: EnterpriseFeatureLockedProps) {
 	return (

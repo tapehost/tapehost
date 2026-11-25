@@ -11,9 +11,14 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { authClient } from "@/lib/auth-client";
+import {
+	getUserDisplayName,
+	getUserSecondaryLabel,
+} from "@/lib/user-identity";
 import { getFallbackAvatarInitials } from "@/lib/utils";
 import { api } from "@/utils/api";
+import { useProtectedSavvieUser } from "@/src/hooks/use-protected-savvie-user";
+import { useSavvieWalletExit } from "@/src/hooks/use-savvie-wallet-exit";
 import { ModeToggle } from "../ui/modeToggle";
 import { SidebarMenuButton } from "../ui/sidebar";
 
@@ -21,10 +26,15 @@ const _AUTO_CHECK_UPDATES_INTERVAL_MINUTES = 7;
 
 export const UserNav = () => {
 	const router = useRouter();
-	const { data } = api.user.get.useQuery();
+	const exitWalletSession = useSavvieWalletExit();
+	const { data } = useProtectedSavvieUser();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
+
+	const displayName = getUserDisplayName(data?.user);
+	const secondaryLabel = getUserSecondaryLabel(data?.user);
+	const avatarInitials = getFallbackAvatarInitials(displayName);
 
 	// const { mutateAsync } = api.auth.logout.useMutation();
 
@@ -41,15 +51,13 @@ export const UserNav = () => {
 							src={data?.user?.image || ""}
 							alt={data?.user?.image || ""}
 						/>
-						<AvatarFallback className="rounded-lg">
-							{getFallbackAvatarInitials(
-								`${data?.user?.firstName} ${data?.user?.lastName}`.trim(),
-							)}
-						</AvatarFallback>
+						<AvatarFallback className="rounded-lg">{avatarInitials}</AvatarFallback>
 					</Avatar>
 					<div className="grid flex-1 text-left text-sm leading-tight">
-						<span className="truncate font-semibold">Account</span>
-						<span className="truncate text-xs">{data?.user?.email}</span>
+						<span className="truncate font-semibold">{displayName}</span>
+						{secondaryLabel ? (
+							<span className="truncate text-xs font-mono">{secondaryLabel}</span>
+						) : null}
 					</div>
 					<ChevronsUpDown className="ml-auto size-4" />
 				</SidebarMenuButton>
@@ -63,9 +71,11 @@ export const UserNav = () => {
 				<div className="flex items-center justify-between px-2 py-1.5">
 					<DropdownMenuLabel className="flex flex-col">
 						My Account
-						<span className="text-xs font-normal text-muted-foreground">
-							{data?.user?.email}
-						</span>
+						{secondaryLabel ? (
+							<span className="text-xs font-normal text-muted-foreground font-mono">
+								{secondaryLabel}
+							</span>
+						) : null}
 					</DropdownMenuLabel>
 					<ModeToggle />
 				</div>
@@ -74,18 +84,10 @@ export const UserNav = () => {
 					<DropdownMenuItem
 						className="cursor-pointer"
 						onClick={() => {
-							router.push("/dashboard/settings/profile");
+							router.push("/profile");
 						}}
 					>
 						Profile
-					</DropdownMenuItem>
-					<DropdownMenuItem
-						className="cursor-pointer"
-						onClick={() => {
-							router.push("/dashboard/projects");
-						}}
-					>
-						Projects
 					</DropdownMenuItem>
 					{isServerless ? null : !isCloud ? (
 						<>
@@ -93,7 +95,7 @@ export const UserNav = () => {
 								<DropdownMenuItem
 									className="cursor-pointer"
 									onClick={() => {
-										router.push("/dashboard/monitoring");
+										router.push("/monitoring");
 									}}
 								>
 									Monitoring
@@ -103,7 +105,7 @@ export const UserNav = () => {
 								<DropdownMenuItem
 									className="cursor-pointer"
 									onClick={() => {
-										router.push("/dashboard/traefik");
+										router.push("/traefik");
 									}}
 								>
 									Traefik
@@ -113,7 +115,7 @@ export const UserNav = () => {
 								<DropdownMenuItem
 									className="cursor-pointer"
 									onClick={() => {
-										router.push("/dashboard/docker", undefined, {
+										router.push("/docker", undefined, {
 											shallow: true,
 										});
 									}}
@@ -127,7 +129,7 @@ export const UserNav = () => {
 							<DropdownMenuItem
 								className="cursor-pointer"
 								onClick={() => {
-									router.push("/dashboard/settings/servers");
+									router.push("/servers");
 								}}
 							>
 								Servers
@@ -139,7 +141,7 @@ export const UserNav = () => {
 					<DropdownMenuItem
 						className="cursor-pointer"
 						onClick={() => {
-							router.push("/dashboard/settings/billing");
+							router.push("/billing");
 						}}
 					>
 						Billing
@@ -148,15 +150,7 @@ export const UserNav = () => {
 				<DropdownMenuSeparator />
 				<DropdownMenuItem
 					className="cursor-pointer"
-					onClick={async () => {
-						await authClient.signOut().then(() => {
-							resetPostHog();
-							router.push("/");
-						});
-						// await mutateAsync().then(() => {
-						// 	router.push("/");
-						// });
-					}}
+					onClick={() => void exitWalletSession()}
 				>
 					Log out
 				</DropdownMenuItem>

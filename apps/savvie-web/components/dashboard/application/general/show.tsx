@@ -75,8 +75,8 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 											refetch();
 											router.push(
 												isServerless
-													? `/dashboard/project/${data?.environment.projectId}`
-													: `/dashboard/project/${data?.environment.projectId}/environment/${data?.environmentId}/services/application/${applicationId}?tab=deployments`,
+													? `/project/${data?.environment.projectId}`
+													: `/project/${data?.environment.projectId}/environment/${data?.environmentId}/services/application/${applicationId}?tab=deployments`,
 											);
 										})
 										.catch(() => {

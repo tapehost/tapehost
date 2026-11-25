@@ -121,7 +121,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 									analyzing logs.
 								</p>
 								<Button size="sm" variant="outline" asChild>
-									<Link href="/dashboard/settings/ai">
+									<Link href="/ai">
 										<Settings className="mr-2 h-3.5 w-3.5" />
 										Configure AI Provider
 									</Link>

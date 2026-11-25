@@ -1,8 +1,10 @@
+import type { inferRouterOutputs } from "@trpc/server";
 import {
 	AlertTriangle,
 	ArrowUpDown,
-	BookIcon,
+	ExternalLink,
 	FolderInput,
+	Github,
 	Loader2,
 	MoreHorizontalIcon,
 	PlusIcon,
@@ -13,8 +15,8 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BreadcrumbSidebar } from "@/components/shared/breadcrumb-sidebar";
 import { DateTooltip } from "@/components/shared/date-tooltip";
+import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { FocusShortcutInput } from "@/components/shared/focus-shortcut-input";
 import { TagBadge } from "@/components/shared/tag-badge";
 import { TagFilter } from "@/components/shared/tag-filter";
@@ -32,12 +34,13 @@ import {
 import { Button } from "@/components/ui/button";
 import {
 	Card,
-	CardContent,
 	CardDescription,
-	CardFooter,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { tapeViewerUrl } from "@/lib/tapekit";
+import type { AppRouter } from "@/server/api/root";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -54,22 +57,137 @@ import {
 } from "@/components/ui/select";
 import { api } from "@/utils/api";
 import { useDebounce } from "@/utils/hooks/use-debounce";
+import { useSavvieSession } from "@/src/hooks/use-savvie-session";
+import { useWalletSavvieSync } from "@/src/providers/wallet-savvie-sync-provider";
+import { useWalletFirstCutoverState } from "@/src/hooks/use-wallet-first-cutover";
+import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
+import { SignedOutDashboard } from "./signed-out-dashboard";
 import { ExportProject } from "../project/export-import/export-project";
 import { ImportProject } from "../project/export-import/import-project";
 import { HandleProject } from "./handle-project";
 import { ProjectEnvironment } from "./project-environment";
 
+type CentralizedDeployment =
+	inferRouterOutputs<AppRouter>["deployment"]["allCentralized"][number];
+type ProjectListItem = inferRouterOutputs<AppRouter>["project"]["all"][number];
+type ProjectApplication =
+	ProjectListItem["environments"][number]["applications"][number];
+
+const deploymentProjectId = (deployment: CentralizedDeployment): string | null => {
+	const app = deployment.application;
+	const comp = deployment.compose;
+	return (
+		app?.environment?.project?.projectId ??
+		comp?.environment?.project?.projectId ??
+		null
+	);
+};
+
+const latestDeploymentLink = (
+	projectId: string,
+	deployment: CentralizedDeployment | undefined,
+	isServerless: boolean,
+): { href: string; label: string; external: boolean } | null => {
+	if (!deployment) return null;
+
+	if (deployment.status === "done" && deployment.dewebPublish?.container) {
+		return {
+			href: tapeViewerUrl(deployment.dewebPublish.container),
+			label: "Open site",
+			external: true,
+		};
+	}
+
+	const title = deployment.title?.trim();
+	const label =
+		title && title.toLowerCase() !== "deployment" ? title : "View deployment";
+
+	if (isServerless) {
+		return {
+			href: `/project/${projectId}?tab=deployments`,
+			label,
+			external: false,
+		};
+	}
+
+	const app = deployment.application;
+	const comp = deployment.compose;
+	if (app?.environment) {
+		return {
+			href: `/project/${app.environment.project.projectId}/environment/${app.environment.environmentId}/services/application/${app.applicationId}?tab=deployments`,
+			label,
+			external: false,
+		};
+	}
+	if (comp?.environment) {
+		return {
+			href: `/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}?tab=deployments`,
+			label,
+			external: false,
+		};
+	}
+
+	return { href: `/project/${projectId}`, label, external: false };
+};
+
+const applicationRepoLink = (
+	app: ProjectApplication | undefined,
+): { href: string; label: string } | null => {
+	if (!app) return null;
+	if (app.sourceType === "github" && app.owner && app.repository) {
+		const label = `${app.owner}/${app.repository}`;
+		return { label, href: `https://github.com/${app.owner}/${app.repository}` };
+	}
+	if (app.sourceType === "gitlab" && app.gitlabOwner && app.gitlabRepository) {
+		const label = `${app.gitlabOwner}/${app.gitlabRepository}`;
+		return {
+			label,
+			href: `https://gitlab.com/${app.gitlabOwner}/${app.gitlabRepository}`,
+		};
+	}
+	return null;
+};
+
 export const ShowProjects = () => {
 	const utils = api.useUtils();
 	const router = useRouter();
+	const { cutover, ready: cutoverReady } = useWalletFirstCutoverState();
+	const { isFetched: sessionResolved } = useSavvieSession();
+	const { syncState, canFetchUserData } = useWalletSavvieSync();
+	const walletFirst = cutoverReady && cutover;
+	const guestMode =
+		walletFirst && sessionResolved && syncState === "signed_out";
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
-	const { data, isPending } = api.project.all.useQuery();
-	const { data: auth } = api.user.get.useQuery();
+	const { data, isPending } = api.project.all.useQuery(undefined, {
+		enabled: walletFirst ? canFetchUserData : !guestMode,
+	});
+	const { data: auth } = api.user.get.useQuery(undefined, {
+		enabled: walletFirst ? canFetchUserData : true,
+	});
 	const canTransfer = auth?.role === "owner" || auth?.role === "admin";
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { mutateAsync } = api.project.remove.useMutation();
 	const { data: availableTags } = api.tag.all.useQuery();
+	const projectsQueryEnabled = walletFirst ? canFetchUserData : !guestMode;
+	const canReadDeployments = !!permissions?.deployment.read;
+	const { data: deployments } = api.deployment.allCentralized.useQuery(
+		undefined,
+		{
+			enabled: projectsQueryEnabled && canReadDeployments,
+		},
+	);
+
+	const latestDeploymentByProjectId = useMemo(() => {
+		const map = new Map<string, CentralizedDeployment>();
+		if (!deployments) return map;
+		for (const deployment of deployments) {
+			const projectId = deploymentProjectId(deployment);
+			if (!projectId || map.has(projectId)) continue;
+			map.set(projectId, deployment);
+		}
+		return map;
+	}, [deployments]);
 
 	const [searchQuery, setSearchQuery] = useState(
 		router.isReady && typeof router.query.q === "string" ? router.query.q : "",
@@ -203,15 +321,14 @@ export const ShowProjects = () => {
 		});
 	}, [data, debouncedSearchQuery, sortBy, selectedTagIds]);
 
+	if (guestMode) {
+		return <SignedOutDashboard />;
+	}
+
 	return (
 		<>
-			<BreadcrumbSidebar
-				list={[{ name: "Projects", href: "/dashboard/projects" }]}
-			/>
-			<div className="w-full">
-				<Card className="h-full bg-sidebar p-2.5 rounded-xl  ">
-					<div className="rounded-xl bg-background shadow-md ">
-						<div className="flex justify-between gap-4 w-full items-center flex-wrap p-6">
+			<DashboardPageFrame>
+				<div className="flex flex-wrap items-center justify-between gap-4">
 							<CardHeader className="flex-1 p-0">
 								<CardTitle className="text-xl flex flex-row gap-2">
 									<FolderInput className="size-6 text-muted-foreground self-center" />
@@ -226,7 +343,7 @@ export const ShowProjects = () => {
 									{!isServerless && canTransfer && <ImportProject />}
 									{isServerless ? (
 										<Button asChild>
-											<Link href="/dashboard/projects/new">
+											<Link href="/projects/new">
 												<PlusIcon className="h-4 w-4" />
 												New project
 											</Link>
@@ -236,9 +353,9 @@ export const ShowProjects = () => {
 									)}
 								</div>
 							)}
-						</div>
+				</div>
 
-						<CardContent className="space-y-2 py-8 border-t gap-4 flex flex-col min-h-[60vh]">
+				<div className="flex min-h-[60vh] flex-col gap-4 space-y-2 border-t py-8">
 							{isPending ? (
 								<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[60vh]">
 									<span>Loading...</span>
@@ -306,7 +423,7 @@ export const ShowProjects = () => {
 											</span>
 										</div>
 									)}
-									<div className="w-full grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5">
+									<div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 										{filteredProjects?.map((project) => {
 											const emptyServices = project?.environments
 												.map(
@@ -322,85 +439,93 @@ export const ShowProjects = () => {
 												)
 												.every(Boolean);
 
-											const totalServices = project?.environments
-												.map(
-													(env) =>
-														env.applications.length +
-														env.compose.length +
-														env.libsql.length +
-														env.mariadb.length +
-														env.mongo.length +
-														env.mysql.length +
-														env.postgres.length +
-														env.redis.length,
-												)
-												.reduce((acc, curr) => acc + curr, 0);
-
-											// Find default environment from accessible environments, or fall back to first accessible environment
 											const accessibleEnvironment =
 												project?.environments.find((env) => env.isDefault) ||
 												project?.environments?.[0];
 
 											const hasNoEnvironments = !accessibleEnvironment;
+											const primaryApplication =
+												accessibleEnvironment?.applications?.[0];
+											const latestDeployment =
+												latestDeploymentByProjectId.get(project.projectId);
+											const deploymentLink = latestDeploymentLink(
+												project.projectId,
+												latestDeployment,
+												!!isServerless,
+											);
+											const repoLink = applicationRepoLink(primaryApplication);
+											const centerTitle = !deploymentLink;
+
+											const projectHref = hasNoEnvironments
+												? null
+												: isServerless
+													? `/project/${project.projectId}`
+													: `/project/${project.projectId}/environment/${accessibleEnvironment?.environmentId}`;
 
 											return (
-												<div
-													key={project.projectId}
-													className="w-full lg:max-w-md"
-												>
-													<Link
-														href={
-															hasNoEnvironments
-																? "#"
-																: isServerless
-																	? `/dashboard/project/${project.projectId}`
-																	: `/dashboard/project/${project.projectId}/environment/${accessibleEnvironment?.environmentId}`
-														}
-														onClick={(e) => {
-															if (hasNoEnvironments) {
-																e.preventDefault();
-															}
-														}}
-													>
-														<Card className="group relative w-full h-full bg-transparent transition-colors hover:bg-border flex flex-col">
-															<CardHeader>
-																<CardTitle className="flex items-center justify-between gap-2 overflow-clip">
-																	<span className="flex flex-col gap-1.5 ">
-																		<div className="flex items-center gap-2">
-																			<BookIcon className="size-4 text-muted-foreground" />
-																			<span className="text-base font-medium leading-none">
-																				{project.name}
-																			</span>
-																		</div>
-
-																		<span className="text-sm font-medium text-muted-foreground break-normal">
-																			{project.description}
-																		</span>
-
-																		{project.projectTags &&
-																			project.projectTags.length > 0 && (
-																				<div className="flex flex-wrap gap-1.5 mt-2">
-																					{project.projectTags.map((pt) => (
-																						<TagBadge
-																							key={pt.tag.tagId}
-																							name={pt.tag.name}
-																							color={pt.tag.color}
-																						/>
-																					))}
-																				</div>
-																			)}
-
-																		{hasNoEnvironments && (
-																			<div className="flex flex-row gap-2 items-center rounded-lg bg-yellow-50 p-2 mt-2 dark:bg-yellow-950">
-																				<AlertTriangle className="size-4 text-yellow-600 dark:text-yellow-400 shrink-0" />
-																				<span className="text-xs text-yellow-600 dark:text-yellow-400">
-																					You have access to this project but no
-																					environments are available
-																				</span>
-																			</div>
+												<div key={project.projectId} className="min-w-0">
+													<Card className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-colors hover:bg-muted/40">
+														{projectHref ? (
+															<Link
+																href={projectHref}
+																className="absolute inset-0 z-0 rounded-xl"
+																aria-label={`Open ${project.name}`}
+															/>
+														) : null}
+														<div className="relative z-10 flex flex-1 flex-col gap-3 p-4 pointer-events-none">
+																<div
+																	className={cn(
+																		"flex justify-between gap-2",
+																		centerTitle ? "items-center" : "items-start",
+																	)}
+																>
+																	<div
+																		className={cn(
+																			"flex min-w-0 flex-1 gap-3",
+																			centerTitle && "items-center",
 																		)}
-																	</span>
-																	<div className="flex self-start space-x-1">
+																	>
+																		<div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-sm font-semibold uppercase text-muted-foreground">
+																			{project.name.charAt(0)}
+																		</div>
+																		<div className="min-w-0 space-y-0.5">
+																			<p className="truncate font-medium leading-snug text-foreground">
+																				{project.name}
+																			</p>
+																			{deploymentLink ? (
+																				deploymentLink.external ? (
+																					<a
+																						href={deploymentLink.href}
+																						target="_blank"
+																						rel="noopener noreferrer"
+																						className="pointer-events-auto flex max-w-full items-center gap-1 text-sm text-primary hover:underline"
+																					>
+																						<span className="truncate">
+																							{deploymentLink.label}
+																						</span>
+																						<ExternalLink className="size-3 shrink-0 opacity-70" />
+																					</a>
+																				) : (
+																					<Link
+																						href={deploymentLink.href}
+																						className="pointer-events-auto block truncate text-sm text-primary hover:underline"
+																					>
+																						{deploymentLink.label}
+																					</Link>
+																				)
+																			) : null}
+																		</div>
+																	</div>
+																	<div className="pointer-events-auto flex shrink-0 items-center gap-1">
+																		{isServerless &&
+																		primaryApplication?.applicationStatus ? (
+																			<StatusTooltip
+																				status={
+																					primaryApplication.applicationStatus
+																				}
+																				className="size-2.5"
+																			/>
+																		) : null}
 																		<DropdownMenu>
 																			<DropdownMenuTrigger asChild>
 																				<Button
@@ -521,33 +646,63 @@ export const ShowProjects = () => {
 																			</DropdownMenuContent>
 																		</DropdownMenu>
 																	</div>
-																</CardTitle>
-															</CardHeader>
-															<CardFooter className="pt-4 mt-auto">
-																<div className="space-y-1 text-xs flex flex-row justify-between max-sm:flex-wrap w-full gap-2 sm:gap-4">
-																	<DateTooltip date={project.createdAt}>
-																		Created
-																	</DateTooltip>
-																	<span>
-																		{totalServices}{" "}
-																		{totalServices === 1
-																			? "service"
-																			: "services"}
-																	</span>
 																</div>
-															</CardFooter>
-														</Card>
-													</Link>
+
+																{project.projectTags &&
+																project.projectTags.length > 0 ? (
+																	<div className="flex flex-wrap gap-1.5">
+																		{project.projectTags.map((pt) => (
+																			<TagBadge
+																				key={pt.tag.tagId}
+																				name={pt.tag.name}
+																				color={pt.tag.color}
+																			/>
+																		))}
+																	</div>
+																) : null}
+
+																{hasNoEnvironments ? (
+																	<div className="flex items-center gap-2 rounded-lg bg-yellow-50 p-2 dark:bg-yellow-950">
+																		<AlertTriangle className="size-4 shrink-0 text-yellow-600 dark:text-yellow-400" />
+																		<span className="text-xs text-yellow-600 dark:text-yellow-400">
+																			You have access to this project but no
+																			environments are available
+																		</span>
+																	</div>
+																) : null}
+														</div>
+
+														<div className="relative z-10 flex min-w-0 items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground pointer-events-none">
+															{repoLink ? (
+																<>
+																	<a
+																		href={repoLink.href}
+																		target="_blank"
+																		rel="noopener noreferrer"
+																		className="pointer-events-auto flex min-w-0 max-w-[65%] items-center gap-1 text-foreground/80 hover:text-foreground hover:underline"
+																	>
+																		<Github className="size-3.5 shrink-0" />
+																		<span className="truncate font-mono text-[11px]">
+																			{repoLink.label}
+																		</span>
+																	</a>
+																	<span className="shrink-0">·</span>
+																</>
+															) : null}
+															<DateTooltip
+																date={project.createdAt}
+																className="pointer-events-auto min-w-0 truncate text-xs"
+															/>
+														</div>
+													</Card>
 												</div>
 											);
 										})}
 									</div>
 								</>
 							)}
-						</CardContent>
-					</div>
-				</Card>
-			</div>
+				</div>
+			</DashboardPageFrame>
 		</>
 	);
 };

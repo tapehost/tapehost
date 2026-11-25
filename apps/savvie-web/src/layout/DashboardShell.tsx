@@ -37,7 +37,7 @@ export const DashboardShell = () => {
 					</div>
 				))}
 				<NavLink
-					to="/dashboard/project/stub-env/services/application/stub-app"
+					to="/project/stub-env/services/application/stub-app"
 					className="mt-2 block rounded-md px-2 py-1.5 text-sm text-amber-400/90 hover:bg-zinc-800"
 				>
 					→ Sample application

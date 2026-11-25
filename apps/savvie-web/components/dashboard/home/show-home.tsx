@@ -1,11 +1,15 @@
 import { formatDistanceToNow } from "date-fns";
 import { ArrowRight, Globe, Rocket, Server } from "lucide-react";
 import Link from "next/link";
-import { DewebPublishLinks } from "@/components/dashboard/deweb/deweb-publish-links";
 import { useMemo } from "react";
-import { cn } from "@/lib/utils";
+import { DewebPublishLinks } from "@/components/dashboard/deweb/deweb-publish-links";
+import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import type { DewebPublishSnapshot } from "@/lib/tapekit";
+import { useProtectedSavvieUser } from "@/src/hooks/use-protected-savvie-user";
+import { useWalletSavvieSync } from "@/src/providers/wallet-savvie-sync-provider";
 import { api } from "@/utils/api";
 
 type DeploymentStatus = "idle" | "running" | "done" | "error";
@@ -15,6 +19,13 @@ const statusDotClass: Record<string, string> = {
 	running: "bg-amber-500",
 	error: "bg-red-500",
 	idle: "bg-muted-foreground/40",
+};
+
+const statusLabel: Record<string, string> = {
+	done: "Complete",
+	running: "Running",
+	error: "Failed",
+	idle: "Idle",
 };
 
 function getServiceInfo(d: any, isServerless: boolean) {
@@ -29,8 +40,8 @@ function getServiceInfo(d: any, isServerless: boolean) {
 			projectName: app.environment.project.name as string,
 			serverName,
 			href: isServerless
-				? `/dashboard/project/${app.environment.project.projectId}`
-				: `/dashboard/project/${app.environment.project.projectId}/environment/${app.environment.environmentId}/services/application/${app.applicationId}`,
+				? `/project/${app.environment.project.projectId}`
+				: `/project/${app.environment.project.projectId}/environment/${app.environment.environmentId}/services/application/${app.applicationId}`,
 		};
 	}
 	if (comp?.environment?.project && comp.environment) {
@@ -39,7 +50,7 @@ function getServiceInfo(d: any, isServerless: boolean) {
 			environment: comp.environment.name as string,
 			projectName: comp.environment.project.name as string,
 			serverName,
-			href: `/dashboard/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}`,
+			href: `/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}`,
 		};
 	}
 	return null;
@@ -113,54 +124,136 @@ function StatusListCard({
 	);
 }
 
+function LatestPublishCard({
+	snapshot,
+	deployedAt,
+	serviceName,
+	projectName,
+	deploymentHref,
+}: {
+	snapshot: DewebPublishSnapshot;
+	deployedAt: string;
+	serviceName: string;
+	projectName: string;
+	deploymentHref: string;
+}) {
+	const publishedLabel = snapshot.publishedAt ?? deployedAt;
+	const publishedAgo = formatDistanceToNow(new Date(publishedLabel), {
+		addSuffix: true,
+	});
+	const sameName =
+		serviceName.trim().toLowerCase() === projectName.trim().toLowerCase();
+	const title = sameName ? projectName : serviceName;
+
+	return (
+		<div className="relative overflow-hidden rounded-xl border border-emerald-500/20 bg-gradient-to-br from-background via-background to-emerald-500/10 shadow-sm">
+			<div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-emerald-500/10 blur-3xl" />
+			<div className="relative flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+				<div className="flex min-w-0 flex-1 items-center gap-3">
+					<div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-emerald-500/15 bg-emerald-500/10">
+						<Globe className="size-5 text-emerald-600 dark:text-emerald-400" />
+					</div>
+					<div className="min-w-0 space-y-1">
+						<p className="text-xs font-medium text-muted-foreground">
+							Latest publish
+						</p>
+						<Link
+							href={deploymentHref}
+							className="block truncate text-lg font-semibold tracking-tight hover:underline"
+						>
+							{title}
+						</Link>
+						{!sameName ? (
+							<p className="truncate text-sm text-muted-foreground">
+								{projectName}
+							</p>
+						) : null}
+						<p className="text-xs text-muted-foreground">{publishedAgo}</p>
+					</div>
+				</div>
+				<div className="flex flex-col gap-2 sm:shrink-0 sm:items-end">
+					<DewebPublishLinks snapshot={snapshot} compact minimal />
+					<Link
+						href={deploymentHref}
+						className="text-center text-xs text-muted-foreground transition-colors hover:text-foreground sm:text-right"
+					>
+						View project
+					</Link>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+const emptyHomeTotals = {
+	projects: 0,
+	environments: 0,
+	applications: 0,
+	compose: 0,
+	databases: 0,
+	services: 0,
+};
+
+const emptyStatusBreakdown = {
+	running: 0,
+	error: 0,
+	idle: 0,
+};
+
 export const ShowHome = () => {
-	const { data: auth } = api.user.get.useQuery();
+	const { canFetchUserData } = useWalletSavvieSync();
+	const { data: auth } = useProtectedSavvieUser();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
-	const { data: homeStats } = api.project.homeStats.useQuery();
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const canReadDeployments = !!permissions?.deployment.read;
+	const { data: homeStats } = api.project.homeStats.useQuery(undefined, {
+		enabled: canFetchUserData,
+	});
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
+		enabled: canFetchUserData,
+	});
+	const canReadDeployments =
+		canFetchUserData && !!permissions?.deployment.read;
 	const { data: deployments } = api.deployment.allCentralized.useQuery(
 		undefined,
 		{
 			enabled: canReadDeployments,
-			refetchInterval: 10000,
+			refetchInterval: canReadDeployments ? 10000 : false,
 		},
 	);
 
-	const firstName = auth?.user?.firstName?.trim();
+	const firstName = canFetchUserData ? auth?.user?.firstName?.trim() : undefined;
 
-	const totals = homeStats ?? {
-		projects: 0,
-		environments: 0,
-		applications: 0,
-		compose: 0,
-		databases: 0,
-		services: 0,
-	};
-	const statusBreakdown = homeStats?.status ?? {
-		running: 0,
-		error: 0,
-		idle: 0,
-	};
+	const totals =
+		canFetchUserData && homeStats ? homeStats : emptyHomeTotals;
+	const statusBreakdown =
+		canFetchUserData && homeStats?.status
+			? homeStats.status
+			: emptyStatusBreakdown;
 
 	const recentDeployments = useMemo(() => {
-		if (!deployments) return [];
+		if (!canFetchUserData || !deployments) return [];
 		return [...deployments]
 			.sort(
 				(a, b) =>
 					new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
 			)
 			.slice(0, 10);
-	}, [deployments]);
+	}, [canFetchUserData, deployments]);
 
-	const latestTapePublish = useMemo(() => {
+	const latestPublish = useMemo(() => {
 		for (const d of recentDeployments) {
-			if (d.status === "done" && d.dewebPublish?.container) {
-				return d.dewebPublish;
-			}
+			if (d.status !== "done" || !d.dewebPublish?.container) continue;
+			const info = getServiceInfo(d, !!isServerless);
+			if (!info) continue;
+			return {
+				snapshot: d.dewebPublish as DewebPublishSnapshot,
+				deployedAt: d.createdAt as string,
+				serviceName: info.name,
+				projectName: info.projectName,
+				deploymentHref: info.href,
+			};
 		}
 		return null;
-	}, [recentDeployments]);
+	}, [recentDeployments, isServerless]);
 
 	const deployStats = useMemo(() => {
 		const now = Date.now();
@@ -170,6 +263,9 @@ export const ShowHome = () => {
 
 		const last: NonNullable<typeof deployments> = [];
 		const prev: NonNullable<typeof deployments> = [];
+		if (!canFetchUserData) {
+			return { value: "0", delta: "no activity yet" };
+		}
 		for (const d of deployments ?? []) {
 			const t = new Date(d.createdAt).getTime();
 			if (t >= lastStart) last.push(d);
@@ -189,18 +285,16 @@ export const ShowHome = () => {
 		}
 
 		return { value: String(lastCount), delta };
-	}, [deployments]);
+	}, [canFetchUserData, deployments]);
 
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl min-h-[85vh]">
-				<div className="rounded-xl bg-background shadow-md p-6 flex flex-col gap-6 h-full">
+		<DashboardPageFrame className="min-h-[85vh]">
 					<div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
 						<h1 className="text-3xl font-semibold tracking-tight">
 							{firstName ? `Welcome back, ${firstName}` : "Welcome back"}
 						</h1>
 						<Button asChild variant="secondary" className="w-fit">
-							<Link href="/dashboard/projects">
+							<Link href="/projects">
 								Go to projects
 								<ArrowRight className="size-4" />
 							</Link>
@@ -221,7 +315,7 @@ export const ShowHome = () => {
 									? `${totals.applications} ${totals.applications === 1 ? "deployment" : "deployments"}`
 									: `${totals.environments} ${totals.environments === 1 ? "environment" : "environments"}`
 							}
-							href="/dashboard/projects"
+							href="/projects"
 						/>
 						{!isServerless && (
 							<StatCard
@@ -259,22 +353,29 @@ export const ShowHome = () => {
 						)}
 					</div>
 
-					<div className="rounded-xl border bg-background p-5 flex flex-col gap-4">
-						<div className="flex flex-wrap items-center justify-between gap-3">
-							<div className="flex items-center gap-2">
-								<Globe className="size-4 text-muted-foreground" />
-								<h2 className="text-sm font-semibold">Tape / DeWEB</h2>
+					{latestPublish ? (
+						<LatestPublishCard {...latestPublish} />
+					) : (
+						<div className="flex flex-col gap-4 rounded-xl border border-dashed bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+							<div className="flex items-center gap-3">
+								<div className="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-card">
+									<Globe className="size-5 text-muted-foreground" />
+								</div>
+								<div className="space-y-0.5">
+									<p className="text-xs font-medium text-muted-foreground">
+										Latest publish
+									</p>
+									<p className="text-sm font-medium">No site published yet</p>
+									<p className="text-xs text-muted-foreground">
+										Your Tape link appears here after a successful deploy.
+									</p>
+								</div>
 							</div>
+							<Button asChild variant="secondary" size="sm" className="w-full sm:w-auto">
+								<Link href="/projects">New project</Link>
+							</Button>
 						</div>
-						{latestTapePublish ? (
-							<DewebPublishLinks snapshot={latestTapePublish} compact />
-						) : (
-							<p className="text-sm text-muted-foreground">
-								After a successful static deploy, your on-chain site link and
-								contract addresses appear here.
-							</p>
-						)}
-					</div>
+					)}
 
 					<div className="rounded-xl border bg-background">
 						<div className="flex items-center justify-between px-5 py-4 border-b">
@@ -284,7 +385,7 @@ export const ShowHome = () => {
 							</div>
 							{canReadDeployments && !isServerless && (
 								<Link
-									href="/dashboard/overview?tab=deployments"
+									href="/overview?tab=deployments"
 									className="text-xs text-muted-foreground hover:text-foreground transition-colors"
 								>
 									view all →
@@ -307,6 +408,10 @@ export const ShowHome = () => {
 									const info = getServiceInfo(d, !!isServerless);
 									if (!info) return null;
 									const status = (d.status ?? "idle") as DeploymentStatus;
+									const sameName =
+										info.name.trim().toLowerCase() ===
+										info.projectName.trim().toLowerCase();
+									const rowTitle = sameName ? info.projectName : info.name;
 									return (
 										<li key={d.deploymentId}>
 											<Link
@@ -318,10 +423,12 @@ export const ShowHome = () => {
 													aria-hidden
 												/>
 												<div className="flex flex-col min-w-0 flex-1">
-													<span className="text-sm truncate">{info.name}</span>
-													<span className="text-xs text-muted-foreground truncate">
-														{info.projectName} · {info.environment}
-													</span>
+													<span className="text-sm truncate">{rowTitle}</span>
+													{!sameName ? (
+														<span className="text-xs text-muted-foreground truncate">
+															{info.projectName}
+														</span>
+													) : null}
 												</div>
 												{!isServerless && (
 													<span className="text-xs text-muted-foreground w-36 hidden lg:flex items-center justify-end gap-1.5 truncate">
@@ -329,17 +436,16 @@ export const ShowHome = () => {
 														<span className="truncate">{info.serverName}</span>
 													</span>
 												)}
-												<span className="text-xs text-muted-foreground w-20 text-right hidden sm:inline">
-													{status}
-												</span>
-												<span className="text-xs text-muted-foreground w-24 text-right hidden md:inline">
-													{formatDistanceToNow(new Date(d.createdAt), {
-														addSuffix: true,
-													})}
-												</span>
-												<span className="text-xs text-muted-foreground hover:text-foreground transition-colors">
-													logs →
-												</span>
+												<div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+													<span className="text-xs font-medium">
+														{statusLabel[status] ?? status}
+													</span>
+													<span className="text-xs text-muted-foreground whitespace-nowrap">
+														{formatDistanceToNow(new Date(d.createdAt), {
+															addSuffix: true,
+														})}
+													</span>
+												</div>
 											</Link>
 										</li>
 									);
@@ -347,8 +453,6 @@ export const ShowHome = () => {
 							</ul>
 						)}
 					</div>
-				</div>
-			</Card>
-		</div>
+		</DashboardPageFrame>
 	);
 };

@@ -109,7 +109,7 @@ export const ShowRequests = () => {
 									When you activate, you need to reload traefik to apply the
 									changes, you can reload traefik in{" "}
 									<Link
-										href="/dashboard/settings/server"
+										href="/server"
 										className="text-primary"
 									>
 										Settings

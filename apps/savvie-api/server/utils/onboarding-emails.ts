@@ -7,6 +7,7 @@ import { scheduleJob } from "node-schedule";
 import type Stripe from "stripe";
 import { SERVER_PROVIDERS } from "@/lib/onboarding";
 import { user } from "@/server/db/schema";
+import { isDeliverableUserEmail } from "@/server/lib/wallet-auth/user-contact";
 import { getStripeClient } from "@/server/utils/billing";
 import { WEBSITE_URL } from "@/server/utils/stripe";
 import { sendTrialExpiringEmail } from "@/server/utils/trial-notifications";
@@ -46,6 +47,7 @@ export const sendOnboardingReturnEmails = async (now = new Date()) => {
 			});
 
 		for (const recipient of claimed) {
+			if (!isDeliverableUserEmail(recipient.email)) continue;
 			try {
 				const html = await render(
 					OnboardingReturnEmail({

@@ -5,11 +5,11 @@ import { useRouter } from "next/router";
 import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
-import { ShowDomains } from "@/components/dashboard/application/domains/show-domains";
 import { ShowEnvironment } from "@/components/dashboard/application/environment/show";
+import { ServerlessProjectConfiguration } from "@/components/dashboard/projects/serverless-project-configuration";
+import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
 import { UpdateApplication } from "@/components/dashboard/application/update-application";
 import { DeleteService } from "@/components/dashboard/compose/delete-service";
-import { BreadcrumbSidebar } from "@/components/shared/breadcrumb-sidebar";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -25,13 +25,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
 
-type ProjectTab = "deployments" | "domains" | "variables";
+type ProjectTab = "deployments" | "configuration" | "variables";
 
-const TAB_VALUES: ProjectTab[] = ["deployments", "domains", "variables"];
+const TAB_VALUES: ProjectTab[] = ["deployments", "configuration", "variables"];
 
 const parseTab = (value: string | string[] | undefined): ProjectTab => {
 	const raw = typeof value === "string" ? value : "deployments";
-	if (raw === "settings") {
+	if (raw === "settings" || raw === "domains") {
 		return "deployments";
 	}
 	return TAB_VALUES.includes(raw as ProjectTab)
@@ -52,12 +52,33 @@ export const ServerlessProjectDetail = () => {
 		{ enabled: !!projectId },
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const tab =
-		tabFromUrl === "deployments" && !permissions?.deployment.read
-			? permissions?.domain.read
-				? "domains"
-				: "variables"
-			: tabFromUrl;
+	const tab = (() => {
+		if (tabFromUrl !== "deployments" || permissions?.deployment.read) {
+			if (
+				tabFromUrl === "configuration" &&
+				!permissions?.service.create
+			) {
+				return permissions?.deployment.read
+					? "deployments"
+					: permissions?.envVars.read
+						? "variables"
+						: "deployments";
+			}
+			if (tabFromUrl === "variables" && !permissions?.envVars.read) {
+				return permissions?.deployment.read
+					? "deployments"
+					: permissions?.service.create
+						? "configuration"
+						: "deployments";
+			}
+			return tabFromUrl;
+		}
+		return permissions?.envVars.read
+			? "variables"
+			: permissions?.service.create
+				? "configuration"
+				: "deployments";
+	})();
 	const updateApplication = api.application.update.useMutation();
 	const { config: whitelabeling } = useWhitelabeling();
 	const appName = whitelabeling?.appName || "Savvie";
@@ -90,7 +111,7 @@ export const ServerlessProjectDetail = () => {
 			defaultEnvironment?.environmentId
 		) {
 			router.replace(
-				`/dashboard/project/${projectId}/environment/${defaultEnvironment.environmentId}`,
+				`/project/${projectId}/environment/${defaultEnvironment.environmentId}`,
 			);
 		}
 	}, [
@@ -103,7 +124,7 @@ export const ServerlessProjectDetail = () => {
 	const setTab = (next: ProjectTab) => {
 		router.push(
 			{
-				pathname: `/dashboard/project/${projectId}`,
+				pathname: `/project/${projectId}`,
 				query: next === "deployments" ? {} : { tab: next },
 			},
 			undefined,
@@ -128,19 +149,12 @@ export const ServerlessProjectDetail = () => {
 	}
 
 	return (
-		<div className="flex w-full flex-col gap-4 p-4">
+		<div className="flex w-full flex-col gap-4">
 			<Head>
 				<title>
 					{project.name} | {appName}
 				</title>
 			</Head>
-			<BreadcrumbSidebar
-				list={[
-					{ name: "Projects", href: "/dashboard/projects" },
-					{ name: project.name },
-				]}
-			/>
-
 			{!primaryApplication ? (
 				<Card>
 					<CardHeader>
@@ -151,7 +165,7 @@ export const ServerlessProjectDetail = () => {
 					</CardHeader>
 					<CardContent>
 						<Button asChild>
-							<Link href="/dashboard/projects/new">
+							<Link href="/projects/new">
 								<PlusIcon className="mr-2 size-4" />
 								Import from GitHub
 							</Link>
@@ -159,9 +173,8 @@ export const ServerlessProjectDetail = () => {
 					</CardContent>
 				</Card>
 			) : (
-				<Card className="h-full w-full rounded-xl bg-sidebar p-2.5">
-					<div className="rounded-xl bg-background shadow-md">
-						<CardHeader className="flex w-full min-w-0 flex-row items-center justify-between">
+				<DashboardPageFrame>
+					<CardHeader className="flex w-full min-w-0 flex-row items-center justify-between p-0">
 							<div className="flex min-w-0 flex-1 flex-col gap-1">
 								<CardTitle className="flex min-w-0 items-center gap-2 text-xl">
 									<StatusTooltip status={application?.applicationStatus} />
@@ -217,8 +230,8 @@ export const ServerlessProjectDetail = () => {
 									<DeleteService id={applicationId} type="application" />
 								)}
 							</div>
-						</CardHeader>
-						<CardContent className="space-y-2 border-t py-8">
+					</CardHeader>
+					<CardContent className="space-y-2 border-t p-0 py-8">
 							<Tabs
 								value={tab}
 								className="w-full"
@@ -228,8 +241,10 @@ export const ServerlessProjectDetail = () => {
 									{permissions?.deployment.read && (
 										<TabsTrigger value="deployments">Deployments</TabsTrigger>
 									)}
-									{permissions?.domain.read && (
-										<TabsTrigger value="domains">Domains</TabsTrigger>
+									{permissions?.service.create && (
+										<TabsTrigger value="configuration">
+											Configuration
+										</TabsTrigger>
 									)}
 									{permissions?.envVars.read && (
 										<TabsTrigger value="variables">Variables</TabsTrigger>
@@ -241,9 +256,12 @@ export const ServerlessProjectDetail = () => {
 										<ShowDeployments id={applicationId} type="application" />
 									</TabsContent>
 								)}
-								{permissions?.domain.read && (
-									<TabsContent value="domains" className="pt-4">
-										<ShowDomains id={applicationId} type="application" />
+								{permissions?.service.create && (
+									<TabsContent value="configuration" className="pt-4">
+										<ServerlessProjectConfiguration
+											applicationId={applicationId}
+											onDeployed={() => setTab("deployments")}
+										/>
 									</TabsContent>
 								)}
 								{permissions?.envVars.read && (
@@ -252,9 +270,8 @@ export const ServerlessProjectDetail = () => {
 									</TabsContent>
 								)}
 							</Tabs>
-						</CardContent>
-					</div>
-				</Card>
+					</CardContent>
+				</DashboardPageFrame>
 			)}
 		</div>
 	);

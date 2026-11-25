@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Logo } from "@/components/shared/logo";
+import { OrganizationLogo } from "@/components/shared/organization-logo";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -297,7 +297,10 @@ export function AddOrganization({
 																className="size-full object-cover"
 															/>
 														) : (
-															<Logo className="size-7" />
+															<OrganizationLogo
+																name={form.watch("name") || "Organization"}
+																className="size-10 text-xs"
+															/>
 														)}
 													</div>
 													<div className="relative flex-1">

@@ -73,7 +73,7 @@ export const ShowDnsProviders = () => {
 							<ul className="flex flex-col gap-2">
 								{data?.map((provider) => {
 									const ProviderIcon = dnsProviderIcons[provider.providerType];
-									const href = `/dashboard/settings/dns/${provider.dnsProviderId}`;
+									const href = `/dns/${provider.dnsProviderId}`;
 									return (
 										<li
 											key={provider.dnsProviderId}

@@ -5,10 +5,15 @@ import NextTopLoader from "nextjs-toploader";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, type ReactNode, useState } from "react";
+import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
+import "@rainbow-me/rainbowkit/styles.css";
+import { WagmiProvider } from "wagmi";
+import { wagmiConfig } from "@/lib/wagmi/config";
 import { SearchCommand } from "@/components/dashboard/search-command";
 import { Analytics } from "@/components/shared/analytics";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { WalletSavvieSyncProvider } from "@/src/providers/wallet-savvie-sync-provider";
 import { api, createTrpcClient } from "@/utils/api";
 
 export type PageWithLayout = {
@@ -21,7 +26,10 @@ export const AppProviders = ({ children }: { children: ReactNode }) => {
 	const [trpcClient] = useState(() => createTrpcClient());
 
 	return (
+		<WagmiProvider config={wagmiConfig} queryClient={queryClient}>
+			<RainbowKitProvider modalSize="compact">
 		<api.Provider client={trpcClient} queryClient={queryClient}>
+			<WalletSavvieSyncProvider>
 			<TooltipProvider>
 				<ThemeProvider
 					attribute="class"
@@ -37,11 +45,14 @@ export const AppProviders = ({ children }: { children: ReactNode }) => {
 					{import.meta.env.DEV && (
 						<ReactQueryDevtools
 							initialIsOpen={false}
-							buttonPosition="bottom-left"
+							buttonPosition="bottom-right"
 						/>
 					)}
 				</ThemeProvider>
 			</TooltipProvider>
+			</WalletSavvieSyncProvider>
 		</api.Provider>
+			</RainbowKitProvider>
+		</WagmiProvider>
 	);
 };

@@ -106,8 +106,8 @@ export const SearchCommand = () => {
 										onSelect={() => {
 											router.push(
 												isServerless
-													? `/dashboard/project/${project.projectId}`
-													: `/dashboard/project/${project.projectId}/environment/${defaultEnvironment!.environmentId}`,
+													? `/project/${project.projectId}`
+													: `/project/${project.projectId}/environment/${defaultEnvironment!.environmentId}`,
 											);
 											setOpen(false);
 										}}
@@ -132,7 +132,7 @@ export const SearchCommand = () => {
 										key={application.id}
 										onSelect={() => {
 											router.push(
-												`/dashboard/project/${project.projectId}/environment/${application.environmentId}/services/${application.type}/${application.id}`,
+												`/project/${project.projectId}/environment/${application.environmentId}/services/${application.type}/${application.id}`,
 											);
 											setOpen(false);
 										}}
@@ -175,7 +175,7 @@ export const SearchCommand = () => {
 					<CommandGroup heading={"Application"} hidden={true}>
 						<CommandItem
 							onSelect={() => {
-								router.push("/dashboard/home");
+								router.push("/home");
 								setOpen(false);
 							}}
 						>
@@ -183,7 +183,7 @@ export const SearchCommand = () => {
 						</CommandItem>
 						<CommandItem
 							onSelect={() => {
-								router.push("/dashboard/overview?tab=deployments");
+								router.push("/overview?tab=deployments");
 								setOpen(false);
 							}}
 						>
@@ -194,7 +194,7 @@ export const SearchCommand = () => {
 								{permissions?.monitoring.read && permissions?.docker.read && (
 									<CommandItem
 										onSelect={() => {
-											router.push("/dashboard/monitoring");
+											router.push("/monitoring");
 											setOpen(false);
 										}}
 									>
@@ -203,7 +203,7 @@ export const SearchCommand = () => {
 								)}
 								<CommandItem
 									onSelect={() => {
-										router.push("/dashboard/traefik");
+										router.push("/traefik");
 										setOpen(false);
 									}}
 								>
@@ -211,7 +211,7 @@ export const SearchCommand = () => {
 								</CommandItem>
 								<CommandItem
 									onSelect={() => {
-										router.push("/dashboard/docker");
+										router.push("/docker");
 										setOpen(false);
 									}}
 								>
@@ -219,7 +219,7 @@ export const SearchCommand = () => {
 								</CommandItem>
 								<CommandItem
 									onSelect={() => {
-										router.push("/dashboard/requests");
+										router.push("/requests");
 										setOpen(false);
 									}}
 								>
@@ -229,7 +229,7 @@ export const SearchCommand = () => {
 						)}
 						<CommandItem
 							onSelect={() => {
-								router.push("/dashboard/settings/server");
+								router.push("/server");
 								setOpen(false);
 							}}
 						>

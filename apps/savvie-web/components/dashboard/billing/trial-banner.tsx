@@ -15,7 +15,7 @@ export const TrialBanner = () => {
 			window.open(session.url);
 			return;
 		}
-		router.push("/dashboard/settings/billing");
+		router.push("/billing");
 	};
 
 	if (!billingStatus?.isOnTrial || billingStatus.hasPaymentMethod) {

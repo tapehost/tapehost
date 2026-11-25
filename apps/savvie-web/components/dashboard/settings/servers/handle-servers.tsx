@@ -149,7 +149,7 @@ export const HandleServers = ({ serverId, children }: Props) => {
 			{!canCreateMoreServers && (
 				<AlertBlock type="warning" className="mt-4">
 					You cannot create more servers,{" "}
-					<Link href="/dashboard/settings/billing" className="text-primary">
+					<Link href="/billing" className="text-primary">
 						Please upgrade your plan
 					</Link>
 				</AlertBlock>

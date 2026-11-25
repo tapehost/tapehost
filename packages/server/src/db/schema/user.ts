@@ -87,6 +87,7 @@ export const user = pgTable("user", {
 	serverConnectFailure: text("serverConnectFailure"),
 	lastSessionAt: timestamp("lastSessionAt"),
 	deactivatedAt: timestamp("deactivatedAt"),
+	primaryWalletAddress: text("primary_wallet_address"),
 });
 
 export const usersRelations = relations(user, ({ one, many }) => ({
@@ -260,8 +261,8 @@ export const apiUpdateUser = z.object({
 	allowImpersonation: z.boolean().optional(),
 	email: z
 		.string()
+		.trim()
 		.email("Please enter a valid email address")
-		.min(1, "Email is required")
 		.optional(),
 	password: z
 		.string()

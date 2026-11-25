@@ -27,8 +27,16 @@ const walk = (dir, segments = []) => {
 	return entries;
 };
 
+/** Drop legacy `dashboard/` and `settings/` path prefixes (`/profile` → `/profile`). */
+const toPublicSegments = (segments) => {
+	let segs = [...segments];
+	if (segs[0] === "dashboard") segs = segs.slice(1);
+	if (segs[0] === "settings") segs = segs.slice(1);
+	return segs;
+};
+
 const toRoutePattern = (segments) => {
-	const parts = segments.map((segment) => {
+	const parts = toPublicSegments(segments).map((segment) => {
 		if (segment.startsWith("[") && segment.endsWith("]")) {
 			const inner = segment.slice(1, -1);
 			const param = inner.startsWith("...") ? inner.slice(3) : inner;
@@ -53,8 +61,18 @@ const toImportName = (filePath) => {
 	return `Page_${rel.replace(/[^a-zA-Z0-9]+/g, "_")}`;
 };
 
+const routeForPage = (segments) => {
+	let route = toRoutePattern(segments);
+	const fromSettings =
+		segments[0] === "dashboard" && segments[1] === "settings";
+	if (fromSettings && route === "/deployments") {
+		route = "/remote-deployments";
+	}
+	return route;
+};
+
 const pages = walk(pagesDir).sort((a, b) =>
-	toRoutePattern(a.segments).localeCompare(toRoutePattern(b.segments)),
+	routeForPage(a.segments).localeCompare(routeForPage(b.segments)),
 );
 
 const lines = [
@@ -78,9 +96,9 @@ for (const page of pages) {
 
 lines.push(``, `export const NextPagesRoutes = () => (`, `  <Routes>`);
 
-for (const page of pages) {
+	for (const page of pages) {
 	const importName = toImportName(page.file);
-	const route = toRoutePattern(page.segments);
+	const route = routeForPage(page.segments);
 	lines.push(
 		`    <Route path="${route}" element={<NextPage Page={${importName}} />} />`,
 	);

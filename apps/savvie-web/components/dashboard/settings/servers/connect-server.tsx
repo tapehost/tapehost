@@ -216,7 +216,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 			{canCreateMoreServers === false && (
 				<AlertBlock type="warning">
 					You cannot create more servers,{" "}
-					<Link href="/dashboard/settings/billing" className="text-primary">
+					<Link href="/billing" className="text-primary">
 						Please upgrade your plan
 					</Link>
 				</AlertBlock>

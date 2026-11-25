@@ -14,8 +14,8 @@ export function SignInWithGoogle() {
 		try {
 			const { error } = await authClient.signIn.social({
 				provider: "google",
-				callbackURL: "/dashboard/home",
-				newUserCallbackURL: "/dashboard/home?signup=google",
+				callbackURL: "/home",
+				newUserCallbackURL: "/home?signup=google",
 				errorCallbackURL: "/",
 			});
 			if (error) {

@@ -88,7 +88,7 @@ export const ServerFilter = ({ children }: Props) => {
 					</div>
 					{permissions?.server.create && (
 						<Button asChild>
-							<Link href="/dashboard/settings/servers">
+							<Link href="/servers">
 								<PlusIcon className="size-4" />
 								Add Server
 							</Link>

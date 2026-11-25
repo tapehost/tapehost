@@ -68,7 +68,7 @@ export const ShowServers = () => {
 							<span
 								className="bg-linear-to-r cursor-pointer from-blue-600 via-green-500 to-indigo-400 inline-block text-transparent bg-clip-text text-sm"
 								onClick={() => {
-									router.push("/dashboard/settings/servers?success=true");
+									router.push("/servers?success=true");
 								}}
 							>
 								Reset Onboarding

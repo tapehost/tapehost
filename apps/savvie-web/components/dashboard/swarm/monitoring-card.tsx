@@ -52,7 +52,7 @@ export default function SwarmMonitorCard({ serverId }: Props) {
 						<Button
 							onClick={() =>
 								window.location.replace(
-									"/dashboard/docker?tab=swarm&subtab=nodes",
+									"/docker?tab=swarm&subtab=nodes",
 								)
 							}
 						>

@@ -50,6 +50,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
+import { SAVVIE_WALLET_PROFILE_ONBOARDING_STEP } from "@/server/constants/wallet-auth";
 import {
 	createTRPCRouter,
 	protectedProcedure,
@@ -264,6 +265,11 @@ export const projectRouter = createTRPCRouter({
 									applicationId: true,
 									name: true,
 									applicationStatus: true,
+									sourceType: true,
+									owner: true,
+									repository: true,
+									gitlabOwner: true,
+									gitlabRepository: true,
 								},
 							},
 							libsql: {
@@ -351,6 +357,11 @@ export const projectRouter = createTRPCRouter({
 								applicationId: true,
 								name: true,
 								applicationStatus: true,
+								sourceType: true,
+								owner: true,
+								repository: true,
+								gitlabOwner: true,
+								gitlabRepository: true,
 							},
 						},
 						mariadb: {
@@ -683,10 +694,17 @@ export const projectRouter = createTRPCRouter({
 			? !billingStatus.hasActiveAccess
 			: true;
 		const isFreshAccount = projectCount === 0 && billingGatePassed;
-		const isMidOnboarding = IS_MANAGED_CLOUD && !!currentUser.onboardingStep;
+		const isWalletProfileStep =
+			currentUser.onboardingStep === SAVVIE_WALLET_PROFILE_ONBOARDING_STEP;
+		const isMidOnboarding =
+			IS_MANAGED_CLOUD &&
+			!!currentUser.onboardingStep &&
+			!isWalletProfileStep;
 
 		return {
+			// Cloud setup wizard only — do not trap serverless / wallet-first users on home.
 			shouldShowOnboarding:
+				IS_MANAGED_CLOUD &&
 				isOwner &&
 				!currentUser.onboardingCompletedAt &&
 				(isFreshAccount || isMidOnboarding),

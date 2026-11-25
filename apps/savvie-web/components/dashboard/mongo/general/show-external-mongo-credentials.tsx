@@ -113,7 +113,7 @@ export const ShowExternalMongoCredentials = ({ mongoId }: Props) => {
 							<AlertBlock type="warning">
 								You need to set an IP address in your{" "}
 								<Link
-									href="/dashboard/settings/server"
+									href="/server"
 									className="text-primary"
 								>
 									{data?.serverId

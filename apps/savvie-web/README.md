@@ -12,6 +12,14 @@ Client bundle for Savvie migrated off Next.js.
 | `src/next-compat/` | `next/link`, `next/router`, `next/head`, etc. → React Router |
 | `src/routes/next-pages.tsx` | Auto-generated routes (`pnpm routes:generate`) |
 
+## Wallet auth (Stages 0–2)
+
+- API flag: `SAVVIE_WALLET_AUTH_ENABLED` (default off). Exposed as `settings.isWalletAuthEnabled`.
+- Optional dev UI flag: `VITE_SAVVIE_WALLET_AUTH_ENABLED=true` when the API flag query has not loaded yet.
+- Web env (optional): `VITE_SAVVIE_WALLET_SIWE_CHAIN_IDS` (default `1952`), `VITE_WALLETCONNECT_PROJECT_ID` ([WalletConnect Cloud](https://cloud.walletconnect.com) — enables QR/mobile wallets in the RainbowKit modal), `VITE_XLAYER_TESTNET_RPC`, `VITE_XLAYER_MAINNET_RPC`.
+- Wallet-first: `/` redirects to `/home`; connect + sign-in in the header (`SavvieWalletControl`). Routes are flat (`/home`, `/profile`, `/projects`, …).
+- Tests: `pnpm --filter savvie-web test:wallet-auth`
+
 ## Dev
 
 ```bash

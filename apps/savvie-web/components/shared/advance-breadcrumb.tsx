@@ -8,6 +8,7 @@ import {
 	GlobeIcon,
 	X,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { type ComponentType, useEffect, useMemo, useState } from "react";
 import {
@@ -34,7 +35,6 @@ import {
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { api, type RouterOutputs } from "@/utils/api";
 
 type ProjectItem = RouterOutputs["project"]["all"][number];
@@ -197,10 +197,12 @@ const getTargetEnvironmentId = (
 	);
 };
 
-export const AdvanceBreadcrumb = () => {
+/** Project-area breadcrumb trail (layout header only — no sidebar trigger). */
+export const ProjectBreadcrumbNav = () => {
 	const router = useRouter();
 	const { query } = router;
 	const { data: isServerless } = api.settings.isServerless.useQuery();
+	const serverless = isServerless === true;
 
 	// Read IDs from URL (dynamic route segments)
 	const projectId = getStringQueryParam(query.projectId);
@@ -232,13 +234,13 @@ export const AdvanceBreadcrumb = () => {
 	// Fetch current environment
 	const { data: currentEnvironment } = api.environment.one.useQuery(
 		{ environmentId: environmentId ?? "" },
-		{ enabled: !!environmentId },
+		{ enabled: !!environmentId && !serverless },
 	);
 
 	// Fetch environments for current project
 	const { data: projectEnvironments } = api.environment.byProjectId.useQuery(
 		{ projectId: projectId ?? "" },
-		{ enabled: !!projectId },
+		{ enabled: !!projectId && !serverless },
 	);
 
 	// Close dropdowns on escape key
@@ -277,10 +279,10 @@ export const AdvanceBreadcrumb = () => {
 			);
 
 			if (isServerless) {
-				router.push(`/dashboard/project/${selectedProjectId}`);
+				router.push(`/project/${selectedProjectId}`);
 			} else if (targetEnvironmentId) {
 				router.push(
-					`/dashboard/project/${selectedProjectId}/environment/${targetEnvironmentId}`,
+					`/project/${selectedProjectId}/environment/${targetEnvironmentId}`,
 				);
 			}
 		}
@@ -290,7 +292,7 @@ export const AdvanceBreadcrumb = () => {
 
 	// Navigate to environment
 	const handleEnvironmentSelect = (envId: string) => {
-		router.push(`/dashboard/project/${projectId}/environment/${envId}`);
+		router.push(`/project/${projectId}/environment/${envId}`);
 		setEnvironmentOpen(false);
 	};
 
@@ -299,7 +301,7 @@ export const AdvanceBreadcrumb = () => {
 		if (!environmentId) return;
 
 		router.push(
-			`/dashboard/project/${projectId}/environment/${environmentId}/services/${service.type}/${service.id}`,
+			`/project/${projectId}/environment/${environmentId}/services/${service.type}/${service.id}`,
 		);
 		setServiceOpen(false);
 	};
@@ -328,30 +330,106 @@ export const AdvanceBreadcrumb = () => {
 		[environmentSearch, projectEnvironments],
 	);
 
-	// If we're just on the projects page, show simple breadcrumb
 	if (!projectId) {
 		return (
-			<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-				<div className="flex items-center gap-2">
-					<SidebarTrigger className="-ml-1" />
-					<Separator orientation="vertical" className="mr-2 h-4" />
-					<div className="flex items-center gap-2">
-						<FolderInput className="size-4 text-muted-foreground" />
-						<span className="font-medium">Projects</span>
-					</div>
-				</div>
-			</header>
+			<div className="flex min-w-0 items-center gap-2">
+				<FolderInput className="size-4 shrink-0 text-muted-foreground" />
+				<span className="font-medium">Projects</span>
+			</div>
+		);
+	}
+
+	if (serverless) {
+		return (
+			<nav
+				className="flex min-w-0 items-center gap-1.5 text-sm"
+				aria-label="Breadcrumb"
+			>
+				<Link
+					href="/projects"
+					className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+				>
+					Projects
+				</Link>
+				<ChevronRight
+					className="size-4 shrink-0 text-muted-foreground"
+					aria-hidden
+				/>
+				<Popover open={projectOpen} onOpenChange={setProjectOpen}>
+					<PopoverTrigger asChild>
+						<Button
+							variant="ghost"
+							aria-expanded={projectOpen}
+							className="h-auto min-w-0 gap-1 px-2 py-1.5 font-medium hover:bg-accent"
+						>
+							<span
+								className="max-w-[140px] truncate md:max-w-[220px]"
+								title={currentProject?.name}
+							>
+								{currentProject?.name ?? "…"}
+							</span>
+							<ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+						</Button>
+					</PopoverTrigger>
+					<PopoverContent
+						className="w-[320px] p-0"
+						align="start"
+						sideOffset={8}
+					>
+						<Command shouldFilter={false}>
+							<div className="relative">
+								<CommandInput
+									placeholder="Find project..."
+									value={projectSearch}
+									onValueChange={setProjectSearch}
+									className="w-full focus-visible:ring-0"
+								/>
+								<kbd className="pointer-events-none absolute right-2 top-1/2 flex h-5 -translate-y-1/2 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100">
+									Esc
+								</kbd>
+							</div>
+							<CommandList>
+								<CommandEmpty>No projects found.</CommandEmpty>
+								<CommandGroup>
+									<ScrollArea className="h-[280px]">
+										{filteredProjects.map((project) => {
+											const isSelected = project.projectId === projectId;
+											return (
+												<CommandItem
+													key={project.projectId}
+													value={project.projectId}
+													onSelect={() =>
+														handleProjectSelect(project.projectId)
+													}
+													className="flex cursor-pointer items-center justify-between py-2.5 px-2"
+												>
+													<div className="flex min-w-0 items-center gap-3">
+														<div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold uppercase">
+															{project.name.slice(0, 2)}
+														</div>
+														<span className="truncate font-medium">
+															{project.name}
+														</span>
+													</div>
+													{isSelected ? (
+														<Check className="size-4 shrink-0 text-primary" />
+													) : null}
+												</CommandItem>
+											);
+										})}
+									</ScrollArea>
+								</CommandGroup>
+							</CommandList>
+						</Command>
+					</PopoverContent>
+				</Popover>
+			</nav>
 		);
 	}
 
 	return (
-		<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-			<div className="flex items-center gap-2">
-				<SidebarTrigger className="-ml-1" />
-				<Separator orientation="vertical" className="mr-2 h-4" />
-
-				<div className="flex items-center">
-					{/* Project Selector */}
+		<div className="flex min-w-0 items-center">
+			{/* Project Selector */}
 					<Popover open={projectOpen} onOpenChange={setProjectOpen}>
 						<PopoverTrigger asChild>
 							<Button
@@ -641,7 +719,7 @@ export const AdvanceBreadcrumb = () => {
 								className="size-7 ml-1 hidden md:flex"
 								onClick={() => {
 									router.push(
-										`/dashboard/project/${projectId}/environment/${environmentId}`,
+										`/project/${projectId}/environment/${environmentId}`,
 									);
 								}}
 							>
@@ -649,8 +727,9 @@ export const AdvanceBreadcrumb = () => {
 							</Button>
 						</>
 					)}
-				</div>
-			</div>
-		</header>
+		</div>
 	);
 };
+
+/** @deprecated Use layout `ProjectBreadcrumbNav` only — do not render in page bodies. */
+export const AdvanceBreadcrumb = ProjectBreadcrumbNav;

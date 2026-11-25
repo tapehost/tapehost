@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { AddGithubProvider } from "@/components/dashboard/settings/git/github/add-github-provider";
 import { GithubIcon } from "@/components/icons/data-tools-icons";
-import { BreadcrumbSidebar } from "@/components/shared/breadcrumb-sidebar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -44,6 +43,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { slugify } from "@/lib/slug";
+import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
 import { api } from "@/utils/api";
 
 const schema = z.object({
@@ -250,7 +250,7 @@ export const CreateServerlessProject = () => {
 			if (deploymentStarted) {
 				toast.success("Deployment started");
 			}
-			router.push(`/dashboard/project/${projectId}`);
+			router.push(`/project/${projectId}`);
 		} catch (err) {
 			toast.error(
 				err instanceof Error ? err.message : "Failed to create project",
@@ -279,7 +279,7 @@ export const CreateServerlessProject = () => {
 			</div>
 			<AddGithubProvider direct />
 			<Button variant="ghost" asChild className="mt-2">
-				<Link href="/dashboard/projects">Back to projects</Link>
+				<Link href="/projects">Back to projects</Link>
 			</Button>
 		</div>
 	) : (
@@ -521,7 +521,7 @@ export const CreateServerlessProject = () => {
 					</p>
 					<div className="flex shrink-0 justify-end gap-2">
 						<Button variant="outline" asChild type="button">
-							<Link href="/dashboard/projects">Cancel</Link>
+							<Link href="/projects">Cancel</Link>
 						</Button>
 						<Button type="submit" isLoading={submitting} className="min-w-32">
 							Deploy
@@ -534,23 +534,15 @@ export const CreateServerlessProject = () => {
 
 	return (
 		<>
-			<BreadcrumbSidebar
-				list={[
-					{ name: "Projects", href: "/dashboard/projects" },
-					{ name: "New project" },
-				]}
-			/>
-			<div className="w-full">
-				<Card className="h-full rounded-xl bg-sidebar p-2.5">
-					<div className="overflow-hidden rounded-xl bg-background shadow-md">
-						<div className="border-b px-6 py-6">
+			<DashboardPageFrame>
+				<div className="border-b pb-6">
 							<Button
 								variant="ghost"
 								size="sm"
 								className="-ml-2 mb-5 h-8 gap-1.5 text-muted-foreground hover:text-foreground"
 								asChild
 							>
-								<Link href="/dashboard/projects">
+								<Link href="/projects">
 									<ArrowLeft className="size-4" />
 									Projects
 								</Link>
@@ -589,11 +581,9 @@ export const CreateServerlessProject = () => {
 									})}
 								</ol>
 							</div>
-						</div>
-						<CardContent className="p-0">{pageBody}</CardContent>
-					</div>
-				</Card>
-			</div>
+				</div>
+				<div>{pageBody}</div>
+			</DashboardPageFrame>
 		</>
 	);
 };

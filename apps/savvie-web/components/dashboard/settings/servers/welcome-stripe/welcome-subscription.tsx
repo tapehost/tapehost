@@ -178,7 +178,7 @@ export const WelcomeSubscription = () => {
 		<Dialog
 			open={isOpen}
 			onOpenChange={(open) => {
-				if (!open) close("/dashboard/settings/servers");
+				if (!open) close("/servers");
 			}}
 		>
 			<DialogContent className="sm:max-w-2xl">
@@ -241,7 +241,7 @@ export const WelcomeSubscription = () => {
 							/>
 						),
 						complete: () => (
-							<CompleteIntro onFinish={() => close("/dashboard/home")} />
+							<CompleteIntro onFinish={() => close("/home")} />
 						),
 					})}
 				</div>
@@ -250,7 +250,7 @@ export const WelcomeSubscription = () => {
 					<DialogFooter>
 						<Button
 							variant="ghost"
-							onClick={() => close("/dashboard/settings/servers")}
+							onClick={() => close("/servers")}
 						>
 							Skip for now
 						</Button>

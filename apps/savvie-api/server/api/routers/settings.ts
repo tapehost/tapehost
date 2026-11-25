@@ -1048,6 +1048,18 @@ export const settingsRouter = createTRPCRouter({
 		const { IS_SERVERLESS } = await import("@savvie/server/runtime/serverless");
 		return IS_SERVERLESS;
 	}),
+	isWalletAuthEnabled: publicProcedure.query(async () => {
+		const { SAVVIE_WALLET_AUTH_ENABLED } = await import(
+			"@/server/constants/wallet-auth"
+		);
+		return SAVVIE_WALLET_AUTH_ENABLED;
+	}),
+	isWalletFirstCutover: publicProcedure.query(async () => {
+		const { isWalletFirstProductLane } = await import(
+			"@/server/constants/wallet-auth"
+		);
+		return isWalletFirstProductLane();
+	}),
 	getPostHogConfig: publicProcedure.query(async () => {
 		const { IS_SERVERLESS } = await import("@savvie/server/runtime/serverless");
 		if (IS_SERVERLESS) {

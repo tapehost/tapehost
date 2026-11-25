@@ -201,7 +201,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 									To deploy using GitHub, you need to configure your account
 									first. Please, go to{" "}
 									<Link
-										href="/dashboard/settings/git-providers"
+										href="/git-providers"
 										className="text-foreground"
 									>
 										Settings
@@ -221,7 +221,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 									To deploy using GitLab, you need to configure your account
 									first. Please, go to{" "}
 									<Link
-										href="/dashboard/settings/git-providers"
+										href="/git-providers"
 										className="text-foreground"
 									>
 										Settings
@@ -241,7 +241,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 									To deploy using Bitbucket, you need to configure your account
 									first. Please, go to{" "}
 									<Link
-										href="/dashboard/settings/git-providers"
+										href="/git-providers"
 										className="text-foreground"
 									>
 										Settings
@@ -261,7 +261,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 									To deploy using Gitea, you need to configure your account
 									first. Please, go to{" "}
 									<Link
-										href="/dashboard/settings/git-providers"
+										href="/git-providers"
 										className="text-foreground"
 									>
 										Settings

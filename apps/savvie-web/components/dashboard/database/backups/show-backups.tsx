@@ -132,7 +132,7 @@ export const ShowBackups = ({
 							To create a backup it is required to set at least 1 provider.
 							Please, go to{" "}
 							<Link
-								href="/dashboard/settings/destinations"
+								href="/destinations"
 								className="text-foreground"
 							>
 								S3 Destinations

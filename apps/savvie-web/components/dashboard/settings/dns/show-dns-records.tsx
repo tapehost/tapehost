@@ -325,7 +325,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<div className="flex flex-1 flex-row items-center gap-3">
 							<Button variant="ghost" size="icon" asChild>
-								<Link href={`/dashboard/settings/dns/${dnsProviderId}`}>
+								<Link href={`/dns/${dnsProviderId}`}>
 									<ArrowLeft className="size-4" />
 									<span className="sr-only">Back to domains</span>
 								</Link>

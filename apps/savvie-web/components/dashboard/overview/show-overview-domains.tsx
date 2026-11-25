@@ -234,7 +234,7 @@ export const ShowOverviewDomains = () => {
 							</TableHeader>
 							<TableBody>
 								{pagedDomains.map((domain) => {
-									const href = `/dashboard/project/${domain.projectId}/environment/${domain.environmentId}/services/${domain.serviceOwnerType}/${domain.serviceOwnerId}`;
+									const href = `/project/${domain.projectId}/environment/${domain.environmentId}/services/${domain.serviceOwnerType}/${domain.serviceOwnerId}`;
 									return (
 										<TableRow key={domain.domainId}>
 											<TableCell>

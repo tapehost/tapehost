@@ -119,7 +119,7 @@ export const AddSandbox = ({ serverId }: Props) => {
 			await utils.sandbox.list.invalidate();
 			setOpen(false);
 			form.reset();
-			router.push(`/dashboard/sandboxes/${sandbox.sandboxId}`);
+			router.push(`/sandboxes/${sandbox.sandboxId}`);
 		} catch {
 			toast.error("Error creating the sandbox");
 		}

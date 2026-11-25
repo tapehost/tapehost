@@ -2,14 +2,14 @@ import type { IUpdateData } from "@savvie/server/index";
 import { Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/utils/api";
-import UpdateServer from "../dashboard/settings/web-server/update-server";
-import { Button } from "../ui/button";
+import UpdateServer from "@/components/dashboard/settings/web-server/update-server";
+import { Button } from "@/components/ui/button";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipProvider,
 	TooltipTrigger,
-} from "../ui/tooltip";
+} from "@/components/ui/tooltip";
 
 const AUTO_CHECK_UPDATES_INTERVAL_MINUTES = 7;
 

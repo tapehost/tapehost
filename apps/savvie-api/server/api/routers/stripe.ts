@@ -9,6 +9,7 @@ import { IS_SERVERLESS } from "@savvie/server/runtime/serverless";
 import { TRPCError } from "@trpc/server";
 import Stripe from "stripe";
 import { z } from "zod";
+import { isDeliverableUserEmail } from "@/server/lib/wallet-auth/user-contact";
 import {
 	getBillingStatus,
 	getCurrentPlan as getCurrentPlanForOrganization,
@@ -249,15 +250,22 @@ export const stripeRouter = createTRPCRouter({
 				}
 			}
 
+			if (!stripeCustomerId) {
+				const customer = await stripe.customers.create({
+					...(isDeliverableUserEmail(owner.email)
+						? { email: owner.email.trim().toLowerCase() }
+						: {}),
+					metadata: { savvieUserId: owner.id },
+				});
+				stripeCustomerId = customer.id;
+				await updateUser(owner.id, { stripeCustomerId });
+			}
+
 			const session = await stripe.checkout.sessions.create({
 				mode: "subscription",
 				line_items: items,
-				...(stripeCustomerId
-					? {
-							customer: stripeCustomerId,
-							customer_update: { name: "auto", address: "auto" },
-						}
-					: { customer_email: owner.email }),
+				customer: stripeCustomerId,
+				customer_update: { name: "auto", address: "auto" },
 				metadata: {
 					adminId: owner.id,
 				},

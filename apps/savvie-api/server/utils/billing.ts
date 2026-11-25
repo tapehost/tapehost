@@ -2,6 +2,7 @@ import { findUserById, IS_MANAGED_CLOUD, updateUser } from "@savvie/server";
 import { getOrganizationOwnerId } from "@savvie/server/services/proprietary/sso";
 import { TRPCError } from "@trpc/server";
 import Stripe from "stripe";
+import { isDeliverableUserEmail } from "@/server/lib/wallet-auth/user-contact";
 import {
 	HOBBY_PRICE_ANNUAL_ID,
 	HOBBY_PRICE_MONTHLY_ID,
@@ -230,7 +231,12 @@ export const startTrial = async (ownerId: string, tier: TrialTier) => {
 		}
 	}
 	if (!stripeCustomerId) {
-		const customer = await stripe.customers.create({ email: owner.email });
+		const customer = await stripe.customers.create({
+			...(isDeliverableUserEmail(owner.email)
+				? { email: owner.email.trim().toLowerCase() }
+				: {}),
+			metadata: { savvieUserId: owner.id },
+		});
 		stripeCustomerId = customer.id;
 	}
 

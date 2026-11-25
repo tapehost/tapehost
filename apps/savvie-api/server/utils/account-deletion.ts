@@ -4,7 +4,42 @@ import {
 	findUserById,
 	IS_CLOUD,
 } from "@savvie/server";
+import { db } from "@/server/db";
+import { organization } from "@/server/db/schema";
+import { isDeliverableUserEmail } from "@/server/lib/wallet-auth/user-contact";
+import { TRPCError } from "@trpc/server";
+import { eq } from "drizzle-orm";
 import { cancelStripeSubscriptions } from "./billing";
+
+export const assertSelfServiceAccountDeletionAllowed = async (ctx: {
+	user: { id: string };
+	session: { impersonatedBy?: string };
+}) => {
+	if (!IS_CLOUD) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "This feature is only available in Savvie Cloud",
+		});
+	}
+
+	if (ctx.session.impersonatedBy) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Accounts cannot be deleted while impersonating",
+		});
+	}
+
+	const ownedOrganization = await db.query.organization.findFirst({
+		where: eq(organization.ownerId, ctx.user.id),
+		columns: { id: true },
+	});
+	if (!ownedOrganization) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Only organization owners can delete their account",
+		});
+	}
+};
 
 export const deleteAccount = async (
 	userId: string,
@@ -24,9 +59,10 @@ export const deleteAccount = async (
 
 	const { organizationsDeleted } = await deleteUserAccountData(userId);
 
-	const hubspot = IS_CLOUD
-		? await deleteHubSpotContactByEmail(target.email)
-		: "skipped";
+	const hubspot =
+		IS_CLOUD && isDeliverableUserEmail(target.email)
+			? await deleteHubSpotContactByEmail(target.email)
+			: "skipped";
 
 	const record = {
 		userId,

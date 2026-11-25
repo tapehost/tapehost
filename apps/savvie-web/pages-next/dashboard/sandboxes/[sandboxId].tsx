@@ -44,7 +44,7 @@ const SandboxPage = () => {
 	const { mutateAsync: remove } = api.sandbox.remove.useMutation();
 	const { config: whitelabeling } = useWhitelabeling();
 	const appName = whitelabeling?.appName || "Savvie";
-	const listHref = "/dashboard/sandboxes";
+	const listHref = "/sandboxes";
 	const isRunning = data?.status === "running";
 
 	return (

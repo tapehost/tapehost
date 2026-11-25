@@ -107,7 +107,7 @@ export const DeleteService = ({ id, type }: Props) => {
 			})
 				.then((result) => {
 					push(
-						`/dashboard/project/${result?.environment?.projectId}/environment/${result?.environment?.environmentId}`,
+						`/project/${result?.environment?.projectId}/environment/${result?.environment?.environmentId}`,
 					);
 					toast.success("Service deleted successfully");
 					setIsOpen(false);

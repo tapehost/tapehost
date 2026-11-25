@@ -47,9 +47,20 @@ import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
 import { z } from "zod";
+import { SAVVIE_WALLET_PROFILE_ONBOARDING_STEP } from "@/server/constants/wallet-auth";
+import { isWalletSyntheticEmail } from "@/server/lib/wallet-auth/synthetic-email";
+import {
+	parseSiweAccountId,
+	summarizeWalletLinkAuth,
+} from "@/server/lib/wallet-auth/link-accounts";
+import { SAVVIE_WALLET_SIWE_PROVIDER_ID } from "@/server/constants/wallet-auth";
 import { apiKeyNameSchema } from "@/lib/api-keys";
 import { audit } from "@/server/api/utils/audit";
-import { deleteAccount } from "@/server/utils/account-deletion";
+import {
+	assertSelfServiceAccountDeletionAllowed,
+	deleteAccount,
+} from "@/server/utils/account-deletion";
+import { isDeliverableUserEmail } from "@/server/lib/wallet-auth/user-contact";
 import {
 	adminProcedure,
 	createTRPCRouter,
@@ -88,36 +99,6 @@ const hasRootAccess = (ctx: {
 		(!!ctx.session?.impersonatedBy &&
 			rootIds.includes(ctx.session.impersonatedBy))
 	);
-};
-
-const assertCanDeleteOwnAccount = async (ctx: {
-	user: { id: string };
-	session: { impersonatedBy?: string };
-}) => {
-	if (!IS_CLOUD) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "This feature is only available in Savvie Cloud",
-		});
-	}
-
-	if (ctx.session.impersonatedBy) {
-		throw new TRPCError({
-			code: "FORBIDDEN",
-			message: "Accounts cannot be deleted while impersonating",
-		});
-	}
-
-	const ownedOrganization = await db.query.organization.findFirst({
-		where: eq(organization.ownerId, ctx.user.id),
-		columns: { id: true },
-	});
-	if (!ownedOrganization) {
-		throw new TRPCError({
-			code: "FORBIDDEN",
-			message: "Only organization owners can delete their account",
-		});
-	}
 };
 
 export const userRouter = createTRPCRouter({
@@ -202,6 +183,8 @@ export const userRouter = createTRPCRouter({
 						lastName: true,
 						email: true,
 						image: true,
+						primaryWalletAddress: true,
+						onboardingStep: true,
 						allowImpersonation: true,
 						twoFactorEnabled: true,
 						stripeCustomerId: true,
@@ -521,7 +504,22 @@ export const userRouter = createTRPCRouter({
 	requestAccountDeletionCode: protectedProcedure
 		.input(z.object({ password: z.string().optional() }))
 		.mutation(async ({ ctx, input }) => {
-			await assertCanDeleteOwnAccount(ctx);
+			await assertSelfServiceAccountDeletionAllowed(ctx);
+
+			if (!isDeliverableUserEmail(ctx.user.email)) {
+				const primary = (
+					await db.query.user.findFirst({
+						where: eq(user.id, ctx.user.id),
+						columns: { primaryWalletAddress: true },
+					})
+				)?.primaryWalletAddress;
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: primary
+						? "Confirm account deletion by signing with your linked wallet in the dialog below."
+						: "Add a contact email in profile settings, or link a wallet, before deleting your account.",
+				});
+			}
 
 			const credential = await findCredentialAccount(ctx.user.id);
 			if (
@@ -555,7 +553,7 @@ export const userRouter = createTRPCRouter({
 	deleteAccount: protectedProcedure
 		.input(z.object({ code: z.string().min(1) }))
 		.mutation(async ({ ctx, input }) => {
-			await assertCanDeleteOwnAccount(ctx);
+			await assertSelfServiceAccountDeletionAllowed(ctx);
 
 			const { requestedAt } = await consumeAccountDeletionCode(
 				ctx.user.id,
@@ -657,6 +655,9 @@ export const userRouter = createTRPCRouter({
 			}
 		}),
 	getInvitations: protectedProcedure.query(async ({ ctx }) => {
+		if (!isDeliverableUserEmail(ctx.user.email)) {
+			return [];
+		}
 		return await db.query.invitation.findMany({
 			where: and(
 				eq(invitation.email, ctx.user.email),
@@ -965,6 +966,133 @@ export const userRouter = createTRPCRouter({
 
 		return result?.bookmarkedTemplates ?? [];
 	}),
+
+	walletLinkStatus: protectedProcedure.query(async ({ ctx }) => {
+		const current = await findUserById(ctx.user.id);
+		if (!current) {
+			throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
+		}
+		const auth = await summarizeWalletLinkAuth(ctx.user.id);
+		const primary = current.primaryWalletAddress;
+		const walletAccount = auth.walletAccounts[0];
+		const parsed = walletAccount
+			? parseSiweAccountId(walletAccount.accountId)
+			: null;
+
+		return {
+			isLinked: auth.walletAccounts.length > 0,
+			primaryWalletAddress: primary,
+			displayAddress: primary ?? parsed?.walletAddress ?? null,
+			chainId: parsed?.chainId ?? null,
+			canUnlink: auth.canUnlinkWallet,
+			otherAuthMethods: auth.nonWalletMethods,
+		};
+	}),
+
+	unlinkWallet: protectedProcedure.mutation(async ({ ctx }) => {
+		const auth = await summarizeWalletLinkAuth(ctx.user.id);
+		if (auth.walletAccounts.length === 0) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "No wallet is linked to this account",
+			});
+		}
+		if (!auth.canUnlinkWallet) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message:
+					"Cannot unlink your only sign-in method. Add a password, passkey, or SSO login first.",
+			});
+		}
+
+		const walletAccountId = auth.walletAccounts[0]?.accountId;
+		const parsed = walletAccountId
+			? parseSiweAccountId(walletAccountId)
+			: null;
+
+		await db
+			.delete(account)
+			.where(
+				and(
+					eq(account.userId, ctx.user.id),
+					eq(account.providerId, SAVVIE_WALLET_SIWE_PROVIDER_ID),
+				),
+			);
+
+		await db
+			.update(user)
+			.set({ primaryWalletAddress: null })
+			.where(eq(user.id, ctx.user.id));
+
+		await audit(ctx, {
+			action: "update",
+			resourceType: "user",
+			resourceId: ctx.user.id,
+			resourceName: parsed?.walletAddress ?? ctx.user.email,
+			metadata: { walletUnlinked: true },
+		});
+
+		return { ok: true };
+	}),
+
+	walletProfileOnboardingStatus: protectedProcedure.query(async ({ ctx }) => {
+		const current = await findUserById(ctx.user.id);
+		if (!current) {
+			throw new TRPCError({
+				code: "NOT_FOUND",
+				message: "User not found",
+			});
+		}
+		return {
+			shouldPrompt:
+				current.onboardingStep === SAVVIE_WALLET_PROFILE_ONBOARDING_STEP,
+			primaryWalletAddress: current.primaryWalletAddress,
+		};
+	}),
+
+	skipWalletProfileOnboarding: protectedProcedure.mutation(async ({ ctx }) => {
+		const current = await findUserById(ctx.user.id);
+		if (current?.onboardingStep !== SAVVIE_WALLET_PROFILE_ONBOARDING_STEP) {
+			return { ok: true };
+		}
+		await updateUser(ctx.user.id, { onboardingStep: null });
+		return { ok: true };
+	}),
+
+	completeWalletProfileOnboarding: protectedProcedure
+		.input(
+			z.object({
+				firstName: z.string().max(120).optional(),
+				lastName: z.string().max(120).optional(),
+				email: z.string().trim().email().optional(),
+				image: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const current = await findUserById(ctx.user.id);
+			if (!current) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "User not found",
+				});
+			}
+			if (current.onboardingStep !== SAVVIE_WALLET_PROFILE_ONBOARDING_STEP) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Wallet profile onboarding is not pending",
+				});
+			}
+
+			await updateUser(ctx.user.id, {
+				firstName: input.firstName?.trim() ?? current.firstName,
+				lastName: input.lastName?.trim() ?? current.lastName,
+				image: input.image ?? current.image,
+				email: input.email,
+				onboardingStep: null,
+			});
+
+			return { ok: true };
+		}),
 
 	toggleTemplateBookmark: protectedProcedure
 		.input(

@@ -103,12 +103,16 @@ import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import type { AppRouter } from "@/server/api/root";
 import { api } from "@/utils/api";
-import { TrialBanner } from "../dashboard/billing/trial-banner";
-import { AddOrganization } from "../dashboard/organization/handle-organization";
-import { DialogAction } from "../shared/dialog-action";
-import { Logo } from "../shared/logo";
-import { Button } from "../ui/button";
-import { TimeBadge } from "../ui/time-badge";
+import { TrialBanner } from "@/components/dashboard/billing/trial-banner";
+import { AddOrganization } from "@/components/dashboard/organization/handle-organization";
+import { DialogAction } from "@/components/shared/dialog-action";
+import { OrganizationLogo } from "@/components/shared/organization-logo";
+import { Button } from "@/components/ui/button";
+import { TimeBadge } from "@/components/ui/time-badge";
+import { ProjectBreadcrumbNav } from "@/components/shared/advance-breadcrumb";
+import { SavvieWalletControl } from "@/components/wallet/savvie-wallet-control";
+import { useProtectedSavvieUser } from "@/src/hooks/use-protected-savvie-user";
+import { useWalletFirstCutoverState } from "@/src/hooks/use-wallet-first-cutover";
 import { UpdateServerButton } from "./update-server";
 import { UserNav } from "./user-nav";
 
@@ -172,25 +176,25 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Home",
-			url: "/dashboard/home",
+			url: "/home",
 			icon: House,
 		},
 		{
 			isSingle: true,
 			title: "Projects",
-			url: "/dashboard/projects",
+			url: "/projects",
 			icon: Folder,
 		},
 		{
 			isSingle: true,
 			title: "Tape browser",
-			url: "/dashboard/tape",
+			url: "/tape",
 			icon: Globe,
 		},
 		{
 			isSingle: true,
 			title: "Overview",
-			url: "/dashboard/overview",
+			url: "/overview",
 			icon: LayoutGrid,
 			// Only enabled for users with access to services
 			isEnabled: ({ permissions }) => !!permissions?.service.read,
@@ -198,7 +202,7 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Monitoring",
-			url: "/dashboard/monitoring",
+			url: "/monitoring",
 			icon: BarChartHorizontalBigIcon,
 			// Only enabled in non-cloud environments (product decision) and if user has monitoring.read and docker.read
 			isEnabled: ({ isCloud, permissions }) =>
@@ -209,21 +213,21 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Schedules",
-			url: "/dashboard/schedules",
+			url: "/schedules",
 			icon: Clock,
 			isEnabled: ({ permissions }) => !!permissions?.organization.update,
 		},
 		{
 			isSingle: true,
 			title: "Sandboxes",
-			url: "/dashboard/sandboxes",
+			url: "/sandboxes",
 			icon: Box,
 			isEnabled: ({ permissions }) => !!permissions?.sandbox.read,
 		},
 		{
 			isSingle: true,
 			title: "Traefik File System",
-			url: "/dashboard/traefik",
+			url: "/traefik",
 			icon: GalleryVerticalEnd,
 			// Only enabled for users with access to Traefik files
 			isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
@@ -231,7 +235,7 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Docker",
-			url: "/dashboard/docker",
+			url: "/docker",
 			icon: BlocksIcon,
 			// Only enabled for users with access to Docker
 			isEnabled: ({ permissions }) => !!permissions?.docker.read,
@@ -239,7 +243,7 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Requests",
-			url: "/dashboard/requests",
+			url: "/requests",
 			icon: Forward,
 			// Only enabled for users with access to Docker in non-cloud environments
 			isEnabled: ({ permissions, isCloud }) =>
@@ -250,14 +254,14 @@ const MENU: Menu = {
 		// {
 		// 	isSingle: true,
 		// 	title: "Projects",
-		// 	url: "/dashboard/projects",
+		// 	url: "/projects",
 		// 	icon: Folder,
 		// },
 		// {
 		// 	isSingle: true,
 		// 	title: "Monitoring",
 		// 	icon: BarChartHorizontalBigIcon,
-		// 	url: "/dashboard/settings/monitoring",
+		// 	url: "/monitoring",
 		// },
 		// {
 		//   isSingle: false,
@@ -266,19 +270,19 @@ const MENU: Menu = {
 		//   items: [
 		//     {
 		//       title: "Profile",
-		//       url: "/dashboard/settings/profile",
+		//       url: "/profile",
 		//     },
 		//     {
 		//       title: "Users",
-		//       url: "/dashboard/settings/users",
+		//       url: "/users",
 		//     },
 		//     {
 		//       title: "SSH Key",
-		//       url: "/dashboard/settings/ssh-keys",
+		//       url: "/ssh-keys",
 		//     },
 		//     {
 		//       title: "Git",
-		//       url: "/dashboard/settings/git-providers",
+		//       url: "/git-providers",
 		//     },
 		//   ],
 		// },
@@ -289,15 +293,15 @@ const MENU: Menu = {
 		//   items: [
 		//     {
 		//       title: "S3 Destinations",
-		//       url: "/dashboard/settings/destinations",
+		//       url: "/destinations",
 		//     },
 		//     {
 		//       title: "Registry",
-		//       url: "/dashboard/settings/registry",
+		//       url: "/registry",
 		//     },
 		//     {
 		//       title: "Notifications",
-		//       url: "/dashboard/settings/notifications",
+		//       url: "/notifications",
 		//     },
 		//   ],
 		// },
@@ -307,7 +311,7 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Web Server",
-			url: "/dashboard/settings/server",
+			url: "/server",
 			icon: Activity,
 			// Only enabled for admins in non-cloud environments
 			isEnabled: ({ permissions, isCloud }) =>
@@ -316,26 +320,26 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Profile",
-			url: "/dashboard/settings/profile",
+			url: "/profile",
 			icon: User,
 		},
 		{
 			isSingle: true,
 			title: "Sessions",
 			icon: Smartphone,
-			url: "/dashboard/settings/sessions",
+			url: "/sessions",
 		},
 		{
 			isSingle: true,
 			title: "Remote Servers",
-			url: "/dashboard/settings/servers",
+			url: "/servers",
 			icon: Server,
 			isEnabled: ({ permissions }) => !!permissions?.server.read,
 		},
 		{
 			isSingle: true,
 			title: "Deployments",
-			url: "/dashboard/settings/deployments",
+			url: "/remote-deployments",
 			icon: Boxes,
 			isEnabled: ({ permissions, isCloud }) =>
 				!!(permissions?.server.read && !isCloud),
@@ -344,7 +348,7 @@ const MENU: Menu = {
 			isSingle: true,
 			title: "Users",
 			icon: Users,
-			url: "/dashboard/settings/users",
+			url: "/users",
 			// Only enabled for users with member.read permission
 			isEnabled: ({ permissions }) => !!permissions?.member.read,
 		},
@@ -352,21 +356,21 @@ const MENU: Menu = {
 			isSingle: true,
 			title: "Audit Logs",
 			icon: ClipboardList,
-			url: "/dashboard/settings/audit-logs",
+			url: "/audit-logs",
 			isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
 		},
 		{
 			isSingle: true,
 			title: "SSH Keys",
 			icon: KeyRound,
-			url: "/dashboard/settings/ssh-keys",
+			url: "/ssh-keys",
 			// Only enabled for users with access to SSH keys
 			isEnabled: ({ permissions }) => !!permissions?.sshKeys.read,
 		},
 		{
 			title: "AI",
 			icon: BotIcon,
-			url: "/dashboard/settings/ai",
+			url: "/ai",
 			isSingle: true,
 			isEnabled: ({ permissions }) =>
 				!!(
@@ -379,14 +383,14 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Tags",
-			url: "/dashboard/settings/tags",
+			url: "/tags",
 			icon: Tags,
 			isEnabled: ({ permissions }) => !!permissions?.tag.read,
 		},
 		{
 			isSingle: true,
 			title: "Git",
-			url: "/dashboard/settings/git-providers",
+			url: "/git-providers",
 			icon: GitBranch,
 			// Only enabled for users with access to Git providers
 			isEnabled: ({ permissions }) => !!permissions?.gitProviders.read,
@@ -394,35 +398,35 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Registry",
-			url: "/dashboard/settings/registry",
+			url: "/registry",
 			icon: Package,
 			isEnabled: ({ permissions }) => !!permissions?.registry.read,
 		},
 		{
 			isSingle: true,
 			title: "Logs & Metrics",
-			url: "/dashboard/settings/logs-and-metrics",
+			url: "/logs-and-metrics",
 			icon: ScrollText,
 			isEnabled: ({ permissions }) => !!permissions?.telemetryProvider.read,
 		},
 		{
 			isSingle: true,
 			title: "Secrets",
-			url: "/dashboard/settings/secrets",
+			url: "/secrets",
 			icon: Vault,
 			isEnabled: ({ permissions }) => !!permissions?.vaultProvider.create,
 		},
 		{
 			isSingle: true,
 			title: "DNS Providers",
-			url: "/dashboard/settings/dns",
+			url: "/dns",
 			icon: Globe,
 			isEnabled: ({ permissions }) => !!permissions?.dnsProvider.read,
 		},
 		{
 			isSingle: true,
 			title: "S3 Destinations",
-			url: "/dashboard/settings/destinations",
+			url: "/destinations",
 			icon: HardDrive,
 			isEnabled: ({ permissions }) => !!permissions?.destination.read,
 		},
@@ -430,14 +434,14 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Certificates",
-			url: "/dashboard/settings/certificates",
+			url: "/certificates",
 			icon: ShieldCheck,
 			isEnabled: ({ permissions }) => !!permissions?.certificate.read,
 		},
 		{
 			isSingle: true,
 			title: "Notifications",
-			url: "/dashboard/settings/notifications",
+			url: "/notifications",
 			icon: Bell,
 			// Only enabled for users with access to notifications
 			isEnabled: ({ permissions }) => !!permissions?.notification.read,
@@ -445,7 +449,7 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Billing",
-			url: "/dashboard/settings/billing",
+			url: "/billing",
 			icon: CreditCard,
 			// Only enabled for owners in cloud environments
 			isEnabled: ({ auth, isCloud }) => !!(auth?.role === "owner" && isCloud),
@@ -453,7 +457,7 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "License",
-			url: "/dashboard/settings/license",
+			url: "/license",
 			icon: Key,
 			// Only enabled for owners
 			isEnabled: ({ auth }) => !!(auth?.role === "owner"),
@@ -461,7 +465,7 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "SSO",
-			url: "/dashboard/settings/sso",
+			url: "/sso",
 			icon: LogIn,
 			// Enabled for admins in both cloud and self-hosted (enterprise)
 			isEnabled: ({ permissions }) => !!permissions?.organization.update,
@@ -469,7 +473,7 @@ const MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Whitelabeling",
-			url: "/dashboard/settings/whitelabeling",
+			url: "/whitelabeling",
 			icon: Palette,
 			// Only enabled for owners in non-cloud environments (enterprise)
 			isEnabled: ({ auth, isCloud }) => !!(auth?.role === "owner" && !isCloud),
@@ -499,21 +503,27 @@ const SERVERLESS_MENU: Menu = {
 		{
 			isSingle: true,
 			title: "Home",
-			url: "/dashboard/home",
+			url: "/home",
 			icon: House,
 		},
 		{
 			isSingle: true,
 			title: "Projects",
-			url: "/dashboard/projects",
+			url: "/projects",
 			icon: Folder,
+		},
+		{
+			isSingle: true,
+			title: "Tape browser",
+			url: "/tape",
+			icon: Globe,
 		},
 	],
 	settings: [
 		{
 			isSingle: true,
 			title: "Account",
-			url: "/dashboard/settings/profile",
+			url: "/profile",
 			icon: User,
 		},
 	],
@@ -628,6 +638,103 @@ interface Props {
 	children: React.ReactNode;
 }
 
+function SidebarNavItems({
+	items,
+	pathname,
+}: {
+	items: NavItem[];
+	pathname: string;
+}) {
+	return (
+		<>
+			{items.map((item) => {
+				const isSingle = item.isSingle !== false;
+				const isActive = isSingle
+					? isActiveRoute({ itemUrl: item.url, pathname })
+					: item.items.some((item) =>
+							isActiveRoute({ itemUrl: item.url, pathname }),
+						);
+
+				return (
+					<Collapsible
+						key={item.title}
+						asChild
+						defaultOpen={isActive}
+						className="group/collapsible"
+					>
+						<SidebarMenuItem>
+							{isSingle ? (
+								<SidebarMenuButton
+									asChild
+									tooltip={item.title}
+									className={cn(isActive && "bg-border")}
+								>
+									<Link
+										href={item.url}
+										className="flex w-full items-center gap-2"
+									>
+										{item.icon && (
+											<item.icon
+												className={cn(isActive && "text-primary")}
+											/>
+										)}
+										<span>{item.title}</span>
+									</Link>
+								</SidebarMenuButton>
+							) : (
+								<>
+									<CollapsibleTrigger asChild>
+										<SidebarMenuButton
+											tooltip={item.title}
+											isActive={isActive}
+										>
+											{item.icon && <item.icon />}
+
+											<span>{item.title}</span>
+											{item.items?.length ? (
+												<ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+											) : null}
+										</SidebarMenuButton>
+									</CollapsibleTrigger>
+									<CollapsibleContent>
+										<SidebarMenuSub>
+											{item.items?.map((subItem) => (
+												<SidebarMenuSubItem key={subItem.title}>
+													<SidebarMenuSubButton
+														asChild
+														className={cn(isActive && "bg-border")}
+													>
+														<Link
+															href={subItem.url}
+															className="flex w-full items-center"
+														>
+															{subItem.icon ? (
+																<span className="mr-2">
+																	<subItem.icon
+																		className={cn(
+																			"h-4 w-4 text-muted-foreground",
+																			isActive && "text-primary",
+																		)}
+																	/>
+																</span>
+															) : null}
+															<span>{subItem.title}</span>
+														</Link>
+													</SidebarMenuSubButton>
+												</SidebarMenuSubItem>
+											))}
+										</SidebarMenuSub>
+									</CollapsibleContent>
+								</>
+							)}
+						</SidebarMenuItem>
+					</Collapsible>
+				);
+			})}
+		</>
+	);
+}
+
 function LogoWrapper() {
 	return <SidebarLogo />;
 }
@@ -635,7 +742,7 @@ function LogoWrapper() {
 function SidebarLogo() {
 	const { state } = useSidebar();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: user } = api.user.get.useQuery();
+	const { data: user } = useProtectedSavvieUser();
 	const { data: session } = api.user.session.useQuery();
 	const {
 		data: organizations,
@@ -706,12 +813,15 @@ function SidebarLogo() {
 												"flex size-6 shrink-0 items-center justify-center rounded-sm border",
 											)}
 										>
-											<Logo
+											<OrganizationLogo
+												name={
+													activeOrganization?.name ?? "Organization"
+												}
+												logoUrl={activeOrganization?.logo}
 												className={cn(
 													"transition-all",
 													isCollapsed ? "size-4" : "size-5",
 												)}
-												logoUrl={activeOrganization?.logo || undefined}
 											/>
 										</div>
 										<div
@@ -771,12 +881,15 @@ function SidebarLogo() {
 													>
 														<div className="flex min-w-0 flex-1 items-center gap-2">
 															<div className="flex size-6 shrink-0 items-center justify-center rounded-sm border">
-																<Logo
+																<OrganizationLogo
+																	name={org.name}
+																	logoUrl={org.logo}
 																	className={cn(
 																		"transition-all",
-																		state === "collapsed" ? "size-4" : "size-5",
+																		state === "collapsed"
+																			? "size-4"
+																			: "size-5",
 																	)}
-																	logoUrl={org.logo ?? undefined}
 																/>
 															</div>
 															<span className="truncate">{org.name}</span>
@@ -1008,7 +1121,7 @@ export default function Page({ children }: Props) {
 	}, []);
 
 	const pathname = usePathname();
-	const { data: auth } = api.user.get.useQuery();
+	const { data: auth } = useProtectedSavvieUser();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: savvieVersion } = api.settings.getSavvieVersion.useQuery();
 	const { data: whitelabeling } = api.whitelabeling.get.useQuery(undefined, {
@@ -1016,26 +1129,29 @@ export default function Page({ children }: Props) {
 		refetchOnWindowFocus: false,
 	});
 
-	const includesProjects = pathname?.includes("/dashboard/project");
+	const isProjectArea =
+		pathname === "/projects" ||
+		pathname === "/projects/new" ||
+		pathname?.startsWith("/project/");
+	const { cutover: walletFirstCutover, ready: walletCutoverReady } =
+		useWalletFirstCutoverState();
+	const showWalletHeader =
+		walletCutoverReady && walletFirstCutover;
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
 
-	const {
-		home: filteredHome,
-		settings: filteredSettings,
-		help,
-	} = createMenuForAuthUser({
-		auth,
-		permissions,
-		isCloud: !!isCloud,
-		isServerless: !!isServerless,
-		whitelabeling,
-	});
+	const { home: filteredHome, settings: filteredSettings } =
+		createMenuForAuthUser({
+			auth,
+			permissions,
+			isCloud: !!isCloud,
+			isServerless: !!isServerless,
+			whitelabeling,
+		});
 
-	const activeItem = findActiveNavItem(
-		[...filteredHome, ...filteredSettings],
-		pathname,
-	);
+	const activeItem =
+		findActiveNavItem(filteredHome, pathname) ??
+		findActiveNavItem(filteredSettings, pathname);
 
 	if (!isLoaded) {
 		return <div className="w-full h-screen bg-background" />; // Placeholder mientras se carga
@@ -1059,7 +1175,7 @@ export default function Page({ children }: Props) {
 			}
 		>
 			<MobileCloser />
-			<Sidebar collapsible="icon" variant="floating">
+			<Sidebar collapsible="icon" variant="sidebar">
 				<SidebarHeader>
 					{/* <SidebarMenuButton
 						className="group-data-[collapsible=icon]:p-0!"
@@ -1070,203 +1186,8 @@ export default function Page({ children }: Props) {
 				</SidebarHeader>
 				<SidebarContent>
 					<SidebarGroup>
-						<SidebarGroupLabel>Home</SidebarGroupLabel>
 						<SidebarMenu>
-							{filteredHome.map((item) => {
-								const isSingle = item.isSingle !== false;
-								const isActive = isSingle
-									? isActiveRoute({ itemUrl: item.url, pathname })
-									: item.items.some((item) =>
-											isActiveRoute({ itemUrl: item.url, pathname }),
-										);
-
-								return (
-									<Collapsible
-										key={item.title}
-										asChild
-										defaultOpen={isActive}
-										className="group/collapsible"
-									>
-										<SidebarMenuItem>
-											{isSingle ? (
-												<SidebarMenuButton
-													asChild
-													tooltip={item.title}
-													className={cn(isActive && "bg-border")}
-												>
-													<Link
-														href={item.url}
-														className="flex w-full items-center gap-2"
-													>
-														{item.icon && (
-															<item.icon
-																className={cn(isActive && "text-primary")}
-															/>
-														)}
-														<span>{item.title}</span>
-													</Link>
-												</SidebarMenuButton>
-											) : (
-												<>
-													<CollapsibleTrigger asChild>
-														<SidebarMenuButton
-															tooltip={item.title}
-															isActive={isActive}
-														>
-															{item.icon && <item.icon />}
-
-															<span>{item.title}</span>
-															{item.items?.length && (
-																<ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-															)}
-														</SidebarMenuButton>
-													</CollapsibleTrigger>
-													<CollapsibleContent>
-														<SidebarMenuSub>
-															{item.items?.map((subItem) => (
-																<SidebarMenuSubItem key={subItem.title}>
-																	<SidebarMenuSubButton
-																		asChild
-																		className={cn(isActive && "bg-border")}
-																	>
-																		<Link
-																			href={subItem.url}
-																			className="flex w-full items-center"
-																		>
-																			{subItem.icon && (
-																				<span className="mr-2">
-																					<subItem.icon
-																						className={cn(
-																							"h-4 w-4 text-muted-foreground",
-																							isActive && "text-primary",
-																						)}
-																					/>
-																				</span>
-																			)}
-																			<span>{subItem.title}</span>
-																		</Link>
-																	</SidebarMenuSubButton>
-																</SidebarMenuSubItem>
-															))}
-														</SidebarMenuSub>
-													</CollapsibleContent>
-												</>
-											)}
-										</SidebarMenuItem>
-									</Collapsible>
-								);
-							})}
-						</SidebarMenu>
-					</SidebarGroup>
-					<SidebarGroup>
-						<SidebarGroupLabel>Settings</SidebarGroupLabel>
-						<SidebarMenu className="gap-1">
-							{filteredSettings.map((item) => {
-								const isSingle = item.isSingle !== false;
-								const isActive = isSingle
-									? isActiveRoute({ itemUrl: item.url, pathname })
-									: item.items.some((item) =>
-											isActiveRoute({ itemUrl: item.url, pathname }),
-										);
-
-								return (
-									<Collapsible
-										key={item.title}
-										asChild
-										defaultOpen={isActive}
-										className="group/collapsible"
-									>
-										<SidebarMenuItem>
-											{isSingle ? (
-												<SidebarMenuButton
-													asChild
-													tooltip={item.title}
-													className={cn(isActive && "bg-border")}
-												>
-													<Link
-														href={item.url}
-														className="flex w-full items-center gap-2"
-													>
-														{item.icon && (
-															<item.icon
-																className={cn(isActive && "text-primary")}
-															/>
-														)}
-														<span>{item.title}</span>
-													</Link>
-												</SidebarMenuButton>
-											) : (
-												<>
-													<CollapsibleTrigger asChild>
-														<SidebarMenuButton
-															tooltip={item.title}
-															isActive={isActive}
-														>
-															{item.icon && <item.icon />}
-
-															<span>{item.title}</span>
-															{item.items?.length && (
-																<ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-															)}
-														</SidebarMenuButton>
-													</CollapsibleTrigger>
-													<CollapsibleContent>
-														<SidebarMenuSub>
-															{item.items?.map((subItem) => (
-																<SidebarMenuSubItem key={subItem.title}>
-																	<SidebarMenuSubButton
-																		asChild
-																		className={cn(isActive && "bg-border")}
-																	>
-																		<Link
-																			href={subItem.url}
-																			className="flex w-full items-center"
-																		>
-																			{subItem.icon && (
-																				<span className="mr-2">
-																					<subItem.icon
-																						className={cn(
-																							"h-4 w-4 text-muted-foreground",
-																							isActive && "text-primary",
-																						)}
-																					/>
-																				</span>
-																			)}
-																			<span>{subItem.title}</span>
-																		</Link>
-																	</SidebarMenuSubButton>
-																</SidebarMenuSubItem>
-															))}
-														</SidebarMenuSub>
-													</CollapsibleContent>
-												</>
-											)}
-										</SidebarMenuItem>
-									</Collapsible>
-								);
-							})}
-						</SidebarMenu>
-					</SidebarGroup>
-					<SidebarGroup className="group-data-[collapsible=icon]:hidden">
-						<SidebarGroupLabel>Extra</SidebarGroupLabel>
-						<SidebarMenu>
-							{help.map((item: ExternalLink) => (
-								<SidebarMenuItem key={item.name}>
-									<SidebarMenuButton asChild>
-										<a
-											href={item.url}
-											target="_blank"
-											rel="noopener noreferrer"
-											className="flex w-full items-center gap-2"
-										>
-											<span className="mr-2">
-												<item.icon className="h-4 w-4" />
-											</span>
-											<span>{item.name}</span>
-										</a>
-									</SidebarMenuButton>
-								</SidebarMenuItem>
-							))}
+							<SidebarNavItems items={filteredHome} pathname={pathname} />
 						</SidebarMenu>
 					</SidebarGroup>
 				</SidebarContent>
@@ -1296,18 +1217,20 @@ export default function Page({ children }: Props) {
 			</Sidebar>
 			<SidebarInset>
 				{isCloud === true && !isServerless && <TrialBanner />}
-				{!includesProjects && (
-					<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-						<div className="flex items-center justify-between w-full px-4">
-							<div className="flex items-center gap-2">
-								<SidebarTrigger className="-ml-1" />
-								<Separator orientation="vertical" className="mr-2 h-4" />
+				<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
+					<div className="flex w-full items-center justify-between gap-3 px-4">
+						<div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+							<SidebarTrigger className="-ml-1 shrink-0" />
+							<Separator orientation="vertical" className="mr-2 h-4 shrink-0" />
+							{isProjectArea ? (
+								<ProjectBreadcrumbNav />
+							) : (
 								<Breadcrumb>
 									<BreadcrumbList>
 										<BreadcrumbItem className="block">
 											<BreadcrumbLink asChild>
 												<Link
-													href={activeItem?.url || "/"}
+													href={activeItem?.url || "/home"}
 													className="flex items-center gap-1.5"
 												>
 													{activeItem?.title}
@@ -1316,11 +1239,14 @@ export default function Page({ children }: Props) {
 										</BreadcrumbItem>
 									</BreadcrumbList>
 								</Breadcrumb>
-							</div>
+							)}
+						</div>
+						<div className="flex shrink-0 items-center gap-2">
+							{showWalletHeader ? <SavvieWalletControl /> : null}
 							{!isCloud && <TimeBadge />}
 						</div>
-					</header>
-				)}
+					</div>
+				</header>
 
 				<div className="flex flex-col w-full p-4 pt-0">{children}</div>
 			</SidebarInset>

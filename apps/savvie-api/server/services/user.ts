@@ -9,9 +9,10 @@ import {
 } from "@savvie/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { IS_CLOUD } from "../constants";
 import { auth } from "../lib/auth";
+import { isWalletSyntheticEmail } from "../lib/wallet-auth/synthetic-email";
 
 export type User = typeof user.$inferSelect;
 
@@ -501,32 +502,52 @@ export const createOrganizationUserWithCredentials = async ({
 };
 
 export const updateUser = async (userId: string, userData: Partial<User>) => {
-	// Validate email if it's being updated
-	if (userData.email !== undefined) {
-		if (!userData.email || userData.email.trim() === "") {
-			throw new Error("Email is required and cannot be empty");
-		}
+	const payload: Partial<User> = { ...userData };
 
-		// Basic email format validation
-		const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-		if (!emailRegex.test(userData.email)) {
-			throw new Error("Please enter a valid email address");
-		}
+	if (payload.email !== undefined) {
+		const trimmed = payload.email.trim();
+		if (trimmed === "") {
+			delete payload.email;
+		} else {
+			const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+			if (!emailRegex.test(trimmed)) {
+				throw new Error("Please enter a valid email address");
+			}
+			const normalized = trimmed.toLowerCase();
 
-		const current = await db.query.user.findFirst({
-			where: eq(user.id, userId),
-			columns: { email: true },
-		});
-		if (current?.email !== userData.email) {
-			const pendingInvitation = await db.query.invitation.findFirst({
-				where: and(
-					eq(sql`lower(${invitation.email})`, userData.email.toLowerCase()),
-					eq(invitation.status, "pending"),
-					gt(invitation.expiresAt, new Date()),
-				),
+			const current = await db.query.user.findFirst({
+				where: eq(user.id, userId),
+				columns: { email: true },
 			});
-			if (pendingInvitation) {
-				throw new Error("This email address can't be used");
+			if (current?.email.toLowerCase() !== normalized) {
+				const pendingInvitation = await db.query.invitation.findFirst({
+					where: and(
+						eq(sql`lower(${invitation.email})`, normalized),
+						eq(invitation.status, "pending"),
+						gt(invitation.expiresAt, new Date()),
+					),
+				});
+				if (pendingInvitation) {
+					throw new Error("This email address can't be used");
+				}
+
+				const duplicate = await db.query.user.findFirst({
+					where: and(
+						sql`lower(${user.email}) = ${normalized}`,
+						ne(user.id, userId),
+					),
+					columns: { id: true },
+				});
+				if (duplicate) {
+					throw new Error("This email is already in use");
+				}
+
+				payload.email = normalized;
+				if (current && isWalletSyntheticEmail(current.email)) {
+					payload.emailVerified = false;
+				}
+			} else {
+				delete payload.email;
 			}
 		}
 	}
@@ -534,7 +555,7 @@ export const updateUser = async (userId: string, userData: Partial<User>) => {
 	const userResult = await db
 		.update(user)
 		.set({
-			...userData,
+			...payload,
 		})
 		.where(eq(user.id, userId))
 		.returning()

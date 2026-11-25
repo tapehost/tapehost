@@ -56,7 +56,7 @@ const Home = () => {
 				: (data.onboardingStep ?? "path"),
 		);
 		setShowWizard(true);
-		router.replace("/dashboard/home", undefined, { shallow: true });
+		router.replace("/home", undefined, { shallow: true });
 	}, [linkedStep, needsServer, data]);
 
 	const closeWizard = async () => {

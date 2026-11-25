@@ -46,7 +46,6 @@ import {
 	RedisIcon,
 } from "@/components/icons/data-tools-icons";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { DateTooltip } from "@/components/shared/date-tooltip";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -303,7 +302,7 @@ const EnvironmentPage = () => {
 
 	useEffect(() => {
 		if (isServerless && projectId) {
-			router.replace(`/dashboard/project/${projectId}`);
+			router.replace(`/project/${projectId}`);
 		}
 	}, [isServerless, projectId, router]);
 
@@ -313,7 +312,7 @@ const EnvironmentPage = () => {
 	const environmentDropdownItems =
 		environments?.map((env) => ({
 			name: env.name,
-			href: `/dashboard/project/${projectId}/environment/${env.environmentId}`,
+			href: `/project/${projectId}/environment/${env.environmentId}`,
 		})) || [];
 
 	const [sortBy, setSortBy] = useState<string>(() => {
@@ -1040,7 +1039,6 @@ const EnvironmentPage = () => {
 
 	return (
 		<div>
-			<AdvanceBreadcrumb />
 			<Head>
 				<title>
 					Environment: {currentEnvironment.name} | {projectData?.name} |{" "}
@@ -1640,7 +1638,7 @@ const EnvironmentPage = () => {
 														deployment.
 													</span>
 													<Button asChild variant="secondary">
-														<Link href="/dashboard/projects/new">
+														<Link href="/projects/new">
 															Import from GitHub
 														</Link>
 													</Button>
@@ -1668,7 +1666,7 @@ const EnvironmentPage = () => {
 													<ContextMenu key={service.id}>
 														<ContextMenuTrigger asChild>
 															<Link
-																href={`/dashboard/project/${projectId}/environment/${environmentId}/services/${service.type}/${service.id}`}
+																href={`/project/${projectId}/environment/${environmentId}/services/${service.type}/${service.id}`}
 																className="block h-full"
 															>
 																<Card className="flex flex-col h-full group relative cursor-pointer bg-transparent transition-colors hover:bg-border">

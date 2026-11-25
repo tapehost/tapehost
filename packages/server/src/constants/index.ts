@@ -156,3 +156,5 @@ export const paths = (isServer = false) => {
 		PATCH_REPOS_PATH: `${BASE_PATH}/patch-repos`,
 	};
 };
+
+export * from "./wallet-auth";

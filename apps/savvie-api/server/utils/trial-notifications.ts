@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { user } from "@/server/db/schema";
+import { isDeliverableUserEmail } from "@/server/lib/wallet-auth/user-contact";
 import { planFromPriceIds } from "@/server/utils/billing";
 import { WEBSITE_URL } from "@/server/utils/stripe";
 
@@ -45,6 +46,7 @@ export const sendTrialExpiringEmail = async (
 		where: eq(user.stripeCustomerId, customerIdOf(subscription)),
 	});
 	if (!owner || owner.isEnterpriseCloud) return false;
+	if (!isDeliverableUserEmail(owner.email)) return false;
 
 	const trialEndsAt = new Date(subscription.trial_end * 1000);
 	const daysRemaining = Math.max(

@@ -80,12 +80,12 @@ export const calculatePriceStartup = (count: number, isAnnual = false) => {
 const navigationItems = [
 	{
 		name: "Subscription",
-		href: "/dashboard/settings/billing",
+		href: "/billing",
 		icon: CreditCard,
 	},
 	{
 		name: "Invoices",
-		href: "/dashboard/settings/invoices",
+		href: "/invoices",
 		icon: FileText,
 	},
 ];

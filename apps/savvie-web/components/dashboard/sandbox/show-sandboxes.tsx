@@ -74,7 +74,7 @@ export const ShowSandboxes = ({ serverId }: Props) => {
 						<TableRow key={sandbox.sandboxId}>
 							<TableCell className="font-medium">
 								<Link
-									href={`/dashboard/sandboxes/${sandbox.sandboxId}`}
+									href={`/sandboxes/${sandbox.sandboxId}`}
 									className="hover:underline"
 								>
 									{sandbox.name}
