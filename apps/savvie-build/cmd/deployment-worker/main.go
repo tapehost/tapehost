@@ -64,15 +64,16 @@ func tick(api, buildBase, token, buildToken string) bool {
 			ApplicationID string `json:"applicationId"`
 		} `json:"job"`
 		Plan struct {
-			Spec   map[string]any `json:"spec"`
-			Github *githubPlan    `json:"github"`
+			Spec            map[string]any `json:"spec"`
+			Github          *githubPlan    `json:"github"`
+			OperatorPublish map[string]any `json:"operatorPublish"`
 		} `json:"plan"`
 	}
 	if err := json.Unmarshal(raw, &claimed); err != nil {
 		log.Printf("claim decode: %v", err)
 		return true
 	}
-	if err := runJob(api, buildBase, token, buildToken, claimed.QueueID, claimed.DeploymentID, claimed.Job.ApplicationID, claimed.Plan.Github, claimed.Plan.Spec); err != nil {
+	if err := runJob(api, buildBase, token, buildToken, claimed.QueueID, claimed.DeploymentID, claimed.Job.ApplicationID, claimed.Plan.Github, claimed.Plan.Spec, claimed.Plan.OperatorPublish); err != nil {
 		log.Printf("job %s: %v", claimed.DeploymentID, err)
 		_, _, _ = apiPost(api+"/internal/deployment-worker/fail", token, map[string]string{
 			"queueId":       claimed.QueueID,
@@ -92,7 +93,42 @@ type githubPlan struct {
 	EnableSubmodules bool   `json:"enableSubmodules"`
 }
 
-func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicationID string, gh *githubPlan, spec map[string]any) error {
+func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicationID string, gh *githubPlan, spec map[string]any, operatorPublish map[string]any) error {
+	bindOnly := false
+	if operatorPublish != nil {
+		if v, ok := operatorPublish["tapeBindOnly"].(bool); ok && v {
+			bindOnly = true
+		}
+	}
+	if bindOnly {
+		pubSpec := map[string]any{
+			"artifactDir":  ".",
+			"deploymentId": deploymentID,
+			"tapeBindOnly": true,
+		}
+		if operatorPublish != nil {
+			for k, v := range operatorPublish {
+				if s, ok := v.(string); ok && s != "" {
+					pubSpec[toPublishSpecKey(k)] = s
+				}
+			}
+			if p, _ := operatorPublish["profile"].(string); p != "" {
+				pubSpec["profile"] = p
+			}
+		}
+		pubRes, err := buildHTTP(buildBase+"/v1/publish-site", buildToken, pubSpec)
+		if err != nil {
+			return err
+		}
+		_, _, err = apiPost(api+"/internal/deployment-worker/complete", token, map[string]any{
+			"queueId":       queueID,
+			"deploymentId":  deploymentID,
+			"applicationId": applicationID,
+			"publish":       pubRes,
+		})
+		return err
+	}
+
 	if gh == nil || gh.Owner == "" || gh.Repository == "" {
 		return fmt.Errorf("missing github clone plan")
 	}
@@ -120,9 +156,22 @@ func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicatio
 	if bundleRef == "" {
 		return fmt.Errorf("build missing bundleRef")
 	}
-	pubSpec := map[string]string{
+	pubSpec := map[string]any{
 		"artifactDir":  bundleRef,
 		"deploymentId": deploymentID,
+	}
+	if operatorPublish != nil {
+		for k, v := range operatorPublish {
+			if s, ok := v.(string); ok && s != "" {
+				pubSpec[toPublishSpecKey(k)] = s
+			}
+		}
+		if p, _ := operatorPublish["profile"].(string); p != "" {
+			pubSpec["profile"] = p
+		}
+		if bindOnly, ok := operatorPublish["tapeBindOnly"].(bool); ok && bindOnly {
+			pubSpec["tapeBindOnly"] = true
+		}
 	}
 	pubRes, err := buildHTTP(buildBase+"/v1/publish-site", buildToken, pubSpec)
 	if err != nil {
@@ -135,6 +184,27 @@ func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicatio
 		"publish":       pubRes,
 	})
 	return err
+}
+
+func toPublishSpecKey(jsonKey string) string {
+	switch jsonKey {
+	case "operatorWalletId":
+		return "operatorWalletId"
+	case "operatorAddress":
+		return "operatorAddress"
+	case "applicationId":
+		return "applicationId"
+	case "queueId":
+		return "queueId"
+	case "tokenId":
+		return "tokenId"
+	case "idempotencyKey":
+		return "idempotencyKey"
+	case "siteRegistry":
+		return "siteRegistry"
+	default:
+		return jsonKey
+	}
 }
 
 func cloneGithub(dest, owner, repo, branch string, submodules bool) error {

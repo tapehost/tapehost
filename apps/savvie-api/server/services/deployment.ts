@@ -874,6 +874,9 @@ export const findAllDeploymentsByApplicationId = async (
 export const findLatestDewebPublishForApplication = async (
 	applicationId: string,
 ) => {
+	const { normalizeDewebPublishSnapshot } = await import(
+		"@savvie/server/lib/deweb-publish/snapshot"
+	);
 	const row = await db.query.deployments.findFirst({
 		where: and(
 			eq(deployments.applicationId, applicationId),
@@ -882,7 +885,7 @@ export const findLatestDewebPublishForApplication = async (
 		),
 		orderBy: desc(deployments.finishedAt),
 	});
-	return row?.dewebPublish ?? null;
+	return normalizeDewebPublishSnapshot(row?.dewebPublish) ?? null;
 };
 
 export const findAllDeploymentsByComposeId = async (composeId: string) => {

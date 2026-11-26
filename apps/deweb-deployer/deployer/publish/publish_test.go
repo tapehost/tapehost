@@ -222,6 +222,7 @@ func TestPublishResultJSON(t *testing.T) {
 }
 
 func TestTestnetHarnessMintFlowMock(t *testing.T) {
+	t.Setenv("SAVVIE_LEGACY_MIGRATION_TOOL", "1")
 	root := t.TempDir()
 	site := filepath.Join(root, "site")
 	if err := os.Mkdir(site, 0o755); err != nil {

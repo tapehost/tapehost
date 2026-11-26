@@ -6,8 +6,9 @@ import {TapeoutTestnetSiteRegistry} from "../contracts/TapeoutTestnetSiteRegistr
 import {TapeoutTestnetFactory} from "../contracts/TapeoutTestnetFactory.sol";
 import {TapeoutTestnetProcessor} from "../contracts/TapeoutTestnetProcessor.sol";
 import {TapeoutTestnetOpener} from "../contracts/TapeoutTestnetOpener.sol";
+import {TapeoutTestnetDomainBinding} from "../contracts/TapeoutTestnetDomainBinding.sol";
 
-/// @notice Deploy minimal DeWEB stack to X Layer testnet (chain 1952). Not TapeOut production bytecode.
+/// @notice Deploy TapeKit-compatible DeWEB stack on X Layer testnet (chain 1952).
 contract DeployTestnet is Script {
     function run() external {
         vm.startBroadcast();
@@ -18,6 +19,7 @@ contract DeployTestnet is Script {
         factory.registerCPU(address(processor));
         TapeoutTestnetOpener opener = new TapeoutTestnetOpener(address(siteReg), address(factory));
         siteReg.setOpener(address(opener));
+        TapeoutTestnetDomainBinding binding = new TapeoutTestnetDomainBinding(address(opener));
 
         vm.stopBroadcast();
 
@@ -26,5 +28,7 @@ contract DeployTestnet is Script {
         console2.log("factory", address(factory));
         console2.log("processor", address(processor));
         console2.log("opener", address(opener));
+        console2.log("domainBinding", address(binding));
+        console2.log("monthlyFee", binding.monthlyFee());
     }
 }

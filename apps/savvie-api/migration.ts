@@ -5,11 +5,12 @@ import { fileURLToPath } from "node:url";
 config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), ".env") });
 
 import { dbUrl } from "@savvie/server/db";
+import { postgresOptionsForUrl } from "@savvie/server/db/postgres-connect";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-const sql = postgres(dbUrl, { max: 1 });
+const sql = postgres(dbUrl, postgresOptionsForUrl(dbUrl, { max: 1 }));
 const db = drizzle(sql);
 
 await migrate(db, { migrationsFolder: "drizzle" })

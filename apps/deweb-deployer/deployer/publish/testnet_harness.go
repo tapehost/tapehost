@@ -15,10 +15,11 @@ import (
 )
 
 type harnessAddrs struct {
-	Factory      string `json:"factory"`
-	Opener       string `json:"opener"`
-	SiteRegistry string `json:"siteRegistry"`
-	Processor    string `json:"processor"`
+	Factory       string `json:"factory"`
+	Opener        string `json:"opener"`
+	SiteRegistry  string `json:"siteRegistry"`
+	Processor     string `json:"processor"`
+	DomainBinding string `json:"domainBinding"`
 }
 
 type testnetHarnessPublisher struct {
@@ -75,15 +76,21 @@ func (p *testnetHarnessPublisher) publish(ctx context.Context, arts []Artifact) 
 	}
 
 	publishLog("minting circuit on testnet (processor %s)…", p.addrs.Processor)
-	txMint, err := p.client.SendWithKey(ctx, p.pk, p.addrs.Processor, "mint()", "")
-	if err != nil {
-		return PublishResult{}, fmt.Errorf("mint circuit: %w", err)
+	txMint, sendErr := p.client.SendWithKey(ctx, p.pk, p.addrs.Processor, "mint()", "")
+	tokenID, waitErr := p.waitMintedToken(ctx, beforeMint)
+	if waitErr != nil {
+		if sendErr != nil {
+			return PublishResult{}, fmt.Errorf("mint circuit: %w", sendErr)
+		}
+		return PublishResult{}, waitErr
 	}
-	publishLog("mint confirmed %s", txMint)
-
-	tokenID, err := p.waitMintedToken(ctx, beforeMint)
-	if err != nil {
-		return PublishResult{}, err
+	if sendErr != nil {
+		publishLog(
+			"mint confirmed on chain (receipt/indexer lag; broadcast tx %s)",
+			txMint,
+		)
+	} else {
+		publishLog("mint confirmed %s", txMint)
 	}
 
 	opened, err := p.client.Call(ctx, p.addrs.Opener, "isOpened(address,uint256)(bool)", p.addrs.Processor, tokenID)
@@ -98,6 +105,7 @@ func (p *testnetHarnessPublisher) publish(ctx context.Context, arts []Artifact) 
 		Processor:         p.addrs.Processor,
 		TokenID:      tokenID,
 		SiteRegistry: p.addrs.SiteRegistry,
+		Factory:      p.addrs.Factory,
 		Opener:            p.addrs.Opener,
 		PublishedAt:       time.Now().UTC(),
 		TransactionHashes: appendUnique(nil, txMint),
@@ -108,7 +116,7 @@ func (p *testnetHarnessPublisher) publish(ctx context.Context, arts []Artifact) 
 		if err != nil {
 			return res, fmt.Errorf("ownerOf token %s: %w", tokenID, err)
 		}
-		signer, err := signerAddressFromPK(p.pk)
+		signer, err := publisherSignerAddress(p.req.OperatorAddress, p.pk)
 		if err != nil {
 			return res, fmt.Errorf("signer address: %w", err)
 		}
@@ -121,19 +129,22 @@ func (p *testnetHarnessPublisher) publish(ctx context.Context, arts []Artifact) 
 			return res, fmt.Errorf("signer %s does not own token %s (owner %s)", signer, tokenID, owner)
 		}
 		publishLog("opening processor token %s…", tokenID)
-		txOpen, err := p.client.SendWithKey(ctx, p.pk, p.addrs.Opener, "open(address,uint256)", "", p.addrs.Processor, tokenID)
-		if err != nil {
-			return res, err
+		txOpen, openErr := p.client.SendWithKey(ctx, p.pk, p.addrs.Opener, "open(address,uint256)", "", p.addrs.Processor, tokenID)
+		if openErr != nil {
+			publishLog("open broadcast issue: %v", openErr)
 		}
-		res.TransactionHashes = appendUnique(res.TransactionHashes, txOpen)
-		publishLog("open tx %s", txOpen)
-		if _, ok := p.client.(*FoundryClient); ok {
-			if err := foundry.TxReceiptSuccessful(p.bin, p.rpcURL(), txOpen); err != nil {
-				return res, fmt.Errorf("open transaction failed: %w", err)
-			}
+		if txOpen != "" {
+			res.TransactionHashes = appendUnique(res.TransactionHashes, txOpen)
+			publishLog("open tx %s", txOpen)
 		}
 		if err := p.waitTokenOpened(ctx, tokenID); err != nil {
+			if openErr != nil {
+				return res, fmt.Errorf("open: %w", openErr)
+			}
 			return res, err
+		}
+		if openErr != nil {
+			publishLog("processor token %s open confirmed on chain (receipt/indexer lag)", tokenID)
 		}
 	} else {
 		publishLog("processor token %s already open", tokenID)
@@ -186,8 +197,21 @@ func (p *testnetHarnessPublisher) publish(ctx context.Context, arts []Artifact) 
 		progress.logStep(fmt.Sprintf("setFallback → %s", p.req.FallbackPath))
 		tx, err := p.client.SendWithKey(ctx, p.pk, p.addrs.SiteRegistry, "setFallback(address,string)", "", container, p.req.FallbackPath)
 		if err != nil {
-			res.PartialFailure = true
-			return res, &PartialPublishError{Result: res, Cause: fmt.Errorf("setFallback: %w", err)}
+			if isBroadcastIndexerLag(err) {
+				publishLog(
+					"setFallback %s: tx %s broadcast; confirming on-chain (receipt/indexer lag)",
+					p.req.FallbackPath,
+					tx,
+				)
+				if verr := waitSiteFallback(ctx, p.client, p.addrs.SiteRegistry, container, p.req.FallbackPath); verr != nil {
+					res.PartialFailure = true
+					return res, &PartialPublishError{Result: res, Cause: fmt.Errorf("setFallback: %w", verr)}
+				}
+				publishLog("setFallback %s confirmed on chain (receipt/indexer lag)", p.req.FallbackPath)
+			} else {
+				res.PartialFailure = true
+				return res, &PartialPublishError{Result: res, Cause: fmt.Errorf("setFallback: %w", err)}
+			}
 		}
 		res.TransactionHashes = appendUnique(res.TransactionHashes, tx)
 		progress.doneTx()
@@ -273,14 +297,20 @@ func (p *testnetHarnessPublisher) putOne(ctx context.Context, container string, 
 	if len(first) > TestnetHarnessChunkBytes {
 		first = data[:TestnetHarnessChunkBytes]
 	}
+	receiptLag := false
 	tx, err := p.client.SendWithKey(ctx, p.pk, p.addrs.SiteRegistry,
 		"putFile(address,string,string,bytes32,bytes)", "",
 		container, art.RelPath, art.ContentType, shaArg, "0x"+hex.EncodeToString(first))
-	if err != nil {
-		pf.PublishErr = err.Error()
-		return pf, fmt.Errorf("putFile %s: %w", art.RelPath, err)
-	}
 	pf.TxHash = tx
+	if err != nil {
+		if isBroadcastIndexerLag(err) {
+			receiptLag = true
+			publishLog("putFile %s: tx %s broadcast; confirming via site registry (receipt/indexer lag)", art.RelPath, tx)
+		} else {
+			pf.PublishErr = err.Error()
+			return pf, fmt.Errorf("putFile %s: %w", art.RelPath, err)
+		}
+	}
 	progress.doneTx()
 	progress.logStep(fmt.Sprintf("file %d/%d %s chunk 1/%d", fileIndex, progress.files, art.RelPath, chunks))
 
@@ -294,8 +324,18 @@ func (p *testnetHarnessPublisher) putOne(ctx context.Context, container string, 
 			"appendChunk(address,string,uint256,bytes)", "",
 			container, art.RelPath, fmt.Sprintf("%d", expect), chunkHex)
 		if err != nil {
-			pf.PublishErr = err.Error()
-			return pf, fmt.Errorf("appendChunk %s@%d: %w", art.RelPath, expect, err)
+			if isBroadcastIndexerLag(err) {
+				receiptLag = true
+				publishLog(
+					"appendChunk %s@%d: tx %s broadcast; confirming via site registry (receipt/indexer lag)",
+					art.RelPath,
+					expect,
+					tx,
+				)
+			} else {
+				pf.PublishErr = err.Error()
+				return pf, fmt.Errorf("appendChunk %s@%d: %w", art.RelPath, expect, err)
+			}
 		}
 		if pf.TxHash == "" {
 			pf.TxHash = tx
@@ -310,8 +350,21 @@ func (p *testnetHarnessPublisher) putOne(ctx context.Context, container string, 
 			chunks,
 		))
 	}
-	pf.Verified, err = p.verifyFile(ctx, container, art)
+	if receiptLag {
+		pf.Verified, err = p.waitVerifyFilePublished(ctx, container, art)
+	} else {
+		pf.Verified, err = p.verifyFile(ctx, container, art)
+	}
 	if err != nil {
+		pf.PublishErr = err.Error()
+		return pf, err
+	}
+	if !pf.Verified {
+		err = fmt.Errorf(
+			"putFile %s: not indexed on site registry after upload (tx %s)",
+			art.RelPath,
+			pf.TxHash,
+		)
 		pf.PublishErr = err.Error()
 		return pf, err
 	}
@@ -441,6 +494,79 @@ func (p *testnetHarnessPublisher) waitContainer(ctx context.Context, tokenID str
 func isZeroAddress(addr string) bool {
 	addr = strings.ToLower(strings.TrimSpace(addr))
 	return addr == "0x0000000000000000000000000000000000000000"
+}
+
+func (p *testnetHarnessPublisher) waitVerifyFilePublished(ctx context.Context, container string, art Artifact) (bool, error) {
+	const attempts = 48
+	var lastInfo string
+	var lastErr error
+	for i := 0; i < attempts; i++ {
+		if i > 0 {
+			time.Sleep(2 * time.Second)
+		}
+		info, err := p.client.Call(ctx, p.addrs.SiteRegistry,
+			"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, art.RelPath)
+		if err != nil {
+			lastErr = err
+			publishLog("waiting for %s on registry (%d/%d): %v", art.RelPath, i+1, attempts, err)
+			continue
+		}
+		lastInfo = info
+		if VerifyFileOnChain(art.SHA256Hex, int64(len(art.Bytes)), info, 3, 1) {
+			return true, nil
+		}
+		publishLog("waiting for %s indexed (%d/%d)", art.RelPath, i+1, attempts)
+	}
+	if lastErr != nil {
+		return false, fmt.Errorf(
+			"putFile %s: rpc fileInfo failed after upload: %w",
+			art.RelPath,
+			lastErr,
+		)
+	}
+	_ = lastInfo
+	return false, fmt.Errorf(
+		"putFile %s: not visible on site registry after ~%ds (receipt/indexer lag)",
+		art.RelPath,
+		attempts*2,
+	)
+}
+
+func normalizeCastString(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if i := strings.IndexByte(raw, '\n'); i >= 0 {
+		raw = raw[:i]
+	}
+	return strings.Trim(raw, "\"")
+}
+
+func waitSiteFallback(ctx context.Context, client ChainClient, registry, container, want string) error {
+	const attempts = 48
+	want = strings.TrimSpace(want)
+	for i := 0; i < attempts; i++ {
+		if i > 0 {
+			time.Sleep(2 * time.Second)
+		}
+		raw, err := client.Call(ctx, registry, "fallbackPath(address)(string)", container)
+		if err != nil {
+			publishLog("waiting for setFallback %q (%d/%d): %v", want, i+1, attempts, err)
+			continue
+		}
+		got := normalizeCastString(raw)
+		if got == want {
+			return nil
+		}
+		if got != "" {
+			publishLog("waiting for setFallback %q (registry has %q) (%d/%d)", want, got, i+1, attempts)
+			continue
+		}
+		publishLog("waiting for setFallback %q (%d/%d)", want, i+1, attempts)
+	}
+	return fmt.Errorf(
+		"fallback %q not set on registry after ~%ds (receipt/indexer lag)",
+		want,
+		attempts*2,
+	)
 }
 
 func (p *testnetHarnessPublisher) verifyFile(ctx context.Context, container string, art Artifact) (bool, error) {

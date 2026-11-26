@@ -123,9 +123,7 @@ export default async function handler(
 		getPublicAppUrl()?.replace(/\/$/, "") ||
 		process.env.BETTER_AUTH_URL?.replace(/\/$/, "") ||
 		"";
-	const path = IS_SERVERLESS
-		? "/dashboard/projects/new"
-		: "/dashboard/settings/git-providers";
+	const path = IS_SERVERLESS ? "/projects/new" : "/git-providers";
 	const query = IS_SERVERLESS ? "?github=installed" : "";
 	const target = base ? `${base}${path}${query}` : `${path}${query}`;
 	res.redirect(307, target);

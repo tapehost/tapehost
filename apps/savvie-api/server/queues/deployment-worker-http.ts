@@ -43,8 +43,10 @@ export const claimDeploymentWorkerJob = async (workerId?: string) => {
 export const buildPlanForRemoteWorker = async (
 	job: DeploymentJob,
 	deploymentId: string,
+	queueId: string,
 ): Promise<{
 	spec: ReturnType<typeof buildServerlessStaticSpec>;
+	operatorPublish?: import("../lib/operator-publishing/resolve-publish-plan.js").OperatorDelegatedPublishPlan;
 	github?: {
 		owner: string;
 		repository: string;
@@ -66,8 +68,17 @@ export const buildPlanForRemoteWorker = async (
 			deploymentId,
 			"",
 		);
+		const { resolveOperatorPublishPlan } = await import(
+			"../lib/operator-publishing/resolve-publish-plan.js"
+		);
+		const operatorPublish = await resolveOperatorPublishPlan({
+			applicationId: job.applicationId,
+			deploymentId,
+			queueId,
+		});
 		return {
 			spec: { ...spec, sourceDirPath: undefined, workspaceRoot: "", artifactRoot: "" },
+			operatorPublish,
 			github: {
 				owner: application.owner ?? "",
 				repository: application.repository ?? "",
@@ -95,6 +106,27 @@ export const completeDeploymentWorkerJob = async (input: {
 		input.deploymentId,
 		`Deployment complete — on-chain container ${input.publish.container} (token #${input.publish.tokenId ?? "?"})`,
 	);
+	if (input.publish.tapeUrlReady) {
+		await appendDeploymentLog(
+			input.deploymentId,
+			`Tape URL ready${input.publish.tapeBinding?.tapeName ? `: ${input.publish.tapeBinding.tapeName}` : ""}`,
+		);
+	}
+	const bindingStatus =
+		input.publish.tapeBinding?.status ??
+		(input.publish as { tapeBinding?: { bindingStatus?: string } }).tapeBinding
+			?.bindingStatus;
+	if (bindingStatus === "binding_failed") {
+		await appendDeploymentLog(
+			input.deploymentId,
+			`Tape URL binding failed (site files are on-chain): ${input.publish.tapeBinding.error ?? "unknown"}`,
+		);
+	} else if (input.publish.tapeBinding?.tapeName) {
+		await appendDeploymentLog(
+			input.deploymentId,
+			`Tape name ${input.publish.tapeBinding.tapeName} (${bindingStatus ?? "unknown"})`,
+		);
+	}
 	await updateDeploymentStatus(input.deploymentId, "done");
 	await updateApplicationStatus(input.applicationId, "done");
 	try {

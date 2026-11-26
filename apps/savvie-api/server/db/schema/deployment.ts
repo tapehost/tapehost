@@ -26,16 +26,47 @@ export const deploymentStatus = pgEnum("deploymentStatus", [
 	"cancelled",
 ]);
 
+export type DewebTapeBindingStatus =
+	| "skipped"
+	| "bound"
+	| "already_live"
+	| "binding_failed";
+
+export type DewebTapeBindingSnapshot = {
+	bindingStatus: DewebTapeBindingStatus;
+	tapeName?: string;
+	domainBindingAddress?: string;
+	bindingTransactionHash?: string;
+	paidUntil?: string;
+	bindingVerifiedAt?: string;
+	bindingError?: string;
+	cpuIndex?: number;
+	bindMonths?: number;
+	bindValueWei?: string;
+	attemptedAt?: string;
+	status?: DewebTapeBindingStatus;
+	domainBinding?: string;
+	bindTxHash?: string;
+	paidUntilUnix?: number;
+	error?: string;
+};
+
 export type DewebPublishSnapshot = {
 	profile: string;
+	networkProfile?: string;
 	chainId: number;
 	container: string;
 	tokenId: string;
 	processor: string;
 	siteRegistry: string;
+	factory?: string;
 	opener?: string;
 	transactionHashes?: string[];
 	publishedAt?: string;
+	tapeBinding?: DewebTapeBindingSnapshot;
+	websitePublished?: boolean;
+	tapeUrlReady?: boolean;
+	schemaVersion?: number;
 };
 
 export const deployments = pgTable("deployment", {

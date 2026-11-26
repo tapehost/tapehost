@@ -31,6 +31,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/utils/api";
+import { useStaticDeployWithGasPreflight } from "@/components/dashboard/application/deployments/use-static-deploy-with-gas-preflight";
 
 const schema = z.object({
 	branch: z
@@ -59,8 +60,25 @@ export const ServerlessProjectConfiguration = ({
 		{ enabled: !!applicationId },
 	);
 
+	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const saveGithub = api.application.saveGithubProvider.useMutation();
 	const deployApplication = api.application.deploy.useMutation();
+	const staticGasPreflightEnabled =
+		isServerless === true && application?.buildType === "static";
+	const {
+		runPreflightAndMaybeDeploy,
+		modal: deployGasModal,
+		isPreflighting,
+	} = useStaticDeployWithGasPreflight({
+		applicationId,
+		enabled: staticGasPreflightEnabled,
+		runDeploy: (input) => deployApplication.mutateAsync(input),
+		onSuccess: async () => {
+			toast.success("Deployment started");
+			await refetch();
+			onDeployed?.();
+		},
+	});
 
 	const form = useForm<FormValues>({
 		defaultValues: {
@@ -88,7 +106,10 @@ export const ServerlessProjectConfiguration = ({
 		});
 	}, [application?.applicationId, application?.branch, application?.buildPath, form]);
 
-	const submitting = saveGithub.isPending || deployApplication.isPending;
+	const submitting =
+		saveGithub.isPending ||
+		deployApplication.isPending ||
+		isPreflighting;
 
 	const onSubmit = async (values: FormValues) => {
 		if (!application) return;
@@ -117,10 +138,7 @@ export const ServerlessProjectConfiguration = ({
 				triggerType: application.triggerType ?? "push",
 				enableSubmodules: application.enableSubmodules ?? false,
 			});
-			await deployApplication.mutateAsync({ applicationId });
-			toast.success("Deployment started");
-			await refetch();
-			onDeployed?.();
+			await runPreflightAndMaybeDeploy();
 		} catch (err) {
 			toast.error(
 				err instanceof Error ? err.message : "Failed to start deployment",
@@ -137,6 +155,8 @@ export const ServerlessProjectConfiguration = ({
 	}
 
 	return (
+		<>
+			{deployGasModal}
 		<Card className="max-w-xl border bg-background">
 			<CardHeader>
 				<CardTitle className="text-lg">Build configuration</CardTitle>
@@ -228,5 +248,6 @@ export const ServerlessProjectConfiguration = ({
 				</Form>
 			</CardContent>
 		</Card>
+		</>
 	);
 };

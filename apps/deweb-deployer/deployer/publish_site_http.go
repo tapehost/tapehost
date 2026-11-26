@@ -20,10 +20,19 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 		return publish.PublishResult{}, fmt.Errorf("deploymentId required")
 	}
 
-	profile := publish.ProfilePublicTestnet1952
+	legacyMigration := strings.TrimSpace(os.Getenv("SAVVIE_LEGACY_MIGRATION_TOOL")) == "1"
+	profile := publish.ProfileOperatorTestnet1952
 	if p := strings.TrimSpace(spec.Profile); p != "" {
 		profile = publish.NetworkProfile(p)
 	}
+	if profile == publish.ProfilePublicTestnet1952 && !legacyMigration {
+		return publish.PublishResult{}, fmt.Errorf(
+			"%w: public harness disabled; use %s",
+			publish.ErrSharedKeyForbidden,
+			publish.ProfileOperatorTestnet1952,
+		)
+	}
+
 	fallback := strings.TrimSpace(spec.FallbackPath)
 	if fallback == "" {
 		fallback = "index.html"
@@ -39,18 +48,33 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 	}
 
 	pk := strings.TrimSpace(spec.PrivateKey)
-	if pk == "" {
-		pk = strings.TrimSpace(os.Getenv("SAVVIE_TESTNET_PRIVATE_KEY"))
+	if profile == publish.ProfileOperatorTestnet1952 || profile == publish.ProfileOperatorDelegatedFork {
+		pk = ""
 	}
-	if pk == "" {
-		pk = strings.TrimSpace(os.Getenv("TESTNET_PRIVATE_KEY"))
+	if pk == "" && profile == publish.ProfilePublicTestnet1952 && legacyMigration {
+		pk = strings.TrimSpace(os.Getenv("SAVVIE_TESTNET_PRIVATE_KEY"))
+		if pk == "" {
+			pk = strings.TrimSpace(os.Getenv("TESTNET_PRIVATE_KEY"))
+		}
+	}
+	if pk != "" && profile != publish.ProfilePublicTestnet1952 {
+		return publish.PublishResult{}, publish.ErrSharedKeyForbidden
+	}
+
+	containerPolicy := publish.ContainerNewPerDeployment
+	if strings.TrimSpace(spec.ContainerPolicy) == string(publish.ContainerReuseExisting) {
+		containerPolicy = publish.ContainerReuseExisting
+	} else if profile == publish.ProfileOperatorDelegatedFork {
+		containerPolicy = publish.ContainerReuseExisting
+	} else if strings.TrimSpace(spec.Container) != "" {
+		containerPolicy = publish.ContainerReuseExisting
 	}
 
 	req := publish.PublishRequest{
 		Profile:             profile,
 		ArtifactDir:         spec.ArtifactDir,
 		DeploymentID:        spec.DeploymentID,
-		ContainerPolicy:     publish.ContainerNewPerDeployment,
+		ContainerPolicy:     containerPolicy,
 		RepoRoot:            root,
 		FoundryBin:          cfg.FoundryBin,
 		FallbackPath:        fallback,
@@ -61,6 +85,20 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 		req = LocalProofPublishRequest(cfg, spec.ArtifactDir)
 		req.DeploymentID = spec.DeploymentID
 		req.FallbackPath = fallback
+	}
+	if profile == publish.ProfileOperatorDelegatedFork || profile == publish.ProfileOperatorTestnet1952 {
+		req.PrivateKey = ""
+		req.Container = strings.TrimSpace(spec.Container)
+		req.Processor = strings.TrimSpace(spec.Processor)
+		req.TokenID = strings.TrimSpace(spec.TokenID)
+		req.SiteRegistry = strings.TrimSpace(spec.SiteRegistry)
+		req.Opener = strings.TrimSpace(spec.Opener)
+		req.ApplicationID = strings.TrimSpace(spec.ApplicationID)
+		req.QueueID = strings.TrimSpace(spec.QueueID)
+		req.OperatorWalletID = strings.TrimSpace(spec.OperatorWalletID)
+		req.OperatorAddress = strings.TrimSpace(spec.OperatorAddress)
+		req.IdempotencyKey = strings.TrimSpace(spec.IdempotencyKey)
+		req.TapeBindOnly = spec.TapeBindOnly
 	}
 
 	return publish.PublishSite(context.Background(), req)

@@ -513,6 +513,26 @@ export const applicationRouter = createTRPCRouter({
 				deployment: ["create"],
 			});
 			const application = await findApplicationById(input.applicationId);
+			if (IS_SERVERLESS && application.buildType === "static") {
+				const { validateDeploymentGasEnqueue } = await import(
+					"@savvie/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+				);
+				try {
+					await validateDeploymentGasEnqueue({
+						applicationId: input.applicationId,
+						customerUserId: ctx.user.id,
+						gasPreflightAck: input.gasPreflightAck,
+					});
+				} catch (error) {
+					throw new TRPCError({
+						code: "PRECONDITION_FAILED",
+						message:
+							error instanceof Error
+								? error.message
+								: "deployment gas preflight failed",
+					});
+				}
+			}
 			const jobData: DeploymentJob = {
 				applicationId: input.applicationId,
 				titleLog: input.title || "Rebuild deployment",
@@ -521,6 +541,7 @@ export const applicationRouter = createTRPCRouter({
 				applicationType: "application",
 				server: !!application.serverId,
 				serverId: application.serverId ?? undefined,
+				gasPreflightAck: input.gasPreflightAck,
 			};
 
 			if (IS_MANAGED_CLOUD && application.serverId) {
@@ -931,6 +952,26 @@ export const applicationRouter = createTRPCRouter({
 					message: `Serverless deploys use savvie-build for static apps only. This app is "${application.buildType}" — recreate as DeWEB frontend or set build type to static.`,
 				});
 			}
+			if (IS_SERVERLESS && application.buildType === "static") {
+				const { validateDeploymentGasEnqueue } = await import(
+					"@savvie/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+				);
+				try {
+					await validateDeploymentGasEnqueue({
+						applicationId: input.applicationId,
+						customerUserId: ctx.user.id,
+						gasPreflightAck: input.gasPreflightAck,
+					});
+				} catch (error) {
+					throw new TRPCError({
+						code: "PRECONDITION_FAILED",
+						message:
+							error instanceof Error
+								? error.message
+								: "deployment gas preflight failed",
+					});
+				}
+			}
 			const jobData: DeploymentJob = {
 				applicationId: input.applicationId,
 				titleLog: input.title || "Manual deployment",
@@ -939,6 +980,7 @@ export const applicationRouter = createTRPCRouter({
 				applicationType: "application",
 				server: !!application.serverId,
 				serverId: application.serverId ?? undefined,
+				gasPreflightAck: input.gasPreflightAck,
 			};
 			if (IS_MANAGED_CLOUD && application.serverId) {
 				if (!process.env.SERVER_URL?.trim()) {

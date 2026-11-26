@@ -1,14 +1,31 @@
 import { useRouter } from "next/router";
 import { useEffect } from "react";
-import { RouteLoading } from "@/components/shared/route-loading";
+import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
+import { useSavvieSession } from "@/src/hooks/use-savvie-session";
+import { useWalletAuthEnabled } from "@/src/hooks/use-wallet-auth-enabled";
 
-/** App entry: wallet-first users land on Home with sign-in in the shell header. */
+/** App entry: signed-in users → dashboard; signed-out wallet lane → sign-in. */
 export default function RootRedirect() {
 	const router = useRouter();
+	const walletAuthEnabled = useWalletAuthEnabled();
+	const { hasSession, isPending, isFetching } = useSavvieSession();
+
+	const sessionLoading = isPending && !hasSession && isFetching;
 
 	useEffect(() => {
-		router.replace("/home");
-	}, [router]);
+		if (sessionLoading) {
+			return;
+		}
+		if (hasSession) {
+			void router.replace("/home");
+			return;
+		}
+		if (walletAuthEnabled) {
+			void router.replace("/login");
+			return;
+		}
+		void router.replace("/home");
+	}, [hasSession, sessionLoading, router, walletAuthEnabled]);
 
-	return <RouteLoading label="Opening Savvie…" />;
+	return <DashboardShellSkeleton />;
 }

@@ -26,6 +26,8 @@ func main() {
 		err = viewer.StartTestnet()
 	case "verify-env":
 		err = verify.Env(os.Args[2:])
+	case "verify-testnet-stack":
+		err = verify.TestnetStack(os.Args[2:])
 	case "cast-check":
 		err = verify.CastCheck(os.Args[2:])
 	case "proof-deweb-deploy":
@@ -57,11 +59,12 @@ Commands:
   start-local           Anvil on 1952, fork X Layer mainnet (196)
   start-local-viewer    HTTP server for apps/deweb-viewer (Anvil fork)
   start-testnet-viewer  HTTP server for apps/deweb-viewer (public 1952)
-  verify-env            Read-only RPC + protocol bytecode checks
+  verify-env            Read-only RPC + mainnet-fork pin bytecode checks
+  verify-testnet-stack  Validate addresses.testnet.json on public 1952
   cast-check            chain-id | block-number | gas-price | code
   proof-deweb-deploy    Stage-1 DeWEB open + putFile proof on local fork
   deweb-publish-local   Run vendor deweb-publish.sh with CHAIN_ID=1952
-  deploy-testnet        Deploy minimal DeWEB harness to public 1952 (TESTNET_PRIVATE_KEY)
+  deploy-testnet        Deploy TapeKit-compatible stack to public 1952 (TESTNET_PRIVATE_KEY)
   proof-deweb-testnet   Mint circuit, open, putFile on public 1952
 
 Monorepo apps: apps/deweb-viewer, apps/testnet-contracts, apps/deweb-deployer, apps/shared

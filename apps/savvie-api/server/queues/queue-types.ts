@@ -7,6 +7,10 @@ type DeployJob =
 			type: "deploy" | "redeploy";
 			applicationType: "application";
 			serverId?: string;
+			gasPreflightAck?: {
+				estimateDigest: string;
+				proceedDespiteLowBalance: boolean;
+			};
 	  }
 	| {
 			composeId: string;

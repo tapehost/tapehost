@@ -22,6 +22,7 @@ import {
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { api } from "@/utils/api";
+import { useStaticDeployWithGasPreflight } from "@/components/dashboard/application/deployments/use-static-deploy-with-gas-preflight";
 import { DockerTerminalModal } from "../../settings/web-server/docker-terminal-modal";
 
 interface Props {
@@ -53,8 +54,46 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 
 	const { mutateAsync: redeploy } = api.application.redeploy.useMutation();
 
+	const staticGasPreflightEnabled =
+		isServerless === true && data?.buildType === "static";
+
+	const {
+		runPreflightAndMaybeDeploy: runDeployWithGas,
+		modal: deployGasModal,
+		isPreflighting: isDeployPreflighting,
+	} = useStaticDeployWithGasPreflight({
+		applicationId,
+		enabled: staticGasPreflightEnabled,
+		runDeploy: deploy,
+		onSuccess: async () => {
+			toast.success("Application deployed successfully");
+			await refetch();
+			void router.push(
+				isServerless
+					? `/project/${data?.environment.projectId}`
+					: `/project/${data?.environment.projectId}/environment/${data?.environmentId}/services/application/${applicationId}?tab=deployments`,
+			);
+		},
+	});
+
+	const {
+		runPreflightAndMaybeDeploy: runRedeployWithGas,
+		modal: redeployGasModal,
+		isPreflighting: isRedeployPreflighting,
+	} = useStaticDeployWithGasPreflight({
+		applicationId,
+		enabled: staticGasPreflightEnabled,
+		runDeploy: redeploy,
+		onSuccess: async () => {
+			toast.success("Application rebuilt successfully");
+			await refetch();
+		},
+	});
+
 	return (
 		<>
+			{deployGasModal}
+			{redeployGasModal}
 			<Card className="bg-background">
 				<CardHeader>
 					<CardTitle className="text-xl">Deploy Settings</CardTitle>
@@ -67,26 +106,19 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 								description="Are you sure you want to deploy this application?"
 								type="default"
 								onClick={async () => {
-									await deploy({
-										applicationId: applicationId,
-									})
-										.then(() => {
-											toast.success("Application deployed successfully");
-											refetch();
-											router.push(
-												isServerless
-													? `/project/${data?.environment.projectId}`
-													: `/project/${data?.environment.projectId}/environment/${data?.environmentId}/services/application/${applicationId}?tab=deployments`,
-											);
-										})
-										.catch(() => {
-											toast.error("Error deploying application");
-										});
+									try {
+										await runDeployWithGas();
+									} catch {
+										toast.error("Error deploying application");
+									}
 								}}
 							>
 								<Button
 									variant="default"
-									isLoading={data?.applicationStatus === "running"}
+									isLoading={
+										data?.applicationStatus === "running" ||
+										isDeployPreflighting
+									}
 									className="flex items-center gap-1.5 group focus-visible:ring-2 focus-visible:ring-offset-2"
 								>
 									<Tooltip>
@@ -154,21 +186,19 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 								description="Are you sure you want to rebuild this application?"
 								type="default"
 								onClick={async () => {
-									await redeploy({
-										applicationId: applicationId,
-									})
-										.then(() => {
-											toast.success("Application rebuilt successfully");
-											refetch();
-										})
-										.catch(() => {
-											toast.error("Error rebuilding application");
-										});
+									try {
+										await runRedeployWithGas();
+									} catch {
+										toast.error("Error rebuilding application");
+									}
 								}}
 							>
 								<Button
 									variant="secondary"
-									isLoading={data?.applicationStatus === "running"}
+									isLoading={
+										data?.applicationStatus === "running" ||
+										isRedeployPreflighting
+									}
 									className="flex items-center gap-1.5 group focus-visible:ring-2 focus-visible:ring-offset-2"
 								>
 									<Tooltip>

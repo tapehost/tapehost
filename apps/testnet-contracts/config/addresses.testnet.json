@@ -1,11 +1,12 @@
 {
-  "deployedAt": "/Users/ugochukwu/Desktop/projects/savvie/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
+  "deploymentMode": "tapekit-testnet-1952",
+  "chainId": 1952,
+  "factory": "0x215ff752b4571b865e3d860809dbbca1b013fa9e",
+  "opener": "0xa06c4404695a0a3b2fcf369baab893aabd9f280e",
+  "siteRegistry": "0x617b11168176b873abaffa94e8b3512b64523e76",
+  "domainBinding": "0xd7245140565e3725d379128eaea6c048202bfc0c",
+  "processor": "0xe2d9ec1fa3cd4faf2e8f8d737127f2be4c644c1b",
   "deployer": "0x74F548d6d654274682933cB896394Bbb855d22E5",
-  "deploymentMode": "testnet-minimal",
-  "description": "Minimal DeWEB harness on X Layer testnet 1952 (not TapeOut production).",
-  "domainBinding": "0x0000000000000000000000000000000000000000",
-  "factory": "0x754f6dd0294c1b701516cc560abeb0f720fc5ec7",
-  "opener": "0xfa37f7ed3206129d5c2939ff6da5a5d66dff7cc5",
-  "processor": "0x062794acf5ba132417173a91e8fb20b737a399cb",
-  "siteRegistry": "0x1e86ebde9ed6f4cbe6074f9ed65117ea07563a3c"
+  "deployedAt": "/Users/ugochukwu/Desktop/projects/savvie/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
+  "description": "TapeKit-compatible DeWEB stack on X Layer testnet 1952 (Savvie testnet contracts)."
 }

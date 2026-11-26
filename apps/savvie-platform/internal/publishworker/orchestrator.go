@@ -116,9 +116,30 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 		ops.Default.PublishFailures.Add(1)
 		return err
 	}
-	if d.NetworkProfile == nil || *d.NetworkProfile != string(publish.ProfilePublicTestnet1952) {
+	if d.NetworkProfile == nil {
 		phase := deployment.FailurePublish
-		msg := "only public-testnet-1952 publishing is supported"
+		msg := "network profile required (use savvie-api deployment worker for operator publishing)"
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", msg)
+		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
+		return errors.New(msg)
+	}
+	if *d.NetworkProfile == string(publish.ProfilePublicTestnet1952) {
+		if strings.TrimSpace(os.Getenv("SAVVIE_LEGACY_MIGRATION_TOOL")) != "1" {
+			phase := deployment.FailurePublish
+			msg := "legacy shared testnet publishing disabled; use savvie-api operator deployments"
+			_, _ = o.deployments.AddLog(ctx, d.ID, "error", msg)
+			_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
+			return errors.New(msg)
+		}
+	} else if *d.NetworkProfile == string(publish.ProfileOperatorTestnet1952) {
+		phase := deployment.FailurePublish
+		msg := "operator publishing requires savvie-api deployment worker (signing + custodied operator)"
+		_, _ = o.deployments.AddLog(ctx, d.ID, "error", msg)
+		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
+		return errors.New(msg)
+	} else {
+		phase := deployment.FailurePublish
+		msg := "unsupported network profile for savvie-platform publish worker"
 		_, _ = o.deployments.AddLog(ctx, d.ID, "error", msg)
 		_ = o.failPublishing(ctx, d.ID, phase, nil, time.Time{})
 		return errors.New(msg)
@@ -150,7 +171,7 @@ func (o *Orchestrator) runOne(ctx context.Context, d store.Deployment) error {
 	}
 	fallback := pickFallback(art.Manifest)
 
-	_, _ = o.deployments.AddLog(ctx, d.ID, "info", "publishing to public testnet")
+	_, _ = o.deployments.AddLog(ctx, d.ID, "info", "publishing to testnet via configured profile")
 
 	root := o.cfg.RepoRoot
 	if root == "" {

@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-/// @notice DeWEB container stub: editor is the circuit holder at open time.
+/// @notice ERC-6551-style container: token() identity for TapeKit kernel reverse resolution.
 contract TapeoutTestnetContainer {
-    address public immutable editor;
+    uint256 public immutable chainId;
+    address public immutable tokenContract;
+    uint256 public immutable tokenId;
 
-    constructor(address editor_) {
-        editor = editor_;
+    constructor(uint256 chainId_, address tokenContract_, uint256 tokenId_) {
+        chainId = chainId_;
+        tokenContract = tokenContract_;
+        tokenId = tokenId_;
+    }
+
+    function token() external view returns (uint256, address, uint256) {
+        return (chainId, tokenContract, tokenId);
     }
 }

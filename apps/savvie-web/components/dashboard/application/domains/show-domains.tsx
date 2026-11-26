@@ -306,7 +306,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 					</div>
 				</CardHeader>
 				{staticApp && latestDeweb ? (
-					<CardContent className="pt-0 pb-4 border-b">
+					<CardContent className="pt-0 pb-4 border-b space-y-4">
 						<DewebPublishLinks snapshot={latestDeweb} />
 					</CardContent>
 				) : null}

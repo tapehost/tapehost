@@ -4,6 +4,10 @@ import path from "node:path";
 import { IS_SERVERLESS, requireRemoteSavvieBuildWorker } from "@savvie/server/runtime/serverless";
 import type { DewebPublishResult, DewebPublishSpec } from "./types";
 import { defaultRepoRoot, resolveExistingBinary } from "./resolve-bin";
+import {
+	assertOperatorPublishEnvForProfile,
+	dewebPublisherChildEnv,
+} from "./operator-publish-env";
 import { spawnWithLineStream } from "./stream-exec";
 
 export const resolveDewebPublisher = () =>
@@ -55,7 +59,72 @@ const invokeHttpPublish = async (
 const defaultDewebProfile = () =>
 	process.env.SAVVIE_DEWEB_NETWORK_PROFILE?.trim() ||
 	process.env.SAVVIE_BUILD_NETWORK_PROFILE?.trim() ||
-	"public-testnet-1952";
+	"operator-testnet-1952";
+
+const uniqueLines = (text: string) => {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const line of text.split("\n")) {
+		const trimmed = line.trim();
+		if (!trimmed || seen.has(trimmed)) continue;
+		seen.add(trimmed);
+		out.push(trimmed);
+	}
+	return out;
+};
+
+const summarizePublishFailure = (stderr: string) => {
+	const lines = uniqueLines(stderr);
+	const partial = [...lines]
+		.reverse()
+		.find(
+			(l) =>
+				l.startsWith("publish:") ||
+				l.includes("partial failure") ||
+				l.includes("upload stalled"),
+		);
+	const stageLine = [...lines]
+		.reverse()
+		.find(
+			(l) =>
+				l.includes("setFallback:") ||
+				l.startsWith("setFallback ") ||
+				l.includes("putFile") ||
+				l.includes("appendChunk"),
+		);
+	const tx =
+		partial?.match(/\b(0x[a-fA-F0-9]{64})\b/)?.[1] ??
+		stageLine?.match(/\b(0x[a-fA-F0-9]{64})\b/)?.[1];
+
+	if (
+		partial &&
+		(partial.includes("indexer lag") ||
+			partial.includes("not mined within") ||
+			partial.includes("upload stalled"))
+	) {
+		const stage =
+			stageLine?.match(/setFallback (?:(\S+):)?/)?.[1] ??
+			stageLine?.match(/putFile (\S+)/)?.[1] ??
+			stageLine?.match(/appendChunk ([^\s]+)/)?.[1] ??
+			(partial.includes("setFallback") ? "index.html (setFallback)" : "on-chain step");
+		return [
+			"DeWEB publish failed during on-chain upload (not during build).",
+			`Cause: X Layer testnet RPC did not return a transaction receipt in time (${stage}). The transaction was likely broadcast${tx ? ` (${tx})` : ""}.`,
+			"Bundle files may already be on-chain; check the explorer or retry after a minute.",
+			partial,
+		].join("\n");
+	}
+	if (partial) {
+		return `DeWEB publish failed: ${partial}`;
+	}
+	return null;
+};
+
+const compactPublishLog = (stderr: string, maxLines = 32) => {
+	const lines = uniqueLines(stderr);
+	const start = Math.max(0, lines.length - maxLines);
+	return lines.slice(start).join("\n");
+};
 
 export const invokeDewebPublish = async (
 	spec: DewebPublishSpec,
@@ -81,9 +150,12 @@ export const invokeDewebPublish = async (
 	};
 	await fs.writeFile(specPath, JSON.stringify(body, null, 2), "utf8");
 
+	const profile = body.profile ?? defaultDewebProfile();
+	assertOperatorPublishEnvForProfile(profile);
+
 	onLog?.(`exec ${publisher} publish-site ${specPath}`);
 	const publishEnv = {
-		...process.env,
+		...dewebPublisherChildEnv(),
 		DEWEB_PUBLISH_SPEC: specPath,
 		DEWEB_PUBLISH_RESULT: resultPath,
 	};
@@ -102,12 +174,34 @@ export const invokeDewebPublish = async (
 		};
 		const stderr = err.stderr ?? "";
 		const stdout = err.stdout ?? "";
+		const summary = summarizePublishFailure(stderr);
+		const logTail = compactPublishLog([stderr, stdout].filter(Boolean).join("\n"));
 		const tail = [stderr.trim(), stdout.trim(), err.message]
 			.filter(Boolean)
 			.join("\n");
+		if (tail.includes("SAVVIE_API_URL and signing token required")) {
+			throw new Error(
+				"DeWEB publish failed: operator signing is not configured. Set DEPLOYMENT_WORKER_TOKEN (or SAVVIE_OPERATOR_SIGNING_TOKEN) and ensure SAVVIE_API_URL points at savvie-api (defaults to http://127.0.0.1:4000 in dev).\n" +
+					logTail,
+			);
+		}
+		if (
+			tail.includes("publish: invalid network profile") &&
+			tail.includes("operator-testnet-1952")
+		) {
+			throw new Error(
+				"DeWEB publish failed: bin/deweb-deployer is outdated (rebuild with pnpm build:go). Operator publishing needs profile operator-testnet-1952.\n" +
+					logTail,
+			);
+		}
+		if (summary) {
+			throw new Error(
+				logTail ? `${summary}\n\n--- recent log ---\n${logTail}` : summary,
+			);
+		}
 		throw new Error(
-			tail
-				? `DeWEB publish failed:\n${tail}`
+			logTail
+				? `DeWEB publish failed:\n${logTail}`
 				: "DeWEB publish failed (no output from deweb-deployer)",
 		);
 	}

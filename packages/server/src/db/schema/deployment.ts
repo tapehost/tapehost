@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import {
 	type AnyPgColumn,
 	boolean,
+	jsonb,
 	pgEnum,
 	pgTable,
 	text,
@@ -24,6 +25,59 @@ export const deploymentStatus = pgEnum("deploymentStatus", [
 	"error",
 	"cancelled",
 ]);
+
+export type DewebTapeBindingStatus =
+	| "skipped"
+	| "bound"
+	| "already_live"
+	| "binding_failed";
+
+/** Persisted DomainBinding outcome for a deployment (schema v2). */
+export type DewebTapeBindingSnapshot = {
+	bindingStatus: DewebTapeBindingStatus;
+	tapeName?: string;
+	domainBindingAddress?: string;
+	bindingTransactionHash?: string;
+	paidUntil?: string;
+	bindingVerifiedAt?: string;
+	bindingError?: string;
+	cpuIndex?: number;
+	bindMonths?: number;
+	bindValueWei?: string;
+	attemptedAt?: string;
+	/** @deprecated Stage 17–18 legacy field; normalized on read */
+	status?: DewebTapeBindingStatus;
+	/** @deprecated use domainBindingAddress */
+	domainBinding?: string;
+	/** @deprecated use bindingTransactionHash */
+	bindTxHash?: string;
+	/** @deprecated use paidUntil ISO */
+	paidUntilUnix?: number;
+	/** @deprecated use bindingError */
+	error?: string;
+};
+
+export type DewebPublishSnapshot = {
+	/** Publish-time network profile (e.g. operator-testnet-1952). */
+	profile: string;
+	/** Explicit network id; matches `profile` on new records (schema v2). */
+	networkProfile?: string;
+	chainId: number;
+	container: string;
+	tokenId: string;
+	processor: string;
+	siteRegistry: string;
+	factory?: string;
+	opener?: string;
+	transactionHashes?: string[];
+	publishedAt?: string;
+	tapeBinding?: DewebTapeBindingSnapshot;
+	/** Files verified on-chain; container access available. */
+	websitePublished?: boolean;
+	/** Canonical Tape name resolves in the viewer (not container hash). */
+	tapeUrlReady?: boolean;
+	schemaVersion?: number;
+};
 
 export const deployments = pgTable("deployment", {
 	deploymentId: text("deploymentId")
@@ -74,6 +128,7 @@ export const deployments = pgTable("deployment", {
 	buildServerId: text("buildServerId").references(() => server.serverId, {
 		onDelete: "cascade",
 	}),
+	dewebPublish: jsonb("dewebPublish").$type<DewebPublishSnapshot | null>(),
 });
 
 export const deploymentsRelations = relations(deployments, ({ one }) => ({

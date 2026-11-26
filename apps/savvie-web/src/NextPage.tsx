@@ -5,7 +5,7 @@ import {
 	type LazyExoticComponent,
 	type ReactElement,
 } from "react";
-import { RouteLoading } from "@/components/shared/route-loading";
+import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
 import type { PageWithLayout } from "./AppProviders";
 
 export type NextPageComponent = ComponentType<Record<string, never>> & PageWithLayout;
@@ -32,7 +32,7 @@ export const createLazyPage = (
 	);
 
 export const NextPage = ({ Page }: { Page: LazyExoticComponent<ComponentType> }) => (
-	<Suspense fallback={<RouteLoading label="Loading page…" minHeight="min-h-[50vh]" />}>
+	<Suspense fallback={<DashboardShellSkeleton />}>
 		<Page />
 	</Suspense>
 );

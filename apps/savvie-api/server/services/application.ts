@@ -195,13 +195,20 @@ export const updateApplicationStatus = async (
 export const executeServerlessStaticBuildForDeployment = async ({
 	applicationId,
 	deploymentId,
+	queueId,
 	titleLog,
 	descriptionLog,
+	gasPreflightAck,
 }: {
 	applicationId: string;
 	deploymentId: string;
+	queueId: string;
 	titleLog: string;
 	descriptionLog: string;
+	gasPreflightAck?: {
+		estimateDigest: string;
+		proceedDespiteLowBalance: boolean;
+	};
 }) => {
 	const application = await findApplicationById(applicationId);
 	if (application.buildType !== "static") {
@@ -246,14 +253,67 @@ export const executeServerlessStaticBuildForDeployment = async ({
 		const sourceDir = plan.sourceDirPath;
 		const buildResult = await runServerlessStaticBuild(spec, appendLog);
 		await assertNotCancelled();
+		const { resolveCustomerUserIdForApplication } = await import(
+			"@savvie/server/lib/operator-wallet/customer-resolution"
+		);
+		const customerUserId = await resolveCustomerUserIdForApplication(
+			applicationId,
+		);
 		const publishResult = await publishStaticBundleToDeweb(
 			buildResult.bundleRef,
 			deployment.deploymentId,
 			appendLog,
+			{
+				applicationId,
+				queueId,
+				customerUserId,
+				gasPreflightAck,
+			},
 		);
 		await appendLog(
 			`Deployment complete — on-chain container ${publishResult.container} (token #${publishResult.tokenId})`,
 		);
+		try {
+			const { recordDeploymentGasOutcome } = await import(
+				"@savvie/server/lib/operator-publishing/deployment-gas-record"
+			);
+			const { runDeploymentGasPreflight } = await import(
+				"@savvie/server/lib/operator-publishing/deployment-gas-preflight"
+			);
+			const { OperatorWalletCustomerService } = await import(
+				"@savvie/server/lib/operator-wallet/customer-service"
+			);
+			const { loadArtifactFilesFromDeploymentManifest } = await import(
+				"@savvie/server/lib/operator-publishing/load-build-manifest"
+			);
+			const customerService = new OperatorWalletCustomerService();
+			const files =
+				(await loadArtifactFilesFromDeploymentManifest(deploymentId)) ??
+				undefined;
+			const postPublish = await runDeploymentGasPreflight({
+				applicationId,
+				deploymentId: deployment.deploymentId,
+				customerUserId,
+				customerService,
+				files,
+			});
+			await recordDeploymentGasOutcome({
+				applicationId,
+				deploymentId: deployment.deploymentId,
+				customerUserId,
+				phase: publishResult.partialFailure
+					? "failed_partial"
+					: "completed",
+				estimate: postPublish.estimate,
+				balanceBeforeWei: postPublish.balance?.balanceWei ?? null,
+				txHashes: publishResult.transactionHashes,
+				failureReason: publishResult.partialFailure
+					? "publish returned partialFailure"
+					: undefined,
+			});
+		} catch (recordError) {
+			console.error("deployment gas outcome record failed", recordError);
+		}
 		await assertNotCancelled();
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
@@ -298,6 +358,26 @@ export const executeServerlessStaticBuildForDeployment = async ({
 		await writeDeploymentErrorLog(deployment, null, error);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateApplicationStatus(applicationId, "error");
+		try {
+			const { resolveCustomerUserIdForApplication } = await import(
+				"@savvie/server/lib/operator-wallet/customer-resolution"
+			);
+			const { recordDeploymentGasOutcome } = await import(
+				"@savvie/server/lib/operator-publishing/deployment-gas-record"
+			);
+			const customerUserId = await resolveCustomerUserIdForApplication(
+				applicationId,
+			);
+			await recordDeploymentGasOutcome({
+				applicationId,
+				deploymentId: deployment.deploymentId,
+				customerUserId,
+				phase: "failed_partial",
+				failureReason: errorMessage.slice(0, 2000),
+			});
+		} catch (recordError) {
+			console.error("deployment gas failure record failed", recordError);
+		}
 		await sendBuildErrorNotifications({
 			projectName: application.environment.project.name,
 			applicationName: application.name,

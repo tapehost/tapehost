@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://xlayertestrpc.okx.com https://testrpc.xlayer.tech; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>X Layer testnet DeWEB viewer</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="../local-viewer/viewer.css">
+<link rel="stylesheet" href="/apps/deweb-viewer/web/local-viewer/viewer.css">
 </head>
 <body>
 <header class="bar">
   <div class="brand" id="brand">tape:// testnet</div>
   <form id="go" class="address" autocomplete="off">
-    <input id="addr" spellcheck="false" aria-label="container 0x…" placeholder="container 0x…">
+    <input id="addr" spellcheck="false" aria-label="Tape name or container" placeholder="6.2.0.tape or 0x… container">
     <button type="submit" id="goBtn">Open</button>
   </form>
 </header>
@@ -32,9 +32,9 @@
 
 <footer class="foot">
   <span id="net"></span>
-  <span class="hint">Minimal harness · chain 1952 · reads via local RPC proxy</span>
+  <span class="hint">TapeKit resolution · xlayer-testnet-1952 · RPC proxy</span>
 </footer>
 
-<script type="module" src="app.mjs"></script>
+<script type="module" src="/apps/deweb-viewer/web/testnet-viewer/app.mjs"></script>
 </body>
 </html>

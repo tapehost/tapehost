@@ -26,7 +26,7 @@ export const useSavvieWalletExit = () => {
 		resetPostHog();
 		await handleDisconnect();
 		router.push(
-			walletCutoverReady && walletFirstCutover ? "/home" : "/",
+			walletCutoverReady && walletFirstCutover ? "/login" : "/",
 		);
 	}, [
 		handleDisconnect,

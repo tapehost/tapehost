@@ -16,3 +16,14 @@ func signerAddressFromPK(pk string) (string, error) {
 	}
 	return crypto.PubkeyToAddress(key.PublicKey).Hex(), nil
 }
+
+// publisherSignerAddress is the EOA that signs publishes (operator custody or local testnet key).
+func publisherSignerAddress(operatorAddress, privateKey string) (string, error) {
+	if addr := strings.TrimSpace(operatorAddress); addr != "" {
+		if parsed, err := parseEthAddress(addr); err == nil {
+			return parsed, nil
+		}
+		return addr, nil
+	}
+	return signerAddressFromPK(privateKey)
+}

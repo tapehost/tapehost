@@ -1,7 +1,8 @@
 {
-  "description": "Browser viewer for minimal testnet SiteRegistry (not TapeKit production pins).",
+  "description": "Browser viewer for Savvie X Layer testnet (TapeKit resolution via xlayer-testnet-1952 network profile).",
   "chainId": 1952,
   "rpcProxyPath": "/testnet-rpc",
+  "readRangeBytes": 16384,
   "siteRegistry": "0xc0614c69ca4cec1b6c73d705a55b11af669e8ddf",
   "defaultContainer": "0x11489B9712457F14355Bc534aDF4dD545d0eb9d9",
   "seedPaths": ["index.html"],

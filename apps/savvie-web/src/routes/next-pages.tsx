@@ -20,10 +20,12 @@ const Page_dashboard_home = createLazyPage(() => import("../../pages-next/dashbo
 const Page_invitation = createLazyPage(() => import("../../pages-next/invitation"));
 const Page_dashboard_settings_invoices = createLazyPage(() => import("../../pages-next/dashboard/settings/invoices"));
 const Page_dashboard_settings_license = createLazyPage(() => import("../../pages-next/dashboard/settings/license"));
+const Page_login = createLazyPage(() => import("../../pages-next/login"));
 const Page_dashboard_settings_logs_and_metrics = createLazyPage(() => import("../../pages-next/dashboard/settings/logs-and-metrics"));
 const Page_dashboard_monitoring = createLazyPage(() => import("../../pages-next/dashboard/monitoring"));
 const Page_dashboard_networks = createLazyPage(() => import("../../pages-next/dashboard/networks"));
 const Page_dashboard_settings_notifications = createLazyPage(() => import("../../pages-next/dashboard/settings/notifications"));
+const Page_dashboard_operator = createLazyPage(() => import("../../pages-next/dashboard/operator"));
 const Page_dashboard_overview = createLazyPage(() => import("../../pages-next/dashboard/overview"));
 const Page_dashboard_settings_profile = createLazyPage(() => import("../../pages-next/dashboard/settings/profile"));
 const Page_dashboard_project_projectId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]"));
@@ -38,6 +40,7 @@ const Page_dashboard_project_projectId_environment_environmentId_services_postgr
 const Page_dashboard_project_projectId_environment_environmentId_services_redis_redisId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/redis/[redisId]"));
 const Page_dashboard_projects = createLazyPage(() => import("../../pages-next/dashboard/projects"));
 const Page_dashboard_projects_new = createLazyPage(() => import("../../pages-next/dashboard/projects/new"));
+const Page_register = createLazyPage(() => import("../../pages-next/register"));
 const Page_dashboard_settings_registry = createLazyPage(() => import("../../pages-next/dashboard/settings/registry"));
 const Page_dashboard_settings_deployments = createLazyPage(() => import("../../pages-next/dashboard/settings/deployments"));
 const Page_dashboard_requests = createLazyPage(() => import("../../pages-next/dashboard/requests"));
@@ -77,10 +80,12 @@ export const NextPagesRoutes = () => (
     <Route path="/invitation" element={<NextPage Page={Page_invitation} />} />
     <Route path="/invoices" element={<NextPage Page={Page_dashboard_settings_invoices} />} />
     <Route path="/license" element={<NextPage Page={Page_dashboard_settings_license} />} />
+    <Route path="/login" element={<NextPage Page={Page_login} />} />
     <Route path="/logs-and-metrics" element={<NextPage Page={Page_dashboard_settings_logs_and_metrics} />} />
     <Route path="/monitoring" element={<NextPage Page={Page_dashboard_monitoring} />} />
     <Route path="/networks" element={<NextPage Page={Page_dashboard_networks} />} />
     <Route path="/notifications" element={<NextPage Page={Page_dashboard_settings_notifications} />} />
+    <Route path="/operator" element={<NextPage Page={Page_dashboard_operator} />} />
     <Route path="/overview" element={<NextPage Page={Page_dashboard_overview} />} />
     <Route path="/profile" element={<NextPage Page={Page_dashboard_settings_profile} />} />
     <Route path="/project/:projectId" element={<NextPage Page={Page_dashboard_project_projectId_} />} />
@@ -95,6 +100,7 @@ export const NextPagesRoutes = () => (
     <Route path="/project/:projectId/environment/:environmentId/services/redis/:redisId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_redis_redisId_} />} />
     <Route path="/projects" element={<NextPage Page={Page_dashboard_projects} />} />
     <Route path="/projects/new" element={<NextPage Page={Page_dashboard_projects_new} />} />
+    <Route path="/register" element={<NextPage Page={Page_register} />} />
     <Route path="/registry" element={<NextPage Page={Page_dashboard_settings_registry} />} />
     <Route path="/remote-deployments" element={<NextPage Page={Page_dashboard_settings_deployments} />} />
     <Route path="/requests" element={<NextPage Page={Page_dashboard_requests} />} />

@@ -34,6 +34,18 @@ export type DewebPublishSpec = {
 	fallbackPath?: string;
 	repoRoot?: string;
 	privateKey?: string;
+	applicationId?: string;
+	queueId?: string;
+	operatorWalletId?: string;
+	operatorAddress?: string;
+	container?: string;
+	processor?: string;
+	tokenId?: string;
+	siteRegistry?: string;
+	opener?: string;
+	idempotencyKey?: string;
+	containerPolicy?: "new-per-deployment" | "reuse-existing";
+	tapeBindOnly?: boolean;
 };
 
 /** Subset of apps/deweb-deployer/deployer/publish/types.go PublishResult. */
@@ -43,6 +55,7 @@ export type DewebPublishResult = {
 	chainId?: number;
 	container: string;
 	siteRegistry?: string;
+	factory?: string;
 	processor?: string;
 	tokenId?: string;
 	opener?: string;
@@ -50,4 +63,17 @@ export type DewebPublishResult = {
 	transactionHashes?: string[];
 	partialFailure?: boolean;
 	files?: { path: string; verified: boolean; txHash?: string }[];
+	tapeBinding?: {
+		status: string;
+		tapeName?: string;
+		cpuIndex?: number;
+		domainBinding?: string;
+		bindTxHash?: string;
+		paidUntilUnix?: number;
+		bindMonths?: number;
+		bindValueWei?: string;
+		error?: string;
+		attemptedAt?: string;
+	};
+	tapeUrlReady?: boolean;
 };

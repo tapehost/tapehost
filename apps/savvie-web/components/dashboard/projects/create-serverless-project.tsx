@@ -232,6 +232,7 @@ export const CreateServerlessProject = () => {
 			});
 
 			await utils.project.all.invalidate();
+			await utils.project.one.invalidate({ projectId });
 
 			let deploymentStarted = false;
 			try {
@@ -239,6 +240,7 @@ export const CreateServerlessProject = () => {
 					applicationId: app.applicationId,
 				});
 				deploymentStarted = true;
+				toast.success("Deployment started");
 			} catch (deployErr) {
 				toast.error(
 					deployErr instanceof Error
@@ -247,10 +249,10 @@ export const CreateServerlessProject = () => {
 				);
 			}
 
-			if (deploymentStarted) {
-				toast.success("Deployment started");
-			}
-			router.push(`/project/${projectId}`);
+			await router.push({
+				pathname: `/project/${projectId}`,
+				query: deploymentStarted ? { tab: "deployments" } : { tab: "configuration" },
+			});
 		} catch (err) {
 			toast.error(
 				err instanceof Error ? err.message : "Failed to create project",

@@ -27,6 +27,9 @@ import { mountRouter } from "./routers/mount";
 import { mysqlRouter } from "./routers/mysql";
 import { networkRouter } from "./routers/network";
 import { notificationRouter } from "./routers/notification";
+import { operatorWalletRouter } from "./routers/operator-wallet";
+import { dewebSiteMigrationRouter } from "./routers/deweb-site-migration";
+import { deploymentGasRouter } from "./routers/deployment-gas";
 import { organizationRouter } from "./routers/organization";
 import { overviewRouter } from "./routers/overview";
 import { patchRouter } from "./routers/patch";
@@ -77,6 +80,7 @@ export const appRouter = createTRPCRouter({
 	cluster: clusterRouter,
 	compose: composeRouter,
 	deployment: deploymentRouter,
+	deploymentGas: deploymentGasRouter,
 	destination: destinationRouter,
 	dnsProvider: dnsProviderRouter,
 	docker: dockerRouter,
@@ -95,6 +99,8 @@ export const appRouter = createTRPCRouter({
 	mounts: mountRouter,
 	mysql: mysqlRouter,
 	notification: notificationRouter,
+	operatorWallet: operatorWalletRouter,
+	dewebSiteMigration: dewebSiteMigrationRouter,
 	port: portRouter,
 	postgres: postgresRouter,
 	previewDeployment: previewDeploymentRouter,

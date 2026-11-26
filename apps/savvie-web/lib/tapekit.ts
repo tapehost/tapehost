@@ -1,22 +1,56 @@
+export type DewebTapeBindingStatus =
+	| "skipped"
+	| "bound"
+	| "already_live"
+	| "binding_failed";
+
+export type DewebTapeBindingSnapshot = {
+	bindingStatus: DewebTapeBindingStatus;
+	tapeName?: string;
+	domainBindingAddress?: string;
+	bindingTransactionHash?: string;
+	paidUntil?: string;
+	bindingVerifiedAt?: string;
+	bindingError?: string;
+	cpuIndex?: number;
+	bindMonths?: number;
+	bindValueWei?: string;
+	attemptedAt?: string;
+	status?: DewebTapeBindingStatus;
+	domainBinding?: string;
+	bindTxHash?: string;
+	paidUntilUnix?: number;
+	error?: string;
+};
+
 export type DewebPublishSnapshot = {
 	profile: string;
+	networkProfile?: string;
 	chainId: number;
 	container: string;
 	tokenId: string;
 	processor: string;
 	siteRegistry: string;
+	factory?: string;
 	opener?: string;
 	transactionHashes?: string[];
 	publishedAt?: string;
+	tapeBinding?: DewebTapeBindingSnapshot;
+	websitePublished?: boolean;
+	tapeUrlReady?: boolean;
+	schemaVersion?: number;
 };
 
 const XLAYER_TESTNET_EXPLORER =
 	import.meta.env.VITE_XLAYER_TESTNET_EXPLORER ??
 	"https://www.okx.com/web3/explorer/xlayer-test";
 
-const TAPE_VIEWER_BASE =
-	import.meta.env.VITE_TAPE_VIEWER_BASE ??
-	"/apps/deweb-viewer/web/testnet-viewer/index.html";
+import { tapeViewerUrlForContainer } from "../../../packages/server/src/lib/deweb-publish/tape-viewer-url";
+
+const TAPE_LINK_BASE =
+	import.meta.env.VITE_TAPE_LINK_BASE?.trim() ||
+	import.meta.env.VITE_TAPE_VIEWER_BASE?.trim() ||
+	"";
 
 export const xlayerAddressUrl = (address: string) =>
 	`${XLAYER_TESTNET_EXPLORER}/address/${address}`;
@@ -24,8 +58,9 @@ export const xlayerAddressUrl = (address: string) =>
 export const xlayerTxUrl = (hash: string) =>
 	`${XLAYER_TESTNET_EXPLORER}/tx/${hash}`;
 
+/** @deprecated Prefer `buildDewebTapeAccess` for Tape URL vs container resolution. */
 export const tapeViewerUrl = (container: string) =>
-	`${TAPE_VIEWER_BASE}#${encodeURIComponent(container)}`;
+	tapeViewerUrlForContainer(container, undefined, TAPE_LINK_BASE);
 
 export const dewebContractLinks = (snap: DewebPublishSnapshot) => {
 	const items: { label: string; address: string }[] = [

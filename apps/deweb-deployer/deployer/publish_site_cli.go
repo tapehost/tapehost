@@ -1,14 +1,10 @@
 package deployer
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
-
-	"tapeout/apps/deweb-deployer/deployer/publish"
-	"tapeout/apps/shared/env"
 )
 
 // PublishSiteSpec is the JSON contract for `deweb-deployer publish-site`.
@@ -19,6 +15,19 @@ type PublishSiteSpec struct {
 	FallbackPath string `json:"fallbackPath,omitempty"`
 	RepoRoot     string `json:"repoRoot,omitempty"`
 	PrivateKey   string `json:"privateKey,omitempty"`
+
+	ApplicationID      string `json:"applicationId,omitempty"`
+	QueueID            string `json:"queueId,omitempty"`
+	OperatorWalletID   string `json:"operatorWalletId,omitempty"`
+	OperatorAddress    string `json:"operatorAddress,omitempty"`
+	Container          string `json:"container,omitempty"`
+	Processor          string `json:"processor,omitempty"`
+	TokenID            string `json:"tokenId,omitempty"`
+	SiteRegistry       string `json:"siteRegistry,omitempty"`
+	Opener             string `json:"opener,omitempty"`
+	IdempotencyKey     string `json:"idempotencyKey,omitempty"`
+	ContainerPolicy    string `json:"containerPolicy,omitempty"`
+	TapeBindOnly       bool   `json:"tapeBindOnly,omitempty"`
 }
 
 // PublishSiteCLI publishes a built static bundle to DeWEB (reads spec JSON, writes result JSON).
@@ -45,59 +54,15 @@ func PublishSiteCLI(args []string) error {
 		return fmt.Errorf("deploymentId required")
 	}
 
-	profile := publish.ProfilePublicTestnet1952
-	if p := strings.TrimSpace(spec.Profile); p != "" {
-		profile = publish.NetworkProfile(p)
-	}
-	fallback := strings.TrimSpace(spec.FallbackPath)
-	if fallback == "" {
-		fallback = "index.html"
-	}
-
-	root := strings.TrimSpace(spec.RepoRoot)
-	cfg, err := env.Load()
-	if err != nil {
-		return err
-	}
-	if root == "" {
-		root = cfg.RepoRoot
-	}
-
-	pk := strings.TrimSpace(spec.PrivateKey)
-	if pk == "" {
-		pk = strings.TrimSpace(os.Getenv("SAVVIE_TESTNET_PRIVATE_KEY"))
-	}
-	if pk == "" {
-		pk = strings.TrimSpace(os.Getenv("TESTNET_PRIVATE_KEY"))
-	}
-
-	req := publish.PublishRequest{
-		Profile:             profile,
-		ArtifactDir:         spec.ArtifactDir,
-		DeploymentID:        spec.DeploymentID,
-		ContainerPolicy:     publish.ContainerNewPerDeployment,
-		RepoRoot:            root,
-		FoundryBin:          cfg.FoundryBin,
-		FallbackPath:        fallback,
-		PrivateKey:          pk,
-		PatchViewerDefaults: false,
-	}
-	if profile == publish.ProfileLocalFork {
-		req = LocalProofPublishRequest(cfg, spec.ArtifactDir)
-		req.DeploymentID = spec.DeploymentID
-		req.FallbackPath = fallback
-	}
-
 	fmt.Fprintf(
 		os.Stderr,
 		"DeWEB publish deployment=%s profile=%s artifacts=%s\n",
 		spec.DeploymentID,
-		profile,
+		strings.TrimSpace(spec.Profile),
 		spec.ArtifactDir,
 	)
 
-	ctx := context.Background()
-	res, err := publish.PublishSite(ctx, req)
+	res, err := PublishSiteFromSpec(spec)
 	outPath := strings.TrimSpace(os.Getenv("DEWEB_PUBLISH_RESULT"))
 	if outPath == "" {
 		outPath = specPath + ".result.json"

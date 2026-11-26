@@ -26,17 +26,18 @@ func parseDeployBroadcast(path string) (map[string]string, error) {
 	matches := re.FindAllStringSubmatch(string(data), -1)
 	out := map[string]string{}
 	keyFor := map[string]string{
-		"SiteRegistry": "siteRegistry",
-		"Factory":      "factory",
-		"Processor":    "processor",
-		"Opener":       "opener",
+		"SiteRegistry":  "siteRegistry",
+		"Factory":       "factory",
+		"Processor":     "processor",
+		"Opener":        "opener",
+		"DomainBinding": "domainBinding",
 	}
 	for _, m := range matches {
 		if k, ok := keyFor[m[1]]; ok {
 			out[k] = m[2]
 		}
 	}
-	if out["siteRegistry"] == "" || out["opener"] == "" {
+	if out["siteRegistry"] == "" || out["opener"] == "" || out["domainBinding"] == "" {
 		return nil, fmt.Errorf("missing contracts in %s", path)
 	}
 	return out, nil

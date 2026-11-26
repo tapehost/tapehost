@@ -13,7 +13,7 @@ import (
 
 const (
 	defaultChainID    = 1952
-	defaultTestnetRPC = "https://testrpc.xlayer.tech/terigon"
+	defaultTestnetRPC = "https://xlayertestrpc.okx.com/terigon"
 	defaultMainnetRPC = "https://rpc.xlayer.tech"
 	defaultLocalRPC   = "http://127.0.0.1:8545"
 	defaultAnvilHost  = "127.0.0.1"

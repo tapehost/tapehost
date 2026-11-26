@@ -21,6 +21,52 @@ func validateRequest(req *PublishRequest) error {
 		if req.PrivateKey != "" {
 			return fmt.Errorf("%w: private key not used on local fork profile", ErrProfileMismatch)
 		}
+	case ProfileOperatorTestnet1952:
+		if req.PrivateKey != "" {
+			return fmt.Errorf("%w: private key forbidden on operator testnet profile", ErrSharedKeyForbidden)
+		}
+		if req.OperatorWalletID == "" || req.OperatorAddress == "" || req.ApplicationID == "" || req.QueueID == "" {
+			return ErrOperatorPublishMeta
+		}
+		if req.TapeBindOnly {
+			if req.Container == "" || req.Processor == "" || req.TokenID == "" {
+				return ErrOperatorReuseRequired
+			}
+			req.ContainerPolicy = ContainerReuseExisting
+		}
+		if req.ContainerPolicy == "" {
+			if req.Container != "" {
+				req.ContainerPolicy = ContainerReuseExisting
+			} else {
+				req.ContainerPolicy = ContainerNewPerDeployment
+			}
+		}
+		if req.ContainerPolicy == ContainerReuseExisting {
+			if req.Container == "" || req.Processor == "" || req.TokenID == "" {
+				return ErrOperatorReuseRequired
+			}
+		}
+		if req.ContainerPolicy == ContainerNewPerDeployment {
+			if req.Processor != "" || req.TokenID != "" || req.Container != "" {
+				return fmt.Errorf("%w: processor/token/container must not be preset for new operator mint", ErrProfileMismatch)
+			}
+		}
+	case ProfileOperatorDelegatedFork:
+		if req.ContainerPolicy != "" && req.ContainerPolicy != ContainerReuseExisting {
+			return fmt.Errorf("%w: operator delegated requires %s", ErrPolicyMismatch, ContainerReuseExisting)
+		}
+		if req.ContainerPolicy == "" {
+			req.ContainerPolicy = ContainerReuseExisting
+		}
+		if req.PrivateKey != "" {
+			return fmt.Errorf("%w: private key forbidden on operator delegated profile", ErrSharedKeyForbidden)
+		}
+		if req.Container == "" || req.Processor == "" || req.TokenID == "" {
+			return ErrOperatorReuseRequired
+		}
+		if req.OperatorWalletID == "" || req.OperatorAddress == "" || req.ApplicationID == "" || req.QueueID == "" {
+			return ErrOperatorPublishMeta
+		}
 	case ProfilePublicTestnet1952:
 		if req.ContainerPolicy != "" && req.ContainerPolicy != ContainerNewPerDeployment {
 			return fmt.Errorf("%w: public testnet requires %s", ErrPolicyMismatch, ContainerNewPerDeployment)
@@ -34,7 +80,7 @@ func validateRequest(req *PublishRequest) error {
 	default:
 		return fmt.Errorf("%w: %q", ErrInvalidProfile, req.Profile)
 	}
-	if req.ArtifactDir == "" {
+	if req.ArtifactDir == "" && !req.TapeBindOnly {
 		return fmt.Errorf("%w: artifact dir required", ErrArtifactRoot)
 	}
 	return nil

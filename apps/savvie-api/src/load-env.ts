@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
+import { harmonizeOperatorPublishEnv } from "../server/utils/savvie-build/operator-publish-env.js";
+import { harmonizeOperatorSigningAllowlist } from "../server/utils/harmonize-operator-signing-allowlist.js";
 
 const srcDir = path.dirname(fileURLToPath(import.meta.url));
 const apiRoot = path.join(srcDir, "..");
@@ -40,6 +42,8 @@ const harmonizeGithubEnv = () => {
 };
 
 harmonizeGithubEnv();
+harmonizeOperatorPublishEnv(process.env);
+harmonizeOperatorSigningAllowlist(process.env, repoRoot);
 
 if (
 	!process.env.BETTER_AUTH_URL &&

@@ -158,3 +158,4 @@ export const paths = (isServer = false) => {
 };
 
 export * from "./wallet-auth";
+export * from "./operator-wallet";

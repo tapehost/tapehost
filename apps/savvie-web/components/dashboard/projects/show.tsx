@@ -2,7 +2,6 @@ import type { inferRouterOutputs } from "@trpc/server";
 import {
 	AlertTriangle,
 	ArrowUpDown,
-	ExternalLink,
 	FolderInput,
 	Github,
 	Loader2,
@@ -38,8 +37,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
-import { tapeViewerUrl } from "@/lib/tapekit";
 import type { AppRouter } from "@/server/api/root";
 import {
 	DropdownMenu,
@@ -67,68 +64,9 @@ import { ImportProject } from "../project/export-import/import-project";
 import { HandleProject } from "./handle-project";
 import { ProjectEnvironment } from "./project-environment";
 
-type CentralizedDeployment =
-	inferRouterOutputs<AppRouter>["deployment"]["allCentralized"][number];
 type ProjectListItem = inferRouterOutputs<AppRouter>["project"]["all"][number];
 type ProjectApplication =
 	ProjectListItem["environments"][number]["applications"][number];
-
-const deploymentProjectId = (deployment: CentralizedDeployment): string | null => {
-	const app = deployment.application;
-	const comp = deployment.compose;
-	return (
-		app?.environment?.project?.projectId ??
-		comp?.environment?.project?.projectId ??
-		null
-	);
-};
-
-const latestDeploymentLink = (
-	projectId: string,
-	deployment: CentralizedDeployment | undefined,
-	isServerless: boolean,
-): { href: string; label: string; external: boolean } | null => {
-	if (!deployment) return null;
-
-	if (deployment.status === "done" && deployment.dewebPublish?.container) {
-		return {
-			href: tapeViewerUrl(deployment.dewebPublish.container),
-			label: "Open site",
-			external: true,
-		};
-	}
-
-	const title = deployment.title?.trim();
-	const label =
-		title && title.toLowerCase() !== "deployment" ? title : "View deployment";
-
-	if (isServerless) {
-		return {
-			href: `/project/${projectId}?tab=deployments`,
-			label,
-			external: false,
-		};
-	}
-
-	const app = deployment.application;
-	const comp = deployment.compose;
-	if (app?.environment) {
-		return {
-			href: `/project/${app.environment.project.projectId}/environment/${app.environment.environmentId}/services/application/${app.applicationId}?tab=deployments`,
-			label,
-			external: false,
-		};
-	}
-	if (comp?.environment) {
-		return {
-			href: `/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}?tab=deployments`,
-			label,
-			external: false,
-		};
-	}
-
-	return { href: `/project/${projectId}`, label, external: false };
-};
 
 const applicationRepoLink = (
 	app: ProjectApplication | undefined,
@@ -169,26 +107,6 @@ export const ShowProjects = () => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { mutateAsync } = api.project.remove.useMutation();
 	const { data: availableTags } = api.tag.all.useQuery();
-	const projectsQueryEnabled = walletFirst ? canFetchUserData : !guestMode;
-	const canReadDeployments = !!permissions?.deployment.read;
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
-		{
-			enabled: projectsQueryEnabled && canReadDeployments,
-		},
-	);
-
-	const latestDeploymentByProjectId = useMemo(() => {
-		const map = new Map<string, CentralizedDeployment>();
-		if (!deployments) return map;
-		for (const deployment of deployments) {
-			const projectId = deploymentProjectId(deployment);
-			if (!projectId || map.has(projectId)) continue;
-			map.set(projectId, deployment);
-		}
-		return map;
-	}, [deployments]);
-
 	const [searchQuery, setSearchQuery] = useState(
 		router.isReady && typeof router.query.q === "string" ? router.query.q : "",
 	);
@@ -438,6 +356,8 @@ export const ShowProjects = () => {
 														env.redis.length === 0,
 												)
 												.every(Boolean);
+											const canDeleteEntireProject =
+												emptyServices || isServerless === true;
 
 											const accessibleEnvironment =
 												project?.environments.find((env) => env.isDefault) ||
@@ -446,15 +366,7 @@ export const ShowProjects = () => {
 											const hasNoEnvironments = !accessibleEnvironment;
 											const primaryApplication =
 												accessibleEnvironment?.applications?.[0];
-											const latestDeployment =
-												latestDeploymentByProjectId.get(project.projectId);
-											const deploymentLink = latestDeploymentLink(
-												project.projectId,
-												latestDeployment,
-												!!isServerless,
-											);
 											const repoLink = applicationRepoLink(primaryApplication);
-											const centerTitle = !deploymentLink;
 
 											const projectHref = hasNoEnvironments
 												? null
@@ -473,48 +385,14 @@ export const ShowProjects = () => {
 															/>
 														) : null}
 														<div className="relative z-10 flex flex-1 flex-col gap-3 p-4 pointer-events-none">
-																<div
-																	className={cn(
-																		"flex justify-between gap-2",
-																		centerTitle ? "items-center" : "items-start",
-																	)}
-																>
-																	<div
-																		className={cn(
-																			"flex min-w-0 flex-1 gap-3",
-																			centerTitle && "items-center",
-																		)}
-																	>
+																<div className="flex items-center justify-between gap-2">
+																	<div className="flex min-w-0 flex-1 items-center gap-3">
 																		<div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-sm font-semibold uppercase text-muted-foreground">
 																			{project.name.charAt(0)}
 																		</div>
-																		<div className="min-w-0 space-y-0.5">
-																			<p className="truncate font-medium leading-snug text-foreground">
-																				{project.name}
-																			</p>
-																			{deploymentLink ? (
-																				deploymentLink.external ? (
-																					<a
-																						href={deploymentLink.href}
-																						target="_blank"
-																						rel="noopener noreferrer"
-																						className="pointer-events-auto flex max-w-full items-center gap-1 text-sm text-primary hover:underline"
-																					>
-																						<span className="truncate">
-																							{deploymentLink.label}
-																						</span>
-																						<ExternalLink className="size-3 shrink-0 opacity-70" />
-																					</a>
-																				) : (
-																					<Link
-																						href={deploymentLink.href}
-																						className="pointer-events-auto block truncate text-sm text-primary hover:underline"
-																					>
-																						{deploymentLink.label}
-																					</Link>
-																				)
-																			) : null}
-																		</div>
+																		<p className="min-w-0 truncate font-medium leading-snug text-foreground">
+																			{project.name}
+																		</p>
 																	</div>
 																	<div className="pointer-events-auto flex shrink-0 items-center gap-1">
 																		{isServerless &&
@@ -594,7 +472,7 @@ export const ShowProjects = () => {
 																										Are you sure to delete this
 																										project?
 																									</AlertDialogTitle>
-																									{!emptyServices ? (
+																									{!canDeleteEntireProject ? (
 																										<div className="flex flex-row gap-4 rounded-lg bg-yellow-50 p-2 dark:bg-yellow-950">
 																											<AlertTriangle className="text-yellow-600 dark:text-yellow-400" />
 																											<span className="text-sm text-yellow-600 dark:text-yellow-400">
@@ -605,8 +483,9 @@ export const ShowProjects = () => {
 																										</div>
 																									) : (
 																										<AlertDialogDescription>
-																											This action cannot be
-																											undone
+																											{isServerless && !emptyServices
+																												? "This deletes the project and all apps inside it. This action cannot be undone."
+																												: "This action cannot be undone"}
 																										</AlertDialogDescription>
 																									)}
 																								</AlertDialogHeader>
@@ -615,7 +494,7 @@ export const ShowProjects = () => {
 																										Cancel
 																									</AlertDialogCancel>
 																									<AlertDialogAction
-																										disabled={!emptyServices}
+																										disabled={!canDeleteEntireProject}
 																										onClick={async () => {
 																											await mutateAsync({
 																												projectId:

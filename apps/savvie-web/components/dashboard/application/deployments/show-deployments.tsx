@@ -9,12 +9,12 @@ import {
 	RocketIcon,
 	Trash2,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { DateTooltip } from "@/components/shared/date-tooltip";
 import { DialogAction } from "@/components/shared/dialog-action";
-import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +30,7 @@ import { KillBuild } from "./kill-build";
 import { RefreshToken } from "./refresh-token";
 import { DewebPublishLinks } from "@/components/dashboard/deweb/deweb-publish-links";
 import { ShowDeployment } from "./show-deployment";
+import { useStaticDeployWithGasPreflight } from "./use-static-deploy-with-gas-preflight";
 
 interface Props {
 	id: string;
@@ -82,22 +83,22 @@ const deploymentStatusLabel = (
 	}
 };
 
-const deploymentStatusBadgeVariant = (
+const deploymentStatusDotClass = (
 	status: RouterOutputs["deployment"]["all"][number]["status"],
-): "green" | "yellow" | "blue" | "red" | "blank" | "secondary" => {
+) => {
 	switch (status) {
 		case "done":
-			return "green";
+			return "bg-emerald-500";
 		case "running":
-			return "yellow";
+			return "bg-amber-500 animate-pulse";
 		case "queued":
-			return "blue";
+			return "bg-sky-500";
 		case "error":
-			return "red";
+			return "bg-red-500";
 		case "cancelled":
-			return "secondary";
+			return "bg-muted-foreground/40";
 		default:
-			return "blank";
+			return "bg-muted-foreground/40";
 	}
 };
 
@@ -141,6 +142,26 @@ export const ShowDeployments = ({
 		api.rollback.rollback.useMutation();
 	const { mutateAsync: retryDeploy, isPending: isRetrying } =
 		api.application.redeploy.useMutation();
+	const { data: applicationMeta } = api.application.one.useQuery(
+		{ applicationId: id },
+		{ enabled: type === "application" && !!id },
+	);
+	const staticGasPreflightEnabled =
+		isServerless === true &&
+		type === "application" &&
+		applicationMeta?.buildType === "static";
+	const {
+		runPreflightAndMaybeDeploy: runRedeployWithGas,
+		modal: redeployGasModal,
+		isPreflighting: isRedeployPreflighting,
+	} = useStaticDeployWithGasPreflight({
+		applicationId: id,
+		enabled: staticGasPreflightEnabled,
+		runDeploy: retryDeploy,
+		onSuccess: async () => {
+			toast.success("Deployment started");
+		},
+	});
 	const { mutateAsync: killProcess, isPending: isKillingProcess } =
 		api.deployment.killProcess.useMutation();
 	const { mutateAsync: removeDeployment } =
@@ -210,6 +231,7 @@ export const ShowDeployments = ({
 
 	return (
 		<Card className="bg-background border-0">
+			{redeployGasModal}
 			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
 				<CardTitle className="text-xl">Deployments</CardTitle>
 				<div className="flex flex-row items-center flex-wrap gap-2">
@@ -325,7 +347,7 @@ export const ShowDeployments = ({
 						</span>
 					</div>
 				) : (
-					<div className="flex flex-col gap-3">
+					<div className="flex flex-col gap-2">
 						{deployments?.map((deployment) => {
 							const titleText = deployment?.title?.trim() || "";
 							const showTitle =
@@ -337,55 +359,60 @@ export const ShowDeployments = ({
 							const canDelete =
 								deployment.status === "done" || deployment.status === "error";
 							const commitRef = parseCommitRef(deployment.description);
+							const showCommitRef =
+								Boolean(commitRef) &&
+								(!showTitle ||
+									(commitRef &&
+										!titleText.toLowerCase().includes(commitRef.toLowerCase())));
 							const showDeweb =
 								deployment.status === "done" && deployment.dewebPublish;
+							const buildDurationSeconds =
+								deployment.startedAt && deployment.finishedAt
+									? Math.floor(
+											(new Date(deployment.finishedAt).getTime() -
+												new Date(deployment.startedAt).getTime()) /
+												1000,
+										)
+									: null;
 
 							return (
 								<div
 									key={deployment.deploymentId}
-									className="overflow-hidden rounded-xl border bg-card shadow-sm transition-colors hover:bg-muted/30"
+									className="overflow-hidden rounded-xl border bg-background/80 transition-colors hover:bg-muted/25"
 								>
 									<div className="flex flex-col gap-3 p-4 sm:p-5">
-										<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-											<div className="flex min-w-0 flex-1 flex-col gap-2">
-												<div className="flex flex-wrap items-center gap-2">
-													<Badge
-														variant={deploymentStatusBadgeVariant(
-															deployment.status,
+										<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+											<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+												<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+													<span
+														className={cn(
+															"inline-flex items-center gap-1.5 font-medium text-foreground",
 														)}
-														className="gap-1.5 px-2.5 py-1 text-xs font-medium"
 													>
-														<StatusTooltip
-															status={deployment.status}
-															className="size-2"
+														<span
+															className={cn(
+																"size-2 rounded-full",
+																deploymentStatusDotClass(deployment.status),
+															)}
 														/>
 														{deploymentStatusLabel(deployment.status)}
-													</Badge>
-													<span className="text-xs text-muted-foreground">
-														<DateTooltip date={deployment.createdAt} />
 													</span>
-													{deployment.startedAt && deployment.finishedAt ? (
-														<Badge
-															variant="outline"
-															className="gap-1 text-xs font-normal"
-														>
-															<Clock className="size-3" />
-															{formatDuration(
-																Math.floor(
-																	(new Date(deployment.finishedAt).getTime() -
-																		new Date(
-																			deployment.startedAt,
-																		).getTime()) /
-																		1000,
-																),
-															)}
-														</Badge>
+													<span aria-hidden>·</span>
+													<DateTooltip date={deployment.createdAt} />
+													{buildDurationSeconds != null ? (
+														<>
+															<span aria-hidden>·</span>
+															<span className="inline-flex items-center gap-1 tabular-nums">
+																<Clock className="size-3" />
+																{formatDuration(buildDurationSeconds)}
+															</span>
+														</>
 													) : null}
 												</div>
 
 												{showTitle ? (
 													<div className="flex flex-col gap-1">
-														<p className="text-sm font-medium leading-snug text-foreground">
+														<p className="text-sm font-medium leading-snug tracking-tight">
 															{isExpanded || !needsTruncation
 																? titleText
 																: truncateDescription(titleText)}
@@ -423,19 +450,14 @@ export const ShowDeployments = ({
 															</button>
 														) : null}
 													</div>
-												) : null}
-
-												{commitRef ? (
-													<Badge
-														variant="outline"
-														className="max-w-full font-mono text-xs font-normal"
-													>
-														<span className="truncate">{commitRef}</span>
-													</Badge>
+												) : showCommitRef ? (
+													<p className="truncate font-mono text-xs text-muted-foreground">
+														{commitRef}
+													</p>
 												) : null}
 											</div>
 
-											<div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+											<div className="flex w-full shrink-0 flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end">
 											{((deployment.pid && deployment.status === "running") ||
 												(isServerless &&
 													(deployment.status === "running" ||
@@ -486,10 +508,7 @@ export const ShowDeployments = ({
 														type="default"
 														onClick={async () => {
 															try {
-																await retryDeploy({
-																	applicationId: id,
-																});
-																toast.success("Deployment started");
+																await runRedeployWithGas();
 															} catch (error) {
 																toast.error(
 																	error instanceof Error
@@ -502,7 +521,9 @@ export const ShowDeployments = ({
 														<Button
 															variant="default"
 															size="sm"
-															isLoading={isRetrying}
+															isLoading={
+																isRetrying || isRedeployPreflighting
+															}
 															className="w-full gap-1.5 sm:w-auto"
 														>
 															<RefreshCcw className="size-4" />
@@ -603,10 +624,23 @@ export const ShowDeployments = ({
 										</div>
 
 										{showDeweb ? (
-											<div className="border-t pt-3">
+											<div className="rounded-lg bg-muted/30 px-3 py-2.5">
 												<DewebPublishLinks
 													snapshot={deployment.dewebPublish!}
 													compact
+													retryBindingLoading={
+														isRedeployPreflighting || isRetrying
+													}
+													onRetryBinding={
+														canRedeploy && type === "application"
+															? () =>
+																	void runRedeployWithGas({
+																		title: "Retry Tape URL binding",
+																		description:
+																			"Bind-only retry — no site re-upload.",
+																	})
+															: undefined
+													}
 												/>
 											</div>
 										) : null}

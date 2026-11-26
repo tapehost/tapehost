@@ -59,6 +59,7 @@ export const registerDeploymentWorkerRoutes = (app: express.Express) => {
 			const plan = await buildPlanForRemoteWorker(
 				claimed.job,
 				claimed.deploymentId,
+				claimed.queueId,
 			);
 			res.json({
 				queueId: claimed.queueId,

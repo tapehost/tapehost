@@ -32,6 +32,7 @@ import {
 	Palette,
 	ScrollText,
 	Server,
+	Shield,
 	ShieldCheck,
 	Smartphone,
 	Star,
@@ -104,12 +105,15 @@ import { cn } from "@/lib/utils";
 import type { AppRouter } from "@/server/api/root";
 import { api } from "@/utils/api";
 import { TrialBanner } from "@/components/dashboard/billing/trial-banner";
+import { OperatorFundingBannerBar } from "@/components/dashboard/operator/operator-funding-ux";
 import { AddOrganization } from "@/components/dashboard/organization/handle-organization";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { OrganizationLogo } from "@/components/shared/organization-logo";
 import { Button } from "@/components/ui/button";
 import { TimeBadge } from "@/components/ui/time-badge";
 import { ProjectBreadcrumbNav } from "@/components/shared/advance-breadcrumb";
+import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SavvieWalletControl } from "@/components/wallet/savvie-wallet-control";
 import { useProtectedSavvieUser } from "@/src/hooks/use-protected-savvie-user";
 import { useWalletFirstCutoverState } from "@/src/hooks/use-wallet-first-cutover";
@@ -126,6 +130,7 @@ type EnabledOpts = {
 	permissions?: PermissionsOutput;
 	isCloud: boolean;
 	isServerless: boolean;
+	walletAuthEnabled?: boolean;
 };
 
 type SingleNavItem = {
@@ -167,6 +172,14 @@ type Menu = {
 	help: ExternalLink[];
 };
 
+const OPERATOR_NAV_ITEM: SingleNavItem = {
+	isSingle: true,
+	title: "Operator",
+	url: "/operator",
+	icon: Shield,
+	isEnabled: ({ walletAuthEnabled }) => walletAuthEnabled === true,
+};
+
 // Menu items
 // Consists of unfiltered home, settings, and help items
 // The items are filtered based on the user's role and permissions
@@ -191,6 +204,7 @@ const MENU: Menu = {
 			url: "/tape",
 			icon: Globe,
 		},
+		OPERATOR_NAV_ITEM,
 		{
 			isSingle: true,
 			title: "Overview",
@@ -494,10 +508,6 @@ const MENU: Menu = {
 	],
 } as const;
 
-/**
- * Creates a menu based on the current user's role and permissions
- * @returns a menu object with the home, settings, and help items
- */
 const SERVERLESS_MENU: Menu = {
 	home: [
 		{
@@ -512,6 +522,7 @@ const SERVERLESS_MENU: Menu = {
 			url: "/projects",
 			icon: Folder,
 		},
+		OPERATOR_NAV_ITEM,
 		{
 			isSingle: true,
 			title: "Tape browser",
@@ -535,11 +546,20 @@ function createMenuForAuthUser(opts: {
 	permissions?: PermissionsOutput;
 	isCloud: boolean;
 	isServerless: boolean;
+	walletAuthEnabled?: boolean;
 	whitelabeling?: {
 		docsUrl?: string | null;
 		supportUrl?: string | null;
 	} | null;
 }): Menu {
+	const enabledOpts: EnabledOpts = {
+		auth: opts.auth,
+		permissions: opts.permissions,
+		isCloud: opts.isCloud,
+		isServerless: opts.isServerless,
+		walletAuthEnabled: opts.walletAuthEnabled,
+	};
+
 	const filterEnabled = <
 		T extends {
 			isEnabled?: (o: EnabledOpts) => boolean;
@@ -548,18 +568,14 @@ function createMenuForAuthUser(opts: {
 		items: readonly T[],
 	): T[] =>
 		items.filter((item) =>
-			!item.isEnabled
-				? true
-				: item.isEnabled({
-						auth: opts.auth,
-						permissions: opts.permissions,
-						isCloud: opts.isCloud,
-						isServerless: opts.isServerless,
-					}),
+			!item.isEnabled ? true : item.isEnabled(enabledOpts),
 		) as T[];
 
 	if (opts.isServerless) {
-		return SERVERLESS_MENU;
+		return {
+			...SERVERLESS_MENU,
+			home: filterEnabled(SERVERLESS_MENU.home),
+		};
 	}
 
 	// Apply whitelabeling URL overrides to help items
@@ -777,8 +793,8 @@ function SidebarLogo() {
 	return (
 		<>
 			{isLoading ? (
-				<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[5vh] pt-4">
-					<Loader2 className="animate-spin size-4" />
+				<div className="flex min-h-[5vh] flex-col gap-2 px-2 pt-4">
+					<Skeleton className="h-10 w-full rounded-md" />
 				</div>
 			) : (
 				<SidebarMenu
@@ -1139,6 +1155,10 @@ export default function Page({ children }: Props) {
 		walletCutoverReady && walletFirstCutover;
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
+	const { data: walletAuthEnabled } = api.settings.isWalletAuthEnabled.useQuery(
+		undefined,
+		{ staleTime: 60_000 },
+	);
 
 	const { home: filteredHome, settings: filteredSettings } =
 		createMenuForAuthUser({
@@ -1146,6 +1166,7 @@ export default function Page({ children }: Props) {
 			permissions,
 			isCloud: !!isCloud,
 			isServerless: !!isServerless,
+			walletAuthEnabled: walletAuthEnabled === true,
 			whitelabeling,
 		});
 
@@ -1154,7 +1175,7 @@ export default function Page({ children }: Props) {
 		findActiveNavItem(filteredSettings, pathname);
 
 	if (!isLoaded) {
-		return <div className="w-full h-screen bg-background" />; // Placeholder mientras se carga
+		return <DashboardShellSkeleton />;
 	}
 
 	return (
@@ -1216,6 +1237,7 @@ export default function Page({ children }: Props) {
 				<SidebarRail />
 			</Sidebar>
 			<SidebarInset>
+				<OperatorFundingBannerBar />
 				{isCloud === true && !isServerless && <TrialBanner />}
 				<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
 					<div className="flex w-full items-center justify-between gap-3 px-4">

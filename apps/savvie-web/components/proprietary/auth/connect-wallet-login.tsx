@@ -17,7 +17,15 @@ const statusLabel: Record<string, string> = {
 	wallet_unavailable: "No compatible wallet was found.",
 };
 
-export const ConnectWalletLogin = () => {
+type ConnectWalletLoginProps = {
+	redirectPath?: string;
+	onAuthenticated?: () => void | Promise<void>;
+};
+
+export const ConnectWalletLogin = ({
+	redirectPath = "/home",
+	onAuthenticated,
+}: ConnectWalletLoginProps = {}) => {
 	const {
 		uiState,
 		errorMessage,
@@ -31,7 +39,10 @@ export const ConnectWalletLogin = () => {
 		handleRetry,
 		handleDisconnect,
 		isConnected,
-	} = useWalletAuthentication();
+	} = useWalletAuthentication({
+		redirectPath,
+		onAuthenticated,
+	});
 
 	const helper = statusLabel[uiState] ?? statusLabel.disconnected;
 

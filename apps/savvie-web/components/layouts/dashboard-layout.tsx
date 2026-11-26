@@ -3,6 +3,11 @@ import { useRouter } from "next/router";
 import { useEffect } from "react";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
+import {
+	OperatorFundingModalHost,
+	OperatorFundingProvider,
+} from "@/components/dashboard/operator/operator-funding-ux";
+import { OperatorProvisioningGate } from "@/components/dashboard/operator/operator-provisioning-gate";
 import { WalletProfileOnboardingDialog } from "@/components/dashboard/onboarding/wallet-profile-onboarding-dialog";
 import { ImpersonationBar } from "@/components/dashboard/impersonation/impersonation-bar";
 import { useHubSpotChat } from "@/components/shared/analytics";
@@ -43,17 +48,20 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 	}, [shouldRedirectToOnboarding, router]);
 
 	return (
-		<>
-			{metaName && (
-				<Head>
-					<title>
-						{metaName} | {appName}
-					</title>
-				</Head>
-			)}
-			<Page>{children}</Page>
-			<WalletProfileOnboardingDialog />
-			{haveRootAccess === true && <ImpersonationBar />}
-		</>
+		<OperatorProvisioningGate>
+			<OperatorFundingProvider>
+				{metaName && (
+					<Head>
+						<title>
+							{metaName} | {appName}
+						</title>
+					</Head>
+				)}
+				<Page>{children}</Page>
+				<OperatorFundingModalHost />
+				<WalletProfileOnboardingDialog />
+				{haveRootAccess === true && <ImpersonationBar />}
+			</OperatorFundingProvider>
+		</OperatorProvisioningGate>
 	);
 };

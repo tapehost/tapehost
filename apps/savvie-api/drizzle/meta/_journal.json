@@ -1450,6 +1450,76 @@
       "when": 1795212000000,
       "tag": "0206_serverless_deployment_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1795212100000,
+      "tag": "0207_deployment_deweb_publish",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1795212200000,
+      "tag": "0208_wallet_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1795212300000,
+      "tag": "0209_wallet_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1795212400000,
+      "tag": "0210_operator_wallets",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1795212500000,
+      "tag": "0211_operator_wallet_lifecycle_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1795212600000,
+      "tag": "0212_operator_signing_receipt",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1795212700000,
+      "tag": "0213_operator_container_delegation",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1795212800000,
+      "tag": "0214_deweb_site_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1795212900000,
+      "tag": "0215_deployment_publish_gas",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1795213000000,
+      "tag": "0216_deweb_tape_binding_metadata",
+      "breakpoints": true
     }
   ]
 }

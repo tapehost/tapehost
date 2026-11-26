@@ -425,6 +425,13 @@ export const apiFindOneApplication = z.object({
 	applicationId: z.string().min(1),
 });
 
+const gasPreflightAckSchema = z
+	.object({
+		estimateDigest: z.string().min(1),
+		proceedDespiteLowBalance: z.boolean(),
+	})
+	.optional();
+
 export const apiDeployApplication = createSchema
 	.pick({
 		applicationId: true,
@@ -433,6 +440,7 @@ export const apiDeployApplication = createSchema
 		applicationId: z.string().min(1),
 		title: z.string().optional(),
 		description: z.string().optional(),
+		gasPreflightAck: gasPreflightAckSchema,
 	});
 
 export const apiRedeployApplication = createSchema
@@ -443,6 +451,7 @@ export const apiRedeployApplication = createSchema
 		applicationId: z.string().min(1),
 		title: z.string().optional(),
 		description: z.string().optional(),
+		gasPreflightAck: gasPreflightAckSchema,
 	});
 
 export const apiReloadApplication = createSchema

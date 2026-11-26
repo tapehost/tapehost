@@ -28,7 +28,7 @@ import {
 } from "@savvie/server/services/permission";
 import { findServerById } from "@savvie/server/services/server";
 import { TRPCError } from "@trpc/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
 import { assertDeploymentAccess } from "@/server/api/utils/deployment-access";
@@ -51,7 +51,14 @@ export const deploymentRouter = createTRPCRouter({
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				deployment: ["read"],
 			});
-			return await findAllDeploymentsByApplicationId(input.applicationId);
+			const { normalizeDewebPublishSnapshot } = await import(
+				"@savvie/server/lib/deweb-publish/snapshot"
+			);
+			const list = await findAllDeploymentsByApplicationId(input.applicationId);
+			return list.map((row) => ({
+				...row,
+				dewebPublish: normalizeDewebPublishSnapshot(row.dewebPublish),
+			}));
 		}),
 
 	latestDewebPublish: protectedProcedure
@@ -61,6 +68,47 @@ export const deploymentRouter = createTRPCRouter({
 				deployment: ["read"],
 			});
 			return await findLatestDewebPublishForApplication(input.applicationId);
+		}),
+
+	latestTapeAccess: protectedProcedure
+		.input(apiFindAllByApplication)
+		.query(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				deployment: ["read"],
+			});
+			const row = await db.query.deployments.findFirst({
+				where: and(
+					eq(deployments.applicationId, input.applicationId),
+					eq(deployments.status, "done"),
+					isNotNull(deployments.dewebPublish),
+				),
+				orderBy: desc(deployments.finishedAt),
+			});
+			if (!row) {
+				return null;
+			}
+			const { buildDeploymentTapeAccess } = await import(
+				"@savvie/server/lib/deweb-publish/tape-access"
+			);
+			return buildDeploymentTapeAccess(row.deploymentId, row.dewebPublish);
+		}),
+
+	tapeAccess: protectedProcedure
+		.input(z.object({ deploymentId: z.string().min(1) }))
+		.query(async ({ input, ctx }) => {
+			await assertDeploymentAccess(
+				ctx,
+				await findDeploymentOwnerById(input.deploymentId),
+				"read",
+			);
+			const deployment = await findDeploymentById(input.deploymentId);
+			const { buildDeploymentTapeAccess } = await import(
+				"@savvie/server/lib/deweb-publish/tape-access"
+			);
+			return buildDeploymentTapeAccess(
+				deployment.deploymentId,
+				deployment.dewebPublish,
+			);
 		}),
 
 	allByCompose: protectedProcedure

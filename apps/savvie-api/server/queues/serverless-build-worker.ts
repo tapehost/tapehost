@@ -12,6 +12,7 @@ import { reconcileStuckRunningDeployments } from "./reconcile-stuck-deployments"
 import type { DeploymentJob } from "./queue-types";
 
 const runOneServerlessJob = async (
+	queueId: string,
 	deploymentId: string,
 	job: DeploymentJob,
 ): Promise<void> => {
@@ -26,8 +27,13 @@ const runOneServerlessJob = async (
 	await executeServerlessStaticBuildForDeployment({
 		applicationId: job.applicationId,
 		deploymentId,
+		queueId,
 		titleLog: job.titleLog,
 		descriptionLog: job.descriptionLog,
+		gasPreflightAck:
+			job.applicationType === "application"
+				? job.gasPreflightAck
+				: undefined,
 	});
 };
 
@@ -42,7 +48,11 @@ export const runDeploymentWorkerOnce = async (
 		return false;
 	}
 	try {
-		await runOneServerlessJob(claimed.deploymentId, claimed.job);
+		await runOneServerlessJob(
+			claimed.queueId,
+			claimed.deploymentId,
+			claimed.job,
+		);
 		await completePostgresDeploymentJob(claimed.queueId);
 	} catch (error) {
 		if (error instanceof DeploymentCancelledError) {

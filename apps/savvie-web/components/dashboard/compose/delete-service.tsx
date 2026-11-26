@@ -47,6 +47,7 @@ interface Props {
 
 export const DeleteService = ({ id, type }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const canDelete = permissions?.service.delete ?? false;
 	const [isOpen, setIsOpen] = useState(false);
 
@@ -123,10 +124,11 @@ export const DeleteService = ({ id, type }: Props) => {
 	};
 
 	const isDisabled =
-		(data &&
+		isServerless !== true &&
+		((data &&
 			"applicationStatus" in data &&
 			data?.applicationStatus === "running") ||
-		(data && "composeStatus" in data && data?.composeStatus === "running");
+			(data && "composeStatus" in data && data?.composeStatus === "running"));
 
 	if (!canDelete) return null;
 

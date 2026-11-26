@@ -12,6 +12,8 @@ apps/testnet-contracts/out/
 broadcast/
 cache/
 out/
+supabase/.branches/
+supabase/.temp/
 node_modules/
 .savvie-data/
 apps/savvie-platform/web/dist/

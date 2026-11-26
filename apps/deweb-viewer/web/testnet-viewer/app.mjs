@@ -1,146 +1,149 @@
-// Minimal on-chain site viewer for TapeoutTestnet SiteRegistry (public X Layer 1952).
-import { encodeCall, decodeResult } from '../../../../vendor/TapeKit/kernel/src/abi.js';
-import { SEL } from '../../../../vendor/TapeKit/kernel/src/selectors.js';
-import { toChecksumAddress } from '../../../../vendor/TapeKit/kernel/src/keccak.js';
-import { resolvePath } from '../../../../vendor/TapeKit/kernel/src/path.js';
-import { collectReferences } from '../../../../vendor/TapeKit/kernel/src/purity.js';
+// X Layer testnet viewer — TapeKit kernel resolution + SiteRegistry file serving.
+import {
+  createKernel,
+  createRpc,
+  createMemoryCache,
+  parseInput,
+  collectReferences,
+  resolvePath,
+  statusText,
+  InputError,
+  toChecksumAddress,
+} from '../../../../vendor/TapeKit/kernel/src/index.js';
+import {
+  buildXLayerTestnet1952Network,
+  domainBindingConfigured,
+  XLAYER_TESTNET_NETWORK_KEY,
+} from '../../config/build-xlayer-testnet-network.mjs';
+
+const VIEWER_CFG_URL = '/apps/deweb-viewer/config/testnet-viewer.json';
+const TESTNET_ADDR_URL = '/apps/testnet-contracts/config/addresses.testnet.json';
+const FRAME_HTML = '/apps/deweb-viewer/web/local-viewer/frame.html';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const short = (a) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
-const fmtBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`);
-const td = new TextDecoder('utf-8', { fatal: false });
+const cs = (a) => { try { return toChecksumAddress(a); } catch { return a || ''; } };
+const fmtBytes = (n) =>
+	n < 1024
+		? `${n} B`
+		: n < 1048576
+			? `${(n / 1024).toFixed(1)} KB`
+			: `${(n / 1048576).toFixed(2)} MB`;
+const fmtDate = (sec) => new Date(Number(sec) * 1000).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
 
-/** @type {{ chainId: number, rpcProxyPath: string, siteRegistry: string, defaultContainer: string, seedPaths: string[], savvieManifestBase?: string }} */
+/** @type {{ chainId: number, rpcProxyPath: string, defaultContainer?: string, networkKey: string }} */
 let cfg;
-let trustedManifest = null;
-
-async function loadConfig() {
-  const r = await fetch('../../config/testnet-viewer.json', { cache: 'no-store' });
-  if (!r.ok) throw new Error('missing apps/deweb-viewer/config/testnet-viewer.json (run deploy-testnet + proof-deweb-testnet)');
-  cfg = await r.json();
-  const ar = await fetch('../../../testnet-contracts/config/addresses.testnet.json', { cache: 'no-store' });
-  if (ar.ok) {
-    const addrs = await ar.json();
-    if (addrs.siteRegistry) cfg.siteRegistry = addrs.siteRegistry;
-    if (addrs.defaultContainer) cfg.defaultContainer = addrs.defaultContainer;
-  }
-}
-
-async function rpcCall(to, sel, types, values, out) {
-  const data = encodeCall(sel, types, values);
-  const body = {
-    jsonrpc: '2.0',
-    id: 1,
-    method: 'eth_call',
-    params: [{ to, data }, 'latest'],
-  };
-  const res = await fetch(cfg.rpcProxyPath, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const json = await res.json();
-  if (json.error) throw new Error(json.error.message || 'eth_call failed');
-  if (!json.result || json.result === '0x') throw new Error('empty eth_call result');
-  return decodeResult(out, json.result);
-}
-
-async function sha256Hex(bytes) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function hexToBytes(hex) {
-  const h = hex.startsWith('0x') ? hex.slice(2) : hex;
-  const out = new Uint8Array(h.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
-  return out;
-}
-
-async function fileInfo(container, path) {
-  const [size, contentType, sha, chunkCount, stored] = await rpcCall(
-    cfg.siteRegistry, SEL.fileInfo, ['address', 'string'], [container, path],
-    ['uint', 'string', 'bytes32', 'uint', 'uint'],
-  );
-  return {
-    size: Number(size),
-    contentType,
-    sha: String(sha).toLowerCase().replace(/^0x/, ''),
-    chunkCount: Number(chunkCount),
-    stored: Number(stored),
-  };
-}
-
-async function readFile(container, path) {
-  const [raw] = await rpcCall(cfg.siteRegistry, SEL.read, ['address', 'string'], [container, path], ['bytes']);
-  return raw instanceof Uint8Array ? raw : hexToBytes(raw);
-}
-
-async function fallbackPath(container) {
-  try {
-    const [p] = await rpcCall(cfg.siteRegistry, SEL.fallbackPath, ['address'], [container], ['string']);
-    return p || '';
-  } catch {
-    return '';
-  }
-}
-
-async function fetchSavvieManifest(container) {
-  const base = cfg.savvieManifestBase;
-  if (!base) return null;
-  try {
-    const url = `${base.replace(/\/$/, '')}/${encodeURIComponent(container)}/manifest`;
-    const r = await fetch(url, { cache: 'no-store' });
-    if (!r.ok) return null;
-    const doc = await r.json();
-    if (!doc?.container || doc.container.toLowerCase() !== container.toLowerCase()) {
-      throw new Error('Savvie manifest container mismatch');
-    }
-    if (doc.chainId && Number(doc.chainId) !== Number(cfg.chainId)) {
-      throw new Error('Savvie manifest chain mismatch');
-    }
-    return doc;
-  } catch (err) {
-    if (err?.message?.includes('mismatch')) throw err;
-    return null;
-  }
-}
-
-async function discoverSeedPaths(container) {
-  trustedManifest = await fetchSavvieManifest(container);
-  const paths = new Set(cfg.seedPaths || []);
-  if (trustedManifest?.files?.length) {
-    for (const f of trustedManifest.files) paths.add(f.path);
-  }
-  const fb = trustedManifest?.fallbackPath || (await fallbackPath(container));
-  if (fb) paths.add(fb);
-  if (!paths.size) paths.add('index.html');
-  const expect = new Map();
-  if (trustedManifest?.files) {
-    for (const f of trustedManifest.files) expect.set(f.path, String(f.sha256 || '').toLowerCase());
-  }
-  return { seeds: [...paths], fallback: fb || 'index.html', expectedSHA: expect };
-}
-
+let kernel;
 let current = null;
+let openSeq = 0;
 let frame = null;
 
-function message(kind, title, html = '') {
-  if (frame) { frame.remove(); frame = null; }
+function applyHarnessSearchOverrides(addrs) {
+  const sp = new URLSearchParams(location.search);
+  for (const [param, key] of [
+    ['factory', 'factory'],
+    ['opener', 'opener'],
+    ['siteRegistry', 'siteRegistry'],
+    ['domainBinding', 'domainBinding'],
+  ]) {
+    const v = sp.get(param)?.trim();
+    if (v && /^0x[0-9a-fA-F]{40}$/.test(v)) addrs[key] = v;
+  }
+  return addrs;
+}
+
+async function loadConfig() {
+  const r = await fetch(VIEWER_CFG_URL, { cache: 'no-store' });
+  if (!r.ok) throw new Error('missing apps/deweb-viewer/config/testnet-viewer.json');
+  cfg = await r.json();
+  const ar = await fetch(TESTNET_ADDR_URL, { cache: 'no-store' });
+  let addrs = {};
+  if (ar.ok) addrs = await ar.json();
+  const jsonSiteRegistry = String(addrs.siteRegistry || '').toLowerCase();
+  addrs = applyHarnessSearchOverrides({ ...addrs });
+  if (!addrs.factory || !addrs.opener) {
+    throw new Error('addresses.testnet.json missing TapeKit stack (run deploy-testnet)');
+  }
+  const sp = new URLSearchParams(location.search);
+  const qReg = sp.get('siteRegistry')?.trim().toLowerCase();
+  if (qReg && jsonSiteRegistry && qReg !== jsonSiteRegistry && !sp.get('factory')?.trim()) {
+    throw new Error(
+      'This site used a different testnet harness than addresses.testnet.json. Open by container address, redeploy the site, or add factory=…&siteRegistry=… query params from the deployment record.',
+    );
+  }
+  const proxyPath = cfg.rpcProxyPath || '/testnet-rpc';
+  const rpcProxyUrl = proxyPath.startsWith('http') ? proxyPath : new URL(proxyPath, location.origin).href;
+  if (addrs.siteRegistry) cfg.siteRegistry = addrs.siteRegistry;
+  if (addrs.defaultContainer) cfg.defaultContainer = addrs.defaultContainer;
+  cfg.networkKey = XLAYER_TESTNET_NETWORK_KEY;
+  cfg.rpcProxyUrl = rpcProxyUrl;
+
+  const net = buildXLayerTestnet1952Network({
+    factory: addrs.factory,
+    opener: addrs.opener,
+    siteRegistry: addrs.siteRegistry || cfg.siteRegistry,
+    domainBinding: addrs.domainBinding,
+    rpcProxyUrl,
+  });
+  cfg.domainBindingConfigured = domainBindingConfigured(net);
+
+  // IndexedDB open can hang in some embedded/automation contexts; memory is enough for testnet viewer.
+  const cache = createMemoryCache({ maxBytes: 32 * 1024 * 1024 });
+
+  const rpc = createRpc({
+    urls: [rpcProxyUrl],
+    quorum: 1,
+    strictQuorum: 1,
+    operators: { [rpcProxyUrl]: 'savvie-testnet-proxy' },
+    // Public X Layer testnet RPC rejects batched eth_call when combined gas > 50M (typical Vite JS/CSS reads).
+    maxBatch: 1,
+    pin: 'latest',
+    timeoutMs: 60_000,
+    retries: 4,
+    hedgeMs: 0,
+    shuffle: false,
+  });
+
+  // X Layer public testnet RPC caps eth_call gas at 50M; dense chunk trees need smaller readRange steps.
+  const readRangeBytes = cfg.readRangeBytes ?? 16_384;
+
+  kernel = createKernel({
+    network: net,
+    rpc,
+    cache,
+    skipImplCheck: true,
+    resolveTtlMs: 30_000,
+    rangeBytes: readRangeBytes,
+  });
+}
+
+function clearFrame() {
+  if (frame) {
+    frame.remove();
+    frame = null;
+  }
+}
+
+function message(kind, title, html = '', actions = []) {
+  clearFrame();
   const box = document.createElement('div');
   box.id = 'message';
   box.className = 'message ' + (kind || '');
   box.innerHTML = `<h1>${esc(title)}</h1>${html}`;
+  if (actions.length) {
+    const row = document.createElement('div');
+    row.className = 'actions';
+    for (const [label, fn] of actions) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      row.append(b);
+    }
+    box.append(row);
+  }
   $('stage').replaceChildren(box);
-}
-
-function setIdentity(container, files) {
-  $('identity').hidden = false;
-  $('idName').textContent = toChecksumAddress(container);
-  $('idSub').textContent = `SiteRegistry ${short(cfg.siteRegistry)} · ${files.length} file(s)`;
-  const ok = files.filter((f) => f.verified).length;
-  $('badges').innerHTML = `<li class="ok">${ok} verified on chain</li><li class="warn">testnet harness</li>`;
 }
 
 const isHtml = (f) => /html/i.test(f.contentType) || /\.html?$/i.test(f.path);
@@ -148,133 +151,212 @@ const isCss = (f) => /css/i.test(f.contentType) || /\.css$/i.test(f.path);
 const isJs = (f) => /javascript|ecmascript/i.test(f.contentType) || /\.(m?js)$/i.test(f.path);
 const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
 
-async function loadOneFile(container, path, expectedSHA) {
-  const info = await fileInfo(container, path);
-  if (info.chunkCount === 0 && info.stored === 0) {
-    throw new Error(`empty on chain: ${path}`);
-  }
-  const bytes = await readFile(container, path);
-  const actual = await sha256Hex(bytes);
-  const declared = info.sha.replace(/^0x/, '').toLowerCase();
-  let verified = declared.length === 64 && declared === actual;
-  const want = expectedSHA?.get(path);
-  if (want && want.length === 64 && want !== actual) verified = false;
-  if (want && want.length === 64 && want === actual && declared.length === 64) {
-    verified = declared === actual;
-  }
-  return {
-    path,
-    bytes,
-    size: bytes.length,
-    contentType: info.contentType || 'application/octet-stream',
-    sha256: actual,
-    verified,
-    status: verified ? 'ok' : 'incomplete',
-  };
-}
-
 function refsFromFile(f) {
+  const td = new TextDecoder('utf-8', { fatal: false });
   if (isHtml(f)) return collectReferences(td.decode(f.bytes), 'html', dirOf(f.path));
   if (isCss(f)) return collectReferences(td.decode(f.bytes), 'css', dirOf(f.path));
   return [];
 }
 
-/** Load seed HTML/CSS then crawl script/link/url refs (Vite /assets/*.js etc.). */
-async function loadSite(container) {
-  const seed = await discoverSeedPaths(container);
-  const files = new Map();
-  const pathSet = new Set();
-  const progress = (msg) => {
-    message('', 'Reading from chain…', `<p>${esc(container)}</p><p class="hint">${esc(msg)}</p>`);
-  };
-
-  const ensure = async (path) => {
-    if (files.has(path)) return files.get(path);
-    progress(`loading ${path}`);
-    try {
-      const f = await loadOneFile(container, path, seed.expectedSHA);
-      files.set(path, f);
-      pathSet.add(path);
-      return f;
-    } catch {
-      return null;
-    }
-  };
-
-  for (const p of seed.seeds) {
-    await ensure(p);
+function setIdentity(res, site) {
+  $('identity').hidden = false;
+  const display = res.name || res.input || cs(res.container);
+  $('idName').textContent = display;
+  $('idSub').textContent = res.name
+    ? `processor #${res.cpu} · token #${res.tokenId} · container ${short(cs(res.container))}`
+    : `container ${short(cs(res.container))} · ${cfg.networkKey}`;
+  const badges = [];
+  const li = (cls, text) => badges.push(`<li class="${cls}">${esc(text)}</li>`);
+  if (res.status === 'ok') {
+    const until = res.paidUntil ? ` · paid until ${fmtDate(res.paidUntil)}` : '';
+    li('ok', `Tape URL live${until}`);
+  } else if (res.status === 'unpaid') {
+    li('warn', 'Not paid / not bound');
+  } else if (res.status) {
+    li('bad', statusText(res.status) || res.status);
   }
+  if (site) {
+    const files = [...site.files.values()];
+    const ok = files.filter((f) => f.verified).length;
+    li('ok', `${ok} file(s) verified on chain`);
+  }
+  li('', cfg.networkKey);
+  $('badges').innerHTML = badges.join('');
+}
 
-  // Crawl HTML/CSS references; always prefetch every .js/.mjs we discover (import maps need them up front).
-  let frontier = [...files.values()].flatMap(refsFromFile);
+async function loadEntry(site, entryPath, onProgress) {
+  const entry = await site.get(entryPath);
+  if (!entry) return null;
+  const scripts = site.manifest.paths.filter((p) => /\.(m?js)$/i.test(p) && !site.files.has(p));
+  if (scripts.length) await site.prefetch(scripts, onProgress);
+  const ensure = async (path) => {
+    if (site.files.has(path)) return site.files.get(path);
+    return site.get(path);
+  };
+  let frontier = refsFromFile(entry);
   for (let depth = 0; depth < 6 && frontier.length; depth++) {
     const next = [];
     for (const p of frontier) {
-      if (files.has(p)) continue;
       const f = await ensure(p);
-      if (f) next.push(...refsFromFile(f));
+      if (f && (f.status === 'ok' || f.status === 'no-hash')) next.push(...refsFromFile(f));
     }
     frontier = next;
   }
-
-  // If any JS file is listed only via absolute /assets paths and crawl missed it, try common Vite names from HTML.
-  for (const f of [...files.values()].filter(isHtml)) {
-    const html = td.decode(f.bytes);
+  for (const f of [...site.files.values()].filter(isHtml)) {
+    const html = new TextDecoder().decode(f.bytes);
     for (const m of html.matchAll(/(?:src|href)=["']([^"']+\.(?:m?js|css))["']/gi)) {
-      const raw = m[1];
-      const cleaned = raw.replace(/^\.\//, '').replace(/^\//, '');
-      if (cleaned && !files.has(cleaned)) await ensure(cleaned);
+      const cleaned = m[1].replace(/^\.\//, '').replace(/^\//, '');
+      if (cleaned) await ensure(cleaned);
     }
   }
-
-  return {
-    container,
-    manifest: {
-      paths: [...pathSet],
-      pathSet,
-      fallback: seed.fallback,
-      expectedSHA: seed.expectedSHA,
-    },
-    files,
-  };
+  return entry;
 }
 
-async function fetchOnDemand(site, path) {
-  if (site.files.has(path)) return site.files.get(path);
-  try {
-    const f = await loadOneFile(site.container, path, site.manifest.expectedSHA);
-    site.files.set(path, f);
-    site.manifest.pathSet.add(path);
-    site.manifest.paths = [...site.manifest.pathSet];
-    setIdentity(site.container, [...site.files.values()]);
-    return f;
-  } catch {
-    return null;
+const TAPE_PATH_RE = /^\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/|$)/i;
+const CONTAINER_PATH_RE = /^\/0x[0-9a-fA-F]{40}(?:\/|$)/;
+
+function pathTapeUrlMode() {
+  return TAPE_PATH_RE.test(location.pathname) || CONTAINER_PATH_RE.test(location.pathname);
+}
+
+function fromPathname() {
+  const path = location.pathname;
+  const tape = path.match(/^\/([0-9]+(?:\.[0-9]+)+\.tape)(?:\/(.*))?$/i);
+  if (tape) return tape[2] ? `${tape[1]}/${tape[2]}` : tape[1];
+  const cont = path.match(/^\/(0x[0-9a-fA-F]{40})(?:\/(.*))?$/i);
+  if (cont) return cont[2] ? `${cont[1]}/${cont[2]}` : cont[1];
+  return null;
+}
+
+function hashFor(res, path) {
+  if (res.name) return '#/' + res.name + (path ? '/' + path : '');
+  return '#' + res.container;
+}
+
+function browserUrlFor(res, subPath) {
+  const q = location.search;
+  if (res.name) {
+    const sub = subPath ? `/${subPath}` : '';
+    return `/${res.name}${sub}${q}`;
   }
+  return `/${res.container}${q}`;
 }
 
-function renderFrame(entryPath) {
-  if (!current) return;
-  const { site } = current;
-  const entry = resolvePath(entryPath || '', site.manifest.pathSet, site.manifest.fallback);
+function canDisplayAfterResolve(res, parsed) {
+  if (res.status === 'ok') return true;
+  if (parsed.kind === 'container' && res.opened && res.status === 'unpaid') {
+    return true;
+  }
+  return false;
+}
+
+function unpaidMessage(res) {
+  if (!cfg.domainBindingConfigured) {
+    return message(
+      'warn',
+      'Tape URL not available',
+      `<p>DomainBinding is not configured on this testnet harness (legacy stack). Open by container address, or redeploy with <code>deploy-testnet</code>.</p><p class="hint">Container ${esc(cs(res.container))}</p>`,
+    );
+  }
+  return message(
+    'warn',
+    'Tape name not live',
+    `<p><strong>${esc(res.name)}</strong> is not paid or not bound to container ${esc(cs(res.container))}.</p>
+     <p class="hint">Binding is checked on-chain via DomainBinding — not inferred from the URL alone.</p>`,
+  );
+}
+
+async function open(input, opts = {}) {
+  const seq = ++openSeq;
+  input = input.trim();
+  if (!input) return;
+  $('addr').value = input;
+  $('identity').hidden = true;
+  message('', 'Resolving…', `<p>${esc(input)}</p><p class="hint">${esc(cfg.networkKey)}</p>`);
+
+  let parsed;
+  try {
+    parsed = parseInput(input);
+  } catch (e) {
+    if (seq !== openSeq) return;
+    return message('bad', 'Invalid input', `<p>${esc(e.message)}</p>`);
+  }
+
+  let res;
+  try {
+    res = await kernel.resolve(input, { fresh: !!opts.fresh });
+  } catch (e) {
+    if (seq !== openSeq) return;
+    const title = e instanceof InputError ? 'Invalid Tape name' : 'Resolution failed';
+    return message('bad', title, `<p>${esc(e.message)}</p>`);
+  }
+  if (seq !== openSeq) return;
+
+  if (res.network !== XLAYER_TESTNET_NETWORK_KEY && res.network !== undefined) {
+    return message('bad', 'Wrong network', `<p>This viewer only serves ${esc(cfg.networkKey)}.</p>`);
+  }
+
+  if (!canDisplayAfterResolve(res, parsed)) {
+    if (res.status === 'unpaid' && parsed.kind === 'name') return unpaidMessage(res);
+    return message('bad', statusText(res.status) || 'Cannot open', `<p>${esc(res.name || input)}</p>`);
+  }
+
+  message('', 'Reading from chain…', `<p>${esc(res.name || res.container)}</p><div class="progress"><div id="bar"></div></div>`);
+  let site;
+  try {
+    site = await kernel.openSite(res);
+    const entryPath = res.path || '';
+    await loadEntry(site, entryPath, ({ done, total, files }) => {
+      const b = document.getElementById('bar');
+      if (b) b.style.width = (total ? Math.round((done / total) * 100) : 5) + '%';
+      message('', 'Reading from chain…', `<p>${esc(res.name || res.container)}</p><p class="hint">${files} file(s)…</p><div class="progress"><div id="bar" style="width:${total ? Math.round((done / total) * 100) : 5}%"></div></div>`);
+    });
+  } catch (e) {
+    if (seq !== openSeq) return;
+    const hint =
+      e?.detail?.errors?.length
+        ? `<p class="hint">${esc(e.detail.errors.join(' · '))}</p>`
+        : '';
+    return message('bad', 'Read failed', `<p>${esc(e.message)}</p>${hint}`);
+  }
+  if (seq !== openSeq) return;
+
+  if (site.files.size === 0) {
+    return message('bad', 'No files', `<p>No published paths for this container.</p>`);
+  }
+
+  current = { res, site, parsed };
+  setIdentity(res, site);
+  if (parsed.kind === 'name' && res.name) {
+    $('addr').value = res.name + (res.path ? '/' + res.path : '');
+    history.replaceState(null, '', browserUrlFor(res, res.path));
+  } else {
+    history.replaceState(null, '', browserUrlFor(res, ''));
+  }
+  render(res.path || '');
+}
+
+function render(path, seq = openSeq) {
+  if (!current || seq !== openSeq) return;
+  const { res, site } = current;
+  const entry = resolvePath(path || '', site.manifest.pathSet, site.manifest.fallback);
   const file = entry && site.files.get(entry);
-  if (!file) return message('bad', '404', `<p>${esc(entryPath)}</p>`);
+  if (!file) {
+    return message('bad', '404', `<p>${esc(res.name || res.container)}/${esc(path || '')}</p>`);
+  }
   if (!isHtml(file)) {
     return message('', entry, `<p>${esc(file.contentType)} · ${fmtBytes(file.size)}</p>`);
   }
   const missingJs = [...site.files.values()].filter(isJs).length === 0
-    && /<script[^>]+src=/i.test(td.decode(file.bytes));
+    && /<script[^>]+src=/i.test(new TextDecoder().decode(file.bytes));
   if (missingJs) {
-    return message(
-      'bad',
-      'Assets missing on chain',
-      `<p>HTML references JS/CSS that were not fully published (deploy may have failed mid-upload). Redeploy after funding the publisher wallet.</p>`,
-    );
+    return message('bad', 'Assets missing', `<p>HTML references JS that is not on chain for this container.</p>`);
   }
+  clearFrame();
   frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('referrerpolicy', 'no-referrer');
-  frame.src = '../local-viewer/frame.html';
+  frame.src = FRAME_HTML;
   $('stage').replaceChildren(frame);
   const target = frame;
   const onMsg = async (ev) => {
@@ -286,7 +368,7 @@ function renderFrame(entryPath) {
     const m = ev.data;
     if (m.type === 'hp-ready') {
       const payload = [...site.files.values()]
-        .filter((f) => f.status === 'ok' || f.status === 'incomplete')
+        .filter((f) => f.status === 'ok' || f.status === 'no-hash')
         .map((f) => ({ path: f.path, type: f.contentType, bytes: f.bytes.slice().buffer }));
       target.contentWindow.postMessage({
         type: 'hp-render',
@@ -296,9 +378,19 @@ function renderFrame(entryPath) {
       }, '*', payload.map((f) => f.bytes));
     } else if (m.type === 'hp-need' && typeof m.path === 'string') {
       let f = site.files.get(m.path);
-      if (!f) f = await fetchOnDemand(site, m.path);
+      if (!f) {
+        try {
+          f = await site.get(m.path);
+          if (f) {
+            site.files.set(f.path, f);
+            setIdentity(res, site);
+          }
+        } catch {
+          f = null;
+        }
+      }
       if (!target.isConnected) return;
-      if (f) {
+      if (f && (f.status === 'ok' || f.status === 'no-hash')) {
         const bytes = f.bytes.slice().buffer;
         target.contentWindow.postMessage({
           type: 'hp-file', id: m.id, path: m.path, ok: true, bytes, contentType: f.contentType,
@@ -307,30 +399,36 @@ function renderFrame(entryPath) {
         target.contentWindow.postMessage({ type: 'hp-file', id: m.id, path: m.path, ok: false }, '*');
       }
     } else if (m.type === 'hp-nav' && typeof m.path === 'string') {
-      renderFrame(m.path);
+      navigate(m.path);
     }
   };
   addEventListener('message', onMsg);
 }
 
-async function open(input) {
-  input = input.trim();
-  if (!/^0x[a-fA-F0-9]{40}$/.test(input)) return message('bad', 'Invalid container', `<p>Enter a 0x… container address.</p>`);
-  message('', 'Reading from chain…', `<p>${esc(input)}</p>`);
-  try {
-    const site = await loadSite(input);
-    if (!site.files.size) {
-      return message('bad', 'No files', `<p>No published paths found for this container.</p>`);
+async function navigate(path) {
+  if (!current) return;
+  const { res, site } = current;
+  history.pushState(null, '', browserUrlFor(res, path));
+  $('addr').value = (res.name || res.container) + (path ? '/' + path : '');
+  const entry = resolvePath(path || '', site.manifest.pathSet, site.manifest.fallback);
+  if (entry && !site.files.has(entry)) {
+    try {
+      await loadEntry(site, path || '', () => {});
+    } catch {
+      /* render shows 404 */
     }
-    current = { site };
-    setIdentity(input, [...site.files.values()]);
-    $('addr').value = input;
-    history.replaceState(null, '', '#' + input);
-    const entry = site.manifest.fallback || [...site.files.keys()][0];
-    renderFrame(entry);
-  } catch (e) {
-    message('bad', 'Read failed', `<p>${esc(e.message)}</p>`);
   }
+  setIdentity(res, site);
+  render(path);
+}
+
+function fromHash() {
+  const raw = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+  return raw || null;
+}
+
+function tapeFromLocation() {
+  return fromPathname() || fromHash();
 }
 
 $('go').addEventListener('submit', (e) => {
@@ -339,15 +437,25 @@ $('go').addEventListener('submit', (e) => {
   if (v) open(v);
 });
 
+addEventListener('popstate', () => {
+  const target = tapeFromLocation();
+  if (!target) return;
+  if (current?.res?.name && (target === current.res.name || target.startsWith(current.res.name + '/'))) {
+    navigate(target.slice(current.res.name.length + 1));
+  } else {
+    open(target);
+  }
+});
+
 try {
   await loadConfig();
-  cfg.rpcProxyPath = cfg.rpcProxyPath || '/testnet-rpc';
-  $('net').textContent = `chain ${cfg.chainId} · registry ${short(cfg.siteRegistry)}`;
-  const initial = decodeURIComponent(location.hash.replace(/^#/, '')) || new URLSearchParams(location.search).get('container') || cfg.defaultContainer;
-  if (initial) {
-    $('addr').placeholder = short(cfg.defaultContainer) + ' (default)';
-    open(initial);
-  }
+  $('net').textContent = `${cfg.networkKey} · chain ${cfg.chainId} · registry ${short(cfg.siteRegistry)}`;
+  const initial =
+    tapeFromLocation()
+    || new URLSearchParams(location.search).get('container')
+    || cfg.defaultContainer;
+  $('addr').placeholder = '6.2.0.tape or container 0x…';
+  if (initial) open(initial);
 } catch (e) {
   message('bad', 'Viewer setup failed', `<p>${esc(e.message)}</p>`);
 }

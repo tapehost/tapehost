@@ -21,6 +21,7 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			"@": path.resolve(rootDir),
+			"next/link": path.join(rootDir, "src/next-compat/link.tsx"),
 			"next/router": path.join(rootDir, "src/next-compat/router.ts"),
 		},
 	},

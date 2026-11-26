@@ -3,6 +3,8 @@ package publish
 import (
 	"context"
 	"fmt"
+	"os"
+	"strings"
 
 	"tapeout/apps/shared/env"
 )
@@ -17,13 +19,21 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 	switch req.Profile {
 	case ProfileLocalFork:
 		maxBytes = 0 // production SiteRegistry uses chunking; no in-repo byte cap for fork proofs
-	case ProfilePublicTestnet1952:
+	case ProfilePublicTestnet1952, ProfileOperatorTestnet1952:
 		maxBytes = TestnetHarnessMaxFileBytes
 	}
 
-	artifacts, err := CollectArtifacts(req.ArtifactDir, maxBytes)
-	if err != nil {
-		return PublishResult{}, err
+	var artifacts []Artifact
+	if req.TapeBindOnly {
+		if req.Profile != ProfileOperatorTestnet1952 {
+			return PublishResult{}, fmt.Errorf("%w: tape bind only supports operator-testnet-1952", ErrPolicyMismatch)
+		}
+	} else {
+		var err error
+		artifacts, err = CollectArtifacts(req.ArtifactDir, maxBytes)
+		if err != nil {
+			return PublishResult{}, err
+		}
 	}
 
 	client := req.chain
@@ -42,7 +52,7 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 				switch req.Profile {
 				case ProfileLocalFork:
 					rpc = env.LocalAnvilRPC()
-				case ProfilePublicTestnet1952:
+				case ProfilePublicTestnet1952, ProfileOperatorTestnet1952:
 					rpc = cfg.XLayerTestnetRPC
 				}
 			}
@@ -58,7 +68,69 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 		p := &localForkPublisher{client: client, bin: req.FoundryBin, req: req}
 		res, err := p.publish(ctx, artifacts)
 		return res, err
+	case ProfileOperatorTestnet1952:
+		root := req.RepoRoot
+		if root == "" {
+			cfg, err := env.Load()
+			if err != nil {
+				return PublishResult{}, err
+			}
+			root = cfg.RepoRoot
+			req.RepoRoot = root
+		}
+		if req.FoundryBin == "" || req.RPC == "" {
+			cfg, err := env.Load()
+			if err != nil {
+				return PublishResult{}, err
+			}
+			if req.FoundryBin == "" {
+				req.FoundryBin = cfg.FoundryBin
+			}
+			if req.RPC == "" {
+				req.RPC = cfg.XLayerTestnetRPC
+			}
+		}
+		if req.TapeBindOnly {
+			if req.chain == nil {
+				req.chain = client
+			}
+			return publishOperatorTapeBindOnly(ctx, req)
+		}
+		return publishOperatorTestnet1952(ctx, req, artifacts)
+	case ProfileOperatorDelegatedFork:
+		bin := req.FoundryBin
+		rpc := req.RPC
+		if bin == "" || rpc == "" {
+			cfg, err := env.Load()
+			if err != nil {
+				return PublishResult{}, err
+			}
+			if bin == "" {
+				bin = cfg.FoundryBin
+			}
+			if rpc == "" {
+				rpc = env.LocalAnvilRPC()
+			}
+		}
+		signing := resolveOperatorSigningClient(&req)
+		if signing == nil {
+			return PublishResult{}, fmt.Errorf("%w: SAVVIE_API_URL and signing token required", ErrOperatorPublishMeta)
+		}
+		txSigner := newOperatorTxSigner(req, bin, rpc, signing)
+		p := &operatorDelegatedPublisher{
+			client:   client,
+			req:      req,
+			txSigner: txSigner,
+		}
+		return p.publish(ctx, artifacts)
 	case ProfilePublicTestnet1952:
+		if strings.TrimSpace(os.Getenv("SAVVIE_LEGACY_MIGRATION_TOOL")) != "1" {
+			return PublishResult{}, fmt.Errorf(
+				"%w: public-testnet-1952 disabled; use %s",
+				ErrSharedKeyForbidden,
+				ProfileOperatorTestnet1952,
+			)
+		}
 		root := req.RepoRoot
 		if root == "" {
 			cfg, err := env.Load()

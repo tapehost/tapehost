@@ -10,6 +10,34 @@ const repoRoot = path.resolve(rootDir, "../..");
 const nextCompat = path.join(rootDir, "src/next-compat");
 const serverSrc = path.resolve(rootDir, "../savvie-api/server");
 
+const TAPE_LINK_PATH =
+	/^\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/.*)?$/i;
+const TAPE_CONTAINER_PATH = /^\/0x[0-9a-fA-F]{40}(?:\/.*)?$/;
+
+/** TapeOut-style links: `/1.2.0.tape` → testnet viewer shell (assets stay under /apps/deweb-viewer/…). */
+const tapeLinkRoutes = (): Plugin => ({
+	name: "tape-link-routes",
+	configureServer(server) {
+		const viewerHtml = path.join(
+			repoRoot,
+			"apps/deweb-viewer/web/testnet-viewer/index.html",
+		);
+		server.middlewares.use((req, res, next) => {
+			const url = req.url?.split("?")[0] ?? "";
+			if (
+				!TAPE_LINK_PATH.test(url) &&
+				!TAPE_CONTAINER_PATH.test(url)
+			) {
+				next();
+				return;
+			}
+			res.statusCode = 200;
+			res.setHeader("Content-Type", "text/html; charset=utf-8");
+			fs.createReadStream(viewerHtml).pipe(res);
+		});
+	},
+});
+
 /** Serve Tape viewer assets from the monorepo so stack:dev needs no port 4173. */
 const tapeViewerStatic = (): Plugin => ({
 	name: "tape-viewer-static",
@@ -73,7 +101,7 @@ export default defineConfig(({ mode }) => {
 	];
 
 	return {
-		plugins: [react(), tailwindcss(), tapeViewerStatic()],
+		plugins: [react(), tailwindcss(), tapeLinkRoutes(), tapeViewerStatic()],
 		publicDir: path.join(rootDir, "public"),
 		define: {
 			"import.meta.env.VITE_SAVVIE_RUNTIME": JSON.stringify(

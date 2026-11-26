@@ -3,6 +3,7 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { IS_SERVERLESS } from "../runtime/serverless";
 import { dbUrl } from "./constants";
+import { postgresOptionsForUrl } from "./postgres-connect";
 import * as schema from "./schema";
 
 export { and, eq };
@@ -26,7 +27,7 @@ if (!globalForDb.db) {
 				idle_timeout: 20,
 			}
 		: {};
-	const client = postgres(dbUrl, serverlessPool);
+	const client = postgres(dbUrl, postgresOptionsForUrl(dbUrl, serverlessPool));
 	globalForDb.db = drizzle(client, {
 		schema,
 	});

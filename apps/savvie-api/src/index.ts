@@ -24,6 +24,7 @@ const app = express();
 app.use(cors({ origin: true, credentials: true }));
 
 import { registerDeploymentWorkerRoutes } from "../server/internal/deployment-worker-routes.js";
+import { registerOperatorSigningRoutes } from "../server/internal/operator-signing-routes.js";
 import { testnetRpcProxy } from "../server/utils/testnet-rpc-proxy.js";
 
 app.post(
@@ -62,6 +63,7 @@ const start = async () => {
 	await registerNextApiRoutes(app);
 	app.use(express.json({ limit: "25mb" }));
 	registerDeploymentWorkerRoutes(app);
+	registerOperatorSigningRoutes(app);
 	app.use("/api/trpc", trpcMiddleware);
 	registerOpenApiRoutes(app);
 

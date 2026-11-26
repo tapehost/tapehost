@@ -3,12 +3,15 @@ package security
 import (
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 )
 
-// Savvie control plane only allows public X Layer testnet publishing.
+// Savvie control plane publishes via customer operators on X Layer testnet (1952).
 const (
-	AllowedNetworkProfile = "public-testnet-1952"
-	AllowedChainID        = int64(1952)
+	AllowedNetworkProfile        = "operator-testnet-1952"
+	LegacyNetworkProfile         = "public-testnet-1952"
+	AllowedChainID               = int64(1952)
 )
 
 var (
@@ -24,6 +27,14 @@ func ValidateDeploymentNetwork(profile string, chainID int64) error {
 	}
 	switch profile {
 	case AllowedNetworkProfile:
+		if chainID != 0 && chainID != AllowedChainID {
+			return ErrChainIDMismatch
+		}
+		return nil
+	case LegacyNetworkProfile:
+		if strings.TrimSpace(os.Getenv("SAVVIE_LEGACY_MIGRATION_TOOL")) != "1" {
+			return fmt.Errorf("%w: legacy shared publisher disabled", ErrUnsupportedNetwork)
+		}
 		if chainID != 0 && chainID != AllowedChainID {
 			return ErrChainIDMismatch
 		}

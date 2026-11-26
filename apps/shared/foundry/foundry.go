@@ -1,12 +1,14 @@
 package foundry
 
 import (
+	"context"
 	"fmt"
 	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,6 +31,40 @@ func Tool(foundryBin, name string) (string, error) {
 	return p, nil
 }
 
+func receiptCastPollTimeout() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("SAVVIE_CAST_RECEIPT_POLL_TIMEOUT_SEC"))
+	if raw != "" {
+		if sec, err := strconv.Atoi(raw); err == nil && sec > 0 {
+			return time.Duration(sec) * time.Second
+		}
+	}
+	return 15 * time.Second
+}
+
+func castOutputTimeout(args []string, rpcURL string) time.Duration {
+	if len(args) > 0 {
+		switch args[0] {
+		case "receipt":
+			return receiptCastPollTimeout()
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("SAVVIE_CAST_RPC_TIMEOUT_SEC")); v != "" {
+		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
+			return time.Duration(sec) * time.Second
+		}
+	}
+	if len(args) > 0 {
+		switch args[0] {
+		case "estimate":
+			return 90 * time.Second
+		}
+	}
+	if rpcURL != "" {
+		return 90 * time.Second
+	}
+	return 5 * time.Minute
+}
+
 func CastOutput(bin, rpcURL string, args ...string) (string, error) {
 	cast, err := Tool(bin, "cast")
 	if err != nil {
@@ -38,7 +74,9 @@ func CastOutput(bin, rpcURL string, args ...string) (string, error) {
 	if rpcURL != "" {
 		full = append(full, "--rpc-url", rpcURL)
 	}
-	cmd := exec.Command(cast, full...)
+	ctx, cancel := context.WithTimeout(context.Background(), castOutputTimeout(args, rpcURL))
+	defer cancel()
+	cmd := exec.CommandContext(ctx, cast, full...)
 	cmd.Env = castSubprocessEnv()
 	cmd.Dir = castWorkingDir()
 	out, err := cmd.CombinedOutput()
@@ -56,6 +94,33 @@ func CastRPC(bin, rpcURL, method string, params ...string) error {
 	args := append([]string{"rpc", method}, params...)
 	_, err := CastOutput(bin, rpcURL, args...)
 	return err
+}
+
+// CastPublishRaw broadcasts a signed raw transaction and returns the tx hash.
+func CastPublishRaw(bin, rpcURL, signedHex string) (string, error) {
+	signedHex = strings.TrimSpace(signedHex)
+	if signedHex == "" {
+		return "", fmt.Errorf("empty signed transaction")
+	}
+	out, err := CastOutput(bin, rpcURL, "publish", signedHex)
+	if err != nil {
+		return extractCastTxHash(out), err
+	}
+	hash := extractCastTxHash(out)
+	if hash == "" {
+		raw, rpcErr := CastOutput(bin, rpcURL, append([]string{"rpc", "eth_sendRawTransaction"}, signedHex)...)
+		if rpcErr != nil {
+			return "", rpcErr
+		}
+		hash = extractCastTxHash(raw)
+		if hash == "" {
+			hash = strings.Trim(strings.Trim(raw, `"`), "\n")
+		}
+	}
+	if hash == "" {
+		return "", fmt.Errorf("no tx hash from publish: %q", out)
+	}
+	return hash, nil
 }
 
 func CastSend(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...string) error {
@@ -160,6 +225,48 @@ func shortErr(err error) string {
 	return s
 }
 
+// FeeHints returns a bumped legacy gasPrice for operator-signed publishes (attempt 0 = +10%).
+func FeeHints(bin, rpc string, attempt int) (gasPrice string, err error) {
+	gp, _, err := feeHints(bin, rpc, attempt)
+	return gp, err
+}
+
+// FeeHintsPair returns maxFeePerGas and maxPriorityFeePerGas (matches cast send --gas-price --priority-gas-price).
+func FeeHintsPair(bin, rpc string, attempt int) (maxFeePerGas, maxPriorityFeePerGas string, err error) {
+	return feeHints(bin, rpc, attempt)
+}
+
+// WaitReceiptWithHeartbeat polls until txHash is mined or timeout elapses.
+func WaitReceiptWithHeartbeat(bin, rpc, txHash string, timeout time.Duration) error {
+	return waitReceiptWithHeartbeat(bin, rpc, txHash, timeout)
+}
+
+// OperatorTxReceiptTimeout is per broadcast attempt (not total deployment time).
+func OperatorTxReceiptTimeout() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("SAVVIE_OPERATOR_TX_CONFIRM_TIMEOUT_SEC"))
+	if raw != "" {
+		if sec, err := strconv.Atoi(raw); err == nil && sec > 0 {
+			return time.Duration(sec) * time.Second
+		}
+	}
+	return 90 * time.Second
+}
+
+// OperatorTxPublishMaxAttempts is resign/rebroadcast tries per contract call (fee bump + replacement).
+func OperatorTxPublishMaxAttempts() int {
+	raw := strings.TrimSpace(os.Getenv("SAVVIE_OPERATOR_TX_PUBLISH_ATTEMPTS"))
+	if raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 20 {
+			return n
+		}
+	}
+	return 4
+}
+
+func TxProgress(format string, args ...any) {
+	castProgress(format, args...)
+}
+
 func feeHints(bin, rpc string, attempt int) (gasPrice, priority string, err error) {
 	raw, err := CastOutput(bin, rpc, "gas-price")
 	if err != nil {
@@ -226,27 +333,81 @@ func castSendWithKeyAsync(bin, rpc, pk, contract, sig, valueWei, gasPrice, prior
 	return hash, nil
 }
 
+func isReceiptNotYetAvailable(err error, out string) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error() + " " + out)
+	return strings.Contains(msg, "not found") ||
+		strings.Contains(msg, "tx not found") ||
+		strings.Contains(msg, "pending") ||
+		strings.Contains(msg, "unknown receipt") ||
+		strings.Contains(msg, "receipt not found") ||
+		strings.Contains(msg, "null")
+}
+
+func lookupTxReceiptOnce(bin, rpc, txHash string) error {
+	// --async: return immediately when the indexer has no receipt (cast receipt otherwise blocks).
+	out, err := CastOutput(bin, rpc, "receipt", "--async", txHash, "status")
+	if err == nil {
+		ok, parseErr := ParseReceiptSuccessful(out)
+		if parseErr != nil {
+			return fmt.Errorf("receipt %s status: %w (%q)", txHash, parseErr, out)
+		}
+		if !ok {
+			return fmt.Errorf("tx %s reverted", txHash)
+		}
+		return nil
+	}
+	if isReceiptNotYetAvailable(err, out) {
+		return fmt.Errorf("tx %s pending", txHash)
+	}
+
+	jsonOut, rpcErr := CastOutput(bin, rpc, "rpc", "eth_getTransactionReceipt", txHash)
+	if rpcErr != nil {
+		return fmt.Errorf("receipt %s: %w", txHash, err)
+	}
+	trim := strings.TrimSpace(jsonOut)
+	if trim == "" || strings.EqualFold(trim, "null") {
+		return fmt.Errorf("tx %s pending", txHash)
+	}
+	lower := strings.ToLower(trim)
+	if strings.Contains(lower, `"status":"0x1"`) || strings.Contains(lower, `"status": "0x1"`) {
+		return nil
+	}
+	if strings.Contains(lower, `"status":"0x0"`) || strings.Contains(lower, `"status": "0x0"`) {
+		return fmt.Errorf("tx %s reverted", txHash)
+	}
+	return fmt.Errorf("receipt %s: %w", txHash, err)
+}
+
+// TryTxReceiptSuccessful returns nil when the tx is mined successfully.
+func TryTxReceiptSuccessful(bin, rpc, txHash string) error {
+	return lookupTxReceiptOnce(bin, rpc, txHash)
+}
+
 func waitReceiptWithHeartbeat(bin, rpc, txHash string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	started := time.Now()
 	for i := 0; ; i++ {
 		if time.Now().After(deadline) {
+			if err := lookupTxReceiptOnce(bin, rpc, txHash); err == nil {
+				elapsed := time.Since(started)
+				castProgress("tx confirmed %s (%s)", txHash, elapsed.Round(time.Second))
+				return nil
+			}
 			return fmt.Errorf("tx %s not mined within %s", txHash, timeout)
 		}
-		out, err := CastOutput(bin, rpc, "receipt", txHash, "status")
+		err := lookupTxReceiptOnce(bin, rpc, txHash)
 		if err == nil {
-			ok, parseErr := ParseReceiptSuccessful(out)
-			if parseErr != nil {
-				return fmt.Errorf("receipt %s status: %w (%q)", txHash, parseErr, out)
-			}
-			if !ok {
-				return fmt.Errorf("tx %s reverted", txHash)
-			}
 			elapsed := time.Since(started)
 			if elapsed >= 3*time.Second {
 				castProgress("tx confirmed %s (%s)", txHash, elapsed.Round(time.Second))
 			}
 			return nil
+		}
+		if !strings.Contains(err.Error(), "pending") {
+			return err
 		}
 		if time.Since(started) >= 4*time.Second && (i == 0 || i%3 == 0) {
 			castProgress(
@@ -287,24 +448,9 @@ func WalletAddress(bin, privateKey string) (string, error) {
 	return "", fmt.Errorf("no address in cast output: %q", out)
 }
 
-// TxReceiptSuccessful reports whether a mined transaction succeeded (status 1).
+// TxReceiptSuccessful waits until txHash is mined and returns an error if it reverted.
 func TxReceiptSuccessful(bin, rpcURL, txHash string) error {
-	txHash = strings.TrimSpace(txHash)
-	if txHash == "" {
-		return fmt.Errorf("empty tx hash")
-	}
-	out, err := CastOutput(bin, rpcURL, "receipt", txHash, "status")
-	if err != nil {
-		return fmt.Errorf("receipt %s: %w", txHash, err)
-	}
-	ok, err := ParseReceiptSuccessful(out)
-	if err != nil {
-		return fmt.Errorf("receipt %s status: %w (%q)", txHash, err, out)
-	}
-	if !ok {
-		return fmt.Errorf("tx %s reverted", txHash)
-	}
-	return nil
+	return waitReceiptWithHeartbeat(bin, rpcURL, txHash, 3*time.Minute)
 }
 
 func castWorkingDir() string {

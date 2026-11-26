@@ -13,7 +13,7 @@ import (
 	"tapeout/apps/shared/paths"
 )
 
-// DeployTestnet broadcasts the minimal harness to public X Layer testnet (1952).
+// DeployTestnet broadcasts the TapeKit-compatible testnet stack to public X Layer (1952).
 func DeployTestnet() error {
 	cfg, err := env.Load()
 	if err != nil {
@@ -92,16 +92,30 @@ func DeployTestnet() error {
 		return fmt.Errorf("parse broadcast (check logs above for addresses): %w", err)
 	}
 
-	doc := map[string]string{
-		"description":    "Minimal DeWEB harness on X Layer testnet 1952 (not TapeOut production).",
-		"factory":        addrs["factory"],
-		"opener":         addrs["opener"],
-		"siteRegistry":   addrs["siteRegistry"],
-		"domainBinding":  "0x0000000000000000000000000000000000000000",
-		"processor":      addrs["processor"],
-		"deployer":       from,
-		"deployedAt":     outPath,
-		"deploymentMode": "testnet-minimal",
+	if addrs["processor"] == "" {
+		return fmt.Errorf("broadcast missing processor")
+	}
+	tapeAddrs := env.TestnetAddresses{
+		DeploymentMode: "tapekit-testnet-1952",
+		ChainID:        cfg.ChainID,
+		Factory:        addrs["factory"],
+		Opener:         addrs["opener"],
+		SiteRegistry:   addrs["siteRegistry"],
+		DomainBinding:  addrs["domainBinding"],
+		Processor:      addrs["processor"],
+		Deployer:       from,
+		DeployedAt:     outPath,
+	}
+	if err := env.ValidateTestnetAddresses(tapeAddrs); err != nil {
+		return fmt.Errorf("deployed stack validation: %w", err)
+	}
+	type addrFile struct {
+		env.TestnetAddresses
+		Description string `json:"description"`
+	}
+	doc := addrFile{
+		TestnetAddresses: tapeAddrs,
+		Description:      "TapeKit-compatible DeWEB stack on X Layer testnet 1952 (Savvie testnet contracts).",
 	}
 	data, _ := json.MarshalIndent(doc, "", "  ")
 	out := paths.TestnetAddressesJSON(cfg.RepoRoot)

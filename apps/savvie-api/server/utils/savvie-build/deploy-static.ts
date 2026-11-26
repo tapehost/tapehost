@@ -8,7 +8,11 @@ import { cloneGithubRepository } from "@savvie/server/utils/providers/github";
 import { execAsyncStream } from "@savvie/server/utils/process/execAsync";
 import { invokeSavvieBuild } from "./invoke";
 import { invokeDewebPublish } from "./publish-deweb";
-import type { DewebPublishResult, SavvieBuildJobSpec } from "./types";
+import type {
+	DewebPublishResult,
+	DewebPublishSpec,
+	SavvieBuildJobSpec,
+} from "./types";
 
 const buildDataBase = () => {
 	if (process.env.SAVVIE_BUILD_DATA_DIR?.trim()) {
@@ -117,6 +121,15 @@ export const publishStaticBundleToDeweb = async (
 	bundleDir: string,
 	deploymentId: string,
 	log: (msg: string) => Promise<void>,
+	context?: {
+		applicationId: string;
+		queueId?: string;
+		customerUserId?: string;
+		gasPreflightAck?: {
+			estimateDigest: string;
+			proceedDespiteLowBalance: boolean;
+		};
+	},
 ): Promise<DewebPublishResult> => {
 	if (process.env.SAVVIE_PUBLISH_ENABLED === "0") {
 		throw new Error(
@@ -124,8 +137,33 @@ export const publishStaticBundleToDeweb = async (
 		);
 	}
 	await log("Publishing bundle to DeWEB…");
+	if (context?.applicationId && context.customerUserId) {
+		const { assertDeploymentGasBeforePublish } = await import(
+			"@savvie/server/lib/operator-publishing/assert-deployment-gas-before-publish"
+		);
+		await assertDeploymentGasBeforePublish({
+			applicationId: context.applicationId,
+			deploymentId,
+			bundleDir,
+			customerUserId: context.customerUserId,
+			gasPreflightAck: context.gasPreflightAck,
+		});
+		await log("Deployment gas preflight verified before publish");
+	}
+	let operatorFields: Partial<DewebPublishSpec> = {};
+	if (context?.applicationId) {
+		const { resolveOperatorPublishPlan } = await import(
+			"../../lib/operator-publishing/resolve-publish-plan"
+		);
+		const plan = await resolveOperatorPublishPlan({
+			applicationId: context.applicationId,
+			deploymentId,
+			queueId: context.queueId ?? deploymentId,
+		});
+		operatorFields = plan;
+	}
 	const publishResult = await invokeDewebPublish(
-		{ artifactDir: bundleDir, deploymentId },
+		{ artifactDir: bundleDir, deploymentId, ...operatorFields },
 		(line) => {
 			void log(line);
 		},
