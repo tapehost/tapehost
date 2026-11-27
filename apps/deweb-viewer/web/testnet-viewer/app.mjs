@@ -19,6 +19,7 @@ import {
 const VIEWER_CFG_URL = '/apps/deweb-viewer/config/testnet-viewer.json';
 const TESTNET_ADDR_URL = '/apps/testnet-contracts/config/addresses.testnet.json';
 const FRAME_HTML = '/apps/deweb-viewer/web/local-viewer/frame.html';
+const VIEWER_HOME = '/apps/deweb-viewer/web/testnet-viewer/index.html';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -158,18 +159,24 @@ function refsFromFile(f) {
   return [];
 }
 
+function setDetailsOpen(open) {
+  $('identity').hidden = !open;
+  $('detailsBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
 function setIdentity(res, site) {
-  $('identity').hidden = false;
+  setDetailsOpen(false);
+  $('detailsBtn').disabled = false;
   const display = res.name || res.input || cs(res.container);
   $('idName').textContent = display;
   $('idSub').textContent = res.name
     ? `processor #${res.cpu} · token #${res.tokenId} · container ${short(cs(res.container))}`
-    : `container ${short(cs(res.container))} · ${cfg.networkKey}`;
+    : `container ${short(cs(res.container))}`;
   const badges = [];
   const li = (cls, text) => badges.push(`<li class="${cls}">${esc(text)}</li>`);
   if (res.status === 'ok') {
-    const until = res.paidUntil ? ` · paid until ${fmtDate(res.paidUntil)}` : '';
-    li('ok', `Tape URL live${until}`);
+    const until = res.paidUntil ? ` · until ${fmtDate(res.paidUntil)}` : '';
+    li('ok', `Live${until}`);
   } else if (res.status === 'unpaid') {
     li('warn', 'Not paid / not bound');
   } else if (res.status) {
@@ -178,10 +185,25 @@ function setIdentity(res, site) {
   if (site) {
     const files = [...site.files.values()];
     const ok = files.filter((f) => f.verified).length;
-    li('ok', `${ok} file(s) verified on chain`);
+    li('ok', `${ok} file(s) on-chain`);
   }
-  li('', cfg.networkKey);
+  li('', 'Savvie testnet');
   $('badges').innerHTML = badges.join('');
+  document.title = `${display} · tape://`;
+}
+
+function showWelcome() {
+  openSeq++;
+  current = null;
+  $('identity').hidden = true;
+  $('detailsBtn').disabled = true;
+  setDetailsOpen(false);
+  document.title = 'Savvie · DeWEB preview';
+  message(
+    'welcome',
+    'DeWEB preview',
+  `<p class="lede">Open TapeKit sites stored on-chain — enter a Tape name or container in the bar above.</p><p class="hint">X Layer testnet · content verified before render</p>`,
+  );
 }
 
 async function loadEntry(site, entryPath, onProgress) {
@@ -266,12 +288,25 @@ function unpaidMessage(res) {
   );
 }
 
+function goHome() {
+  const shell = new URL(VIEWER_HOME, location.origin);
+  const onShell =
+    location.pathname === shell.pathname && !tapeFromLocation();
+  if (!onShell) {
+    location.assign(shell.pathname);
+    return;
+  }
+  $('addr').value = '';
+  showWelcome();
+}
+
 async function open(input, opts = {}) {
   const seq = ++openSeq;
   input = input.trim();
   if (!input) return;
   $('addr').value = input;
-  $('identity').hidden = true;
+  $('detailsBtn').disabled = true;
+  setDetailsOpen(false);
   message('', 'Resolving…', `<p>${esc(input)}</p><p class="hint">${esc(cfg.networkKey)}</p>`);
 
   let parsed;
@@ -437,6 +472,15 @@ $('go').addEventListener('submit', (e) => {
   if (v) open(v);
 });
 
+$('homeBtn').addEventListener('click', () => goHome());
+$('backBtn').addEventListener('click', () => history.back());
+$('forwardBtn').addEventListener('click', () => history.forward());
+
+$('detailsBtn').addEventListener('click', () => {
+  if (!current) return;
+  setDetailsOpen($('identity').hidden);
+});
+
 addEventListener('popstate', () => {
   const target = tapeFromLocation();
   if (!target) return;
@@ -449,13 +493,17 @@ addEventListener('popstate', () => {
 
 try {
   await loadConfig();
-  $('net').textContent = `${cfg.networkKey} · chain ${cfg.chainId} · registry ${short(cfg.siteRegistry)}`;
+  const netLine = `${cfg.networkKey} · chain ${cfg.chainId} · registry ${short(cfg.siteRegistry)}`;
+  $('net').textContent = netLine;
+  $('netPill').hidden = false;
+  $('netPill').textContent = `Chain ${cfg.chainId}`;
   const initial =
     tapeFromLocation()
     || new URLSearchParams(location.search).get('container')
     || cfg.defaultContainer;
-  $('addr').placeholder = '6.2.0.tape or container 0x…';
+  $('addr').placeholder = '6.2.0 or 0x… container';
   if (initial) open(initial);
+  else showWelcome();
 } catch (e) {
   message('bad', 'Viewer setup failed', `<p>${esc(e.message)}</p>`);
 }

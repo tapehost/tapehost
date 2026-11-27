@@ -174,7 +174,6 @@ const AuthGatewayContent = ({
 						<ContinueWithWallet
 							redirectPath={redirectPath}
 							lastUsed={isLast("wallet")}
-							autoSignInOnConnect={false}
 						/>
 					) : null}
 				</div>

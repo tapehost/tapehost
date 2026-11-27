@@ -11,6 +11,8 @@ import { api } from "@/utils/api";
 import {
 	dismissOperatorFundingModalForSession,
 	isOperatorFundingModalDismissedForSession,
+	markOperatorFundingSignInPromptShownForSession,
+	wasOperatorFundingSignInPromptShownForSession,
 } from "@/lib/operator-wallet/funding-modal-session";
 import { OperatorFundingBanner } from "./operator-funding-banner";
 import { OperatorFundingModal } from "./operator-funding-modal";
@@ -54,25 +56,27 @@ export const OperatorFundingProvider = ({ children }: { children: ReactNode }) =
 	});
 
 	const [modalOpen, setModalOpen] = useState(false);
-	const promptedRef = useRef(false);
+	const signInPromptAttemptedRef = useRef(false);
 
-	const tryOpenModal = useCallback(() => {
-		if (promptedRef.current) {
+	useEffect(() => {
+		if (signInPromptAttemptedRef.current) {
 			return;
 		}
 		if (!balance || balance.status !== "ok" || balance.isLowBalance !== true) {
 			return;
 		}
 		if (isOperatorFundingModalDismissedForSession()) {
+			signInPromptAttemptedRef.current = true;
 			return;
 		}
-		promptedRef.current = true;
+		if (wasOperatorFundingSignInPromptShownForSession()) {
+			signInPromptAttemptedRef.current = true;
+			return;
+		}
+		signInPromptAttemptedRef.current = true;
+		markOperatorFundingSignInPromptShownForSession();
 		setModalOpen(true);
 	}, [balance]);
-
-	useEffect(() => {
-		tryOpenModal();
-	}, [tryOpenModal]);
 
 	const onRemindLater = useCallback(() => {
 		dismissOperatorFundingModalForSession();
@@ -89,6 +93,13 @@ export const OperatorFundingProvider = ({ children }: { children: ReactNode }) =
 		}
 	}, [refetch]);
 
+	const handleModalOpenChange = useCallback((open: boolean) => {
+		setModalOpen(open);
+		if (!open) {
+			markOperatorFundingSignInPromptShownForSession();
+		}
+	}, []);
+
 	return (
 		<OperatorFundingContext.Provider
 			value={{
@@ -96,7 +107,7 @@ export const OperatorFundingProvider = ({ children }: { children: ReactNode }) =
 				onRefreshBalance,
 				refreshing: isFetching,
 				modalOpen,
-				setModalOpen,
+				setModalOpen: handleModalOpenChange,
 				onRemindLater,
 			}}
 		>

@@ -5,23 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://xlayertestrpc.okx.com https://testrpc.xlayer.tech; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>X Layer testnet DeWEB viewer</title>
+<title>Savvie · DeWEB preview</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/apps/deweb-viewer/web/local-viewer/viewer.css">
+<link rel="stylesheet" href="/apps/deweb-viewer/web/testnet-viewer/viewer.css">
 </head>
 <body>
-<header class="bar">
-  <div class="brand" id="brand">tape:// testnet</div>
-  <form id="go" class="address" autocomplete="off">
-    <input id="addr" spellcheck="false" aria-label="Tape name or container" placeholder="6.2.0.tape or 0x… container">
-    <button type="submit" id="goBtn">Open</button>
+<header class="chrome bar">
+  <div class="chrome-nav">
+    <button type="button" class="chrome-icon" id="homeBtn" title="Home" aria-label="Home">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3l9 8h-3v9h-5v-6H11v6H6v-9H3z"/></svg>
+    </button>
+    <button type="button" class="chrome-icon" id="backBtn" title="Back" aria-label="Back">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M15 18l-6-6 6-6v12z"/></svg>
+    </button>
+    <button type="button" class="chrome-icon" id="forwardBtn" title="Forward" aria-label="Forward">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6V6z"/></svg>
+    </button>
+  </div>
+  <form id="go" class="chrome-address address" autocomplete="off">
+    <span class="chrome-scheme" aria-hidden="true">tape://</span>
+    <input id="addr" spellcheck="false" aria-label="Tape name or container address" placeholder="6.2.0 or 0x… container">
+    <button type="submit" id="goBtn" class="chrome-submit" title="Open" aria-label="Open">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 12h12m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
   </form>
+  <div class="chrome-actions">
+    <span class="chrome-pill" id="netPill" hidden>testnet</span>
+    <button type="button" class="chrome-text" id="detailsBtn" disabled aria-expanded="false">Details</button>
+  </div>
 </header>
 
 <section id="identity" class="identity" hidden>
   <div class="id-main">
     <div class="id-name"><span id="idName"></span></div>
     <div class="id-sub" id="idSub"></div>
+    <p class="id-net" id="net"></p>
   </div>
   <ul class="badges" id="badges"></ul>
 </section>
@@ -29,11 +47,6 @@
 <main id="stage" class="stage">
   <div id="message" class="message"></div>
 </main>
-
-<footer class="foot">
-  <span id="net"></span>
-  <span class="hint">TapeKit resolution · xlayer-testnet-1952 · RPC proxy</span>
-</footer>
 
 <script type="module" src="/apps/deweb-viewer/web/testnet-viewer/app.mjs"></script>
 </body>

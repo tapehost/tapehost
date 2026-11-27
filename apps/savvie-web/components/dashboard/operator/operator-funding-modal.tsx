@@ -126,7 +126,7 @@ export const OperatorFundingModal = ({
 							Remind me later
 						</Button>
 						<Button type="button" asChild>
-							<Link href="/operator">
+							<Link href="/operator" onClick={() => onOpenChange(false)}>
 								<Wallet className="mr-2 size-4" />
 								Fund wallet
 								<ExternalLink className="ml-2 size-3.5 opacity-70" />

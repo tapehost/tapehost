@@ -27,11 +27,12 @@ const snapshot = {
 describe("OperatorFundingModal", () => {
 	it("renders low balance copy and actions", () => {
 		const onRemind = vi.fn();
+		const onOpenChange = vi.fn();
 		render(
 			<MemoryRouter>
 				<OperatorFundingModal
 					open
-					onOpenChange={vi.fn()}
+					onOpenChange={onOpenChange}
 					snapshot={snapshot}
 					onRemindLater={onRemind}
 					onRefreshBalance={async () => undefined}
@@ -45,5 +46,23 @@ describe("OperatorFundingModal", () => {
 		expect(screen.getByText(/Copy address/i)).toBeInTheDocument();
 		fireEvent.click(screen.getByText(/Remind me later/i));
 		expect(onRemind).toHaveBeenCalled();
+	});
+
+	it("closes when Fund wallet is clicked", () => {
+		const onOpenChange = vi.fn();
+		render(
+			<MemoryRouter>
+				<OperatorFundingModal
+					open
+					onOpenChange={onOpenChange}
+					snapshot={snapshot}
+					onRemindLater={vi.fn()}
+					onRefreshBalance={async () => undefined}
+					refreshing={false}
+				/>
+			</MemoryRouter>,
+		);
+		fireEvent.click(screen.getByRole("link", { name: /Fund wallet/i }));
+		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 });

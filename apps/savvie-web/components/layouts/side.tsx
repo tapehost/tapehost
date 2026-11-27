@@ -46,6 +46,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { TrialBanner } from "@/components/dashboard/billing/trial-banner";
+import { OperatorFundingBannerBar } from "@/components/dashboard/operator/operator-funding-ux";
+import { AddOrganization } from "@/components/dashboard/organization/handle-organization";
+import { ProjectBreadcrumbNav } from "@/components/shared/advance-breadcrumb";
+import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
+import { DialogAction } from "@/components/shared/dialog-action";
+import { OrganizationLogo } from "@/components/shared/organization-logo";
 import { TruncateTooltip } from "@/components/shared/truncate-tooltip";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -54,6 +61,7 @@ import {
 	BreadcrumbLink,
 	BreadcrumbList,
 } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -100,21 +108,14 @@ import {
 	SidebarTrigger,
 	useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TimeBadge } from "@/components/ui/time-badge";
 import { authClient } from "@/lib/auth-client";
+import { openTapeViewerShell } from "@/lib/tape-viewer-shell";
 import { cn } from "@/lib/utils";
 import type { AppRouter } from "@/server/api/root";
-import { api } from "@/utils/api";
-import { TrialBanner } from "@/components/dashboard/billing/trial-banner";
-import { OperatorFundingBannerBar } from "@/components/dashboard/operator/operator-funding-ux";
-import { AddOrganization } from "@/components/dashboard/organization/handle-organization";
-import { DialogAction } from "@/components/shared/dialog-action";
-import { OrganizationLogo } from "@/components/shared/organization-logo";
-import { Button } from "@/components/ui/button";
-import { TimeBadge } from "@/components/ui/time-badge";
-import { ProjectBreadcrumbNav } from "@/components/shared/advance-breadcrumb";
-import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useProtectedSavvieUser } from "@/src/hooks/use-protected-savvie-user";
+import { api } from "@/utils/api";
 import { UpdateServerButton } from "./update-server";
 import { UserNav } from "./user-nav";
 
@@ -137,6 +138,8 @@ type SingleNavItem = {
 	url: string;
 	icon?: LucideIcon;
 	isEnabled?: (opts: EnabledOpts) => boolean;
+	/** Opens the Tape viewer shell in a new tab instead of in-app navigation. */
+	openTapeViewer?: boolean;
 };
 
 // NavItem type
@@ -178,6 +181,14 @@ const OPERATOR_NAV_ITEM: SingleNavItem = {
 	isEnabled: ({ walletAuthEnabled }) => walletAuthEnabled === true,
 };
 
+const TAPE_VIEWER_NAV_ITEM: SingleNavItem = {
+	isSingle: true,
+	title: "Tape browser",
+	url: "",
+	icon: Globe,
+	openTapeViewer: true,
+};
+
 // Menu items
 // Consists of unfiltered home, settings, and help items
 // The items are filtered based on the user's role and permissions
@@ -196,12 +207,7 @@ const MENU: Menu = {
 			url: "/projects",
 			icon: Folder,
 		},
-		{
-			isSingle: true,
-			title: "Tape browser",
-			url: "/tape",
-			icon: Globe,
-		},
+		TAPE_VIEWER_NAV_ITEM,
 		OPERATOR_NAV_ITEM,
 		{
 			isSingle: true,
@@ -521,12 +527,7 @@ const SERVERLESS_MENU: Menu = {
 			icon: Folder,
 		},
 		OPERATOR_NAV_ITEM,
-		{
-			isSingle: true,
-			title: "Tape browser",
-			url: "/tape",
-			icon: Globe,
-		},
+		TAPE_VIEWER_NAV_ITEM,
 	],
 	settings: [
 		{
@@ -604,6 +605,8 @@ function isActiveRoute(opts: {
 	/** The current pathname. Usually obtained from `usePathname()` */
 	pathname: string;
 }): boolean {
+	if (!opts.itemUrl?.trim()) return false;
+
 	const normalizedItemUrl = opts.itemUrl?.replace("/projects", "/project");
 	const normalizedPathname = opts.pathname?.replace("/projects", "/project");
 
@@ -663,11 +666,14 @@ function SidebarNavItems({
 		<>
 			{items.map((item) => {
 				const isSingle = item.isSingle !== false;
-				const isActive = isSingle
-					? isActiveRoute({ itemUrl: item.url, pathname })
-					: item.items.some((item) =>
-							isActiveRoute({ itemUrl: item.url, pathname }),
-						);
+				const isActive =
+					isSingle && item.openTapeViewer
+						? false
+						: isSingle
+							? isActiveRoute({ itemUrl: item.url, pathname })
+							: item.items.some((item) =>
+									isActiveRoute({ itemUrl: item.url, pathname }),
+								);
 
 				return (
 					<Collapsible
@@ -677,7 +683,17 @@ function SidebarNavItems({
 						className="group/collapsible"
 					>
 						<SidebarMenuItem>
-							{isSingle ? (
+							{isSingle && item.openTapeViewer ? (
+								<SidebarMenuButton
+									type="button"
+									tooltip={item.title}
+									className="flex w-full items-center gap-2"
+									onClick={() => openTapeViewerShell()}
+								>
+									{item.icon && <item.icon />}
+									<span>{item.title}</span>
+								</SidebarMenuButton>
+							) : isSingle ? (
 								<SidebarMenuButton
 									asChild
 									tooltip={item.title}
@@ -688,9 +704,7 @@ function SidebarNavItems({
 										className="flex w-full items-center gap-2"
 									>
 										{item.icon && (
-											<item.icon
-												className={cn(isActive && "text-primary")}
-											/>
+											<item.icon className={cn(isActive && "text-primary")} />
 										)}
 										<span>{item.title}</span>
 									</Link>
@@ -698,10 +712,7 @@ function SidebarNavItems({
 							) : (
 								<>
 									<CollapsibleTrigger asChild>
-										<SidebarMenuButton
-											tooltip={item.title}
-											isActive={isActive}
-										>
+										<SidebarMenuButton tooltip={item.title} isActive={isActive}>
 											{item.icon && <item.icon />}
 
 											<span>{item.title}</span>
@@ -828,9 +839,7 @@ function SidebarLogo() {
 											)}
 										>
 											<OrganizationLogo
-												name={
-													activeOrganization?.name ?? "Organization"
-												}
+												name={activeOrganization?.name ?? "Organization"}
 												logoUrl={activeOrganization?.logo}
 												className={cn(
 													"transition-all",
@@ -900,9 +909,7 @@ function SidebarLogo() {
 																	logoUrl={org.logo}
 																	className={cn(
 																		"transition-all",
-																		state === "collapsed"
-																			? "size-4"
-																			: "size-5",
+																		state === "collapsed" ? "size-4" : "size-5",
 																	)}
 																/>
 															</div>

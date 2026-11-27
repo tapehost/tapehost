@@ -3,8 +3,7 @@
   "chainId": 1952,
   "rpcProxyPath": "/testnet-rpc",
   "readRangeBytes": 16384,
-  "siteRegistry": "0xc0614c69ca4cec1b6c73d705a55b11af669e8ddf",
-  "defaultContainer": "0x11489B9712457F14355Bc534aDF4dD545d0eb9d9",
+  "siteRegistry": "0x617b11168176b873abaffa94e8b3512b64523e76",
   "seedPaths": ["index.html"],
   "savvieManifestBase": "/savvie-manifest"
 }

@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { clearOperatorFundingModalSessionState } from "@/lib/operator-wallet/funding-modal-session";
 import {
 	clearSavvieSessionCache,
 	fetchSavvieSession,
@@ -14,6 +15,7 @@ export const flushSavvieSignOutState = async (
 	utils: TrpcUtils,
 ) => {
 	clearSavvieSessionCache(queryClient);
+	clearOperatorFundingModalSessionState();
 	await queryClient.cancelQueries({ queryKey: SAVVIE_SESSION_QUERY_KEY });
 
 	utils.user.get.reset();
