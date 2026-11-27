@@ -11,7 +11,7 @@ import {
 	createAuthMiddleware,
 	getSessionFromCtx,
 } from "better-auth/api";
-import { admin, organization, twoFactor } from "better-auth/plugins";
+import { admin, emailOTP, organization, twoFactor } from "better-auth/plugins";
 import { and, desc, eq } from "drizzle-orm";
 import {
 	ACCOUNT_DEACTIVATED_MESSAGE,
@@ -40,9 +40,20 @@ import {
 import { getHubSpotUTK, submitToHubSpot } from "../utils/tracking/hubspot";
 import { captureEvent, getPostHogSessionId } from "../utils/tracking/posthog";
 import {
+	sendAuthOtpEmail,
 	sendEmail,
 	sendVerificationEmail,
 } from "../verification/send-verification-email";
+import { isAuthEmailDeliveryConfigured } from "./auth-email-delivery";
+import {
+	isBetterAuthEmailOtpPath,
+	isBetterAuthPasswordEmailPath,
+} from "./auth-password-paths";
+import {
+	buildBetterAuthSocialProviders,
+	resolveGithubOAuthCredentials,
+	resolveGoogleOAuthCredentials,
+} from "./auth-social-credentials";
 import { getPublicIpWithFallback } from "../wss/utils";
 import { ac, adminRole, memberRole, ownerRole } from "./access-control";
 import { betterAuthSecret } from "./auth-secret";
@@ -209,16 +220,7 @@ const createBetterAuth = () =>
 			},
 		},
 		appName: "Savvie",
-		socialProviders: {
-			github: {
-				clientId: process.env.GITHUB_CLIENT_ID as string,
-				clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
-			},
-			google: {
-				clientId: process.env.GOOGLE_CLIENT_ID as string,
-				clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
-			},
-		},
+		socialProviders: buildBetterAuthSocialProviders(),
 		logger: {
 			disabled: process.env.NODE_ENV === "production",
 		},
@@ -267,11 +269,28 @@ const createBetterAuth = () =>
 					}
 				}
 
+				if (ctx.path.startsWith("/sign-in/social")) {
+					const provider = (ctx.body as { provider?: string } | undefined)
+						?.provider;
+					if (provider === "github" && !resolveGithubOAuthCredentials()) {
+						throw new APIError("BAD_REQUEST", {
+							message:
+								"GitHub sign-in is not configured. Set GITHUB_CLIENT_ID or SAVVIE_GITHUB_CLIENT_ID on savvie-api.",
+						});
+					}
+					if (provider === "google" && !resolveGoogleOAuthCredentials()) {
+						throw new APIError("BAD_REQUEST", {
+							message:
+								"Google sign-in is not configured. Set GOOGLE_CLIENT_ID on savvie-api.",
+						});
+					}
+				}
+
 				const isBlockedAuthPath =
-					ctx.path.startsWith("/sign-in/email") ||
+					isBetterAuthPasswordEmailPath(ctx.path) ||
+					isBetterAuthEmailOtpPath(ctx.path) ||
 					ctx.path.startsWith("/sign-in/social") ||
 					ctx.path.startsWith("/sign-in/passkey") ||
-					ctx.path.startsWith("/sign-up/email") ||
 					ctx.path.startsWith("/passkey/verify-authentication") ||
 					ctx.path.startsWith("/passkey/generate-authenticate-options");
 
@@ -287,10 +306,7 @@ const createBetterAuth = () =>
 
 				if (WALLET_FIRST_LANE) {
 					const disabledCredentialPath =
-						ctx.path.startsWith("/sign-in/email") ||
-						ctx.path.startsWith("/sign-up/email") ||
-						ctx.path.startsWith("/forget-password") ||
-						ctx.path.startsWith("/reset-password");
+						isBetterAuthPasswordEmailPath(ctx.path);
 
 					const allowScimOrInvitation =
 						ctx.path.includes("/scim") ||
@@ -299,7 +315,7 @@ const createBetterAuth = () =>
 					if (disabledCredentialPath && !allowScimOrInvitation) {
 						throw new APIError("FORBIDDEN", {
 							message:
-								"Email and password authentication is disabled on the wallet-first product. Connect your wallet, use a passkey, or use enterprise SSO where configured.",
+								"Email and password sign-in is disabled. Use email code, wallet, Google, GitHub, passkey, or enterprise SSO where configured.",
 						});
 					}
 				}
@@ -320,10 +336,10 @@ const createBetterAuth = () =>
 				const verificationUrl = await rewriteToCanonicalOrigin(url);
 				if (
 					process.env.NODE_ENV === "development" &&
-					!process.env.SMTP_SERVER?.trim()
+					!isAuthEmailDeliveryConfigured()
 				) {
 					console.warn(
-						`[dev] Skipping verification email (SMTP_SERVER unset). Link: ${verificationUrl}`,
+						`[dev] Skipping verification email (set RESEND_API_KEY or SMTP). Link: ${verificationUrl}`,
 					);
 					return;
 				}
@@ -676,6 +692,29 @@ const createBetterAuth = () =>
 		},
 		plugins: [
 			...(SAVVIE_WALLET_AUTH_ENABLED ? [savvieWalletAuthPlugin()] : []),
+			emailOTP({
+				overrideDefaultEmailVerification: true,
+				resendStrategy: "reuse",
+				async sendVerificationOTP({ email, otp, type }) {
+					if (!isDeliverableUserEmail(email)) {
+						throw new APIError("BAD_REQUEST", {
+							message: "Enter a valid email address.",
+						});
+					}
+					if (
+						process.env.NODE_ENV === "development" &&
+						!isAuthEmailDeliveryConfigured()
+					) {
+						console.warn(
+							`[dev] Email OTP (${type}) for ${email}: ${otp} (set RESEND_API_KEY or SMTP to send mail)`,
+						);
+						return;
+					}
+					void sendAuthOtpEmail({ email, otp, purpose: type }).catch((error) => {
+						console.error("Failed to send auth OTP email:", error);
+					});
+				},
+			}),
 			apiKey({
 				enableMetadata: true,
 				references: "user",

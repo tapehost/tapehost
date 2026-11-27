@@ -1054,6 +1054,12 @@ export const settingsRouter = createTRPCRouter({
 		);
 		return SAVVIE_WALLET_AUTH_ENABLED;
 	}),
+	getAuthLoginProviders: publicProcedure.query(async () => {
+		const { getAuthLoginProvidersPublic } = await import(
+			"@/server/lib/auth-social-credentials"
+		);
+		return getAuthLoginProvidersPublic();
+	}),
 	isWalletFirstCutover: publicProcedure.query(async () => {
 		const { isWalletFirstProductLane } = await import(
 			"@/server/constants/wallet-auth"

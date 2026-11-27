@@ -14,7 +14,12 @@ import { attachWebSocketServers } from "./wss.js";
 
 import { IS_MANAGED_CLOUD } from "../server/constants/index.js";
 import { IS_SERVERLESS } from "../server/runtime/serverless.js";
+import { resolveGithubOAuthCredentials } from "../server/lib/auth-social-credentials.js";
 import { getPlatformGithubConfig } from "../server/utils/platform-github.js";
+import {
+	isAuthEmailDeliveryConfigured,
+	resolveAuthEmailFromAddress,
+} from "../server/lib/auth-email-delivery.js";
 import { getPublicAppUrl } from "../server/utils/public-app-url.js";
 
 const port = Number(process.env.SAVVIE_API_PORT ?? 4000);
@@ -80,15 +85,41 @@ const start = async () => {
 		);
 	}
 
+	server.on("error", (err: NodeJS.ErrnoException) => {
+		if (err.code === "EADDRINUSE") {
+			console.error(
+				`savvie-api: port ${port} is already in use. Run \`node scripts/free-dev-ports.mjs\` or \`pnpm stack:dev\` (frees :4000 first).`,
+			);
+			process.exit(1);
+		}
+		throw err;
+	});
+
 	server.listen(port, host, () => {
 		console.log(`savvie-api http://${host}:${port}`);
 		console.log(`  BETTER_AUTH_URL=${process.env.BETTER_AUTH_URL ?? "(unset)"}`);
 		console.log(`  SAVVIE_RUNTIME=${process.env.SAVVIE_RUNTIME ?? "(unset)"}`);
-		if (getPlatformGithubConfig()) {
-			const publicUrl = getPublicAppUrl();
-			if (publicUrl) {
+		if (process.env.RESEND_API_KEY?.trim()) {
+			console.log(
+				`  Auth email: Resend (from ${resolveAuthEmailFromAddress() || "(unset — set SMTP_FROM_ADDRESS)"})`,
+			);
+		} else if (isAuthEmailDeliveryConfigured()) {
+			console.log(`  Auth email: SMTP (${process.env.SMTP_SERVER})`);
+		} else if (process.env.NODE_ENV === "development") {
+			console.log(
+				"  Auth email: dev console only (set RESEND_API_KEY for real OTP mail)",
+			);
+		}
+		const publicUrl = getPublicAppUrl();
+		if (publicUrl) {
+			if (resolveGithubOAuthCredentials()) {
 				console.log(
-					`  GitHub App setup URL (register on github.com): ${publicUrl}/api/providers/github/setup`,
+					`  GitHub sign-in callback URL (GitHub App → Identifying and authorizing users → Callback URL): ${publicUrl}/api/auth/callback/github`,
+				);
+			}
+			if (getPlatformGithubConfig()) {
+				console.log(
+					`  GitHub App setup URL (post-install, not sign-in): ${publicUrl}/api/providers/github/setup`,
 				);
 				console.log(
 					`  Legacy setup URL also supported: ${publicUrl}/api/v1/github/installations/callback`,

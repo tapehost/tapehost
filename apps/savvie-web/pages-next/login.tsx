@@ -1,9 +1,8 @@
 import { useRouter } from "next/router";
 import { useEffect } from "react";
+import { AuthGateway } from "@/components/proprietary/auth/auth-gateway";
 import { OnboardingLayout } from "@/components/layouts/onboarding-layout";
-import { WalletAuthScreen } from "@/components/proprietary/auth/wallet-auth-screen";
 import { AuthPageSkeleton } from "@/components/shared/auth-page-skeleton";
-import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
 import { AlertBlock } from "@/components/shared/alert-block";
 import {
 	useWalletAuthEnabled,
@@ -13,41 +12,33 @@ import { useSavvieSession } from "@/src/hooks/use-savvie-session";
 
 export default function LoginPage() {
 	const router = useRouter();
-	const { isPending: walletSettingPending } = useWalletAuthEnabledQuery();
 	const walletAuthEnabled = useWalletAuthEnabled();
-	const { hasSession, isPending: sessionPending, isFetching: sessionFetching } =
-		useSavvieSession();
-
-	const sessionLoading =
-		sessionPending && !hasSession && sessionFetching;
+	const { isError: settingsUnreachable } = useWalletAuthEnabledQuery();
+	const { hasConfirmedSession, sessionKnown } = useSavvieSession();
 
 	useEffect(() => {
-		if (sessionLoading) {
-			return;
-		}
-		if (hasSession) {
+		if (sessionKnown && hasConfirmedSession) {
 			void router.replace("/home");
 		}
-	}, [hasSession, sessionLoading, router]);
+	}, [hasConfirmedSession, sessionKnown, router]);
 
-	if (hasSession) {
-		return <DashboardShellSkeleton />;
+	if (sessionKnown && hasConfirmedSession) {
+		return (
+			<OnboardingLayout authNav="login">
+				<AuthPageSkeleton />
+			</OnboardingLayout>
+		);
 	}
 
 	return (
-		<OnboardingLayout>
-			{sessionLoading || walletSettingPending ? (
-				<AuthPageSkeleton />
-			) : walletAuthEnabled ? (
-				<WalletAuthScreen mode="sign-in" />
-			) : (
-				<AlertBlock type="warning">
-					Wallet sign-in is not enabled on this server. Set{" "}
-					<code className="text-xs">SAVVIE_WALLET_AUTH_ENABLED=true</code> on
-					savvie-api, restart the API, and ensure the web app can reach it (Vite
-					proxies <code className="text-xs">/api</code> to port 4000 by default).
+		<OnboardingLayout authNav="login">
+			<AuthGateway variant="login" walletEnabled={walletAuthEnabled} />
+			{settingsUnreachable ? (
+				<AlertBlock type="warning" className="mt-4">
+					Could not reach the API. Start the stack with{" "}
+					<code className="text-xs">pnpm stack:dev</code> (port 4000).
 				</AlertBlock>
-			)}
+			) : null}
 		</OnboardingLayout>
 	);
 }

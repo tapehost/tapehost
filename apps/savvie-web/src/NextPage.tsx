@@ -5,7 +5,7 @@ import {
 	type LazyExoticComponent,
 	type ReactElement,
 } from "react";
-import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
+import { AuthPageSkeleton } from "@/components/shared/auth-page-skeleton";
 import type { PageWithLayout } from "./AppProviders";
 
 export type NextPageComponent = ComponentType<Record<string, never>> & PageWithLayout;
@@ -32,7 +32,13 @@ export const createLazyPage = (
 	);
 
 export const NextPage = ({ Page }: { Page: LazyExoticComponent<ComponentType> }) => (
-	<Suspense fallback={<DashboardShellSkeleton />}>
+	<Suspense
+		fallback={
+			<div className="flex min-h-svh w-full items-center justify-center bg-background p-6">
+				<AuthPageSkeleton />
+			</div>
+		}
+	>
 		<Page />
 	</Suspense>
 );

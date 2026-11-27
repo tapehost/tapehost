@@ -59,6 +59,4 @@ export const canFetchSavvieUserData = (
 export const shouldFlushSavvieClientOnSyncState = (
 	syncState: WalletSavvieSyncState,
 ): boolean =>
-	syncState === "signed_out" ||
-	syncState === "wallet_only" ||
-	syncState === "mismatch";
+	syncState === "wallet_only" || syncState === "mismatch";

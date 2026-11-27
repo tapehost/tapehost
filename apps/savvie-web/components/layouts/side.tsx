@@ -114,9 +114,7 @@ import { TimeBadge } from "@/components/ui/time-badge";
 import { ProjectBreadcrumbNav } from "@/components/shared/advance-breadcrumb";
 import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SavvieWalletControl } from "@/components/wallet/savvie-wallet-control";
 import { useProtectedSavvieUser } from "@/src/hooks/use-protected-savvie-user";
-import { useWalletFirstCutoverState } from "@/src/hooks/use-wallet-first-cutover";
 import { UpdateServerButton } from "./update-server";
 import { UserNav } from "./user-nav";
 
@@ -1149,10 +1147,6 @@ export default function Page({ children }: Props) {
 		pathname === "/projects" ||
 		pathname === "/projects/new" ||
 		pathname?.startsWith("/project/");
-	const { cutover: walletFirstCutover, ready: walletCutoverReady } =
-		useWalletFirstCutoverState();
-	const showWalletHeader =
-		walletCutoverReady && walletFirstCutover;
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const { data: walletAuthEnabled } = api.settings.isWalletAuthEnabled.useQuery(
@@ -1264,7 +1258,6 @@ export default function Page({ children }: Props) {
 							)}
 						</div>
 						<div className="flex shrink-0 items-center gap-2">
-							{showWalletHeader ? <SavvieWalletControl /> : null}
 							{!isCloud && <TimeBadge />}
 						</div>
 					</div>

@@ -67,7 +67,10 @@ export const AddGithubProvider = ({
 				hook_attributes: {
 					url: `${manifestOrigin}/api/deploy/github`,
 				},
-				callback_urls: [`${manifestOrigin}/api/providers/github/setup`],
+				callback_urls: [
+					`${manifestOrigin}/api/auth/callback/github`,
+					`${manifestOrigin}/api/providers/github/setup`,
+				],
 				public: false,
 				request_oauth_on_install: true,
 				default_permissions: {

@@ -1,5 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
+import { completeSignInNavigation } from "@/lib/auth/complete-sign-in";
+import {
+	fetchSavvieSession,
+	SAVVIE_SESSION_QUERY_KEY,
+} from "@/src/hooks/use-savvie-session";
 import { toast } from "sonner";
 import {
 	useAccount,
@@ -38,6 +44,8 @@ export type WalletAuthenticationOptions = {
 	signInOnWalletChange?: boolean;
 	/** Runs after `authClient.signOut` from wallet change/disconnect. */
 	onSessionCleared?: () => void | Promise<void>;
+	/** Shown while completing sign-in navigation (session + redirect). */
+	onRedirecting?: (redirecting: boolean) => void;
 };
 
 export const useWalletAuthentication = (
@@ -51,6 +59,7 @@ export const useWalletAuthentication = (
 	const router = useRouter();
 	const onAuthenticated = options.onAuthenticated;
 	const onSessionCleared = options.onSessionCleared;
+	const onRedirecting = options.onRedirecting;
 	const clearSessionOnWalletChange = options.clearSessionOnWalletChange ?? true;
 	const signInOnWalletChange = options.signInOnWalletChange ?? false;
 	const allowedChainIds = useMemo(() => getSupportedWalletAuthChainIds(), []);
@@ -62,9 +71,12 @@ export const useWalletAuthentication = (
 	const prevConnectedAddressRef = useRef<string | null>(null);
 	const onAuthenticatedRef = useRef(onAuthenticated);
 	const onSessionClearedRef = useRef(onSessionCleared);
+	const onRedirectingRef = useRef(onRedirecting);
+	const queryClient = useQueryClient();
 
 	onAuthenticatedRef.current = onAuthenticated;
 	onSessionClearedRef.current = onSessionCleared;
+	onRedirectingRef.current = onRedirecting;
 
 	const { address, chainId, isConnected, isConnecting, connector } =
 		useAccount();
@@ -123,24 +135,29 @@ export const useWalletAuthentication = (
 				);
 			}
 
-			setUiState("authenticated");
+			setUiState("redirecting");
+			onRedirectingRef.current?.(true);
 			toast.success("Signed in with wallet");
 			await onAuthenticatedRef.current?.();
 			if (redirectPath) {
-				await router.push(redirectPath);
+				await completeSignInNavigation(queryClient, router, redirectPath);
+			} else {
+				const session = await fetchSavvieSession();
+				queryClient.setQueryData(SAVVIE_SESSION_QUERY_KEY, session);
 			}
 		} catch (error) {
+			onRedirectingRef.current?.(false);
+			setUiState(
+				isUserRejectedSignError(error) ? "signature_rejected" : "verification_failed",
+			);
 			if (isUserRejectedSignError(error)) {
-				setUiState("signature_rejected");
 				setErrorMessage("Signature request was rejected. Try again when ready.");
 				return;
 			}
 			if (error instanceof WalletAuthApiError) {
-				setUiState("verification_failed");
 				setErrorMessage(error.message);
 				return;
 			}
-			setUiState("verification_failed");
 			setErrorMessage(
 				"Could not complete wallet sign-in. Check your connection and try again.",
 			);
@@ -152,6 +169,7 @@ export const useWalletAuthentication = (
 		allowedChainIds,
 		chainId,
 		preferredChainId,
+		queryClient,
 		redirectPath,
 		router,
 		signMessageAsync,
@@ -296,6 +314,7 @@ export const useWalletAuthentication = (
 		uiState === "awaiting_signature" ||
 		uiState === "signing" ||
 		uiState === "verifying" ||
+		uiState === "redirecting" ||
 		isSigning ||
 		isSwitchingChain;
 

@@ -1,11 +1,11 @@
-import { isWalletSyntheticEmail } from "./synthetic-email";
+import { isSyntheticAuthEmail } from "./synthetic-email";
 
-/** Inbox-deliverable contact email (excludes wallet.savvie synthetic placeholders). */
+/** Inbox-deliverable contact email (excludes OAuth/wallet synthetic placeholders). */
 export const isDeliverableUserEmail = (
 	email: string | null | undefined,
 ): boolean => {
 	if (!email?.trim()) return false;
-	return !isWalletSyntheticEmail(email.trim());
+	return !isSyntheticAuthEmail(email.trim());
 };
 
 export type AuditIdentityFields = {

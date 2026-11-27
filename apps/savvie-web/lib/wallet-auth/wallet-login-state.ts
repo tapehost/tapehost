@@ -6,6 +6,7 @@ export type WalletLoginUiState =
 	| "signing"
 	| "verifying"
 	| "authenticated"
+	| "redirecting"
 	| "signature_rejected"
 	| "verification_failed"
 	| "wallet_unavailable";

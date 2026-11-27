@@ -3,6 +3,7 @@ import { passkeyClient } from "@better-auth/passkey/client";
 import { ssoClient } from "@better-auth/sso/client";
 import {
 	adminClient,
+	emailOTPClient,
 	inferAdditionalFields,
 	organizationClient,
 	twoFactorClient,
@@ -22,6 +23,7 @@ export const authClient = createAuthClient({
 		},
 	},
 	plugins: [
+		emailOTPClient(),
 		organizationClient(),
 		twoFactorClient(),
 		passkeyClient(),

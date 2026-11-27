@@ -39,9 +39,34 @@ const harmonizeGithubEnv = () => {
 	if (keyPath) {
 		process.env.SAVVIE_GITHUB_PRIVATE_KEY_PATH = resolveFromRepo(keyPath);
 	}
+
+	if (
+		!process.env.GITHUB_CLIENT_ID?.trim() &&
+		process.env.SAVVIE_GITHUB_CLIENT_ID?.trim()
+	) {
+		process.env.GITHUB_CLIENT_ID = process.env.SAVVIE_GITHUB_CLIENT_ID.trim();
+	}
+	if (
+		!process.env.GITHUB_CLIENT_SECRET?.trim() &&
+		process.env.SAVVIE_GITHUB_CLIENT_SECRET?.trim()
+	) {
+		process.env.GITHUB_CLIENT_SECRET =
+			process.env.SAVVIE_GITHUB_CLIENT_SECRET.trim();
+	}
 };
 
 harmonizeGithubEnv();
+
+const harmonizeResendEnv = () => {
+	if (
+		process.env.RESEND_FROM_ADDRESS?.trim() &&
+		!process.env.SMTP_FROM_ADDRESS?.trim()
+	) {
+		process.env.SMTP_FROM_ADDRESS = process.env.RESEND_FROM_ADDRESS.trim();
+	}
+};
+
+harmonizeResendEnv();
 harmonizeOperatorPublishEnv(process.env);
 harmonizeOperatorSigningAllowlist(process.env, repoRoot);
 
@@ -50,4 +75,32 @@ if (
 	process.env.NODE_ENV !== "production"
 ) {
 	process.env.BETTER_AUTH_URL = "http://localhost:5173";
+}
+
+const isLocalDevAuthUrl = (url: string) => {
+	try {
+		const host = new URL(url).hostname;
+		return host === "localhost" || host === "127.0.0.1";
+	} catch {
+		return false;
+	}
+};
+
+if (process.env.NODE_ENV !== "production") {
+	const authUrl = process.env.BETTER_AUTH_URL?.trim();
+	if (authUrl && !process.env.SAVVIE_PUBLIC_URL?.trim()) {
+		process.env.SAVVIE_PUBLIC_URL = authUrl;
+	}
+
+	const publicUrl = process.env.SAVVIE_PUBLIC_URL?.trim();
+	if (
+		publicUrl?.includes("ngrok") &&
+		authUrl &&
+		isLocalDevAuthUrl(authUrl)
+	) {
+		console.warn(
+			"[savvie-api] SAVVIE_PUBLIC_URL still points at ngrok; using BETTER_AUTH_URL for local dev.",
+		);
+		process.env.SAVVIE_PUBLIC_URL = authUrl;
+	}
 }

@@ -4,6 +4,7 @@ import { auditUserEmailLabel, isDeliverableUserEmail } from "./user-contact";
 describe("user-contact helpers", () => {
 	it("rejects synthetic wallet emails for delivery", () => {
 		expect(isDeliverableUserEmail("0xab@wallet.savvie")).toBe(false);
+		expect(isDeliverableUserEmail("12345@github.savvie")).toBe(false);
 		expect(isDeliverableUserEmail(" billing@corp.com ")).toBe(true);
 	});
 

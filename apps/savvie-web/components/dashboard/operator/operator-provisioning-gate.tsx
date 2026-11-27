@@ -100,7 +100,14 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 	}
 
 	if (walletPending) {
-		return <>{children}</>;
+		return (
+			<OperatorProvisioningScreen
+				busy
+				errorMessage={null}
+				supportReference={null}
+				onRetry={() => undefined}
+			/>
+		);
 	}
 
 	if (gateState === "error") {

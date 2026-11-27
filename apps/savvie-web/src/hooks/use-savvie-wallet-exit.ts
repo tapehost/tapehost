@@ -1,37 +1,31 @@
 import { useRouter } from "next/router";
 import { useCallback } from "react";
+import { useDisconnect } from "wagmi";
+import { toast } from "sonner";
 import { resetPostHog } from "@/components/shared/analytics";
-import { useWalletSavvieSync } from "@/src/providers/wallet-savvie-sync-provider";
-import { useWalletFirstCutoverState } from "@/src/hooks/use-wallet-first-cutover";
-import { useWalletAuthentication } from "@/src/hooks/use-wallet-authentication";
+import { authClient } from "@/lib/auth-client";
+import { flushSavvieSignOutState } from "@/src/lib/flush-savvie-sign-out";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "@/utils/api";
 
-/** Sign out of Savvie, flush client cache, and disconnect the browser wallet (same as header Disconnect). */
+/** Sign out of Savvie, clear client cache, and optionally disconnect the browser wallet. */
 export const useSavvieWalletExit = () => {
 	const router = useRouter();
-	const { cutover: walletFirstCutover, ready: walletCutoverReady } =
-		useWalletFirstCutoverState();
-	const { flushClientState } = useWalletSavvieSync();
-
-	const onSessionCleared = useCallback(async () => {
-		await flushClientState();
-	}, [flushClientState]);
-
-	const { handleDisconnect } = useWalletAuthentication({
-		autoSignInOnConnect: false,
-		redirectPath: null,
-		onSessionCleared,
-	});
+	const queryClient = useQueryClient();
+	const utils = api.useUtils();
+	const { disconnectAsync, isConnected } = useDisconnect();
 
 	return useCallback(async () => {
 		resetPostHog();
-		await handleDisconnect();
-		router.push(
-			walletCutoverReady && walletFirstCutover ? "/login" : "/",
-		);
-	}, [
-		handleDisconnect,
-		router,
-		walletCutoverReady,
-		walletFirstCutover,
-	]);
+		const { error } = await authClient.signOut();
+		if (error) {
+			toast.error("Could not sign out. Try again.");
+			return;
+		}
+		if (isConnected) {
+			await disconnectAsync().catch(() => undefined);
+		}
+		await flushSavvieSignOutState(queryClient, utils);
+		await router.replace("/login");
+	}, [disconnectAsync, isConnected, queryClient, router, utils]);
 };

@@ -4,7 +4,7 @@ import { scim } from "@better-auth/scim";
 import { sso } from "@better-auth/sso";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin, organization, twoFactor } from "better-auth/plugins";
+import { admin, emailOTP, organization, twoFactor } from "better-auth/plugins";
 import { db } from "../db";
 import * as schema from "../db/schema";
 import { ac, adminRole, memberRole, ownerRole } from "./access-control";
@@ -31,6 +31,9 @@ export const auth = betterAuth({
 		},
 	},
 	plugins: [
+		emailOTP({
+			async sendVerificationOTP() {},
+		}),
 		apiKey({ enableMetadata: true, references: "user" }),
 		sso({
 			trustEmailVerified: true,

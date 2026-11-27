@@ -70,6 +70,6 @@ describe("shouldFlushSavvieClientOnSyncState", () => {
 	it("flushes when another wallet could be active", () => {
 		expect(shouldFlushSavvieClientOnSyncState("mismatch")).toBe(true);
 		expect(shouldFlushSavvieClientOnSyncState("wallet_only")).toBe(true);
-		expect(shouldFlushSavvieClientOnSyncState("signed_out")).toBe(true);
+		expect(shouldFlushSavvieClientOnSyncState("signed_out")).toBe(false);
 	});
 });

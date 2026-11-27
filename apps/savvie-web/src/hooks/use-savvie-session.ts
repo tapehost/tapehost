@@ -15,6 +15,17 @@ export type SavvieSessionCache = {
 };
 
 const SAVVIE_SESSION_STORAGE_KEY = "savvie-session-v1";
+const SAVVIE_SESSION_FETCH_TIMEOUT_MS = 10_000;
+
+const withSessionFetchTimeout = async <T>(
+	promise: Promise<T>,
+): Promise<T | "timeout"> =>
+	Promise.race([
+		promise,
+		new Promise<"timeout">((resolve) =>
+			setTimeout(() => resolve("timeout"), SAVVIE_SESSION_FETCH_TIMEOUT_MS),
+		),
+	]);
 
 function readPersistedSavvieSession(): SavvieSessionCache | undefined {
 	if (typeof sessionStorage === "undefined") {
@@ -43,21 +54,27 @@ function persistSavvieSession(data: SavvieSessionCache | null): void {
 }
 
 export const fetchSavvieSession = async (): Promise<SavvieSessionCache | null> => {
-	const { data, error } = await authClient.getSession();
+	const result = await withSessionFetchTimeout(authClient.getSession());
+	if (result === "timeout") {
+		persistSavvieSession(null);
+		return null;
+	}
+	const { data, error } = result;
 	if (error) {
-		throw error;
+		persistSavvieSession(null);
+		return null;
 	}
 	if (!data?.session) {
 		persistSavvieSession(null);
 		return null;
 	}
 	const user = data.user as { primaryWalletAddress?: string | null } | undefined;
-	const result = {
+	const sessionCache = {
 		session: data.session,
 		primaryWalletAddress: user?.primaryWalletAddress?.trim() || null,
 	};
-	persistSavvieSession(result);
-	return result;
+	persistSavvieSession(sessionCache);
+	return sessionCache;
 };
 
 export const clearSavvieSessionCache = (queryClient: QueryClient) => {
@@ -74,14 +91,23 @@ export const useSavvieSession = () => {
 		queryFn: fetchSavvieSession,
 		staleTime: 30_000,
 		refetchOnWindowFocus: true,
-		initialData: readPersistedSavvieSession,
-		initialDataUpdatedAt: 0,
+		refetchOnMount: "always",
 	});
+
+	const sessionKnown = query.isFetched || query.isError;
+	const resolvedData = sessionKnown
+		? (query.data ?? null)
+		: (readPersistedSavvieSession() ?? null);
+	const confirmedSession = sessionKnown ? (query.data ?? null) : null;
 
 	return {
 		...query,
-		hasSession: Boolean(query.data?.session),
-		sessionWalletAddress: query.data?.primaryWalletAddress ?? null,
+		sessionKnown,
+		hasSession: Boolean(sessionKnown ? query.data?.session : resolvedData?.session),
+		/** Session from the server only — use for redirects, not cached sessionStorage. */
+		hasConfirmedSession: Boolean(confirmedSession?.session),
+		sessionWalletAddress: (sessionKnown ? query.data : resolvedData)
+			?.primaryWalletAddress ?? null,
 	};
 };
 

@@ -12,6 +12,7 @@ const statusLabel: Record<string, string> = {
 	signing: "Approve the signature in your wallet.",
 	verifying: "Verifying signature with Savvie…",
 	authenticated: "Signed in. Redirecting…",
+	redirecting: "Taking you to your dashboard…",
 	signature_rejected: "You declined the signature request.",
 	verification_failed: "We could not verify your wallet signature.",
 	wallet_unavailable: "No compatible wallet was found.",
@@ -78,7 +79,7 @@ export const ConnectWalletLogin = ({
 					className="w-full"
 					onClick={handleConnect}
 					isLoading={busy && uiState !== "signature_rejected"}
-					disabled={uiState === "authenticated"}
+					disabled={uiState === "authenticated" || uiState === "redirecting"}
 				>
 					<Wallet className="size-4" />
 					{uiState === "signature_rejected" || uiState === "verification_failed"

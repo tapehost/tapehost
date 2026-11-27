@@ -58,14 +58,9 @@ const patchRegister = () => {
 	);
 	text = text.replace(
 		/Register\.getLayout = \(page: ReactElement\) => \{[\s\S]*?\};\n?$/,
-		`const RegisterLayout = ({ children }: { children: ReactElement }) => {
-	const isCloud = useIsCloud();
-	return (
-		<OnboardingLayout leftPanel={isCloud ? <SignupShowcase /> : undefined}>
-			{children}
-		</OnboardingLayout>
-	);
-};
+		`const RegisterLayout = ({ children }: { children: ReactElement }) => (
+	<OnboardingLayout>{children}</OnboardingLayout>
+);
 
 Register.getLayout = (page: ReactElement) => <RegisterLayout>{page}</RegisterLayout>;
 `,

@@ -69,6 +69,9 @@ export const useRouter = () => {
 			) => {
 				void navigate(toPath(url), { replace: true });
 			},
+			prefetch: async (_url: string) => {
+				// Vite SPA has no Next.js route prefetch; lazy chunks load on navigation.
+			},
 		};
 	}, [location.pathname, location.search, navigate, params, searchParams]);
 };
