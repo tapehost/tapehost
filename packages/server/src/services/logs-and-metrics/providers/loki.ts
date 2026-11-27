@@ -59,11 +59,11 @@ export const lokiAdapter: TelemetryProviderAdapter = {
 			endpoint: normalizeEndpointUrl(config.endpoint ?? ""),
 			encoding: { codec: "json" },
 			labels: {
-				savvie_project: "{{ savvie_project }}",
-				savvie_environment: "{{ savvie_environment }}",
-				savvie_application: "{{ savvie_application }}",
-				savvie_organization: "{{ savvie_organization }}",
-				savvie_server: "{{ savvie_server }}",
+				tapehost_project: "{{ tapehost_project }}",
+				tapehost_environment: "{{ tapehost_environment }}",
+				tapehost_application: "{{ tapehost_application }}",
+				tapehost_organization: "{{ tapehost_organization }}",
+				tapehost_server: "{{ tapehost_server }}",
 			},
 			...(typeof tenantId === "string" && tenantId.length > 0
 				? { tenant_id: tenantId }
@@ -106,8 +106,8 @@ export const lokiAdapter: TelemetryProviderAdapter = {
 				body: JSON.stringify({
 					streams: [
 						{
-							stream: { savvie_test: "true" },
-							values: [[`${Date.now()}000000`, "savvie-connection-test"]],
+							stream: { tapehost_test: "true" },
+							values: [[`${Date.now()}000000`, "tapehost-connection-test"]],
 						},
 					],
 				}),

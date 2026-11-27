@@ -1,9 +1,9 @@
-import { db } from "@savvie/server/db";
-import { type apiCreateSecurity, security } from "@savvie/server/db/schema";
+import { db } from "@tapehost/server/db";
+import { type apiCreateSecurity, security } from "@tapehost/server/db/schema";
 import {
 	createSecurityMiddleware,
 	removeSecurityMiddleware,
-} from "@savvie/server/utils/traefik/security";
+} from "@tapehost/server/utils/traefik/security";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";

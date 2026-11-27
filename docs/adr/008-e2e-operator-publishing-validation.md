@@ -20,11 +20,11 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 | **0** | TapeKit operator verify | **Done** — `apps/tapekit-operator-verify/`, ADR 002 Accepted | ADR 002 § Human approval (Model A, TTL, EOA holder) — **open** |
 | **1** | Wallet custody | **Done** — encryption, `operator_wallet` | No separate product sign-off artifact |
 | **2** | Lifecycle API | **Done** — tRPC, lifecycle events | Org-owner = customer for signing — **product note only** |
-| **3** | Isolated signing | **Done** — internal route, receipts | **Not wired** to default publish path unless `SAVVIE_OPERATOR_PUBLISH_ENABLED=1` |
+| **3** | Isolated signing | **Done** — internal route, receipts | **Not wired** to default publish path unless `TAPEHOST_OPERATOR_PUBLISH_ENABLED=1` |
 | **4** | Gas funding design | **Design only** — ADR 003 Proposed | **All ADR 003 decision rows — open** |
 | **5** | Smart-account spike | **Report only** — ADR 004 | **Product NO-GO** on SA-owned NFT |
 | **6** | Customer delegation | **Done** — DB, tRPC, UX, signing guard | EOA holder grant; formal ADR 002/004 approvals **open** |
-| **7** | Delegated publish | **Partial** — `operator-delegated-fork`, worker plan | **No first-deploy** mint path; `savvie-platform` worker **unchanged**; Model A **not approved** |
+| **7** | Delegated publish | **Partial** — `operator-delegated-fork`, worker plan | **No first-deploy** mint path; `tapehost-platform` worker **unchanged**; Model A **not approved** |
 
 **Missing for stated E2E journey:** automated 16-step journey; three-customer concurrent publish harness; gas ledger; production KMS; public **1952** production TapeKit (vs harness / fork).
 
@@ -36,8 +36,8 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 
 | Suite | Command | Result |
 |-------|---------|--------|
-| Operator wallet (unit + DB integration if reachable) | `pnpm --filter savvie-api test:operator-wallet` | **32 passed** |
-| TapeKit delegation calldata/state | `pnpm --filter savvie-api test:tapekit-operator-delegation` | **4 passed** |
+| Operator wallet (unit + DB integration if reachable) | `pnpm --filter tapehost-api test:operator-wallet` | **32 passed** |
+| TapeKit delegation calldata/state | `pnpm --filter tapehost-api test:tapekit-operator-delegation` | **4 passed** |
 | DeWEB publish package | `go test -mod=readonly ./apps/deweb-deployer/deployer/publish/...` | **PASS** |
 | TapeKit fork (full suite, Anvil `18545`) | `go test ./apps/tapekit-operator-verify/...` | **FAIL** — `TestNftTransferDoesNotAutoRevokeOperator_VERIFIED` (`NotOwner` after transfer) |
 | Stage 6 fork subset | same, `-run Stage6` | **FAIL** — `TestStage6_NftTransferOperatorStillActive_VERIFIED` (same class) |
@@ -80,7 +80,7 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 | Area | Finding | Severity |
 |------|---------|----------|
 | Key generation | `viem` `generatePrivateKey`; per-customer addresses | OK for v1 dev |
-| Encryption | Local AES-256-GCM + AAD context (`SAVVIE_OPERATOR_WALLET_ENV`) | **High custody** — no KMS in prod |
+| Encryption | Local AES-256-GCM + AAD context (`TAPEHOST_OPERATOR_WALLET_ENV`) | **High custody** — no KMS in prod |
 | DB access | Standard app DB; ciphertext only in `operator_wallet` | Needs prod DB ACL review |
 | Signing isolation | Bearer token; no key in API response; allowlist `to` | OK |
 | Job auth | Claimed queue + lease for signing | OK |
@@ -99,9 +99,9 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 1. **First container / mint-open** for operator-only publish mode.
 2. **Public 1952** production TapeKit vs harness vs fork (three environments).
 3. **Fork flake:** operator after NFT transfer (`NotOwner` vs ADR 002 “operator persists”).
-4. **`savvie-platform` publishworker** still shared-key testnet path.
+4. **`tapehost-platform` publishworker** still shared-key testnet path.
 5. **Gas deposits, ledger, reconciliation** (Stage 4).
-6. **KMS / HSM** instead of `SAVVIE_OPERATOR_WALLET_MASTER_KEY`.
+6. **KMS / HSM** instead of `TAPEHOST_OPERATOR_WALLET_MASTER_KEY`.
 7. **DB-backed publish locks / nonce** across multiple workers.
 8. **EIP-7702 / smart-account holder** (Stage 5 NO-GO).
 9. **Post-publish gas receipts** tied to deployments.
@@ -132,13 +132,13 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 | # | Decision | Status |
 |---|----------|--------|
 | 1 | Model A: customer funds operator EOA | **Open** (ADR 003) |
-| 2 | Custody framing / ToS for OKB on Savvie operator addresses | **Open** |
+| 2 | Custody framing / ToS for OKB on Tapehost operator addresses | **Open** |
 | 3 | Withdrawal vs non-refundable gas float | **Open** |
 | 4 | Smart-account-owned NFT product path | **NO-GO** (ADR 004) until proven |
 | 5 | EOA-as-holder for `setOperator` grant | **Engineering default**; product sign-off **open** |
 | 6 | Who is “customer” for org deploys (owner vs deployer) | **Open** |
 | 7 | Mainnet / chain 196 publishing | **Explicitly disabled** |
-| 8 | Initial circuit mint responsibility (holder vs Savvie) | **Open** — blocks pure operator onboarding |
+| 8 | Initial circuit mint responsibility (holder vs Tapehost) | **Open** — blocks pure operator onboarding |
 
 ---
 
@@ -147,7 +147,7 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 | Scope | Decision | Rationale |
 |-------|----------|-----------|
 | **Production** delegated publishing (customers, live network) | **NO-GO** | Unsigned custody/gas; incomplete E2E; first-deploy gap; fork transfer uncertainty |
-| **Controlled testnet / fork** engineering | **CONDITIONAL GO** | With `SAVVIE_OPERATOR_PUBLISH_ENABLED=1`, Anvil fork, prior `dewebPublish`, active delegation, funded operator |
+| **Controlled testnet / fork** engineering | **CONDITIONAL GO** | With `TAPEHOST_OPERATOR_PUBLISH_ENABLED=1`, Anvil fork, prior `dewebPublish`, active delegation, funded operator |
 | **Smart-account NFT ownership** | **NO-GO** | ADR 004 |
 | **Shared platform publish key** as fallback | **REJECTED** | Blocked when operator publish enabled; do not re-enable for “convenience” |
 
@@ -157,8 +157,8 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 
 ```bash
 # API unit tests
-pnpm --filter savvie-api test:operator-wallet
-pnpm --filter savvie-api test:tapekit-operator-delegation
+pnpm --filter tapehost-api test:operator-wallet
+pnpm --filter tapehost-api test:tapekit-operator-delegation
 
 # Go publish validators
 go test -mod=readonly ./apps/deweb-deployer/deployer/publish/... -count=1

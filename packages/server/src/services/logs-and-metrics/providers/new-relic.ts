@@ -84,11 +84,11 @@ export const newRelicAdapter: TelemetryProviderAdapter = {
 				{
 					metrics: [
 						{
-							name: "savvie.test",
+							name: "tapehost.test",
 							type: "gauge",
 							value: 1,
 							timestamp: Math.floor(Date.now() / 1000),
-							attributes: { savvie_test: "true" },
+							attributes: { tapehost_test: "true" },
 						},
 					],
 				},

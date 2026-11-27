@@ -1,4 +1,4 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	account,
 	apikey,
@@ -6,7 +6,7 @@ import {
 	member,
 	passkey,
 	user,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, desc, eq, gt, ne, sql } from "drizzle-orm";

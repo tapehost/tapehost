@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Readable } from "node:stream";
-import { docker, paths } from "@savvie/server/constants";
-import { isEncrypted } from "@savvie/server/lib/encryption";
-import type { Compose } from "@savvie/server/services/compose";
+import { docker, paths } from "@tapehost/server/constants";
+import { isEncrypted } from "@tapehost/server/lib/encryption";
+import type { Compose } from "@tapehost/server/services/compose";
 import type { ContainerInfo, ResourceRequirements } from "dockerode";
 import { parse } from "dotenv";
 import { quote } from "shell-quote";
@@ -151,7 +151,7 @@ export const getContainerByName = (name: string): Promise<ContainerInfo> => {
 /**
  * Docker commands sent using this method are held in a hold when Docker is busy.
  *
- * https://github.com/Savvie/savvie/pull/3064
+ * https://github.com/tapehost/tapehost/pull/3064
  */
 export const dockerSafeExec = (exec: string) => `
 CHECK_INTERVAL=10
@@ -187,8 +187,8 @@ echo "Execution completed."
 
 // A stopped Traefik must stay startable; keeping its container also keeps its image from `image prune --all`.
 const skipIfTraefikStopped = (command: string) => `
-if docker container inspect --format '{{.State.Running}}' savvie-traefik savvie-traefik-previous savvie-traefik-next 2>/dev/null | grep -q false; then
-    echo "Skipping '${command}': savvie-traefik is stopped"
+if docker container inspect --format '{{.State.Running}}' tapehost-traefik tapehost-traefik-previous tapehost-traefik-next 2>/dev/null | grep -q false; then
+    echo "Skipping '${command}': tapehost-traefik is stopped"
 else
     ${command}
 fi
@@ -372,7 +372,7 @@ export const getBuildCache = async (
 /**
  * Volume cleanup should always be performed manually by the user. The reason is that during automatic cleanup, a volume may be deleted due to a stopped container, which is a dangerous situation.
  *
- * https://github.com/Savvie/savvie/pull/3267
+ * https://github.com/tapehost/tapehost/pull/3267
  */
 const excludedCleanupAllCommands: (keyof typeof cleanupCommands)[] = [
 	"volumes",
@@ -1060,20 +1060,20 @@ export const waitForSwarmServiceConvergence = async (
 };
 
 export const checkPostgresHealth = async (): Promise<ServiceHealthStatus> => {
-	const serviceCheck = await checkSwarmServiceRunning("savvie-postgres");
+	const serviceCheck = await checkSwarmServiceRunning("tapehost-postgres");
 	if (serviceCheck.status === "unhealthy") {
 		return serviceCheck;
 	}
 
 	// Verify PostgreSQL actually accepts connections
-	const containerId = await getSwarmServiceContainerId("savvie-postgres");
+	const containerId = await getSwarmServiceContainerId("tapehost-postgres");
 	if (!containerId) {
 		return { status: "unhealthy", message: "Could not find running container" };
 	}
 
 	try {
 		const exec = await docker.getContainer(containerId).exec({
-			Cmd: ["pg_isready", "-U", "savvie"],
+			Cmd: ["pg_isready", "-U", "tapehost"],
 			AttachStdout: true,
 			AttachStderr: true,
 		});
@@ -1108,7 +1108,7 @@ export const checkPostgresHealth = async (): Promise<ServiceHealthStatus> => {
 export const checkTraefikHealth = async (): Promise<ServiceHealthStatus> => {
 	// Traefik can run as a standalone container or a swarm service
 	try {
-		const container = docker.getContainer("savvie-traefik");
+		const container = docker.getContainer("tapehost-traefik");
 		const info = await container.inspect();
 		if (!info.State.Running) {
 			return {
@@ -1119,6 +1119,6 @@ export const checkTraefikHealth = async (): Promise<ServiceHealthStatus> => {
 		return { status: "healthy" };
 	} catch {
 		// Not a standalone container, check as swarm service
-		return checkSwarmServiceRunning("savvie-traefik");
+		return checkSwarmServiceRunning("tapehost-traefik");
 	}
 };

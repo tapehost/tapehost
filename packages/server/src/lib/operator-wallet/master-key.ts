@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { SAVVIE_OPERATOR_WALLET_MASTER_KEY_ENV } from "../../constants/operator-wallet";
+import { TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV } from "../../constants/operator-wallet";
 
 export class OperatorWalletMasterKeyError extends Error {
 	constructor(message: string) {
@@ -12,7 +12,7 @@ export function decodeOperatorWalletMasterKey(raw: string): Buffer {
 	const trimmed = raw.trim();
 	if (!trimmed) {
 		throw new OperatorWalletMasterKeyError(
-			`${SAVVIE_OPERATOR_WALLET_MASTER_KEY_ENV} is required`,
+			`${TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV} is required`,
 		);
 	}
 	let bytes: Buffer;
@@ -25,23 +25,23 @@ export function decodeOperatorWalletMasterKey(raw: string): Buffer {
 			bytes = Buffer.from(trimmed, "base64");
 		} catch {
 			throw new OperatorWalletMasterKeyError(
-				`${SAVVIE_OPERATOR_WALLET_MASTER_KEY_ENV} must be 32-byte hex or base64`,
+				`${TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV} must be 32-byte hex or base64`,
 			);
 		}
 	}
 	if (bytes.length !== 32) {
 		throw new OperatorWalletMasterKeyError(
-			`${SAVVIE_OPERATOR_WALLET_MASTER_KEY_ENV} must decode to exactly 32 bytes (got ${bytes.length})`,
+			`${TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV} must decode to exactly 32 bytes (got ${bytes.length})`,
 		);
 	}
 	return bytes;
 }
 
 export function loadOperatorWalletMasterKey(): Buffer {
-	const raw = process.env[SAVVIE_OPERATOR_WALLET_MASTER_KEY_ENV];
+	const raw = process.env[TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV];
 	if (!raw?.trim()) {
 		throw new OperatorWalletMasterKeyError(
-			`${SAVVIE_OPERATOR_WALLET_MASTER_KEY_ENV} is not set`,
+			`${TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV} is not set`,
 		);
 	}
 	return decodeOperatorWalletMasterKey(raw);

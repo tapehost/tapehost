@@ -1,7 +1,7 @@
-import type { InferResultType } from "@savvie/server/types/with";
+import type { InferResultType } from "@tapehost/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { resolveServiceNetworks } from "../../services/network";
-import { buildSavvieLabels } from "../docker/savvie-labels";
+import { buildTapehostLabels } from "../docker/tapehost-labels";
 import {
 	calculateResources,
 	generateBindMounts,
@@ -98,7 +98,7 @@ export const buildMysql = async (rawMysql: MysqlNested) => {
 				...(Ulimits && { Ulimits }),
 				Labels: {
 					...Labels,
-					...buildSavvieLabels({
+					...buildTapehostLabels({
 						organizationId: mysql.environment.project.organizationId,
 						projectId: mysql.environment.projectId,
 						projectName: mysql.environment.project.name,

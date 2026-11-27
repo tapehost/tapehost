@@ -59,9 +59,9 @@ import { ac, adminRole, memberRole, ownerRole } from "./access-control";
 import { betterAuthSecret } from "./auth-secret";
 import {
 	isWalletFirstProductLane,
-	SAVVIE_WALLET_AUTH_ENABLED,
+	TAPEHOST_WALLET_AUTH_ENABLED,
 } from "../constants/wallet-auth";
-import { savvieWalletAuthPlugin } from "./wallet-auth/plugin";
+import { tapehostWalletAuthPlugin } from "./wallet-auth/plugin";
 
 const withLocalDevOrigins = (origins: string[]) => {
 	const merged = [...origins];
@@ -72,12 +72,12 @@ const withLocalDevOrigins = (origins: string[]) => {
 			// ignore malformed BETTER_AUTH_URL
 		}
 	}
-	const publicUrl = process.env.SAVVIE_PUBLIC_URL?.trim();
+	const publicUrl = process.env.TAPEHOST_PUBLIC_URL?.trim();
 	if (publicUrl) {
 		try {
 			merged.push(new URL(publicUrl).origin);
 		} catch {
-			// ignore malformed SAVVIE_PUBLIC_URL
+			// ignore malformed TAPEHOST_PUBLIC_URL
 		}
 	}
 	if (IS_SERVERLESS || process.env.NODE_ENV === "development") {
@@ -86,7 +86,7 @@ const withLocalDevOrigins = (origins: string[]) => {
 			"http://127.0.0.1:5173",
 			"http://localhost:3000",
 			"http://127.0.0.1:3000",
-			"https://dev.savvie.cloud",
+			"https://dev.tapehost.cloud",
 		);
 	}
 	return [...new Set(merged)];
@@ -106,7 +106,7 @@ const resolveTrustedOrigins = async () => {
 
 		const devOrigins =
 			process.env.NODE_ENV === "development"
-				? ["http://localhost:3000", "https://dev.savvie.cloud"]
+				? ["http://localhost:3000", "https://dev.tapehost.cloud"]
 				: [];
 		return withLocalDevOrigins([
 			...(settings?.serverIp ? [`http://${settings?.serverIp}:3000`] : []),
@@ -219,7 +219,7 @@ const createBetterAuth = () =>
 				allowDifferentEmails: true,
 			},
 		},
-		appName: "Savvie",
+		appName: "Tapehost",
 		socialProviders: buildBetterAuthSocialProviders(),
 		logger: {
 			disabled: process.env.NODE_ENV === "production",
@@ -275,13 +275,13 @@ const createBetterAuth = () =>
 					if (provider === "github" && !resolveGithubOAuthCredentials()) {
 						throw new APIError("BAD_REQUEST", {
 							message:
-								"GitHub sign-in is not configured. Set GITHUB_CLIENT_ID or SAVVIE_GITHUB_CLIENT_ID on savvie-api.",
+								"GitHub sign-in is not configured. Set GITHUB_CLIENT_ID or TAPEHOST_GITHUB_CLIENT_ID on tapehost-api.",
 						});
 					}
 					if (provider === "google" && !resolveGoogleOAuthCredentials()) {
 						throw new APIError("BAD_REQUEST", {
 							message:
-								"Google sign-in is not configured. Set GOOGLE_CLIENT_ID on savvie-api.",
+								"Google sign-in is not configured. Set GOOGLE_CLIENT_ID on tapehost-api.",
 						});
 					}
 				}
@@ -310,7 +310,7 @@ const createBetterAuth = () =>
 
 					const allowScimOrInvitation =
 						ctx.path.includes("/scim") ||
-						ctx.request?.headers?.get("x-savvie-token");
+						ctx.request?.headers?.get("x-tapehost-token");
 
 					if (disabledCredentialPath && !allowScimOrInvitation) {
 						throw new APIError("FORBIDDEN", {
@@ -373,12 +373,12 @@ const createBetterAuth = () =>
 							return { data: { emailVerified: true } };
 						}
 						if (!IS_CLOUD) {
-							const xSavvieToken =
-								context?.request?.headers?.get("x-savvie-token");
-							if (xSavvieToken) {
+							const xTapehostToken =
+								context?.request?.headers?.get("x-tapehost-token");
+							if (xTapehostToken) {
 								let invitation: Awaited<ReturnType<typeof getUserByToken>>;
 								try {
-									invitation = await getUserByToken(xSavvieToken);
+									invitation = await getUserByToken(xTapehostToken);
 								} catch {
 									throw new APIError("BAD_REQUEST", {
 										message: "Invalid invitation token",
@@ -681,7 +681,7 @@ const createBetterAuth = () =>
 			},
 		},
 		plugins: [
-			...(SAVVIE_WALLET_AUTH_ENABLED ? [savvieWalletAuthPlugin()] : []),
+			...(TAPEHOST_WALLET_AUTH_ENABLED ? [tapehostWalletAuthPlugin()] : []),
 			emailOTP({
 				overrideDefaultEmailVerification: true,
 				resendStrategy: "reuse",

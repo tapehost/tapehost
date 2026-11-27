@@ -68,7 +68,7 @@ const recreateStandaloneTraefik = async ({
 }: TraefikOptions) => {
 	const { MAIN_TRAEFIK_PATH, DYNAMIC_TRAEFIK_PATH } = paths(!!serverId);
 	const imageName = `traefik:v${TRAEFIK_VERSION}`;
-	const containerName = "savvie-traefik";
+	const containerName = "tapehost-traefik";
 
 	const exposedPorts: Record<string, {}> = {
 		[`${TRAEFIK_PORT}/tcp`]: {},
@@ -104,7 +104,7 @@ const recreateStandaloneTraefik = async ({
 		Image: imageName,
 		NetworkingConfig: {
 			EndpointsConfig: {
-				"savvie-network": {},
+				"tapehost-network": {},
 			},
 		},
 		ExposedPorts: exposedPorts,
@@ -114,7 +114,7 @@ const recreateStandaloneTraefik = async ({
 			},
 			Binds: [
 				`${MAIN_TRAEFIK_PATH}/traefik.yml:/etc/traefik/traefik.yml`,
-				`${DYNAMIC_TRAEFIK_PATH}:/etc/savvie/traefik/dynamic`,
+				`${DYNAMIC_TRAEFIK_PATH}:/etc/tapehost/traefik/dynamic`,
 				"/var/run/docker.sock:/var/run/docker.sock",
 			],
 			PortBindings: portBindings,
@@ -134,7 +134,7 @@ const recreateStandaloneTraefik = async ({
 	const current = currentInfo ? docker.getContainer(currentInfo.Id) : null;
 	const otherNetworks = Object.entries(
 		currentInfo?.NetworkSettings?.Networks ?? {},
-	).filter(([name]) => name !== "savvie-network");
+	).filter(([name]) => name !== "tapehost-network");
 
 	let created: Container | undefined;
 	let movedAside = false;
@@ -193,26 +193,26 @@ const recreateStandaloneTraefik = async ({
 	console.log("Traefik Started ✅");
 };
 
-const NEXT_TRAEFIK_CONTAINER = "savvie-traefik-next";
-const PREVIOUS_TRAEFIK_CONTAINER = "savvie-traefik-previous";
+const NEXT_TRAEFIK_CONTAINER = "tapehost-traefik-next";
+const PREVIOUS_TRAEFIK_CONTAINER = "tapehost-traefik-previous";
 
 export const restoreInterruptedTraefik = (serverId?: string) =>
 	runQueued(serverId, () => restoreBackupTraefik(serverId));
 
 // At boot Docker starts Traefik once, often before the swarm network exists,
-// and never retries (#5960). Savvie runs on that network, so it exists now.
+// and never retries (#5960). Tapehost runs on that network, so it exists now.
 // A start error tells that failure apart from a Traefik stopped on purpose.
 export const startTraefikAfterFailedBoot = () =>
 	runQueued(undefined, async () => {
 		const docker = await getRemoteDocker();
-		const container = docker.getContainer("savvie-traefik");
+		const container = docker.getContainer("tapehost-traefik");
 		const info = await container.inspect().catch(() => null);
 		if (!info || info.State.Running || !info.State.Error) return;
 		await container.start();
 		console.log("Started Traefik after it failed to start at boot");
 	});
 
-// Undoes an update interrupted by a Savvie restart.
+// Undoes an update interrupted by a Tapehost restart.
 const restoreBackupTraefik = async (serverId?: string) => {
 	const docker = await getRemoteDocker(serverId);
 	const inspect = (name: string) =>
@@ -225,7 +225,7 @@ const restoreBackupTraefik = async (serverId?: string) => {
 	if (!nextInfo && !backupInfo) {
 		return;
 	}
-	let currentInfo = await inspect("savvie-traefik");
+	let currentInfo = await inspect("tapehost-traefik");
 	if (currentInfo?.State.Status === "created" && backupInfo) {
 		await docker.getContainer(currentInfo.Id).remove({ force: true });
 		currentInfo = null;
@@ -240,7 +240,7 @@ const restoreBackupTraefik = async (serverId?: string) => {
 			await backup.stop().catch(() => {});
 		}
 		try {
-			await backup.rename({ name: "savvie-traefik" });
+			await backup.rename({ name: "tapehost-traefik" });
 		} finally {
 			await backup.start();
 		}
@@ -323,7 +323,7 @@ export const initializeTraefikService = async ({
 }: TraefikOptions) => {
 	const { MAIN_TRAEFIK_PATH, DYNAMIC_TRAEFIK_PATH } = paths(!!serverId);
 	const imageName = `traefik:v${TRAEFIK_VERSION}`;
-	const appName = "savvie-traefik";
+	const appName = "tapehost-traefik";
 
 	const settings: CreateServiceOptions = {
 		Name: appName,
@@ -340,7 +340,7 @@ export const initializeTraefikService = async ({
 					{
 						Type: "bind",
 						Source: DYNAMIC_TRAEFIK_PATH,
-						Target: "/etc/savvie/traefik/dynamic",
+						Target: "/etc/tapehost/traefik/dynamic",
 					},
 					{
 						Type: "bind",
@@ -349,7 +349,7 @@ export const initializeTraefikService = async ({
 					},
 				],
 			},
-			Networks: [{ Target: "savvie-network" }],
+			Networks: [{ Target: "tapehost-network" }],
 			Placement: {
 				Constraints: ["node.role==manager"],
 			},
@@ -409,10 +409,10 @@ export const initializeTraefikService = async ({
 	}
 };
 
-const LOCALHOST_ROUTER_NAME = "savvie-router-app";
+const LOCALHOST_ROUTER_NAME = "tapehost-router-app";
 const LOCALHOST_ROUTER = {
-	rule: "Host(`savvie.docker.localhost`) && PathPrefix(`/`)",
-	service: "savvie-service-app",
+	rule: "Host(`tapehost.docker.localhost`) && PathPrefix(`/`)",
+	service: "tapehost-service-app",
 	entryPoints: ["web"],
 };
 
@@ -428,7 +428,7 @@ const removeLocalhostRouter = (configFilePath: string) => {
 		}
 		delete routers?.[LOCALHOST_ROUTER_NAME];
 		writeFileSync(configFilePath, stringify(config), "utf8");
-		console.log("Removed the default savvie.docker.localhost router");
+		console.log("Removed the default tapehost.docker.localhost router");
 	} catch (error) {
 		console.error(
 			`Could not check ${configFilePath} for the default router`,
@@ -439,7 +439,7 @@ const removeLocalhostRouter = (configFilePath: string) => {
 
 export const createDefaultServerTraefikConfig = () => {
 	const { DYNAMIC_TRAEFIK_PATH } = paths();
-	const configFilePath = path.join(DYNAMIC_TRAEFIK_PATH, "savvie.yml");
+	const configFilePath = path.join(DYNAMIC_TRAEFIK_PATH, "tapehost.yml");
 	const isProduction = process.env.NODE_ENV === "production";
 
 	if (existsSync(configFilePath)) {
@@ -450,7 +450,7 @@ export const createDefaultServerTraefikConfig = () => {
 		return;
 	}
 
-	const appName = "savvie";
+	const appName = "tapehost";
 	const serviceURLDefault = `http://${appName}:${process.env.PORT || 3000}`;
 	const config: FileConfig = {
 		http: {
@@ -498,11 +498,11 @@ export const getDefaultTraefikConfig = () => {
 						docker: {
 							exposedByDefault: false,
 							watch: true,
-							network: "savvie-network",
+							network: "tapehost-network",
 						},
 					}),
 			file: {
-				directory: "/etc/savvie/traefik/dynamic",
+				directory: "/etc/tapehost/traefik/dynamic",
 				watch: true,
 			},
 		},
@@ -532,7 +532,7 @@ export const getDefaultTraefikConfig = () => {
 				letsencrypt: {
 					acme: {
 						email: "test@localhost.com",
-						storage: "/etc/savvie/traefik/dynamic/acme.json",
+						storage: "/etc/tapehost/traefik/dynamic/acme.json",
 						httpChallenge: {
 							entryPoint: "web",
 						},
@@ -559,10 +559,10 @@ export const getDefaultServerTraefikConfig = (withSwarmProvider = true) => {
 			docker: {
 				exposedByDefault: false,
 				watch: true,
-				network: "savvie-network",
+				network: "tapehost-network",
 			},
 			file: {
-				directory: "/etc/savvie/traefik/dynamic",
+				directory: "/etc/tapehost/traefik/dynamic",
 				watch: true,
 			},
 		},
@@ -589,7 +589,7 @@ export const getDefaultServerTraefikConfig = (withSwarmProvider = true) => {
 			letsencrypt: {
 				acme: {
 					email: "test@localhost.com",
-					storage: "/etc/savvie/traefik/dynamic/acme.json",
+					storage: "/etc/tapehost/traefik/dynamic/acme.json",
 					httpChallenge: {
 						entryPoint: "web",
 					},

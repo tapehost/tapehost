@@ -278,7 +278,7 @@ export class TapekitOperatorDelegationService {
 		}
 		if (parsed.operator.toLowerCase() !== scope.operatorAddress.toLowerCase()) {
 			throw new TapekitOperatorDelegationOnChainError(
-				"OperatorSet operator does not match your Savvie operator wallet",
+				"OperatorSet operator does not match your Tapehost operator wallet",
 			);
 		}
 

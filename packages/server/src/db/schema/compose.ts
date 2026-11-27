@@ -1,4 +1,4 @@
-import { VALID_BRANCH_REGEX } from "@savvie/server/utils/git-branch-validation";
+import { VALID_BRANCH_REGEX } from "@tapehost/server/utils/git-branch-validation";
 import { relations } from "drizzle-orm";
 import {
 	boolean,
@@ -129,7 +129,7 @@ export const compose = pgTable("compose", {
 			Array<{
 				serviceName: string;
 				networkIds: string[];
-				detachSavvieNetwork: boolean;
+				detachTapehostNetwork: boolean;
 			}>
 		>()
 		.default([]),
@@ -221,7 +221,7 @@ const createSchema = createInsertSchema(compose, {
 			z.object({
 				serviceName: z.string(),
 				networkIds: z.array(z.string()),
-				detachSavvieNetwork: z.boolean(),
+				detachTapehostNetwork: z.boolean(),
 			}),
 		)
 		.optional(),

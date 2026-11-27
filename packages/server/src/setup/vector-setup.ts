@@ -1,23 +1,23 @@
-import { IS_CLOUD, paths } from "@savvie/server/constants";
+import { IS_CLOUD, paths } from "@tapehost/server/constants";
 import {
 	findEnabledTelemetryProvidersByOrganization,
 	findTelemetryProvidersByOrganization,
 	type TelemetryProvider,
 	toRuntimeConfig,
-} from "@savvie/server/services/logs-and-metrics/service";
+} from "@tapehost/server/services/logs-and-metrics/service";
 import {
 	findServerById,
 	findServersByOrganizationForVectorAgent,
 	getAccessibleServerIds,
-} from "@savvie/server/services/server";
-import { getWebServerSettings } from "@savvie/server/services/web-server-settings";
-import { encodeBase64 } from "@savvie/server/utils/docker/utils";
-import { ExecError } from "@savvie/server/utils/process/ExecError";
+} from "@tapehost/server/services/server";
+import { getWebServerSettings } from "@tapehost/server/services/web-server-settings";
+import { encodeBase64 } from "@tapehost/server/utils/docker/utils";
+import { ExecError } from "@tapehost/server/utils/process/ExecError";
 import {
 	execAsync,
 	execAsyncRemote,
-} from "@savvie/server/utils/process/execAsync";
-import { getRemoteDocker } from "@savvie/server/utils/servers/remote-docker";
+} from "@tapehost/server/utils/process/execAsync";
+import { getRemoteDocker } from "@tapehost/server/utils/servers/remote-docker";
 import type Dockerode from "dockerode";
 import type { ContainerSpec, CreateServiceOptions } from "dockerode";
 import { nanoid } from "nanoid";
@@ -32,26 +32,26 @@ import {
 } from "../services/logs-and-metrics/types";
 
 export const VECTOR_IMAGE = "timberio/vector:0.58.0-alpine";
-const VECTOR_SERVICE_NAME = "savvie-vector";
+const VECTOR_SERVICE_NAME = "tapehost-vector";
 const VECTOR_CONFIG_CONTAINER_DIR = "/etc/vector";
 const VECTOR_CONFIG_CONTAINER_PATH = `${VECTOR_CONFIG_CONTAINER_DIR}/vector.yaml`;
 const VECTOR_DATA_DIR_CONTAINER = "/var/lib/vector";
 
 export const CADVISOR_IMAGE = "ghcr.io/google/cadvisor:v0.60.6";
-export const CADVISOR_SERVICE_NAME = "savvie-cadvisor";
+export const CADVISOR_SERVICE_NAME = "tapehost-cadvisor";
 export const CADVISOR_PORT = 4510;
 export const METRICS_SCRAPE_INTERVAL_SECS = 30;
-export const LOCAL_SERVER_NAME = "Savvie Server (local)";
+export const LOCAL_SERVER_NAME = "Tapehost Server (local)";
 
-const SAVVIE_LABELS = [
-	"savvie.organization.id",
-	"savvie.project",
-	"savvie.project.id",
-	"savvie.environment",
-	"savvie.environment.id",
-	"savvie.application",
-	"savvie.application.id",
-	"savvie.service",
+const TAPEHOST_LABELS = [
+	"tapehost.organization.id",
+	"tapehost.project",
+	"tapehost.project.id",
+	"tapehost.environment",
+	"tapehost.environment.id",
+	"tapehost.application",
+	"tapehost.application.id",
+	"tapehost.service",
 ];
 
 // Pseudo filesystems report 0 bytes, so their used_ratio is NaN, which InfluxDB and CloudWatch reject.
@@ -86,34 +86,34 @@ const FILESYSTEM_EXCLUDES = [
 ];
 
 const METRIC_TAGS: Array<[label: string, tag: string]> = [
-	["container_label_savvie_organization_id", "savvie_organization"],
-	["container_label_savvie_project", "savvie_project"],
-	["container_label_savvie_project_id", "savvie_project_id"],
-	["container_label_savvie_environment", "savvie_environment"],
-	["container_label_savvie_environment_id", "savvie_environment_id"],
-	["container_label_savvie_application", "savvie_application"],
-	["container_label_savvie_application_id", "savvie_application_id"],
-	["container_label_savvie_service", "savvie_service"],
+	["container_label_tapehost_organization_id", "tapehost_organization"],
+	["container_label_tapehost_project", "tapehost_project"],
+	["container_label_tapehost_project_id", "tapehost_project_id"],
+	["container_label_tapehost_environment", "tapehost_environment"],
+	["container_label_tapehost_environment_id", "tapehost_environment_id"],
+	["container_label_tapehost_application", "tapehost_application"],
+	["container_label_tapehost_application_id", "tapehost_application_id"],
+	["container_label_tapehost_service", "tapehost_service"],
 ];
 
 const buildScopeTransformSource = (serverName: string): string =>
 	[
-		`.savvie_server = ${vrlString(serverName)}`,
-		'.savvie_organization = .label."savvie.organization.id" || ""',
-		'.savvie_project = .label."savvie.project" || ""',
-		'.savvie_project_id = .label."savvie.project.id" || ""',
-		'.savvie_environment = .label."savvie.environment" || ""',
-		'.savvie_environment_id = .label."savvie.environment.id" || ""',
-		'.savvie_application = .label."savvie.application" || ""',
-		'.savvie_application_id = .label."savvie.application.id" || ""',
-		'.savvie_service = .label."savvie.service" || ""',
+		`.tapehost_server = ${vrlString(serverName)}`,
+		'.tapehost_organization = .label."tapehost.organization.id" || ""',
+		'.tapehost_project = .label."tapehost.project" || ""',
+		'.tapehost_project_id = .label."tapehost.project.id" || ""',
+		'.tapehost_environment = .label."tapehost.environment" || ""',
+		'.tapehost_environment_id = .label."tapehost.environment.id" || ""',
+		'.tapehost_application = .label."tapehost.application" || ""',
+		'.tapehost_application_id = .label."tapehost.application.id" || ""',
+		'.tapehost_service = .label."tapehost.service" || ""',
 	].join("\n");
 
 // cAdvisor also exposes go_*/process_*/machine_* series and sets every whitelisted label, empty, on all containers.
 export const buildMetricsScopeTransformSource = (serverName: string): string =>
 	[
 		'if .namespace != "host" && !starts_with(string!(.name), "container_") { abort }',
-		`.tags.savvie_server = ${vrlString(serverName)}`,
+		`.tags.tapehost_server = ${vrlString(serverName)}`,
 		...METRIC_TAGS.map(
 			([label, tag]) =>
 				`value = del(.tags.${label})\nif is_string(value) && value != "" { .tags.${tag} = value }`,
@@ -174,11 +174,11 @@ export const buildVectorConfigYaml = ({
 	serverName: string;
 }) => {
 	const logsBaseId = organizationId
-		? "savvie_scope_local_only"
-		: "savvie_scope";
+		? "tapehost_scope_local_only"
+		: "tapehost_scope";
 	const metricsBaseId = organizationId
-		? "savvie_metrics_scope_local_only"
-		: "savvie_metrics_scope";
+		? "tapehost_metrics_scope_local_only"
+		: "tapehost_metrics_scope";
 	const logs = buildSinksAndTransforms(logProviders, logsBaseId, "logs");
 	const metrics = buildSinksAndTransforms(
 		metricsProviders,
@@ -230,17 +230,17 @@ export const buildVectorConfigYaml = ({
 		transforms: {
 			...(logProviders.length > 0
 				? {
-						savvie_scope: {
+						tapehost_scope: {
 							type: "remap",
 							inputs: ["docker_logs_source"],
 							source: buildScopeTransformSource(serverName),
 						},
 						...(organizationId
 							? {
-									savvie_scope_local_only: {
+									tapehost_scope_local_only: {
 										type: "filter",
-										inputs: ["savvie_scope"],
-										condition: `.savvie_organization == ${vrlString(organizationId)}`,
+										inputs: ["tapehost_scope"],
+										condition: `.tapehost_organization == ${vrlString(organizationId)}`,
 									},
 								}
 							: {}),
@@ -248,7 +248,7 @@ export const buildVectorConfigYaml = ({
 				: {}),
 			...(metricsProviders.length > 0
 				? {
-						savvie_metrics_scope: {
+						tapehost_metrics_scope: {
 							type: "remap",
 							inputs: ["host_metrics_source", "cadvisor_source"],
 							drop_on_abort: true,
@@ -256,10 +256,10 @@ export const buildVectorConfigYaml = ({
 						},
 						...(organizationId
 							? {
-									savvie_metrics_scope_local_only: {
+									tapehost_metrics_scope_local_only: {
 										type: "filter",
-										inputs: ["savvie_metrics_scope"],
-										condition: `.namespace == "host" || .tags.savvie_organization == ${vrlString(organizationId)}`,
+										inputs: ["tapehost_metrics_scope"],
+										condition: `.namespace == "host" || .tags.tapehost_organization == ${vrlString(organizationId)}`,
 									},
 								}
 							: {}),
@@ -317,7 +317,7 @@ const describeError = (error: unknown) =>
 			? error.message
 			: String(error);
 
-const HOST_PATH_MISMATCH_MARKER = "savvie-vector-config-not-visible-to-docker";
+const HOST_PATH_MISMATCH_MARKER = "tapehost-vector-config-not-visible-to-docker";
 
 // Same mount as the Vector service; --mount, unlike -v, never creates a missing source.
 export const buildVectorValidateCommand = (
@@ -375,7 +375,7 @@ const syncVectorConfig = async (
 		}
 		if (isHostPathMismatch(sanitizedDetail)) {
 			throw new Error(
-				`Docker cannot see the Vector config Savvie wrote to ${VECTOR_PATH}. That directory must be the same one on the Docker host; if Savvie runs in a container, its /etc/savvie has to be bind-mounted from /etc/savvie on the host. Details: ${sanitizedDetail}`,
+				`Docker cannot see the Vector config Tapehost wrote to ${VECTOR_PATH}. That directory must be the same one on the Docker host; if Tapehost runs in a container, its /etc/tapehost has to be bind-mounted from /etc/tapehost on the host. Details: ${sanitizedDetail}`,
 			);
 		}
 		throw new Error(
@@ -548,7 +548,7 @@ export const deployCadvisorService = async (serverId?: string) => {
 					`--port=${CADVISOR_PORT}`,
 					"--docker_only=true",
 					"--store_container_labels=false",
-					`--whitelisted_container_labels=${SAVVIE_LABELS.join(",")}`,
+					`--whitelisted_container_labels=${TAPEHOST_LABELS.join(",")}`,
 					`--housekeeping_interval=${METRICS_SCRAPE_INTERVAL_SECS}s`,
 					"--storage_duration=1m0s",
 					"--event_storage_event_limit=default=0",
@@ -592,7 +592,7 @@ export const removeCadvisorService = async (serverId?: string) => {
 
 const vectorTargetLocks = new Map<string, Promise<unknown>>();
 
-// In-process only: Savvie runs a single dashboard process per host.
+// In-process only: Tapehost runs a single dashboard process per host.
 export const withVectorTargetLock = async <T>(
 	serverId: string | undefined,
 	fn: () => Promise<T>,

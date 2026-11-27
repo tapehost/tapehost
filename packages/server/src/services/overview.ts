@@ -1,4 +1,4 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	applications,
 	backups,
@@ -17,7 +17,7 @@ import {
 	redis,
 	server as serverTable,
 	volumeBackups,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { and, desc, eq, inArray, isNull, max, or } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type {
@@ -336,7 +336,7 @@ function pickVolumeBackupOwner(volumeBackup: {
 	return found ? ownerFrom(...found) : null;
 }
 
-// Ownerless backups (e.g. the Savvie host's own database) are visible to everyone.
+// Ownerless backups (e.g. the Tapehost host's own database) are visible to everyone.
 function ownerAccessCondition(
 	ownerColumns: AnyPgColumn[],
 	accessedServices: string[] | null,
@@ -544,7 +544,7 @@ export const getAllBackupsForOrganization = async (
 				databaseType: deployment.backup.databaseType,
 				serviceType: null,
 				backupType: deployment.backup.backupType,
-				serviceName: owner?.name ?? "Savvie Server",
+				serviceName: owner?.name ?? "Tapehost Server",
 				serviceOwnerId: owner?.id ?? null,
 				serviceOwnerType: owner?.type ?? "web-server",
 				serverId: owner?.serverId ?? null,

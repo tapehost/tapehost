@@ -1,6 +1,6 @@
-import { db } from "@savvie/server/db";
-import { gitProvider, member } from "@savvie/server/db/schema";
-import { hasValidLicense } from "@savvie/server/services/proprietary/license-key";
+import { db } from "@tapehost/server/db";
+import { gitProvider, member } from "@tapehost/server/db/schema";
+import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 

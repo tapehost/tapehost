@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
-import { paths } from "@savvie/server/constants";
-import type { InferResultType } from "@savvie/server/types/with";
+import { paths } from "@tapehost/server/constants";
+import type { InferResultType } from "@tapehost/server/types/with";
 import boxen from "boxen";
 import { quote } from "shell-quote";
 import { writeDomainsToCompose } from "../docker/domain";
@@ -63,7 +63,7 @@ Compose Type: ${composeType} ✅`;
 
 		${compose.isolatedDeployment ? `docker network inspect ${compose.appName} >/dev/null 2>&1 || docker network create ${compose.composeType === "stack" ? "--driver overlay" : ""} --attachable ${compose.appName}` : ""}
 		env -i PATH="$PATH" HOME="$HOME" ${exportEnvCommand} docker ${command.split(" ").join(" ")} 2>&1 || { echo "Error: ❌ Docker command failed"; exit 1; }
-		${compose.isolatedDeployment ? `docker network connect ${compose.appName} $(docker ps --filter "name=savvie-traefik" -q) >/dev/null 2>&1` : ""}
+		${compose.isolatedDeployment ? `docker network connect ${compose.appName} $(docker ps --filter "name=tapehost-traefik" -q) >/dev/null 2>&1` : ""}
 
 		echo "Docker Compose Deployed: ✅";
 	} || {
@@ -223,7 +223,7 @@ fi`;
 cd ${quote([projectPath])}
 ${compose.isolatedDeployment ? `docker network inspect ${appName} >/dev/null 2>&1 || docker network create --attachable ${appName} >/dev/null` : ""}
 ${command}
-${compose.isolatedDeployment ? `docker network connect ${appName} $(docker ps --filter "name=savvie-traefik" -q) >/dev/null 2>&1 || true` : ""}`;
+${compose.isolatedDeployment ? `docker network connect ${appName} $(docker ps --filter "name=tapehost-traefik" -q) >/dev/null 2>&1 || true` : ""}`;
 };
 
 export const getCreateEnvFileCommand = (compose: ComposeNested) => {

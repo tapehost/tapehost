@@ -11,11 +11,11 @@ type BuildManifestJson = {
 
 function artifactRoots(): string[] {
 	const roots: string[] = [];
-	const fromEnv = process.env.SAVVIE_BUILD_DATA_DIR?.trim();
+	const fromEnv = process.env.TAPEHOST_BUILD_DATA_DIR?.trim();
 	if (fromEnv) {
 		roots.push(fromEnv);
 	}
-	roots.push(path.join(os.tmpdir(), "savvie-build"));
+	roots.push(path.join(os.tmpdir(), "tapehost-build"));
 	return roots;
 }
 

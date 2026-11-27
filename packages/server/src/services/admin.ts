@@ -1,10 +1,10 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	invitation,
 	member,
 	organization,
 	user,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { IS_CLOUD } from "../constants";
@@ -104,9 +104,9 @@ export const removeUserById = async (userId: string) => {
 		.then((res) => res[0]);
 };
 
-export const getSavvieUrl = async () => {
+export const getTapehostUrl = async () => {
 	if (IS_CLOUD) {
-		return "https://app.savvie.com";
+		return "https://app.tapehost.com";
 	}
 	const settings = await getWebServerSettings();
 

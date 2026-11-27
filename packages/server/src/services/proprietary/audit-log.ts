@@ -1,7 +1,7 @@
-import { db } from "@savvie/server/db";
-import type { AuditAction, AuditResourceType } from "@savvie/server/db/schema";
-import { auditLog } from "@savvie/server/db/schema";
-import { hasValidLicense } from "@savvie/server/services/proprietary/license-key";
+import { db } from "@tapehost/server/db";
+import type { AuditAction, AuditResourceType } from "@tapehost/server/db/schema";
+import { auditLog } from "@tapehost/server/db/schema";
+import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
 import { and, desc, eq, gte, ilike, lte } from "drizzle-orm";
 
 export type { AuditAction, AuditResourceType };

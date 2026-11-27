@@ -1,4 +1,4 @@
-import { getDockerCommand } from "@savvie/server/utils/builders/docker-file";
+import { getDockerCommand } from "@tapehost/server/utils/builders/docker-file";
 import { getCreateFileCommand } from "../docker/utils";
 import { getBuildAppDirectory } from "../filesystem/directory";
 import type { ApplicationNested } from ".";

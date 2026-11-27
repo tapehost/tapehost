@@ -1,0 +1,23 @@
+# Tapehost build worker — one image for local docker, Cloud Run, Lambda (container), etc.
+# Node builds run in-process (local executor); no Docker socket required.
+FROM golang:1.22-bookworm AS gobuild
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY apps/tapehost-build ./apps/tapehost-build
+RUN CGO_ENABLED=0 go build -o /out/build-runner ./apps/tapehost-build/cmd/build-runner \
+	&& CGO_ENABLED=0 go build -o /out/build-service ./apps/tapehost-build/cmd/build-service
+
+FROM node:20-bookworm-slim
+RUN corepack enable && corepack prepare pnpm@9 --activate \
+	&& useradd --create-home --uid 1000 tapehost \
+	&& mkdir -p /var/lib/tapehost-build/workspaces /var/lib/tapehost-build/artifacts \
+	&& chown -R tapehost:tapehost /var/lib/tapehost-build
+COPY --from=gobuild /out/build-runner /out/build-service /usr/local/bin/
+ENV TAPEHOST_BUILD_EXECUTOR=local \
+	TAPEHOST_ALLOW_NODE_BUILD=1 \
+	TAPEHOST_BUILD_WORKSPACE_ROOT=/var/lib/tapehost-build/workspaces \
+	TAPEHOST_BUILD_ARTIFACT_ROOT=/var/lib/tapehost-build/artifacts \
+	TAPEHOST_BUILD_HTTP_ADDR=:8090
+USER tapehost
+EXPOSE 8090
+ENTRYPOINT ["/usr/local/bin/build-service"]

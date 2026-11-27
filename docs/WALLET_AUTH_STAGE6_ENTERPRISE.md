@@ -7,7 +7,7 @@
 | HubSpot signup | Skipped | Submitted |
 | Verification / password reset mail | Skipped | Sent |
 | Onboarding return / trial emails | Skipped | Sent |
-| Stripe customer | Created with `metadata.savvieUserId` only | `email` set when deliverable |
+| Stripe customer | Created with `metadata.tapehostUserId` only | `email` set when deliverable |
 | Checkout | Always uses Stripe `customer` id (no `customer_email` to synthetic) | Receipts via Stripe portal |
 | `getInvitations` inbox list | Empty (use invite token URL) | Matched by email |
 | Account deletion confirm | SIWE `/wallet/delete/*` when primary wallet linked | Email code + optional password |
@@ -16,7 +16,7 @@
 
 Helpers: `isDeliverableUserEmail`, `auditUserEmailLabel` in `server/lib/wallet-auth/user-contact.ts`.
 
-Synthetic `{address}@wallet.savvie` rows are **retained** (NOT NULL / Better Auth compatibility).
+Synthetic `{address}@wallet.tapehost` rows are **retained** (NOT NULL / Better Auth compatibility).
 
 ## Inactive accounts
 
@@ -56,6 +56,6 @@ No new production flags in Stage 6. Cutover flags unchanged from Stage 5.
 
 ## Regression
 
-- `pnpm --filter savvie-api test:wallet-auth`
-- `pnpm --filter savvie-web test:wallet-auth`
+- `pnpm --filter tapehost-api test:wallet-auth`
+- `pnpm --filter tapehost-web test:wallet-auth`
 - Manual: wallet-only delete, billing checkout without email, org invite token, SSO-enforced login

@@ -5,7 +5,7 @@ import { createDeepInfra } from "@ai-sdk/deepinfra";
 import { createMistral } from "@ai-sdk/mistral";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { guardedFetch } from "@savvie/server/services/logs-and-metrics/provider-fetch";
+import { guardedFetch } from "@tapehost/server/services/logs-and-metrics/provider-fetch";
 import { createOllama } from "ai-sdk-ollama";
 
 export function getProviderName(apiUrl: string) {
@@ -72,7 +72,7 @@ export function selectAIProvider(config: { apiUrl: string; apiKey: string }) {
 				fetch: guardedFetch,
 				headers: {
 					Authorization: `Bearer ${config.apiKey}`,
-					"X-Pplx-Integration": "savvie",
+					"X-Pplx-Integration": "tapehost",
 				},
 			});
 		case "mistral":

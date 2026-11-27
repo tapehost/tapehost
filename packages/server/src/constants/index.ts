@@ -4,7 +4,7 @@ import Docker from "dockerode";
 
 import { IS_SERVERLESS } from "../runtime/serverless";
 
-/** Savvie Cloud product (Stripe, dedicated VMs). Not TapeOut serverless. */
+/** Tapehost Cloud product (Stripe, dedicated VMs). Not TapeOut serverless. */
 export const IS_MANAGED_CLOUD = process.env.IS_CLOUD === "true";
 
 /** Cloud-shaped runtime: no local Docker (managed cloud or TapeOut serverless). */
@@ -17,13 +17,13 @@ export const getRootAdminIds = () =>
 		.filter(Boolean);
 
 export const ACCOUNT_DEACTIVATED_MESSAGE =
-	"Your account was deactivated after 6 months without an active plan. Contact sales at https://savvie.com/contact to reactivate it.";
+	"Your account was deactivated after 6 months without an active plan. Contact sales at https://tapehost.com/contact to reactivate it.";
 
-export const SAVVIE_DOCKER_API_VERSION =
-	process.env.SAVVIE_DOCKER_API_VERSION;
-export const SAVVIE_DOCKER_HOST = process.env.SAVVIE_DOCKER_HOST;
-export const SAVVIE_DOCKER_PORT = process.env.SAVVIE_DOCKER_PORT
-	? Number(process.env.SAVVIE_DOCKER_PORT)
+export const TAPEHOST_DOCKER_API_VERSION =
+	process.env.TAPEHOST_DOCKER_API_VERSION;
+export const TAPEHOST_DOCKER_HOST = process.env.TAPEHOST_DOCKER_HOST;
+export const TAPEHOST_DOCKER_PORT = process.env.TAPEHOST_DOCKER_PORT
+	? Number(process.env.TAPEHOST_DOCKER_PORT)
 	: undefined;
 
 export const CLEANUP_CRON_JOB = "50 23 * * *";
@@ -56,18 +56,18 @@ type DockerSocketCandidate = {
 };
 
 const getDockerConfig = (): Docker => {
-	const versionOption = SAVVIE_DOCKER_API_VERSION
-		? { version: SAVVIE_DOCKER_API_VERSION }
+	const versionOption = TAPEHOST_DOCKER_API_VERSION
+		? { version: TAPEHOST_DOCKER_API_VERSION }
 		: {};
 
 	// Explicit remote Docker host configuration
-	if (SAVVIE_DOCKER_HOST) {
+	if (TAPEHOST_DOCKER_HOST) {
 		console.info(
-			`Using remote Docker host: ${SAVVIE_DOCKER_HOST}${SAVVIE_DOCKER_PORT ? `:${SAVVIE_DOCKER_PORT}` : ""}`,
+			`Using remote Docker host: ${TAPEHOST_DOCKER_HOST}${TAPEHOST_DOCKER_PORT ? `:${TAPEHOST_DOCKER_PORT}` : ""}`,
 		);
 		return new Docker({
-			host: SAVVIE_DOCKER_HOST,
-			...(SAVVIE_DOCKER_PORT && { port: SAVVIE_DOCKER_PORT }),
+			host: TAPEHOST_DOCKER_HOST,
+			...(TAPEHOST_DOCKER_PORT && { port: TAPEHOST_DOCKER_PORT }),
 			...versionOption,
 		});
 	}
@@ -133,7 +133,7 @@ export const docker = globalForDocker.docker;
 export const paths = (isServer = false) => {
 	const BASE_PATH =
 		isServer || process.env.NODE_ENV === "production"
-			? "/etc/savvie"
+			? "/etc/tapehost"
 			: path.join(process.cwd(), ".docker");
 	const MAIN_TRAEFIK_PATH = `${BASE_PATH}/traefik`;
 	const DYNAMIC_TRAEFIK_PATH = `${MAIN_TRAEFIK_PATH}/dynamic`;

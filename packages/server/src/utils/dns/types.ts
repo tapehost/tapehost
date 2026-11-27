@@ -1,7 +1,7 @@
 import type {
 	DnsProviderConfig,
 	DnsRecordType,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 
 export interface DnsZone {
 	id: string;

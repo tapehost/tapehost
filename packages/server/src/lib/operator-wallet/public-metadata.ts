@@ -46,7 +46,7 @@ export function assertOperatorWalletResponseIsPublicSafe(value: unknown): void {
 		}
 	}
 	const serialized = JSON.stringify(value);
-	if (serialized.includes("savvie:opkey:v")) {
+	if (serialized.includes("tapehost:opkey:v")) {
 		throw new Error("operator wallet response leaked ciphertext");
 	}
 }

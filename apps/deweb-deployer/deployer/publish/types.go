@@ -83,7 +83,7 @@ type PublishedFile struct {
 	PublishErr  string `json:"error,omitempty"`
 }
 
-// PublishResult is the structured outcome for Savvie's control plane.
+// PublishResult is the structured outcome for Tapehost's control plane.
 type PublishResult struct {
 	DeploymentID   string          `json:"deploymentId"`
 	Profile        NetworkProfile  `json:"profile"`

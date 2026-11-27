@@ -1,0 +1,12 @@
+# Local parity with Cloud Run / containerized Lambda: HTTP build worker on :8090.
+# From repo root: docker compose -f apps/tapehost-build/docker-compose.yml up --build
+services:
+  build-worker:
+    build:
+      context: ../..
+      dockerfile: apps/tapehost-build/docker/Dockerfile.worker
+    ports:
+      - "8090:8090"
+    environment:
+      TAPEHOST_BUILD_HTTP_ADDR: ":8090"
+      # Optional: TAPEHOST_BUILD_HTTP_TOKEN=dev-token

@@ -1,6 +1,6 @@
-import type { apiRestoreBackup } from "@savvie/server/db/schema";
-import type { Destination } from "@savvie/server/services/destination";
-import type { Mariadb } from "@savvie/server/services/mariadb";
+import type { apiRestoreBackup } from "@tapehost/server/db/schema";
+import type { Destination } from "@tapehost/server/services/destination";
+import type { Mariadb } from "@tapehost/server/services/mariadb";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import { getS3Credentials } from "../backups/utils";

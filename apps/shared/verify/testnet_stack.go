@@ -12,7 +12,7 @@ import (
 	"tapeout/apps/shared/env"
 )
 
-// TestnetStack validates Savvie 1952 addresses from addresses.testnet.json (read-only).
+// TestnetStack validates Tapehost 1952 addresses from addresses.testnet.json (read-only).
 func TestnetStack(args []string) error {
 	cfg, err := env.Load()
 	if err != nil {

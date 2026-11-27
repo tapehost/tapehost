@@ -1,11 +1,11 @@
 import type Dockerode from "dockerode";
 
-export const SANDBOX_LABEL = "savvie.sandbox";
-export const SANDBOX_ID_LABEL = "savvie.sandboxId";
-export const SANDBOX_ORGANIZATION_LABEL = "savvie.organizationId";
-export const SANDBOX_ISOLATED_NETWORK = "savvie-sandboxes-isolated";
-export const SANDBOX_INTERNET_NETWORK = "savvie-sandboxes";
-export const SANDBOX_STATE_DIR = "/.savvie";
+export const SANDBOX_LABEL = "tapehost.sandbox";
+export const SANDBOX_ID_LABEL = "tapehost.sandboxId";
+export const SANDBOX_ORGANIZATION_LABEL = "tapehost.organizationId";
+export const SANDBOX_ISOLATED_NETWORK = "tapehost-sandboxes-isolated";
+export const SANDBOX_INTERNET_NETWORK = "tapehost-sandboxes";
+export const SANDBOX_STATE_DIR = "/.tapehost";
 export const SANDBOX_ACTIVITY_FILE = `${SANDBOX_STATE_DIR}/activity`;
 export const SANDBOX_TIMEOUT_FILE = `${SANDBOX_STATE_DIR}/timeout`;
 export const SANDBOX_ROOT_USER = "0:0";
@@ -33,7 +33,7 @@ export const getSandboxNetworkName = (mode: SandboxNetworkMode) =>
 	mode === "internet" ? SANDBOX_INTERNET_NETWORK : SANDBOX_ISOLATED_NETWORK;
 
 export const getSandboxContainerName = (sandboxId: string) =>
-	`savvie-sandbox-${sandboxId}`;
+	`tapehost-sandbox-${sandboxId}`;
 
 export const getSandboxExpiry = (
 	now: Date,

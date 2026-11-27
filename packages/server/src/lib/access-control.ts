@@ -1,12 +1,12 @@
 import { createAccessControl } from "better-auth/plugins/access";
 
 /**
- * Savvie Access Control Statements
+ * Tapehost Access Control Statements
  *
  * Defines all resources and their possible actions across the platform.
  * The first 5 (organization, member, invitation, team, ac) are better-auth defaults
  * used internally by the organization plugin.
- * The rest are Savvie-specific resources.
+ * The rest are Tapehost-specific resources.
  *
  * Enterprise-only resources (only assignable via custom roles):
  * deployment, envVars, server, registry, certificate, backup, domain, logs, monitoring, ai
@@ -19,7 +19,7 @@ export const statements = {
 	team: ["create", "update", "delete"],
 	ac: ["create", "read", "update", "delete"],
 
-	// Savvie core resources (free tier)
+	// Tapehost core resources (free tier)
 	project: ["create", "delete"],
 	service: ["create", "read", "delete"],
 	environment: ["create", "read", "delete"],

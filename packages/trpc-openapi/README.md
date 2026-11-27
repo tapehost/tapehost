@@ -1,7 +1,7 @@
-# @savvie/trpc-openapi
+# @tapehost/trpc-openapi
 
-Vendored TypeScript source for tRPC ↔ OpenAPI. Build before the Savvie app:
+Vendored TypeScript source for tRPC ↔ OpenAPI. Build before the Tapehost app:
 
 ```bash
-pnpm --filter=@savvie/trpc-openapi build
+pnpm --filter=@tapehost/trpc-openapi build
 ```

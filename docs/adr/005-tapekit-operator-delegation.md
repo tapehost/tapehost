@@ -16,15 +16,15 @@ Formal sign-off rows in ADR 002 § Human approval and ADR 003 § Decisions remai
 
 ## Authorization model
 
-- Per **container**, scoped to Savvie's **dedicated operator EOA** for the org owner.
-- **TTL** capped by `SAVVIE_TAPEKIT_OPERATOR_TTL_MAX_SECONDS` (default max 7d); UX default 24h.
+- Per **container**, scoped to Tapehost's **dedicated operator EOA** for the org owner.
+- **TTL** capped by `TAPEHOST_TAPEKIT_OPERATOR_TTL_MAX_SECONDS` (default max 7d); UX default 24h.
 - **Revoke** via holder `setOperator(container, address(0), 0)` or `setOperator(container, op, 0)` (Stage 0 **VERIFIED**).
 - **On-chain** `OperatorSet` logs + live reconciliation are authoritative; DB is audit cache only.
 - **NFT transfer** does **not** revoke operator (Stage 0 **VERIFIED**) — publish guarded by NFT `ownerOf` vs recorded holder.
 
 ## Operator permissions (customer UX)
 
-Allowed for Savvie operator: `putFile`, `appendChunk`, `setFallback`, `removeFile`.
+Allowed for Tapehost operator: `putFile`, `appendChunk`, `setFallback`, `removeFile`.
 
 Denied: `setOperator`, `DomainBinding.bind`, NFT transfer.
 

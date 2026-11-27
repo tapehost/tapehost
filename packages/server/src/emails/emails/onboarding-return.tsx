@@ -23,7 +23,7 @@ export type TemplateProps = {
 
 export const OnboardingReturnEmail = ({
 	userName = "User",
-	returnUrl = "https://app.savvie.com/dashboard/home",
+	returnUrl = "https://app.tapehost.com/dashboard/home",
 	providers = [
 		{
 			name: "Hostinger",
@@ -50,10 +50,10 @@ export const OnboardingReturnEmail = ({
 					<Container className="my-[40px] mx-auto max-w-[520px]">
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://raw.githubusercontent.com/Savvie/website/refs/heads/main/apps/docs/public/logo-savvie-blackpng.png"
+								src="https://app.tapehost.com/logo.png"
 								width="190"
 								height="120"
-								alt="Savvie"
+								alt="Tapehost"
 								className="my-0 mx-auto"
 							/>
 						</Section>
@@ -63,9 +63,9 @@ export const OnboardingReturnEmail = ({
 								Connect your server to start deploying
 							</Heading>
 							<Text className="text-[#71717a] text-[14px] leading-[22px] m-0 mb-[24px]">
-								Hello {userName}, you created a Savvie account but haven't
+								Hello {userName}, you created a Tapehost account but haven't
 								connected a server yet. When you're ready, connecting one takes
-								about 2 minutes: run one command on the server, and Savvie does
+								about 2 minutes: run one command on the server, and Tapehost does
 								the rest.
 							</Text>
 
@@ -84,7 +84,7 @@ export const OnboardingReturnEmail = ({
 								</Text>
 								<Text className="text-[#71717a] text-[13px] leading-[20px] m-0 mb-[8px]">
 									Any VPS with Ubuntu or Debian, 2 GB of RAM or more and 30 GB
-									of disk works. These four work well with Savvie:
+									of disk works. These four work well with Tapehost:
 								</Text>
 								{providers.map((provider) => (
 									<Text
@@ -118,7 +118,7 @@ export const OnboardingReturnEmail = ({
 							<Hr className="border-[#e4e4e7] my-[24px]" />
 
 							<Text className="text-[#a1a1aa] text-[12px] leading-[18px] m-0">
-								You're receiving this because you created a Savvie Cloud
+								You're receiving this because you created a Tapehost Cloud
 								account and haven't connected a server yet.
 							</Text>
 						</Section>
@@ -127,10 +127,10 @@ export const OnboardingReturnEmail = ({
 							<Text className="text-[#a1a1aa] text-[12px] leading-[18px] m-0">
 								This is an automated email from{" "}
 								<Link
-									href="https://savvie.com"
+									href="https://tapehost.com"
 									className="text-[#71717a] underline"
 								>
-									Savvie Cloud
+									Tapehost Cloud
 								</Link>
 								. Need help? Join our{" "}
 								<Link

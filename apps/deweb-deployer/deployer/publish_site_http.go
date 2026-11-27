@@ -20,7 +20,7 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 		return publish.PublishResult{}, fmt.Errorf("deploymentId required")
 	}
 
-	legacyMigration := strings.TrimSpace(os.Getenv("SAVVIE_LEGACY_MIGRATION_TOOL")) == "1"
+	legacyMigration := strings.TrimSpace(os.Getenv("TAPEHOST_LEGACY_MIGRATION_TOOL")) == "1"
 	profile := publish.ProfileOperatorTestnet1952
 	if p := strings.TrimSpace(spec.Profile); p != "" {
 		profile = publish.NetworkProfile(p)
@@ -52,7 +52,7 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 		pk = ""
 	}
 	if pk == "" && profile == publish.ProfilePublicTestnet1952 && legacyMigration {
-		pk = strings.TrimSpace(os.Getenv("SAVVIE_TESTNET_PRIVATE_KEY"))
+		pk = strings.TrimSpace(os.Getenv("TAPEHOST_TESTNET_PRIVATE_KEY"))
 		if pk == "" {
 			pk = strings.TrimSpace(os.Getenv("TESTNET_PRIVATE_KEY"))
 		}

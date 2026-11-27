@@ -1,6 +1,6 @@
 # Local database (Supabase CLI + Drizzle)
 
-Savvie uses **Postgres** with **Drizzle** as the schema source of truth. The Supabase CLI runs **only** the local Postgres Docker stack — not Supabase Auth, RLS, or `supabase/migrations`.
+Tapehost uses **Postgres** with **Drizzle** as the schema source of truth. The Supabase CLI runs **only** the local Postgres Docker stack — not Supabase Auth, RLS, or `supabase/migrations`.
 
 ## Prerequisites
 
@@ -15,12 +15,12 @@ Savvie uses **Postgres** with **Drizzle** as the schema source of truth. The Sup
 | `pnpm db:stop` | Stop containers |
 | `pnpm db:reset` | Wipe local data volume |
 | `pnpm db:status` | Print connection strings for `.env` |
-| `pnpm db:migrate` | Apply Drizzle SQL in `apps/savvie-api/drizzle/` |
+| `pnpm db:migrate` | Apply Drizzle SQL in `apps/tapehost-api/drizzle/` |
 | `pnpm db:push` | `drizzle-kit push` (dev schema drift) |
 
 ## `DATABASE_URL`
 
-**Local** (default in `apps/savvie-api/.env.example`):
+**Local** (default in `apps/tapehost-api/.env.example`):
 
 ```text
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55422/postgres

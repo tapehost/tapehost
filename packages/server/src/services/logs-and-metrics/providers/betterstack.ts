@@ -81,8 +81,8 @@ export const betterStackAdapter: TelemetryProviderAdapter = {
 				method: "POST",
 				headers,
 				body: JSON.stringify({
-					message: "savvie-connection-test",
-					savvie_test: true,
+					message: "tapehost-connection-test",
+					tapehost_test: true,
 				}),
 			});
 			if (!response.ok) {
@@ -95,7 +95,7 @@ export const betterStackAdapter: TelemetryProviderAdapter = {
 			const response = await providerFetch(`${baseUri(config)}/metrics`, {
 				method: "POST",
 				headers,
-				body: JSON.stringify([{ name: "savvie_test", gauge: { value: 1 } }]),
+				body: JSON.stringify([{ name: "tapehost_test", gauge: { value: 1 } }]),
 			});
 			if (!response.ok) {
 				throw new Error(

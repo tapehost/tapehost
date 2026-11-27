@@ -27,6 +27,6 @@ Failures include opaque support ref `op-…`.
 
 ## Tests
 
-- `apps/savvie-web/.../operator-provisioning-gate.test.tsx`
-- `apps/savvie-api/.../operator-wallet.ensure-ready.test.ts`
+- `apps/tapehost-web/.../operator-provisioning-gate.test.tsx`
+- `apps/tapehost-api/.../operator-wallet.ensure-ready.test.ts`
 - Existing `operator-wallet.manager` concurrency tests (unchanged)

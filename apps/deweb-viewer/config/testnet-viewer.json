@@ -1,9 +1,9 @@
 {
-  "description": "Browser viewer for Savvie X Layer testnet (TapeKit resolution via xlayer-testnet-1952 network profile).",
+  "description": "Browser viewer for Tapehost X Layer testnet (TapeKit resolution via xlayer-testnet-1952 network profile).",
   "chainId": 1952,
   "rpcProxyPath": "/testnet-rpc",
   "readRangeBytes": 16384,
   "siteRegistry": "0x617b11168176b873abaffa94e8b3512b64523e76",
   "seedPaths": ["index.html"],
-  "savvieManifestBase": "/savvie-manifest"
+  "tapehostManifestBase": "/tapehost-manifest"
 }

@@ -1,6 +1,6 @@
-import type { apiRestoreBackup } from "@savvie/server/db/schema";
-import type { Destination } from "@savvie/server/services/destination";
-import type { Mongo } from "@savvie/server/services/mongo";
+import type { apiRestoreBackup } from "@tapehost/server/db/schema";
+import type { Destination } from "@tapehost/server/services/destination";
+import type { Mongo } from "@tapehost/server/services/mongo";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import { getS3Credentials } from "../backups/utils";

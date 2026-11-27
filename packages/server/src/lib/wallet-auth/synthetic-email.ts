@@ -1,5 +1,5 @@
-export const WALLET_EMAIL_DOMAIN = "wallet.savvie";
-export const GITHUB_EMAIL_DOMAIN = "github.savvie";
+export const WALLET_EMAIL_DOMAIN = "wallet.tapehost";
+export const GITHUB_EMAIL_DOMAIN = "github.tapehost";
 
 export const walletSyntheticEmail = (walletAddress: string): string =>
 	`${walletAddress.toLowerCase()}@${WALLET_EMAIL_DOMAIN}`;

@@ -48,8 +48,8 @@ describeIntegration("operator signing integration", () => {
 	let manager: import("./manager").OperatorWalletManager;
 
 	beforeAll(async () => {
-		process.env.SAVVIE_OPERATOR_WALLET_MASTER_KEY = TEST_MASTER_KEY;
-		process.env.SAVVIE_OPERATOR_WALLET_ENV = "test";
+		process.env.TAPEHOST_OPERATOR_WALLET_MASTER_KEY = TEST_MASTER_KEY;
+		process.env.TAPEHOST_OPERATOR_WALLET_ENV = "test";
 
 		const databaseUrl = process.env.DATABASE_URL!;
 		const postgres = (await import("postgres")).default;
@@ -153,7 +153,7 @@ describeIntegration("operator signing integration", () => {
 
 		await db
 			.update(operatorWallets)
-			.set({ encryptedPrivateKey: "savvie:opkey:v1:YQ==" })
+			.set({ encryptedPrivateKey: "tapehost:opkey:v1:YQ==" })
 			.where(eq(operatorWallets.id, ctx.walletId));
 
 		await expect(

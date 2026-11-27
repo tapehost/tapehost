@@ -2,8 +2,8 @@
 
 ## Security boundary
 
-- **Control plane only** (`savvie-api`): decrypts operator keys inside `OperatorWalletManager.signLegacyTransactionForWallet`.
-- **Internal HTTP**: `POST /internal/operator-signing/sign` with bearer `SAVVIE_OPERATOR_SIGNING_TOKEN` (falls back to `DEPLOYMENT_WORKER_TOKEN`).
+- **Control plane only** (`tapehost-api`): decrypts operator keys inside `OperatorWalletManager.signLegacyTransactionForWallet`.
+- **Internal HTTP**: `POST /internal/operator-signing/sign` with bearer `TAPEHOST_OPERATOR_SIGNING_TOKEN` (falls back to `DEPLOYMENT_WORKER_TOKEN`).
 - **No** tRPC or customer-facing route returns private keys, ciphertext, or raw signing authority.
 - **Untrusted build workers** must not receive decrypted keys; they may submit structured signing requests after publishing job claim.
 
@@ -13,4 +13,4 @@ Node.js and V8 do not guarantee secure erasure of key material after signing. Ke
 
 ## Publishing integration
 
-Stage 3 stops at the signing API. Wiring `deployment-worker` → `operator-signing` instead of shared `SAVVIE_TESTNET_PRIVATE_KEY` is a follow-on change to the publish path.
+Stage 3 stops at the signing API. Wiring `deployment-worker` → `operator-signing` instead of shared `TAPEHOST_TESTNET_PRIVATE_KEY` is a follow-on change to the publish path.

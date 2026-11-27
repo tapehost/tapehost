@@ -24,11 +24,11 @@ export type TemplateProps = {
 };
 
 export const BuildFailedEmail = ({
-	projectName = "savvie",
+	projectName = "tapehost",
 	applicationName = "frontend",
 	applicationType = "application",
 	errorMessage = "Error array.length is not a function",
-	buildLink = "https://savvie.com/projects/savvie-test/applications/savvie-test",
+	buildLink = "https://tapehost.com/projects/tapehost-test/applications/tapehost-test",
 	date = "2023-05-01T00:00:00.000Z",
 }: TemplateProps) => {
 	const previewText = `Build failed for ${applicationName}`;
@@ -42,11 +42,11 @@ export const BuildFailedEmail = ({
 						<Section className="mt-[32px]">
 							<Img
 								src={
-									"https://raw.githubusercontent.com/Savvie/savvie/refs/heads/canary/apps/savvie/logo.png"
+									"https://app.tapehost.com/logo-light.png"
 								}
 								width="100"
 								height="50"
-								alt="Savvie"
+								alt="Tapehost"
 								className="my-0 mx-auto"
 							/>
 						</Section>

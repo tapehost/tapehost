@@ -10,11 +10,11 @@ import { DEFAULT_DISK_BUFFER } from "../types";
 
 const DDTAGS_VRL = `
 tags = []
-if .savvie_project != "" { tags = push(tags, "savvie_project:" + replace(to_string!(.savvie_project), ",", "_")) }
-if .savvie_environment != "" { tags = push(tags, "savvie_environment:" + replace(to_string!(.savvie_environment), ",", "_")) }
-if .savvie_application != "" { tags = push(tags, "savvie_application:" + replace(to_string!(.savvie_application), ",", "_")) }
-if .savvie_organization != "" { tags = push(tags, "savvie_organization:" + replace(to_string!(.savvie_organization), ",", "_")) }
-if .savvie_server != "" { tags = push(tags, "savvie_server:" + replace(to_string!(.savvie_server), ",", "_")) }
+if .tapehost_project != "" { tags = push(tags, "tapehost_project:" + replace(to_string!(.tapehost_project), ",", "_")) }
+if .tapehost_environment != "" { tags = push(tags, "tapehost_environment:" + replace(to_string!(.tapehost_environment), ",", "_")) }
+if .tapehost_application != "" { tags = push(tags, "tapehost_application:" + replace(to_string!(.tapehost_application), ",", "_")) }
+if .tapehost_organization != "" { tags = push(tags, "tapehost_organization:" + replace(to_string!(.tapehost_organization), ",", "_")) }
+if .tapehost_server != "" { tags = push(tags, "tapehost_server:" + replace(to_string!(.tapehost_server), ",", "_")) }
 .ddtags = join!(tags, ",")
 `.trim();
 

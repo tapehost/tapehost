@@ -8,7 +8,7 @@ function run(cmd, args) {
 	}
 }
 
-console.log("=== Savvie clean dev slate (DB) ===\n");
+console.log("=== Tapehost clean dev slate (DB) ===\n");
 run("pnpm", ["db:reset"]);
 run("pnpm", ["db:migrate"]);
 
@@ -17,7 +17,7 @@ console.log(`
 
 Next steps (manual — need keys / RPC):
 
-1. pnpm db:status  → copy DATABASE_URL into apps/savvie-api/.env
+1. pnpm db:status  → copy DATABASE_URL into apps/tapehost-api/.env
 2. go run ./apps/deweb-deployer/cmd/deweb-deployer deploy-testnet
 3. pnpm build:go   (if deweb-deployer changed)
 4. pnpm stack:dev

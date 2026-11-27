@@ -17,14 +17,14 @@
 
 | Profile | Chain ID | Contracts | Mint/open | Operator writes |
 |---------|----------|-----------|-----------|-----------------|
-| `public-testnet-1952` | 1952 | Savvie harness | Shared key (legacy) | **Blocked** when `SAVVIE_OPERATOR_PUBLISH_ENABLED=1` |
+| `public-testnet-1952` | 1952 | Tapehost harness | Shared key (legacy) | **Blocked** when `TAPEHOST_OPERATOR_PUBLISH_ENABLED=1` |
 | `operator-delegated-fork` | 1952 (Anvil fork) | Production TapeKit pins | **Reuse** existing container (no mint per deploy) | Signed via `/internal/operator-signing/sign` |
 
-**Blocker (documented):** Initial circuit mint + open on production TapeKit requires the **NFT holder**, not the Savvie operator. Stage 7 **updates** an existing container only. First-time sites must obtain container via holder flow (or legacy harness — not combined with operator mode).
+**Blocker (documented):** Initial circuit mint + open on production TapeKit requires the **NFT holder**, not the Tapehost operator. Stage 7 **updates** an existing container only. First-time sites must obtain container via holder flow (or legacy harness — not combined with operator mode).
 
 ## Flow
 
 1. Deployment worker claim plan includes `operatorPublish` metadata (applicationId, queueId, operatorWalletId, reuse snapshot).
 2. `deweb-deployer` profile `operator-delegated-fork` uploads files via operator-signed legacy txs.
 3. API signing enforces job claim, wallet customer match, TapeKit delegation, NFT holder, on-chain operator TTL.
-4. No `SAVVIE_TESTNET_PRIVATE_KEY` when operator publish enabled.
+4. No `TAPEHOST_TESTNET_PRIVATE_KEY` when operator publish enabled.

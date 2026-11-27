@@ -68,7 +68,7 @@ export function buildDeploymentTapeAccess(
 	const base =
 		options.tapeLinkBase ??
 		options.tapeViewerBase ??
-		process.env.SAVVIE_TAPE_LINK_BASE?.trim() ??
+		process.env.TAPEHOST_TAPE_LINK_BASE?.trim() ??
 		"";
 	const binding = snap.tapeBinding;
 	const tapeUrlReady = isTapeUrlReadyForNetwork(networkProfile, snap);

@@ -1,10 +1,10 @@
-import { db } from "@savvie/server/db";
-import { type apiCreateRegistry, registry } from "@savvie/server/db/schema";
+import { db } from "@tapehost/server/db";
+import { type apiCreateRegistry, registry } from "@tapehost/server/db/schema";
 import {
 	execAsync,
 	execAsyncRemote,
 	execFileAsync,
-} from "@savvie/server/utils/process/execAsync";
+} from "@tapehost/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";

@@ -171,12 +171,12 @@ func TestSetOperatorOperatorCanPutFile(t *testing.T) {
 
 	send(t, bin, rpc, holder, siteRegistry, "setOperator(address,address,uint256)", "", container, operator, "604800")
 
-	payload := []byte("savvie-stage0-go")
+	payload := []byte("tapehost-stage0-go")
 	sha := sha256Hex(payload)
-	send(t, bin, rpc, operator, siteRegistry, "putFile(address,string,string,bytes32,bytes)", "", container, "/savvie/go.txt", "text/plain", sha, "0x"+hex.EncodeToString(payload))
+	send(t, bin, rpc, operator, siteRegistry, "putFile(address,string,string,bytes32,bytes)", "", container, "/tapehost/go.txt", "text/plain", sha, "0x"+hex.EncodeToString(payload))
 
 	info, err := foundry.CastOutput(bin, rpc, "call", siteRegistry,
-		"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, "/savvie/go.txt")
+		"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, "/tapehost/go.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

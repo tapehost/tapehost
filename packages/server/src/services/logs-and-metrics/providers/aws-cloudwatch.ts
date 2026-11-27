@@ -80,7 +80,7 @@ export const awsCloudwatchAdapter: TelemetryProviderAdapter = {
 			type: "text",
 			required: true,
 			signal: "logs",
-			placeholder: "/savvie/logs",
+			placeholder: "/tapehost/logs",
 			helpText: "Created automatically on first write if it doesn't exist.",
 			fullWidth: true,
 		},
@@ -101,9 +101,9 @@ export const awsCloudwatchAdapter: TelemetryProviderAdapter = {
 			type: "text",
 			required: true,
 			signal: "metrics",
-			placeholder: "Savvie",
+			placeholder: "Tapehost",
 			helpText:
-				"E.g. Savvie. Cannot start with AWS/. The IAM user needs cloudwatch:PutMetricData; testing the connection writes a real data point.",
+				"E.g. Tapehost. Cannot start with AWS/. The IAM user needs cloudwatch:PutMetricData; testing the connection writes a real data point.",
 			fullWidth: true,
 		},
 	],
@@ -206,9 +206,9 @@ export const awsCloudwatchAdapter: TelemetryProviderAdapter = {
 						Namespace: namespace,
 						MetricData: [
 							{
-								MetricName: "savvie_connection_test",
+								MetricName: "tapehost_connection_test",
 								Value: 1,
-								Dimensions: [{ Name: "savvie_test", Value: "true" }],
+								Dimensions: [{ Name: "tapehost_test", Value: "true" }],
 							},
 						],
 					}),

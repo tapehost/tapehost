@@ -1,5 +1,5 @@
-import { db } from "@savvie/server/db";
-import { organization } from "@savvie/server/db/schema";
+import { db } from "@tapehost/server/db";
+import { organization } from "@tapehost/server/db/schema";
 import { eq } from "drizzle-orm";
 
 export const getSSOProviders = async () => {

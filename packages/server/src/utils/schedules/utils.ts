@@ -1,13 +1,13 @@
 import { createWriteStream } from "node:fs";
 import path from "node:path";
-import { IS_CLOUD, paths } from "@savvie/server/constants";
-import type { Schedule } from "@savvie/server/db/schema/schedule";
+import { IS_CLOUD, paths } from "@tapehost/server/constants";
+import type { Schedule } from "@tapehost/server/db/schema/schedule";
 import {
 	createDeploymentSchedule,
 	updateDeployment,
 	updateDeploymentStatus,
-} from "@savvie/server/services/deployment";
-import { findScheduleById } from "@savvie/server/services/schedule";
+} from "@tapehost/server/services/deployment";
+import { findScheduleById } from "@tapehost/server/services/schedule";
 import { scheduledJobs, scheduleJob as scheduleJobNode } from "node-schedule";
 import { quote } from "shell-quote";
 import { getComposeContainer, getServiceContainer } from "../docker/utils";
@@ -145,7 +145,7 @@ export const runCommand = async (scheduleId: string) => {
 					throw error;
 				}
 			}
-		} else if (scheduleType === "savvie-server") {
+		} else if (scheduleType === "tapehost-server") {
 			const writeStream = createWriteStream(deployment.logPath, { flags: "a" });
 			const { SCHEDULES_PATH } = paths();
 			const fullPath = path.join(SCHEDULES_PATH, appName || "");

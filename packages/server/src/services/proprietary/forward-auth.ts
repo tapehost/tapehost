@@ -1,11 +1,11 @@
-import { IS_CLOUD } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
+import { IS_CLOUD } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
 import {
 	forwardAuthSettings,
 	server,
 	ssoProvider,
-} from "@savvie/server/db/schema";
-import { checkServicePermissionAndAccess } from "@savvie/server/services/permission";
+} from "@tapehost/server/db/schema";
+import { checkServicePermissionAndAccess } from "@tapehost/server/services/permission";
 import {
 	deriveBaseDomain,
 	deriveCookieSecret,
@@ -14,13 +14,13 @@ import {
 	isForwardAuthRunning,
 	removeForwardAuth,
 	setupForwardAuth,
-} from "@savvie/server/setup/forward-auth-setup";
-import { manageDomain } from "@savvie/server/utils/traefik/domain";
+} from "@tapehost/server/setup/forward-auth-setup";
+import { manageDomain } from "@tapehost/server/utils/traefik/domain";
 import {
 	manageForwardAuthDomain,
 	removeForwardAuthDomain,
 	removeForwardAuthMiddleware,
-} from "@savvie/server/utils/traefik/forward-auth";
+} from "@tapehost/server/utils/traefik/forward-auth";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { findApplicationById, updateApplication } from "../application";
@@ -268,7 +268,7 @@ export const getForwardAuthServerStatus = async (organizationId: string) => {
 			: [
 					{
 						serverId: null,
-						name: "Savvie Server (local)",
+						name: "Tapehost Server (local)",
 						ipAddress: null,
 					},
 				]),

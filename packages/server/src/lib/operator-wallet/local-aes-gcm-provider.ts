@@ -15,7 +15,7 @@ import {
 	operatorWalletMasterKeyFingerprint,
 } from "./master-key";
 
-const CIPHERTEXT_PREFIX = `savvie:opkey:v${OPERATOR_WALLET_FORMAT_VERSION}:`;
+const CIPHERTEXT_PREFIX = `tapehost:opkey:v${OPERATOR_WALLET_FORMAT_VERSION}:`;
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 

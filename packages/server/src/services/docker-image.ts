@@ -1,7 +1,7 @@
 import {
 	execAsync,
 	execAsyncRemote,
-} from "@savvie/server/utils/process/execAsync";
+} from "@tapehost/server/utils/process/execAsync";
 import { quote } from "shell-quote";
 
 export interface DockerImage {

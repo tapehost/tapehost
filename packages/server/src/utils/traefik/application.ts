@@ -1,7 +1,7 @@
 import fs, { writeFileSync } from "node:fs";
 import path from "node:path";
-import { paths } from "@savvie/server/constants";
-import type { Domain } from "@savvie/server/services/domain";
+import { paths } from "@tapehost/server/constants";
+import type { Domain } from "@tapehost/server/services/domain";
 import { quote } from "shell-quote";
 import { parse, stringify } from "yaml";
 import {
@@ -202,7 +202,7 @@ export const readMonitoringConfig = async (dateRange?: {
 				reachedStart = true;
 			} else if (
 				time >= startSecond &&
-				log.ServiceName !== "savvie-service-app@file"
+				log.ServiceName !== "tapehost-service-app@file"
 			) {
 				lines.push(trimmed);
 			}

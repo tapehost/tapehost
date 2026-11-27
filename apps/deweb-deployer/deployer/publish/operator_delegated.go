@@ -28,8 +28,8 @@ func resolveOperatorSigningClient(req *PublishRequest) OperatorSigningClient {
 	if req.signing != nil {
 		return req.signing
 	}
-	base := strings.TrimSpace(os.Getenv("SAVVIE_API_URL"))
-	token := strings.TrimSpace(os.Getenv("SAVVIE_OPERATOR_SIGNING_TOKEN"))
+	base := strings.TrimSpace(os.Getenv("TAPEHOST_API_URL"))
+	token := strings.TrimSpace(os.Getenv("TAPEHOST_OPERATOR_SIGNING_TOKEN"))
 	if token == "" {
 		token = strings.TrimSpace(os.Getenv("DEPLOYMENT_WORKER_TOKEN"))
 	}

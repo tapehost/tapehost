@@ -34,7 +34,7 @@ export const PaymentFailedEmail = ({
 	date = "2024-01-01",
 	hostedInvoiceUrl = "https://invoice.stripe.com/example",
 }: TemplateProps) => {
-	const previewText = `Action required: Your Savvie payment for ${amountDue} failed`;
+	const previewText = `Action required: Your Tapehost payment for ${amountDue} failed`;
 	return (
 		<Html>
 			<Head />
@@ -45,10 +45,10 @@ export const PaymentFailedEmail = ({
 						{/* Header */}
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://raw.githubusercontent.com/Savvie/website/refs/heads/main/apps/docs/public/logo-savvie-blackpng.png"
+								src="https://app.tapehost.com/logo.png"
 								width="190"
 								height="120"
-								alt="Savvie"
+								alt="Tapehost"
 								className="my-0 mx-auto"
 							/>
 						</Section>
@@ -140,10 +140,10 @@ export const PaymentFailedEmail = ({
 							<Text className="text-[#a1a1aa] text-[12px] leading-[18px] m-0">
 								This is an automated email from{" "}
 								<Link
-									href="https://savvie.com"
+									href="https://tapehost.com"
 									className="text-[#71717a] underline"
 								>
-									Savvie Cloud
+									Tapehost Cloud
 								</Link>
 								. If you have any questions about your billing, please contact
 								our{" "}

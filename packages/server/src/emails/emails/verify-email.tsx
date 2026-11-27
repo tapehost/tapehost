@@ -21,9 +21,9 @@ export type TemplateProps = {
 
 export const VerifyEmailTemplate = ({
 	userName = "User",
-	verificationUrl = "https://app.savvie.com/verify",
+	verificationUrl = "https://app.tapehost.com/verify",
 }: TemplateProps) => {
-	const previewText = "Verify your email address to get started with Savvie";
+	const previewText = "Verify your email address to get started with Tapehost";
 	return (
 		<Html>
 			<Head />
@@ -34,10 +34,10 @@ export const VerifyEmailTemplate = ({
 						{/* Header */}
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://raw.githubusercontent.com/Savvie/website/refs/heads/main/apps/docs/public/logo-savvie-blackpng.png"
+								src="https://app.tapehost.com/logo.png"
 								width="190"
 								height="120"
-								alt="Savvie"
+								alt="Tapehost"
 								className="my-0 mx-auto"
 							/>
 						</Section>
@@ -48,7 +48,7 @@ export const VerifyEmailTemplate = ({
 								Verify Your Email
 							</Heading>
 							<Text className="text-[#71717a] text-[14px] leading-[22px] m-0 mb-[24px]">
-								Hello {userName}, thank you for signing up for Savvie. Please
+								Hello {userName}, thank you for signing up for Tapehost. Please
 								verify your email address to activate your account.
 							</Text>
 
@@ -76,10 +76,10 @@ export const VerifyEmailTemplate = ({
 							<Text className="text-[#a1a1aa] text-[12px] leading-[18px] m-0">
 								This is an automated email from{" "}
 								<Link
-									href="https://savvie.com"
+									href="https://tapehost.com"
 									className="text-[#71717a] underline"
 								>
-									Savvie Cloud
+									Tapehost Cloud
 								</Link>
 								. If you didn't create an account, you can safely ignore this
 								email.

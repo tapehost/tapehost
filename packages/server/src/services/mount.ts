@@ -1,24 +1,24 @@
 import path from "node:path";
-import { paths } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
+import { paths } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateMount,
 	mounts,
 	type ServiceType,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import {
 	assertNoSymlinkEscape,
 	createFile,
 	getCreateFileCommand,
 	getSymlinkEscapeGuard,
 	isValidMountFilePath,
-} from "@savvie/server/utils/docker/utils";
-import { removeFileOrDirectory } from "@savvie/server/utils/filesystem/directory";
+} from "@tapehost/server/utils/docker/utils";
+import { removeFileOrDirectory } from "@tapehost/server/utils/filesystem/directory";
 import {
 	execAsync,
 	execAsyncRemote,
-} from "@savvie/server/utils/process/execAsync";
-import { getRemoteDocker } from "@savvie/server/utils/servers/remote-docker";
+} from "@tapehost/server/utils/process/execAsync";
+import { getRemoteDocker } from "@tapehost/server/utils/servers/remote-docker";
 import { TRPCError } from "@trpc/server";
 import { and, eq, type SQL, sql } from "drizzle-orm";
 import { quote } from "shell-quote";

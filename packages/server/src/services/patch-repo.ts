@@ -1,5 +1,5 @@
 import { join, relative, resolve, sep } from "node:path";
-import { paths } from "@savvie/server/constants";
+import { paths } from "@tapehost/server/constants";
 import { TRPCError } from "@trpc/server";
 import { quote } from "shell-quote";
 import { execAsync, execAsyncRemote } from "../utils/process/execAsync";

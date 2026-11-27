@@ -1,4 +1,4 @@
-import { VALID_BRANCH_REGEX } from "@savvie/server/utils/git-branch-validation";
+import { VALID_BRANCH_REGEX } from "@tapehost/server/utils/git-branch-validation";
 import { relations } from "drizzle-orm";
 import {
 	bigint,
@@ -247,7 +247,7 @@ export const applications = pgTable("application", {
 		},
 	),
 	networkIds: text("networkIds").array().default([]),
-	detachSavvieNetwork: boolean("detachSavvieNetwork")
+	detachTapehostNetwork: boolean("detachTapehostNetwork")
 		.notNull()
 		.default(false),
 });
@@ -398,7 +398,7 @@ const createSchema = createInsertSchema(applications, {
 	watchPaths: z.array(z.string()).optional().optional(),
 	previewLabels: z.array(z.string()).optional(),
 	networkIds: z.array(z.string()).optional(),
-	detachSavvieNetwork: z.boolean().optional(),
+	detachTapehostNetwork: z.boolean().optional(),
 	cleanCache: z.boolean().optional(),
 	stopGracePeriodSwarm: z.number().nullable(),
 	endpointSpecSwarm: EndpointSpecSwarmSchema.nullable(),

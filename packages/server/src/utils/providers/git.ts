@@ -1,9 +1,9 @@
 import path, { join } from "node:path";
-import { paths } from "@savvie/server/constants";
+import { paths } from "@tapehost/server/constants";
 import {
 	findSSHKeyById,
 	updateSSHKeyById,
-} from "@savvie/server/services/ssh-key";
+} from "@tapehost/server/services/ssh-key";
 import { quote } from "shell-quote";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 

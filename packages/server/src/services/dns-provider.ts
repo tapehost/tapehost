@@ -1,11 +1,11 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateDnsProvider,
 	type DnsProviderConfig,
 	dnsProvider,
-} from "@savvie/server/db/schema";
-import type { DnsRecordInput } from "@savvie/server/utils/dns";
-import { getDnsClient } from "@savvie/server/utils/dns";
+} from "@tapehost/server/db/schema";
+import type { DnsRecordInput } from "@tapehost/server/utils/dns";
+import { getDnsClient } from "@tapehost/server/utils/dns";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";

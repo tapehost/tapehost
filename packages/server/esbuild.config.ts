@@ -17,7 +17,7 @@ build({
 	format: "esm",
 	plugins: [
 		alias({
-			"@savvie/server": path.resolve(__dirname, "src"),
+			"@tapehost/server": path.resolve(__dirname, "src"),
 		}),
 	],
 	packages: "external",

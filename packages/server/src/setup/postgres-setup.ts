@@ -3,26 +3,26 @@ import { docker } from "../constants";
 import { pullImage } from "../utils/docker/utils";
 export const initializePostgres = async () => {
 	const imageName = "postgres:16";
-	const containerName = "savvie-postgres";
+	const containerName = "tapehost-postgres";
 	const settings: CreateServiceOptions = {
 		Name: containerName,
 		TaskTemplate: {
 			ContainerSpec: {
 				Image: imageName,
 				Env: [
-					"POSTGRES_USER=savvie",
-					"POSTGRES_DB=savvie",
+					"POSTGRES_USER=tapehost",
+					"POSTGRES_DB=tapehost",
 					"POSTGRES_PASSWORD=amukds4wi9001583845717ad2",
 				],
 				Mounts: [
 					{
 						Type: "volume",
-						Source: "savvie-postgres",
+						Source: "tapehost-postgres",
 						Target: "/var/lib/postgresql/data",
 					},
 				],
 			},
-			Networks: [{ Target: "savvie-network" }],
+			Networks: [{ Target: "tapehost-network" }],
 			Placement: {
 				Constraints: ["node.role==manager"],
 			},

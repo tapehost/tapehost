@@ -7,7 +7,7 @@
 | Email / password | Unchanged login | Settings → **Linked wallet** → SIWE link flow |
 | GitHub / Google | OAuth + optional credential | Same link flow; OAuth preserved |
 | Enterprise SSO / SCIM | SSO unchanged | Encourage voluntary wallet link for backup sign-in |
-| Wallet-native (`@wallet.savvie`) | Wallet sign-in only | Optional profile email; invitations via token URL |
+| Wallet-native (`@wallet.tapehost`) | Wallet sign-in only | Optional profile email; invitations via token URL |
 
 No bulk migration job, no account merges, no `user.id` changes. Foreign keys and billing IDs stay as-is.
 
@@ -34,7 +34,7 @@ No bulk migration job, no account merges, no `user.id` changes. Foreign keys and
 
 | Check | Enforcement |
 |-------|-------------|
-| One wallet → one Savvie user | `assertWalletLinkable`, unique partial index on `primary_wallet_address` |
+| One wallet → one Tapehost user | `assertWalletLinkable`, unique partial index on `primary_wallet_address` |
 | Same `user.id` after link | Link updates `account` row only |
 | No silent reassignment | CONFLICT if wallet owned by another user |
 | Audit | `createAuditLog` on link (verify) and unlink (`user.unlinkWallet`) |
@@ -42,7 +42,7 @@ No bulk migration job, no account merges, no `user.id` changes. Foreign keys and
 ## Apply migration
 
 ```bash
-pnpm --filter savvie-api db:apply-wallet-link
+pnpm --filter tapehost-api db:apply-wallet-link
 ```
 
 Requires `0208_wallet_auth` applied first.
@@ -51,7 +51,7 @@ Requires `0208_wallet_auth` applied first.
 
 - **Stripe receipts** still prefer a contact email — wallet users should add email in profile before cloud billing (see Stage 3 email doc).
 - **Account deletion by email** blocked until real email added.
-- **`apps/savvie-platform`** auth system explicitly out of scope.
+- **`apps/tapehost-platform`** auth system explicitly out of scope.
 - **Wallet-address invitations** not introduced in Stage 4; email invitations remain canonical.
 
 ## API surface
@@ -66,6 +66,6 @@ Requires `0208_wallet_auth` applied first.
 ## Tests
 
 ```bash
-pnpm --filter savvie-api test:wallet-auth
+pnpm --filter tapehost-api test:wallet-auth
 pnpm exec vitest run server/lib/wallet-auth/wallet-link.core.test.ts
 ```

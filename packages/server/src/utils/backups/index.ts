@@ -1,9 +1,9 @@
-import { CLEANUP_CRON_JOB, IS_CLOUD } from "@savvie/server/constants";
-import { member } from "@savvie/server/db/schema";
-import type { BackupSchedule } from "@savvie/server/services/backup";
-import { findDestinationById } from "@savvie/server/services/destination";
-import { getAllServers } from "@savvie/server/services/server";
-import { getWebServerSettings } from "@savvie/server/services/web-server-settings";
+import { CLEANUP_CRON_JOB, IS_CLOUD } from "@tapehost/server/constants";
+import { member } from "@tapehost/server/db/schema";
+import type { BackupSchedule } from "@tapehost/server/services/backup";
+import { findDestinationById } from "@tapehost/server/services/destination";
+import { getAllServers } from "@tapehost/server/services/server";
+import { getWebServerSettings } from "@tapehost/server/services/web-server-settings";
 import { eq } from "drizzle-orm";
 import { scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
@@ -118,7 +118,7 @@ export const keepLatestNBackups = async (
 		const rcloneFlags = getS3Credentials(destination);
 		const backupFilesPath = `:s3:${destination.bucket}/${getBackupFolder(backup)}`;
 
-		// --include "*.bson.gz" or "*.sql.gz" or "*.zip" ensures nothing else other than the savvie backup files are touched by rclone
+		// --include "*.bson.gz" or "*.sql.gz" or "*.zip" ensures nothing else other than the tapehost backup files are touched by rclone
 		// sort by server mtime: custom names break lexical order
 		const rcloneList = `rclone lsf ${rcloneFlags.join(" ")} --include "*${backup.databaseType === "web-server" ? ".zip" : ".{sql.gz,bson.gz}"}" --format "tp" --use-server-modtime ${quote([backupFilesPath])}`;
 		// when we pipe the above command with this one, we only get the list of files we want to delete

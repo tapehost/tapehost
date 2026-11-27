@@ -1,12 +1,12 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateVaultProvider,
 	projects,
 	type VaultProviderAssignment,
 	type VaultProviderConfig,
 	vaultProvider,
-} from "@savvie/server/db/schema";
-import { getVaultClient } from "@savvie/server/utils/vault";
+} from "@tapehost/server/db/schema";
+import { getVaultClient } from "@tapehost/server/utils/vault";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";

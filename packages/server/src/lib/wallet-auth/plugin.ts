@@ -9,18 +9,18 @@ import { setSessionCookie } from "better-auth/cookies";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
-	SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_MAX,
-	SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_WINDOW_SEC,
-	SAVVIE_WALLET_AUTH_VERIFY_RATE_LIMIT_MAX,
-	SAVVIE_WALLET_AUTH_VERIFY_RATE_LIMIT_WINDOW_SEC,
-	SAVVIE_WALLET_CHALLENGE_TTL_SEC,
-	SAVVIE_WALLET_SIWE_DEFAULT_CHAIN_ID,
-	SAVVIE_WALLET_SIWE_NONCE_ENTROPY_BYTES,
-	SAVVIE_WALLET_CHALLENGE_PURPOSE_LINK,
-	SAVVIE_WALLET_CHALLENGE_PURPOSE_LOGIN,
-	SAVVIE_WALLET_LINK_SIWE_STATEMENT,
-	SAVVIE_WALLET_PROFILE_ONBOARDING_STEP,
-	SAVVIE_WALLET_SIWE_PROVIDER_ID,
+	TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_MAX,
+	TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_WINDOW_SEC,
+	TAPEHOST_WALLET_AUTH_VERIFY_RATE_LIMIT_MAX,
+	TAPEHOST_WALLET_AUTH_VERIFY_RATE_LIMIT_WINDOW_SEC,
+	TAPEHOST_WALLET_CHALLENGE_TTL_SEC,
+	TAPEHOST_WALLET_SIWE_DEFAULT_CHAIN_ID,
+	TAPEHOST_WALLET_SIWE_NONCE_ENTROPY_BYTES,
+	TAPEHOST_WALLET_CHALLENGE_PURPOSE_LINK,
+	TAPEHOST_WALLET_CHALLENGE_PURPOSE_LOGIN,
+	TAPEHOST_WALLET_LINK_SIWE_STATEMENT,
+	TAPEHOST_WALLET_PROFILE_ONBOARDING_STEP,
+	TAPEHOST_WALLET_SIWE_PROVIDER_ID,
 	parseWalletSiweChainIds,
 } from "../../constants/wallet-auth";
 import { db } from "../../db";
@@ -81,7 +81,7 @@ const findUserBySiweAccount = async (
 	const accountId = `${walletAddress}:${chainId}`;
 	const linked = await db.query.account.findFirst({
 		where: and(
-			eq(account.providerId, SAVVIE_WALLET_SIWE_PROVIDER_ID),
+			eq(account.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
 			eq(account.accountId, accountId),
 		),
 		columns: { userId: true },
@@ -98,8 +98,8 @@ const findUserBySiweAccount = async (
 	return byPrimary ?? null;
 };
 
-export const savvieWalletAuthPlugin = () => ({
-	id: "savvie-wallet-auth",
+export const tapehostWalletAuthPlugin = () => ({
+	id: "tapehost-wallet-auth",
 	endpoints: {
 		walletChallenge: createAuthEndpoint(
 			"/wallet/challenge",
@@ -114,8 +114,8 @@ export const savvieWalletAuthPlugin = () => ({
 				if (
 					!checkRateLimit(
 						`wallet-challenge:ip:${ip}`,
-						SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_WINDOW_SEC,
-						SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_MAX,
+						TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_WINDOW_SEC,
+						TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_MAX,
 					)
 				) {
 					throw new APIError("TOO_MANY_REQUESTS", {
@@ -124,7 +124,7 @@ export const savvieWalletAuthPlugin = () => ({
 				}
 
 				const walletAddress = normalizeWalletAddress(ctx.body.walletAddress);
-				const chainId = ctx.body.chainId ?? SAVVIE_WALLET_SIWE_DEFAULT_CHAIN_ID;
+				const chainId = ctx.body.chainId ?? TAPEHOST_WALLET_SIWE_DEFAULT_CHAIN_ID;
 				const allowedChains = parseWalletSiweChainIds();
 				if (!allowedChains.includes(chainId)) {
 					throw new APIError("BAD_REQUEST", {
@@ -135,8 +135,8 @@ export const savvieWalletAuthPlugin = () => ({
 				if (
 					!checkRateLimit(
 						`wallet-challenge:addr:${walletAddress.toLowerCase()}`,
-						SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_WINDOW_SEC,
-						SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_MAX,
+						TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_WINDOW_SEC,
+						TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_MAX,
 					)
 				) {
 					throw new APIError("TOO_MANY_REQUESTS", {
@@ -150,12 +150,12 @@ export const savvieWalletAuthPlugin = () => ({
 					resolveAllowedOrigins(ctx),
 				);
 
-				const nonce = randomBytes(SAVVIE_WALLET_SIWE_NONCE_ENTROPY_BYTES).toString(
+				const nonce = randomBytes(TAPEHOST_WALLET_SIWE_NONCE_ENTROPY_BYTES).toString(
 					"hex",
 				);
 				const issuedAt = new Date();
 				const expiresAt = new Date(
-					issuedAt.getTime() + SAVVIE_WALLET_CHALLENGE_TTL_SEC * 1000,
+					issuedAt.getTime() + TAPEHOST_WALLET_CHALLENGE_TTL_SEC * 1000,
 				);
 
 				const built = buildSiweChallengeMessage({
@@ -178,7 +178,7 @@ export const savvieWalletAuthPlugin = () => ({
 						uri,
 						expiresAt,
 						requestIp: ip || null,
-						purpose: SAVVIE_WALLET_CHALLENGE_PURPOSE_LOGIN,
+						purpose: TAPEHOST_WALLET_CHALLENGE_PURPOSE_LOGIN,
 					})
 					.returning()
 					.then((rows) => rows[0]);
@@ -211,8 +211,8 @@ export const savvieWalletAuthPlugin = () => ({
 				if (
 					!checkRateLimit(
 						`wallet-verify:ip:${ip}`,
-						SAVVIE_WALLET_AUTH_VERIFY_RATE_LIMIT_WINDOW_SEC,
-						SAVVIE_WALLET_AUTH_VERIFY_RATE_LIMIT_MAX,
+						TAPEHOST_WALLET_AUTH_VERIFY_RATE_LIMIT_WINDOW_SEC,
+						TAPEHOST_WALLET_AUTH_VERIFY_RATE_LIMIT_MAX,
 					)
 				) {
 					throw new APIError("TOO_MANY_REQUESTS", {
@@ -242,7 +242,7 @@ export const savvieWalletAuthPlugin = () => ({
 						});
 					}
 
-					if (locked.purpose !== SAVVIE_WALLET_CHALLENGE_PURPOSE_LOGIN) {
+					if (locked.purpose !== TAPEHOST_WALLET_CHALLENGE_PURPOSE_LOGIN) {
 						throw new APIError("BAD_REQUEST", {
 							message:
 								"This challenge is not for wallet login. Use the correct sign-in or account action.",
@@ -339,13 +339,13 @@ export const savvieWalletAuthPlugin = () => ({
 							primaryWalletAddress: normalizeWalletAddressLower(
 								verifyResult.walletAddress,
 							),
-							onboardingStep: SAVVIE_WALLET_PROFILE_ONBOARDING_STEP,
+							onboardingStep: TAPEHOST_WALLET_PROFILE_ONBOARDING_STEP,
 						})
 						.where(eq(user.id, created.id));
 
 					await ctx.context.internalAdapter.createAccount({
 						userId: created.id,
-						providerId: SAVVIE_WALLET_SIWE_PROVIDER_ID,
+						providerId: TAPEHOST_WALLET_SIWE_PROVIDER_ID,
 						accountId: `${verifyResult.walletAddress}:${verifyResult.chainId}`,
 					});
 
@@ -418,8 +418,8 @@ export const savvieWalletAuthPlugin = () => ({
 				if (
 					!checkRateLimit(
 						`wallet-link-challenge:ip:${ip}`,
-						SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_WINDOW_SEC,
-						SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_MAX,
+						TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_WINDOW_SEC,
+						TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_MAX,
 					)
 				) {
 					throw new APIError("TOO_MANY_REQUESTS", {
@@ -428,7 +428,7 @@ export const savvieWalletAuthPlugin = () => ({
 				}
 
 				const walletAddress = normalizeWalletAddress(ctx.body.walletAddress);
-				const chainId = ctx.body.chainId ?? SAVVIE_WALLET_SIWE_DEFAULT_CHAIN_ID;
+				const chainId = ctx.body.chainId ?? TAPEHOST_WALLET_SIWE_DEFAULT_CHAIN_ID;
 				const allowedChains = parseWalletSiweChainIds();
 				if (!allowedChains.includes(chainId)) {
 					throw new APIError("BAD_REQUEST", {
@@ -457,12 +457,12 @@ export const savvieWalletAuthPlugin = () => ({
 					resolveAllowedOrigins(ctx),
 				);
 
-				const nonce = randomBytes(SAVVIE_WALLET_SIWE_NONCE_ENTROPY_BYTES).toString(
+				const nonce = randomBytes(TAPEHOST_WALLET_SIWE_NONCE_ENTROPY_BYTES).toString(
 					"hex",
 				);
 				const issuedAt = new Date();
 				const expiresAt = new Date(
-					issuedAt.getTime() + SAVVIE_WALLET_CHALLENGE_TTL_SEC * 1000,
+					issuedAt.getTime() + TAPEHOST_WALLET_CHALLENGE_TTL_SEC * 1000,
 				);
 
 				const built = buildSiweChallengeMessage({
@@ -473,7 +473,7 @@ export const savvieWalletAuthPlugin = () => ({
 					nonce,
 					issuedAt,
 					expirationTime: expiresAt,
-					statement: SAVVIE_WALLET_LINK_SIWE_STATEMENT,
+					statement: TAPEHOST_WALLET_LINK_SIWE_STATEMENT,
 				});
 
 				const challenge = await db
@@ -486,7 +486,7 @@ export const savvieWalletAuthPlugin = () => ({
 						uri,
 						expiresAt,
 						requestIp: ip || null,
-						purpose: SAVVIE_WALLET_CHALLENGE_PURPOSE_LINK,
+						purpose: TAPEHOST_WALLET_CHALLENGE_PURPOSE_LINK,
 						linkUserId: session.user.id,
 					})
 					.returning()
@@ -545,7 +545,7 @@ export const savvieWalletAuthPlugin = () => ({
 					}
 
 					if (
-						locked.purpose !== SAVVIE_WALLET_CHALLENGE_PURPOSE_LINK ||
+						locked.purpose !== TAPEHOST_WALLET_CHALLENGE_PURPOSE_LINK ||
 						locked.linkUserId !== session.user.id
 					) {
 						throw new APIError("UNAUTHORIZED", {
@@ -616,7 +616,7 @@ export const savvieWalletAuthPlugin = () => ({
 
 				await ctx.context.internalAdapter.createAccount({
 					userId: session.user.id,
-					providerId: SAVVIE_WALLET_SIWE_PROVIDER_ID,
+					providerId: TAPEHOST_WALLET_SIWE_PROVIDER_ID,
 					accountId: siweAccountId(
 						verifyResult.walletAddress,
 						verifyResult.chainId,

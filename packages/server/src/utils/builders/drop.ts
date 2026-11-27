@@ -1,9 +1,9 @@
 import fs from "node:fs/promises";
 import path, { join } from "node:path";
-import { paths } from "@savvie/server/constants";
-import type { Application } from "@savvie/server/services/application";
-import { findServerById } from "@savvie/server/services/server";
-import { readValidDirectory } from "@savvie/server/wss/utils";
+import { paths } from "@tapehost/server/constants";
+import type { Application } from "@tapehost/server/services/application";
+import { findServerById } from "@tapehost/server/services/server";
+import { readValidDirectory } from "@tapehost/server/wss/utils";
 import AdmZip from "adm-zip";
 import { Client, type SFTPWrapper } from "ssh2";
 import {

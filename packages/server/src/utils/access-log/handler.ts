@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { paths } from "@savvie/server/constants";
+import { paths } from "@tapehost/server/constants";
 import {
 	getWebServerSettings,
 	updateWebServerSettings,
-} from "@savvie/server/services/web-server-settings";
+} from "@tapehost/server/services/web-server-settings";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 import { execAsync } from "../process/execAsync";
 
@@ -34,11 +34,11 @@ export const startLogCleanup = async (
 					`tail -n 1000 ${accessLogPath} > ${accessLogPath}.tmp && cat ${accessLogPath}.tmp > ${accessLogPath} && rm ${accessLogPath}.tmp`,
 				);
 
-				// Traefik can run as a standalone container ("savvie-traefik") or a
-				// swarm service task ("savvie-traefik.1.<task-id>"), so resolve the
+				// Traefik can run as a standalone container ("tapehost-traefik") or a
+				// swarm service task ("tapehost-traefik.1.<task-id>"), so resolve the
 				// running container id dynamically instead of assuming the name.
 				const { stdout: containerId } = await execAsync(
-					'docker ps -q --filter "name=savvie-traefik" --filter "status=running" | head -n 1',
+					'docker ps -q --filter "name=tapehost-traefik" --filter "status=running" | head -n 1',
 				);
 				const traefikContainerId = containerId.trim();
 				if (!traefikContainerId) {

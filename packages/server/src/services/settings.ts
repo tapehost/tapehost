@@ -3,7 +3,7 @@ import { join } from "node:path";
 import {
 	execAsync,
 	execAsyncRemote,
-} from "@savvie/server/utils/process/execAsync";
+} from "@tapehost/server/utils/process/execAsync";
 import { and, eq } from "drizzle-orm";
 
 import semver from "semver";
@@ -27,15 +27,15 @@ export const DEFAULT_UPDATE_DATA: IUpdateData = {
 	updateAvailable: false,
 };
 
-/** Returns current Savvie docker image tag or `latest` by default. */
-export const getSavvieImageTag = () => {
+/** Returns current Tapehost docker image tag or `latest` by default. */
+export const getTapehostImageTag = () => {
 	return process.env.RELEASE_TAG || "latest";
 };
 
-/** Returns Savvie docker service image digest */
+/** Returns Tapehost docker service image digest */
 export const getServiceImageDigest = async () => {
 	const { stdout } = await execAsync(
-		"docker service inspect savvie --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}'",
+		"docker service inspect tapehost --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}'",
 	);
 
 	const currentDigest = stdout.trim().split("@")[1];
@@ -53,7 +53,7 @@ export const getUpdateData = async (
 ): Promise<IUpdateData> => {
 	try {
 		const baseUrl =
-			"https://hub.docker.com/v2/repositories/savvie/savvie/tags";
+			"https://hub.docker.com/v2/repositories/tapehost/tapehost/tags";
 		let url: string | null = `${baseUrl}?page_size=100`;
 		let allResults: { digest: string; name: string }[] = [];
 
@@ -73,7 +73,7 @@ export const getUpdateData = async (
 			url = data?.next;
 		}
 
-		const currentImageTag = getSavvieImageTag();
+		const currentImageTag = getTapehostImageTag();
 
 		// Special handling for canary and feature branches
 		// For development versions (canary/feature), don't perform update checks
@@ -291,14 +291,14 @@ export const reloadDockerResource = async (
 	const resourceType = await getDockerResourceType(resourceName, serverId);
 	let command = "";
 	if (resourceType === "service") {
-		if (resourceName === "savvie") {
-			const currentImageTag = getSavvieImageTag();
+		if (resourceName === "tapehost") {
+			const currentImageTag = getTapehostImageTag();
 			let imageTag = version;
 			if (currentImageTag === "canary" || currentImageTag === "feature") {
 				imageTag = currentImageTag;
 			}
 
-			command = `docker service update --force --image savvie/savvie:${imageTag} ${resourceName}`;
+			command = `docker service update --force --image tapehost/tapehost:${imageTag} ${resourceName}`;
 		} else {
 			command = `docker service update --force ${resourceName}`;
 		}
@@ -416,13 +416,13 @@ export const readPorts = async (
 	);
 };
 
-export const SAVVIE_PANEL_PORT = 3000;
+export const TAPEHOST_PANEL_PORT = 3000;
 
-export const PANEL_PORT_RECOVERY_COMMAND = `docker service update --publish-add published=${SAVVIE_PANEL_PORT},target=${SAVVIE_PANEL_PORT},mode=host savvie`;
+export const PANEL_PORT_RECOVERY_COMMAND = `docker service update --publish-add published=${TAPEHOST_PANEL_PORT},target=${TAPEHOST_PANEL_PORT},mode=host tapehost`;
 
 export const isPanelPortPublished = async () => {
-	const ports = await readPorts("savvie");
-	return ports.some((port) => port.targetPort === SAVVIE_PANEL_PORT);
+	const ports = await readPorts("tapehost");
+	return ports.some((port) => port.targetPort === TAPEHOST_PANEL_PORT);
 };
 
 export const isRequestFromPanelHost = (
@@ -432,7 +432,7 @@ export const isRequestFromPanelHost = (
 	if (!requestHost || !panelHost) return false;
 	try {
 		const { hostname, port } = new URL(`http://${requestHost}`);
-		if (Number(port) === SAVVIE_PANEL_PORT) return false;
+		if (Number(port) === TAPEHOST_PANEL_PORT) return false;
 		return hostname === panelHost.trim().toLowerCase();
 	} catch {
 		return false;
@@ -440,16 +440,16 @@ export const isRequestFromPanelHost = (
 };
 
 export const togglePanelPort = async (enable: boolean) => {
-	const resourceType = await getDockerResourceType("savvie");
+	const resourceType = await getDockerResourceType("tapehost");
 	if (resourceType !== "service") {
 		throw new Error(
-			"The Savvie panel is not running as a Docker Swarm service, the port can't be managed from the UI",
+			"The Tapehost panel is not running as a Docker Swarm service, the port can't be managed from the UI",
 		);
 	}
 	const publishFlag = enable
-		? `--publish-add published=${SAVVIE_PANEL_PORT},target=${SAVVIE_PANEL_PORT},mode=host`
-		: `--publish-rm published=${SAVVIE_PANEL_PORT},target=${SAVVIE_PANEL_PORT},mode=host --publish-rm published=${SAVVIE_PANEL_PORT},target=${SAVVIE_PANEL_PORT},mode=ingress`;
-	await execAsync(`docker service update --detach ${publishFlag} savvie`);
+		? `--publish-add published=${TAPEHOST_PANEL_PORT},target=${TAPEHOST_PANEL_PORT},mode=host`
+		: `--publish-rm published=${TAPEHOST_PANEL_PORT},target=${TAPEHOST_PANEL_PORT},mode=host --publish-rm published=${TAPEHOST_PANEL_PORT},target=${TAPEHOST_PANEL_PORT},mode=ingress`;
+	await execAsync(`docker service update --detach ${publishFlag} tapehost`);
 };
 
 export const checkPortInUse = async (
@@ -458,7 +458,7 @@ export const checkPortInUse = async (
 ): Promise<{ isInUse: boolean; conflictingContainer?: string }> => {
 	try {
 		// Check if port is in use by a Docker container
-		const dockerCommand = `docker ps -a --format '{{.Names}}' | grep -v '^savvie-traefik$' | while read name; do docker port "$name" 2>/dev/null | grep -q ':${port}' && echo "$name" && break; done || true`;
+		const dockerCommand = `docker ps -a --format '{{.Names}}' | grep -v '^tapehost-traefik$' | while read name; do docker port "$name" 2>/dev/null | grep -q ':${port}' && echo "$name" && break; done || true`;
 		const { stdout: dockerOut } = serverId
 			? await execAsyncRemote(serverId, dockerCommand)
 			: await execAsync(dockerCommand);
@@ -473,7 +473,7 @@ export const checkPortInUse = async (
 		}
 
 		// Check if port is in use by a host-level service (non-Docker)
-		// Savvie runs inside a container, so we spawn an ephemeral container
+		// Tapehost runs inside a container, so we spawn an ephemeral container
 		// with --net=host to share the host's network stack and use nc -z to
 		// check if something is listening on the port
 		const hostCommand = `docker run --rm --net=host busybox sh -c 'nc -z 0.0.0.0 ${port} 2>/dev/null && echo in_use || echo free'`;
@@ -498,7 +498,7 @@ export const checkPortInUse = async (
 export const writeTraefikSetup = async (input: TraefikOptions) => {
 	await restoreInterruptedTraefik(input.serverId);
 	const resourceType = await getDockerResourceType(
-		"savvie-traefik",
+		"tapehost-traefik",
 		input.serverId,
 	);
 
@@ -573,16 +573,16 @@ export const getTraefikOverview = async (serverId?: string) => {
 	const command = `
 if ! docker info >/dev/null 2>&1; then
 	echo "docker-unavailable"
-elif docker service inspect savvie-traefik >/dev/null 2>&1; then
-	task=$(docker service ps savvie-traefik --filter desired-state=running --no-trunc -q | head -n 1)
-	[ -z "$task" ] && task=$(docker service ps savvie-traefik --no-trunc -q | head -n 1)
+elif docker service inspect tapehost-traefik >/dev/null 2>&1; then
+	task=$(docker service ps tapehost-traefik --filter desired-state=running --no-trunc -q | head -n 1)
+	[ -z "$task" ] && task=$(docker service ps tapehost-traefik --no-trunc -q | head -n 1)
 	if [ -n "$task" ]; then
 		docker inspect "$task" --format '{{.Spec.ContainerSpec.Image}}|{{.Status.State}}|{{.Status.Timestamp}}'
 	else
-		echo "$(docker service inspect savvie-traefik --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')|stopped|"
+		echo "$(docker service inspect tapehost-traefik --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')|stopped|"
 	fi
-elif docker container inspect savvie-traefik >/dev/null 2>&1; then
-	docker container inspect savvie-traefik --format '{{.Config.Image}}|{{.State.Status}}|{{.State.StartedAt}}'
+elif docker container inspect tapehost-traefik >/dev/null 2>&1; then
+	docker container inspect tapehost-traefik --format '{{.Config.Image}}|{{.State.Status}}|{{.State.StartedAt}}'
 else
 	echo "missing"
 fi`;
@@ -660,7 +660,7 @@ export const reconnectServicesToTraefik = async (serverId?: string) => {
 	let commands = "";
 
 	for (const compose of composeResult) {
-		commands += `docker network connect ${compose.appName} $(docker ps --filter "name=savvie-traefik" -q) >/dev/null 2>&1 || true\n`;
+		commands += `docker network connect ${compose.appName} $(docker ps --filter "name=tapehost-traefik" -q) >/dev/null 2>&1 || true\n`;
 	}
 
 	if (serverId) {

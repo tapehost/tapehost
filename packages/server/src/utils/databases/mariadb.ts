@@ -1,7 +1,7 @@
-import type { InferResultType } from "@savvie/server/types/with";
+import type { InferResultType } from "@tapehost/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { resolveServiceNetworks } from "../../services/network";
-import { buildSavvieLabels } from "../docker/savvie-labels";
+import { buildTapehostLabels } from "../docker/tapehost-labels";
 import {
 	calculateResources,
 	generateBindMounts,
@@ -92,7 +92,7 @@ export const buildMariadb = async (rawMariadb: MariadbNested) => {
 				...(Ulimits && { Ulimits }),
 				Labels: {
 					...Labels,
-					...buildSavvieLabels({
+					...buildTapehostLabels({
 						organizationId: mariadb.environment.project.organizationId,
 						projectId: mariadb.environment.projectId,
 						projectName: mariadb.environment.project.name,

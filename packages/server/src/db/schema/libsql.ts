@@ -86,7 +86,7 @@ export const libsql = pgTable("libsql", {
 	endpointSpecSwarm: json("endpointSpecSwarm").$type<EndpointSpecSwarm>(),
 	replicas: integer("replicas").default(1).notNull(),
 	networkIds: text("networkIds").array().default([]),
-	detachSavvieNetwork: boolean("detachSavvieNetwork")
+	detachTapehostNetwork: boolean("detachTapehostNetwork")
 		.notNull()
 		.default(false),
 	createdAt: text("createdAt")
@@ -153,7 +153,7 @@ const createSchema = createInsertSchema(libsql, {
 	stopGracePeriodSwarm: z.number().nullable(),
 	endpointSpecSwarm: EndpointSpecSwarmSchema.nullable(),
 	networkIds: z.array(z.string()).optional(),
-	detachSavvieNetwork: z.boolean().optional(),
+	detachTapehostNetwork: z.boolean().optional(),
 });
 
 export const apiCreateLibsql = createSchema

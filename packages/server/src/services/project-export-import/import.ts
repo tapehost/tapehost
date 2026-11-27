@@ -16,17 +16,17 @@ import {
 	redis,
 	security,
 	tags,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import {
 	buildAppName,
 	VOLUME_NAME_REGEX,
-} from "@savvie/server/db/schema/utils";
-import { findApplicationById } from "@savvie/server/services/application";
-import { createFileMount } from "@savvie/server/services/mount";
-import { isValidMountFilePath } from "@savvie/server/utils/docker/utils";
-import { manageDomain } from "@savvie/server/utils/traefik/domain";
-import { createRedirectMiddleware } from "@savvie/server/utils/traefik/redirect";
-import { createSecurityMiddleware } from "@savvie/server/utils/traefik/security";
+} from "@tapehost/server/db/schema/utils";
+import { findApplicationById } from "@tapehost/server/services/application";
+import { createFileMount } from "@tapehost/server/services/mount";
+import { isValidMountFilePath } from "@tapehost/server/utils/docker/utils";
+import { manageDomain } from "@tapehost/server/utils/traefik/domain";
+import { createRedirectMiddleware } from "@tapehost/server/utils/traefik/redirect";
+import { createSecurityMiddleware } from "@tapehost/server/utils/traefik/security";
 import { eq } from "drizzle-orm";
 import { decryptPayload } from "./crypto";
 import { stripForeignReferences } from "./export";
@@ -48,7 +48,7 @@ import {
 } from "./types";
 
 export class BundleFormatError extends Error {
-	constructor(message = "This file is not a valid Savvie project export") {
+	constructor(message = "This file is not a valid Tapehost project export") {
 		super(message);
 		this.name = "BundleFormatError";
 	}
@@ -70,7 +70,7 @@ export const readBundle = async (
 	if (!envelope.success) throw new BundleFormatError();
 	if (envelope.data.formatVersion > BUNDLE_FORMAT_VERSION) {
 		throw new BundleFormatError(
-			"This bundle was created by a newer version of Savvie. Upgrade Savvie before importing it.",
+			"This bundle was created by a newer version of Tapehost. Upgrade Tapehost before importing it.",
 		);
 	}
 	const json = await decryptPayload(envelope.data, passphrase);

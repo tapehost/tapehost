@@ -92,7 +92,7 @@ enum scheduleType {
   application
   compose
   server
-  "savvie-server"
+  "tapehost-server"
 }
 
 enum serverStatus {
@@ -669,7 +669,7 @@ table notification {
   appDeploy boolean [not null, default: false]
   appBuildError boolean [not null, default: false]
   databaseBackup boolean [not null, default: false]
-  savvieRestart boolean [not null, default: false]
+  tapehostRestart boolean [not null, default: false]
   dockerCleanup boolean [not null, default: false]
   serverThreshold boolean [not null, default: false]
   notificationType notificationType [not null]
@@ -944,7 +944,7 @@ table user_temp {
   role text [not null, default: 'user']
   enablePaidFeatures boolean [not null, default: false]
   allowImpersonation boolean [not null, default: false]
-  metricsConfig jsonb [not null, default: `{"server":{"type":"Savvie","refreshRate":60,"port":4500,"token":"","retentionDays":2,"cronJob":"","urlCallback":"","thresholds":{"cpu":0,"memory":0}},"containers":{"refreshRate":60,"services":{"include":[],"exclude":[]}}}`]
+  metricsConfig jsonb [not null, default: `{"server":{"type":"Tapehost","refreshRate":60,"port":4500,"token":"","retentionDays":2,"cronJob":"","urlCallback":"","thresholds":{"cpu":0,"memory":0}},"containers":{"refreshRate":60,"services":{"include":[],"exclude":[]}}}`]
   cleanupCacheApplications boolean [not null, default: false]
   cleanupCacheOnPreviews boolean [not null, default: false]
   cleanupCacheOnCompose boolean [not null, default: false]

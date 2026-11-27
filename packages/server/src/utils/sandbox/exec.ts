@@ -4,7 +4,7 @@ import type Dockerode from "dockerode";
 import { nanoid } from "nanoid";
 
 export const SANDBOX_EXEC_TIMEOUT_EXIT_CODE = 124;
-export const SANDBOX_EXEC_MARKER_ENV = "SAVVIE_EXEC_ID";
+export const SANDBOX_EXEC_MARKER_ENV = "TAPEHOST_EXEC_ID";
 export const SANDBOX_EXEC_MAX_OUTPUT_BYTES = 1024 * 1024;
 export const SANDBOX_EXEC_KILL_GRACE_MS = 2000;
 

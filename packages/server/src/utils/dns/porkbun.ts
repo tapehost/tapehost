@@ -1,4 +1,4 @@
-import type { porkbunDnsConfigSchema } from "@savvie/server/db/schema";
+import type { porkbunDnsConfigSchema } from "@tapehost/server/db/schema";
 import type { z } from "zod";
 import { type DnsClient, dnsFetch } from "./types";
 

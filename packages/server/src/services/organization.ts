@@ -1,15 +1,15 @@
-import { IS_CLOUD } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
-import { organization } from "@savvie/server/db/schema";
-import { findServersByOrganizationForVectorAgent } from "@savvie/server/services/server";
+import { IS_CLOUD } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
+import { organization } from "@tapehost/server/db/schema";
+import { findServersByOrganizationForVectorAgent } from "@tapehost/server/services/server";
 import {
 	getWebServerSettings,
 	releaseWebServerAgent,
-} from "@savvie/server/services/web-server-settings";
+} from "@tapehost/server/services/web-server-settings";
 import {
 	removeVectorAgent,
 	withVectorTargetLock,
-} from "@savvie/server/setup/vector-setup";
+} from "@tapehost/server/setup/vector-setup";
 import { eq } from "drizzle-orm";
 
 export const removeVectorAgents = async (organizationId: string) => {

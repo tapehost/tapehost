@@ -1,6 +1,6 @@
 # Wallet auth Stage 3 — email-dependent features
 
-No database migrations in Stage 3. Wallet users keep a synthetic `user.email` (`{address}@wallet.savvie`) for NOT NULL / Better Auth compatibility.
+No database migrations in Stage 3. Wallet users keep a synthetic `user.email` (`{address}@wallet.tapehost`) for NOT NULL / Better Auth compatibility.
 
 ## Guarded in Stage 3
 
@@ -23,4 +23,4 @@ No database migrations in Stage 3. Wallet users keep a synthetic `user.email` (`
 
 ## Billing
 
-Email is **not** mandatory for dashboard access in Stage 3. Savvie Cloud billing may still need a contact email for Stripe receipts — document in UI (profile settings) rather than blocking wallet-only users from the product.
+Email is **not** mandatory for dashboard access in Stage 3. Tapehost Cloud billing may still need a contact email for Stripe receipts — document in UI (profile settings) rather than blocking wallet-only users from the product.

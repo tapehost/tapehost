@@ -9,10 +9,10 @@
 
 | Area | State |
 |------|--------|
-| **Operator wallet** | One active EOA per Savvie user (`operator_wallet`), encrypted at rest, lifecycle events, disable/admin re-enable |
+| **Operator wallet** | One active EOA per Tapehost user (`operator_wallet`), encrypted at rest, lifecycle events, disable/admin re-enable |
 | **Customer identity for publishing** | Signing resolves customer as **organization owner** from `applicationId` (not deploying member) — may need product refinement |
-| **Signing** | Internal `POST /internal/operator-signing/sign`; legacy txs; job must be **claimed** with valid lease; destination allowlist via `SAVVIE_OPERATOR_SIGNING_ALLOWED_TO` |
-| **Publishing execution** | Go `deweb-deployer` / `testnet_harness` still uses **shared** `SAVVIE_TESTNET_PRIVATE_KEY` via cast — **not** wired to per-customer operators yet |
+| **Signing** | Internal `POST /internal/operator-signing/sign`; legacy txs; job must be **claimed** with valid lease; destination allowlist via `TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO` |
+| **Publishing execution** | Go `deweb-deployer` / `testnet_harness` still uses **shared** `TAPEHOST_TESTNET_PRIVATE_KEY` via cast — **not** wired to per-customer operators yet |
 | **On-chain fee accounting** | `operator_signing_receipt` records signed payloads, not broadcast receipts or gas used |
 | **Fiat billing** | Stripe subscriptions on `user` / org owner — **no** OKB ledger |
 | **Chain policy** | Operator wallets default **1952** (X Layer testnet); chain `1` blocked; mainnet publish **out of scope** |
@@ -35,15 +35,15 @@ Transactions signed by a **dedicated operator EOA** are paid from **that EOA’s
 | **Cross-customer isolation** | DB FK `customer_user_id` + unique `operator_address`; ledger partitions by `operator_wallet_id`; signing rejects wallet/customer mismatch (Stage 3) |
 | **Fee calculation / reconciliation** | After broadcast: `receipt.gasUsed * effectiveGasPrice` per tx; aggregate per `deploymentId` / `queueId`; match to `operator_signing_receipt` → new `operator_gas_ledger` debit rows |
 | **Insufficient balance** | Pre-flight: RPC `eth_getBalance(operatorAddress)` vs estimated publish budget (+ margin). Fail job **before** sign or after failed broadcast with structured error; no silent platform subsidy |
-| **Wallet disabled** | Publish blocked (wallet inactive); **remaining OKB stays on-chain** at operator address — product must label as “gas balance”, not withdrawable via Savvie until policy approved |
-| **Refunds / withdrawals** | **Not in V1** without legal/custody approval: customer could send OKB out manually from their own EOA if they somehow obtained the key (they cannot); only Savvie can move funds via operator key — **custodial movement requires explicit product/legal sign-off** |
-| **Custody / legal** | Savvie holds operator **private keys** (Stages 1–3). Customer-funded OKB on those addresses is **Savvie-operated hot wallet** from a regulatory/UX perspective — disclose clearly; minimal float; KMS path planned |
+| **Wallet disabled** | Publish blocked (wallet inactive); **remaining OKB stays on-chain** at operator address — product must label as “gas balance”, not withdrawable via Tapehost until policy approved |
+| **Refunds / withdrawals** | **Not in V1** without legal/custody approval: customer could send OKB out manually from their own EOA if they somehow obtained the key (they cannot); only Tapehost can move funds via operator key — **custodial movement requires explicit product/legal sign-off** |
+| **Custody / legal** | Tapehost holds operator **private keys** (Stages 1–3). Customer-funded OKB on those addresses is **Tapehost-operated hot wallet** from a regulatory/UX perspective — disclose clearly; minimal float; KMS path planned |
 
-**Pros:** Aligns with ADR 002 verified TapeKit path (`setOperator` + operator EOA txs). **Cons:** Custody of keys + customer funds on Savvie-controlled addresses; deposit UX and accounting burden.
+**Pros:** Aligns with ADR 002 verified TapeKit path (`setOperator` + operator EOA txs). **Cons:** Custody of keys + customer funds on Tapehost-controlled addresses; deposit UX and accounting burden.
 
 ---
 
-### Model B — Savvie-funded operator EOA
+### Model B — Tapehost-funded operator EOA
 
 | Dimension | Analysis |
 |-----------|----------|
@@ -54,7 +54,7 @@ Transactions signed by a **dedicated operator EOA** are paid from **that EOA’s
 | **Reconciliation** | Platform treasury outflows vs per-customer ledger; finance owns OKB inventory |
 | **Ops cost** | Treasury management, alerting, refills, chain monitoring |
 
-**Pros:** Smoother onboarding (no OKB deposit). **Cons:** Platform risk, abuse surface, treasury ops; still **Savvie custody of operator keys** for Model A-like TapeKit path.
+**Pros:** Smoother onboarding (no OKB deposit). **Cons:** Platform risk, abuse surface, treasury ops; still **Tapehost custody of operator keys** for Model A-like TapeKit path.
 
 ---
 
@@ -62,9 +62,9 @@ Transactions signed by a **dedicated operator EOA** are paid from **that EOA’s
 
 | Dimension | Analysis |
 |-----------|----------|
-| **Gas payer** | If customer **SA** signs publish txs, gas debits **SA balance** — satisfies “customer pays” without OKB on Savvie operator |
+| **Gas payer** | If customer **SA** signs publish txs, gas debits **SA balance** — satisfies “customer pays” without OKB on Tapehost operator |
 | **TapeKit compatibility** | Stage 0 **VERIFIED**: contract NFT holder calling `setOperator` → `NotActivated()`; operator writes require holder-granted **EOA** operator. ERC-4337 UserOps for each `putFile` are **not** the current harness path |
-| **Operator mapping** | `setOperator(container, savvieOperator, ttl)` still needs a **Savvie EOA** as `op` for delegated writes — that EOA’s gas is **not** paid by SA unless architecture merges signing identity (not today) |
+| **Operator mapping** | `setOperator(container, tapehostOperator, ttl)` still needs a **Tapehost EOA** as `op` for delegated writes — that EOA’s gas is **not** paid by SA unless architecture merges signing identity (not today) |
 | **Conclusion for V1** | **Does not replace** Model A operator EOA gas for TapeKit delegated publishes. Possible future for **grant** tx only via customer EOA/7702; publish batch remains operator EOA unless TapeKit / bundler story changes (**UNVERIFIED** for 1952) |
 
 ---
@@ -93,13 +93,13 @@ Rationale:
 | Layer | Owner / system of record |
 |-------|---------------------------|
 | **On-chain OKB** | Native balance at `operator_wallet.operator_address` |
-| **Savvie ledger** | Append-only **per-wallet** ledger (credits from deposits, debits from confirmed txs) |
+| **Tapehost ledger** | Append-only **per-wallet** ledger (credits from deposits, debits from confirmed txs) |
 | **Customer view** | “Operator gas balance” = ledger `available` or on-chain balance with reconciliation flag |
 | **Fiat (Stripe)** | Unchanged for SaaS subscription; **optional** future link for Model B only |
 
 ### Deposit attribution
 
-1. Customer copies `operatorAddress` from Savvie UI (testnet only until policy extends).
+1. Customer copies `operatorAddress` from Tapehost UI (testnet only until policy extends).
 2. Indexer or polling job: `eth_getBalance` + optional scan of incoming native transfers **to** `operator_address` on chain **1952**.
 3. Insert **credit** ledger row: `{ txHash?, amountWei, source: 'on_chain_transfer' | 'manual_adjustment_admin' }`.
 4. Match amount to customer only via **address uniqueness** (DB unique on `operator_address`).
@@ -109,8 +109,8 @@ Rationale:
 | Step | Policy |
 |------|--------|
 | Pre-publish budget | Sum estimated gas for mint + open + per-file `putFile`/`appendChunk` (harness-derived constants + file count from manifest) |
-| Margin | Configurable e.g. `SAVVIE_OPERATOR_GAS_MARGIN_BPS=1500` (15%) on estimate |
-| Cap | `SAVVIE_OPERATOR_MAX_GAS_PER_DEPLOYMENT_WEI` env ceiling |
+| Margin | Configurable e.g. `TAPEHOST_OPERATOR_GAS_MARGIN_BPS=1500` (15%) on estimate |
+| Cap | `TAPEHOST_OPERATOR_MAX_GAS_PER_DEPLOYMENT_WEI` env ceiling |
 | Source of estimate | `eth_estimateGas` per planned tx **from operator address** before signing queue |
 
 ### Balance monitoring
@@ -141,8 +141,8 @@ Nightly: reconcile sum(debits) vs balance delta on-chain; open exceptions queue 
 
 | Scenario | V1 design stance |
 |----------|------------------|
-| Customer disables wallet | Stop signing; OKB remains at address; ledger shows last balance; **no** Savvie-initiated refund without approved withdrawal product |
-| Customer wants OKB back | Requires **approved** withdrawal flow: Savvie-signed tx from operator EOA to customer-provided **EOA** (not SA), rate-limited, audited — **not built in Stage 4** |
+| Customer disables wallet | Stop signing; OKB remains at address; ledger shows last balance; **no** Tapehost-initiated refund without approved withdrawal product |
+| Customer wants OKB back | Requires **approved** withdrawal flow: Tapehost-signed tx from operator EOA to customer-provided **EOA** (not SA), rate-limited, audited — **not built in Stage 4** |
 | Wallet rotated (future) | New operator address; old address OKB stranded until withdrawal policy |
 
 ### Spending limits
@@ -192,8 +192,8 @@ Indexes: `(operator_wallet_id, created_at)` on ledger; unique `tx_hash` on depos
 ```mermaid
 sequenceDiagram
     participant Customer
-    participant SavvieWeb as savvie-web
-    participant API as savvie-api
+    participant TapehostWeb as tapehost-web
+    participant API as tapehost-api
     participant Indexer as gas-indexer job
     participant Ledger as operator_gas_ledger
     participant RPC as X Layer RPC (1952)
@@ -201,17 +201,17 @@ sequenceDiagram
     participant Worker as deployment-worker
     participant Chain as X Layer chain
 
-    Customer->>SavvieWeb: View operator gas address
-    SavvieWeb->>API: operatorWallet.get
-    API-->>SavvieWeb: operatorAddress (public)
+    Customer->>TapehostWeb: View operator gas address
+    TapehostWeb->>API: operatorWallet.get
+    API-->>TapehostWeb: operatorAddress (public)
 
     Customer->>Chain: Transfer OKB to operatorAddress
     Indexer->>RPC: eth_getBalance / tx scan
     Indexer->>Ledger: INSERT credit (deposit)
     Indexer->>API: lifecycle gas_deposit_credited
 
-    Customer->>SavvieWeb: Deploy site
-    SavvieWeb->>API: enqueue deployment
+    Customer->>TapehostWeb: Deploy site
+    TapehostWeb->>API: enqueue deployment
     Worker->>API: claim job
     Worker->>API: preflight gas estimate
     API->>RPC: eth_getBalance + estimateGas
@@ -234,8 +234,8 @@ sequenceDiagram
 
 | Risk | Mitigation (design) |
 |------|---------------------|
-| Savvie key theft | KMS (post–Stage 1 local master), HSM roadmap, minimal OKB float |
-| Customer funds on Savvie-controlled keys | Disclosure, optional withdrawal policy, legal review |
+| Tapehost key theft | KMS (post–Stage 1 local master), HSM roadmap, minimal OKB float |
+| Customer funds on Tapehost-controlled keys | Disclosure, optional withdrawal policy, legal review |
 | Cross-customer bleed | Unique address + signing ownership checks; no shared operator |
 | Operator persists after NFT transfer (ADR 002) | Short TTL, revoke UX, pause publish if holder changes |
 | Ledger vs chain drift | Scheduled reconciliation + alerts |
@@ -257,7 +257,7 @@ sequenceDiagram
 
 ## Decisions requiring human approval (before any implementation)
 
-1. **Approve Model A** as V1: customer funds **Savvie-controlled operator EOA** with OKB for publish gas (vs Model B platform-funded).
+1. **Approve Model A** as V1: customer funds **Tapehost-controlled operator EOA** with OKB for publish gas (vs Model B platform-funded).
 2. **Approve custody framing**: customer OKB on operator addresses is **operational gas float**, not a general custodial wallet product; marketing and ToS language.
 3. **Approve no withdrawal in V1** vs commit to a later audited withdrawal flow to customer EOA.
 4. **Approve minimum OKB / low-balance defaults** and whether deploy is hard-blocked or grace period.
@@ -273,5 +273,5 @@ sequenceDiagram
 - [ADR 002](./002-tapekit-operator-and-gas.md)
 - `packages/server/src/lib/operator-wallet/SIGNING.md`
 - `apps/deweb-deployer/deployer/publish/testnet_harness.go`
-- `apps/savvie-api/server/internal/operator-signing-routes.ts`
+- `apps/tapehost-api/server/internal/operator-signing-routes.ts`
 - Schema: `operator_wallet`, `operator_wallet_lifecycle_event`, `operator_signing_receipt`, `deployment_queue`

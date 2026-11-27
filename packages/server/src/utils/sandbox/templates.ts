@@ -1,4 +1,4 @@
-import type { SandboxTemplateName } from "@savvie/server/db/schema";
+import type { SandboxTemplateName } from "@tapehost/server/db/schema";
 
 export interface SandboxTemplate {
 	image: string;

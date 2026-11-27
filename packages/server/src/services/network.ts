@@ -1,5 +1,5 @@
-import { db } from "@savvie/server/db";
-import { type apiCreateNetwork, network } from "@savvie/server/db/schema";
+import { db } from "@tapehost/server/db";
+import { type apiCreateNetwork, network } from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import type Dockerode from "dockerode";
 import { and, eq, inArray, isNull } from "drizzle-orm";
@@ -14,7 +14,7 @@ const RESERVED_NETWORKS = [
 	"none",
 	"ingress",
 	"docker_gwbridge",
-	"savvie-network",
+	"tapehost-network",
 ];
 
 type DockerNetworkInfo = {
@@ -367,7 +367,7 @@ export const resolveServiceNetworks = async (
 		return application.networkSwarm;
 	}
 
-	const { networkIds, detachSavvieNetwork } = application;
+	const { networkIds, detachTapehostNetwork } = application;
 	const rows =
 		networkIds && networkIds.length > 0
 			? await db.query.network.findMany({
@@ -379,7 +379,7 @@ export const resolveServiceNetworks = async (
 				})
 			: [];
 
-	const networks = detachSavvieNetwork ? [] : ["savvie-network"];
+	const networks = detachTapehostNetwork ? [] : ["tapehost-network"];
 	for (const row of rows) {
 		networks.push(row.name);
 	}

@@ -1,1 +1,0 @@
-ALTER TABLE "notification" ADD COLUMN "savvieBackup" boolean DEFAULT false NOT NULL;

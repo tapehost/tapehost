@@ -82,7 +82,7 @@ export async function assertTapekitOperatorDelegationForPublishing(
 	});
 	if (holder.toLowerCase() !== row.holderAddress.toLowerCase()) {
 		throw new OperatorWalletSigningUnauthorizedError(
-			"NFT holder changed; revoke Savvie operator access before publishing",
+			"NFT holder changed; revoke Tapehost operator access before publishing",
 		);
 	}
 

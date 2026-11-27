@@ -1,4 +1,4 @@
-import type * as schema from "@savvie/server/db/schema";
+import type * as schema from "@tapehost/server/db/schema";
 import type {
 	BuildQueryResult,
 	DBQueryConfig,

@@ -32,7 +32,7 @@ func Tool(foundryBin, name string) (string, error) {
 }
 
 func receiptCastPollTimeout() time.Duration {
-	raw := strings.TrimSpace(os.Getenv("SAVVIE_CAST_RECEIPT_POLL_TIMEOUT_SEC"))
+	raw := strings.TrimSpace(os.Getenv("TAPEHOST_CAST_RECEIPT_POLL_TIMEOUT_SEC"))
 	if raw != "" {
 		if sec, err := strconv.Atoi(raw); err == nil && sec > 0 {
 			return time.Duration(sec) * time.Second
@@ -48,7 +48,7 @@ func castOutputTimeout(args []string, rpcURL string) time.Duration {
 			return receiptCastPollTimeout()
 		}
 	}
-	if v := strings.TrimSpace(os.Getenv("SAVVIE_CAST_RPC_TIMEOUT_SEC")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("TAPEHOST_CAST_RPC_TIMEOUT_SEC")); v != "" {
 		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
 			return time.Duration(sec) * time.Second
 		}
@@ -243,7 +243,7 @@ func WaitReceiptWithHeartbeat(bin, rpc, txHash string, timeout time.Duration) er
 
 // OperatorTxReceiptTimeout is per broadcast attempt (not total deployment time).
 func OperatorTxReceiptTimeout() time.Duration {
-	raw := strings.TrimSpace(os.Getenv("SAVVIE_OPERATOR_TX_CONFIRM_TIMEOUT_SEC"))
+	raw := strings.TrimSpace(os.Getenv("TAPEHOST_OPERATOR_TX_CONFIRM_TIMEOUT_SEC"))
 	if raw != "" {
 		if sec, err := strconv.Atoi(raw); err == nil && sec > 0 {
 			return time.Duration(sec) * time.Second
@@ -254,7 +254,7 @@ func OperatorTxReceiptTimeout() time.Duration {
 
 // OperatorTxPublishMaxAttempts is resign/rebroadcast tries per contract call (fee bump + replacement).
 func OperatorTxPublishMaxAttempts() int {
-	raw := strings.TrimSpace(os.Getenv("SAVVIE_OPERATOR_TX_PUBLISH_ATTEMPTS"))
+	raw := strings.TrimSpace(os.Getenv("TAPEHOST_OPERATOR_TX_PUBLISH_ATTEMPTS"))
 	if raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 20 {
 			return n

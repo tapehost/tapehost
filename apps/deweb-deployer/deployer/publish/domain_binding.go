@@ -61,7 +61,7 @@ func siteReadyForBind(ctx context.Context, client ChainClient, registry string, 
 }
 
 func resolveTapeBindMonths() uint64 {
-	raw := strings.TrimSpace(os.Getenv("SAVVIE_TAPE_BIND_MONTHS"))
+	raw := strings.TrimSpace(os.Getenv("TAPEHOST_TAPE_BIND_MONTHS"))
 	if raw == "" {
 		return defaultTapeBindMonths
 	}

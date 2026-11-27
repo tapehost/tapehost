@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { paths } from "@savvie/server/constants";
-import type { Compose } from "@savvie/server/services/compose";
+import { paths } from "@tapehost/server/constants";
+import type { Compose } from "@tapehost/server/services/compose";
 import { encodeBase64 } from "../docker/utils";
 
 export const getCreateComposeFileCommand = (compose: Compose) => {

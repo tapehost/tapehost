@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-/// @notice Minimal circuit NFT (ERC-721 subset) for Savvie testnet publish path.
+/// @notice Minimal circuit NFT (ERC-721 subset) for Tapehost testnet publish path.
 contract TapeoutTestnetProcessor {
     mapping(uint256 => address) internal _owners;
     uint256 public nextTokenId = 1;
@@ -18,6 +18,6 @@ contract TapeoutTestnetProcessor {
     }
 
     function name() external pure returns (string memory) {
-        return "Savvie Testnet Processor";
+        return "Tapehost Testnet Processor";
     }
 }

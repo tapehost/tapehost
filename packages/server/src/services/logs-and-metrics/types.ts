@@ -1,4 +1,4 @@
-import type { telemetryProviderType } from "@savvie/server/db/schema/telemetry-provider";
+import type { telemetryProviderType } from "@tapehost/server/db/schema/telemetry-provider";
 
 export type TelemetrySignal = "logs" | "metrics";
 

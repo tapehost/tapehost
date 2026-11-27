@@ -6,7 +6,7 @@ import {
 } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { paths } from "@savvie/server/constants";
+import { paths } from "@tapehost/server/constants";
 import { betterAuthSecret, HARDCODED_LEGACY_SECRET } from "./auth-secret";
 import { encryptionSecret } from "./encryption-secret";
 
@@ -17,7 +17,7 @@ const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 
 const deriveKey = (secret: string) =>
-	createHmac("sha256", secret).update("savvie:db-encryption:v1").digest();
+	createHmac("sha256", secret).update("tapehost:db-encryption:v1").digest();
 
 const primaryKey = deriveKey(encryptionSecret ?? betterAuthSecret);
 

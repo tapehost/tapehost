@@ -3,7 +3,7 @@ import {
 	compose,
 	deployments,
 	schedules,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../../db/index";
 
@@ -25,7 +25,7 @@ export const initCancelDeployments = async () => {
 			.filter(
 				(deployment) =>
 					!deployment.scheduleId ||
-					deployment.scheduleType === "savvie-server",
+					deployment.scheduleType === "tapehost-server",
 			)
 			.map((deployment) => deployment.deploymentId);
 

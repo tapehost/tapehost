@@ -7,7 +7,7 @@
 
 ## Executive summary
 
-**GO/NO-GO (product): NO-GO** — do **not** ship “customer smart account owns circuit NFT + Savvie operator delegation” as the production path until the gaps below are closed.
+**GO/NO-GO (product): NO-GO** — do **not** ship “customer smart account owns circuit NFT + Tapehost operator delegation” as the production path until the gaps below are closed.
 
 **GO/NO-GO (engineering spike): CONDITIONAL** — a **minimal contract holder** on a **local Anvil fork of X Layer mainnet (chain 196)** can call pinned production `SiteRegistry` `setOperator` and `putFile` when impersonated with gas. That **conflicts with Stage 0’s documented `NotActivated()` result** for the same stub pattern and must be reconciled before trusting ADR 002’s contract-holder row.
 
@@ -18,7 +18,7 @@
 | Environment | Chain ID (numeric) | TapeKit contracts | Use |
 |-------------|-------------------|-------------------|-----|
 | **X Layer mainnet (live)** | **196** (`0xc4`) | Pinned proxies (e.g. SiteRegistry `0xd6EF…ADB6`) | Fork source only in this spike; **no mainnet txs** |
-| **Public X Layer testnet** | **1952** (`0x7a0`) | Savvie **harness** / deploy-testnet stack — **not** the same as mainnet-pinned prod | **Not** used to prove production TapeKit semantics |
+| **Public X Layer testnet** | **1952** (`0x7a0`) | Tapehost **harness** / deploy-testnet stack — **not** the same as mainnet-pinned prod | **Not** used to prove production TapeKit semantics |
 | **Local Anvil fork** | **196** (Anvil `--chain-id 196` on `https://rpc.xlayer.tech`) | **Production** bytecode at pinned addresses | **Stage 0 + Stage 5** authorization tests |
 
 ---
@@ -33,9 +33,9 @@
 | RPC / tx type | Local Anvil **1.5.1** exposes `cast send --auth`; automated test `TestEIP7702DelegatedEOASetOperatorOnFork` **skipped** (forge/cast private-key decode issues in CI shell; not a chain proof) |
 | TapeKit `setOperator` with delegated EOA as NFT holder | **UNVERIFIED** |
 | NFT `ownerOf` with delegation | Still the **EOA address** (7702 does not change `ownerOf`) |
-| Savvie signing | Unrelated to holder grant; operator EOA gas model unchanged (ADR 003) |
+| Tapehost signing | Unrelated to holder grant; operator EOA gas model unchanged (ADR 003) |
 
-**Verdict:** **UNVERIFIED** for Savvie product. Do not assume Ethereum L1 7702 rollout implies identical X Layer RPC + wallet behavior.
+**Verdict:** **UNVERIFIED** for Tapehost product. Do not assume Ethereum L1 7702 rollout implies identical X Layer RPC + wallet behavior.
 
 ### 2. Smart-account execution (contract holder)
 
@@ -144,7 +144,7 @@ curl -s -X POST https://testrpc.xlayer.tech/terigon -H 'content-type: applicatio
 
 | Topic | Implication |
 |-------|-------------|
-| NFT holder = contract | If editor checks allow it, customer SA can own NFT and grant operator — **keys stay in Savvie** for operator; **customer SA** pays grant tx gas (if SA signs) |
+| NFT holder = contract | If editor checks allow it, customer SA can own NFT and grant operator — **keys stay in Tapehost** for operator; **customer SA** pays grant tx gas (if SA signs) |
 | Operator persists after NFT transfer | **VERIFIED** — short TTL + revoke UX mandatory (ADR 002) |
 | Smart-account-only login | SIWE is EOA today; SA ownership implies **separate** on-chain identity for holder |
 | 7702 | Could present as EOA to `ownerOf` while using delegation for calls — **must** be proven on X Layer before product commits |
@@ -157,7 +157,7 @@ curl -s -X POST https://testrpc.xlayer.tech/terigon -H 'content-type: applicatio
 1. **Reconcile Stage 0 vs Stage 5** contract-holder results (same stub, pinned impl) — bytecode trace when `NotActivated()` is thrown.  
 2. **Spike OKX `SmartWalletEntry`** as NFT holder on fork (deploy + initialized wallet), not `SmartAccountStub` alone.  
 3. **Prove or disprove EIP-7702** on X Layer with a signed authorization tx against SiteRegistry (dedicated test; fix cast/forge key plumbing).  
-4. **Do not** enable mainnet publishing or change Savvie ownership UX until above complete.  
+4. **Do not** enable mainnet publishing or change Tapehost ownership UX until above complete.  
 5. **Do not** default to EOA-owned NFT without explicit product approval (per Stage 5 stop rule).
 
 ---

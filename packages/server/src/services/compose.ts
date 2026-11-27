@@ -1,45 +1,45 @@
 import { join } from "node:path";
-import { paths } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
+import { paths } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateCompose,
 	buildAppName,
 	cleanAppName,
 	compose,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import {
 	getBuildComposeCommand,
 	getDeployedComposeConfigCommand,
 	getStartComposeCommand,
 	parseDeployedComposeConfig,
-} from "@savvie/server/utils/builders/compose";
-import { randomizeSpecificationFile } from "@savvie/server/utils/docker/compose";
+} from "@tapehost/server/utils/builders/compose";
+import { randomizeSpecificationFile } from "@tapehost/server/utils/docker/compose";
 import {
 	cloneCompose,
 	loadDockerCompose,
 	loadDockerComposeRemote,
-} from "@savvie/server/utils/docker/domain";
-import type { ComposeSpecification } from "@savvie/server/utils/docker/types";
-import { sendBuildErrorNotifications } from "@savvie/server/utils/notifications/build-error";
-import { getBuildErrorMessage } from "@savvie/server/utils/notifications/build-error-message";
-import { sendBuildSuccessNotifications } from "@savvie/server/utils/notifications/build-success";
+} from "@tapehost/server/utils/docker/domain";
+import type { ComposeSpecification } from "@tapehost/server/utils/docker/types";
+import { sendBuildErrorNotifications } from "@tapehost/server/utils/notifications/build-error";
+import { getBuildErrorMessage } from "@tapehost/server/utils/notifications/build-error-message";
+import { sendBuildSuccessNotifications } from "@tapehost/server/utils/notifications/build-success";
 import {
 	execAsync,
 	execAsyncRemote,
-} from "@savvie/server/utils/process/execAsync";
-import { cloneBitbucketRepository } from "@savvie/server/utils/providers/bitbucket";
+} from "@tapehost/server/utils/process/execAsync";
+import { cloneBitbucketRepository } from "@tapehost/server/utils/providers/bitbucket";
 import {
 	cloneGitRepository,
 	getGitCommitInfo,
-} from "@savvie/server/utils/providers/git";
-import { cloneGiteaRepository } from "@savvie/server/utils/providers/gitea";
-import { cloneGithubRepository } from "@savvie/server/utils/providers/github";
-import { cloneGitlabRepository } from "@savvie/server/utils/providers/gitlab";
-import { getCreateComposeFileCommand } from "@savvie/server/utils/providers/raw";
+} from "@tapehost/server/utils/providers/git";
+import { cloneGiteaRepository } from "@tapehost/server/utils/providers/gitea";
+import { cloneGithubRepository } from "@tapehost/server/utils/providers/github";
+import { cloneGitlabRepository } from "@tapehost/server/utils/providers/gitlab";
+import { getCreateComposeFileCommand } from "@tapehost/server/utils/providers/raw";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
-import { getSavvieUrl } from "./admin";
+import { getTapehostUrl } from "./admin";
 import {
 	createDeploymentCompose,
 	updateDeployment,
@@ -248,7 +248,7 @@ export const deployCompose = async ({
 	}
 	const compose = await findComposeById(composeId);
 
-	const buildLink = `${await getSavvieUrl()}/dashboard/project/${
+	const buildLink = `${await getTapehostUrl()}/dashboard/project/${
 		compose.environment.projectId
 	}/environment/${compose.environmentId}/services/compose/${compose.composeId}?tab=deployments`;
 	const deployment = await createDeploymentCompose({
@@ -459,7 +459,7 @@ export const removeCompose = async (
 
 		if (compose.composeType === "stack") {
 			const command = `
-			docker network disconnect ${compose.appName} savvie-traefik;
+			docker network disconnect ${compose.appName} tapehost-traefik;
 			docker stack rm ${compose.appName};
 			rm -rf ${projectPath}`;
 
@@ -470,7 +470,7 @@ export const removeCompose = async (
 			}
 		} else {
 			const command = `
-			docker network disconnect ${compose.appName} savvie-traefik;
+			docker network disconnect ${compose.appName} tapehost-traefik;
 			env -i PATH="$PATH" docker compose -p ${compose.appName} down ${
 				deleteVolumes ? "--volumes" : ""
 			};

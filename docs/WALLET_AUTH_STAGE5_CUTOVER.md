@@ -1,16 +1,16 @@
 # Wallet auth Stage 5 — product cutover
 
-**Default: OFF.** Production requires explicit approval for `SAVVIE_WALLET_AUTH_CUTOVER`.
+**Default: OFF.** Production requires explicit approval for `TAPEHOST_WALLET_AUTH_CUTOVER`.
 
 ## Scope
 
 | Lane | Wallet-first UI | Email/password Better Auth |
 |------|-----------------|------------------------------|
-| `SAVVIE_RUNTIME=serverless` + both flags | Yes | Disabled |
+| `TAPEHOST_RUNTIME=serverless` + both flags | Yes | Disabled |
 | Self-hosted / managed cloud (no cutover) | Stage 2–4 optional wallet | Unchanged |
-| `SAVVIE_WALLET_AUTH_CUTOVER_ALL=true` | Yes (staging/dev only) | Disabled |
+| `TAPEHOST_WALLET_AUTH_CUTOVER_ALL=true` | Yes (staging/dev only) | Disabled |
 
-Requires **`SAVVIE_WALLET_AUTH_ENABLED=true`** and **`SAVVIE_WALLET_AUTH_CUTOVER=true`**.
+Requires **`TAPEHOST_WALLET_AUTH_ENABLED=true`** and **`TAPEHOST_WALLET_AUTH_CUTOVER=true`**.
 
 ## Authentication methods when cutover is ON
 
@@ -23,7 +23,7 @@ Requires **`SAVVIE_WALLET_AUTH_ENABLED=true`** and **`SAVVIE_WALLET_AUTH_CUTOVER
 | Email / password | **Disabled** (`emailAndPassword.enabled: false` + hook) |
 | SCIM | Unchanged |
 | API keys | Unchanged (not session login) |
-| Invitation `x-savvie-token` email signup | Still allowed on API hook exception |
+| Invitation `x-tapehost-token` email signup | Still allowed on API hook exception |
 
 Credential rows in `account` are **not deleted**.
 
@@ -42,16 +42,16 @@ Legacy admin credential provisioning (`user.createUserWithCredentials`, cloud ad
 
 ## Rollout (do not skip steps)
 
-1. **Dev:** `SAVVIE_WALLET_AUTH_ENABLED=true`, `SAVVIE_WALLET_AUTH_CUTOVER=true`, `SAVVIE_RUNTIME=serverless`  
-   Web: `VITE_SAVVIE_WALLET_AUTH_ENABLED=true`, `VITE_SAVVIE_WALLET_AUTH_CUTOVER=true`
-2. **Staging:** Same flags on serverless staging; run `pnpm --filter savvie-api test:wallet-auth` and manual invite/link flows.
-3. **Production:** Enable only after sign-off — rollback = set `SAVVIE_WALLET_AUTH_CUTOVER=false` (restores email/password without DB migrations).
+1. **Dev:** `TAPEHOST_WALLET_AUTH_ENABLED=true`, `TAPEHOST_WALLET_AUTH_CUTOVER=true`, `TAPEHOST_RUNTIME=serverless`  
+   Web: `VITE_TAPEHOST_WALLET_AUTH_ENABLED=true`, `VITE_TAPEHOST_WALLET_AUTH_CUTOVER=true`
+2. **Staging:** Same flags on serverless staging; run `pnpm --filter tapehost-api test:wallet-auth` and manual invite/link flows.
+3. **Production:** Enable only after sign-off — rollback = set `TAPEHOST_WALLET_AUTH_CUTOVER=false` (restores email/password without DB migrations).
 
 ## Frontend env
 
 | Variable | Purpose |
 |----------|---------|
-| `VITE_SAVVIE_WALLET_AUTH_CUTOVER` | Dev UI before tRPC loads |
+| `VITE_TAPEHOST_WALLET_AUTH_CUTOVER` | Dev UI before tRPC loads |
 | `settings.isWalletFirstCutover` | Authoritative from API |
 
 ## Regression checklist

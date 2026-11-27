@@ -1,5 +1,5 @@
 /**
- * X Layer public testnet (chain 1952) — Savvie TapeKit stack.
+ * X Layer public testnet (chain 1952) — Tapehost TapeKit stack.
  * Identified by `key` / networkProfile, not chain ID alone (fork also uses 1952).
  */
 export const XLAYER_TESTNET_NETWORK_KEY = 'xlayer-testnet-1952';
@@ -39,7 +39,7 @@ export function buildXLayerTestnet1952Network(addrs) {
     expectedImpl: Object.freeze({}),
     rpcs: Object.freeze([rpc]),
     rpcLimits: Object.freeze({
-      [rpc]: Object.freeze({ maxBatch: 1, operator: 'savvie-testnet-proxy' }),
+      [rpc]: Object.freeze({ maxBatch: 1, operator: 'tapehost-testnet-proxy' }),
     }),
   });
 }

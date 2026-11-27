@@ -12,7 +12,7 @@ import (
 )
 
 func operatorGasMarginBps() int64 {
-	raw := strings.TrimSpace(os.Getenv("SAVVIE_OPERATOR_GAS_MARGIN_BPS"))
+	raw := strings.TrimSpace(os.Getenv("TAPEHOST_OPERATOR_GAS_MARGIN_BPS"))
 	if raw == "" {
 		return 1500
 	}
@@ -24,7 +24,7 @@ func operatorGasMarginBps() int64 {
 }
 
 func operatorMinBalanceWei() *big.Int {
-	raw := strings.TrimSpace(os.Getenv("SAVVIE_OPERATOR_MIN_BALANCE_WEI"))
+	raw := strings.TrimSpace(os.Getenv("TAPEHOST_OPERATOR_MIN_BALANCE_WEI"))
 	if raw == "" {
 		return big.NewInt(1_000_000_000_000_000) // 0.001 ETH/OKB
 	}

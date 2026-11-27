@@ -3,10 +3,10 @@ import { githubSyntheticEmail } from "./wallet-auth/synthetic-email";
 export const resolveGithubOAuthCredentials = () => {
 	const clientId =
 		process.env.GITHUB_CLIENT_ID?.trim() ||
-		process.env.SAVVIE_GITHUB_CLIENT_ID?.trim();
+		process.env.TAPEHOST_GITHUB_CLIENT_ID?.trim();
 	const clientSecret =
 		process.env.GITHUB_CLIENT_SECRET?.trim() ||
-		process.env.SAVVIE_GITHUB_CLIENT_SECRET?.trim();
+		process.env.TAPEHOST_GITHUB_CLIENT_SECRET?.trim();
 	if (!clientId || !clientSecret) {
 		return null;
 	}

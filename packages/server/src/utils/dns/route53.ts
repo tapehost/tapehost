@@ -8,7 +8,7 @@ import {
 import type {
 	DnsRecordType,
 	route53DnsConfigSchema,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import type { z } from "zod";
 import type { DnsClient } from "./types";
 

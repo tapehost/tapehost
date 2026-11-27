@@ -2,7 +2,7 @@ import type { DewebPublishSnapshot } from "../../db/schema/deployment";
 
 /**
  * Public Tape links match TapeOut: `https://tapeout.link/1.2.344.tape` (path, no hash, no harness query).
- * Override with `SAVVIE_TAPE_LINK_BASE` / `VITE_TAPE_LINK_BASE` (e.g. `https://tapeout.link` on mainnet).
+ * Override with `TAPEHOST_TAPE_LINK_BASE` / `VITE_TAPE_LINK_BASE` (e.g. `https://tapeout.link` on mainnet).
  * Empty base → same-origin `/{tapeName}`.
  */
 export const TAPE_NAME_PATH = /^\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/.*)?$/i;

@@ -14,7 +14,7 @@ export type OperatorWalletCustomerServiceDeps = {
 
 /**
  * Customer-facing operator wallet lifecycle. All paths bind to the authenticated
- * Savvie user ID — never a client-supplied customer identity.
+ * Tapehost user ID — never a client-supplied customer identity.
  */
 export class OperatorWalletCustomerService {
 	private readonly manager: OperatorWalletManager;

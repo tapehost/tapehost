@@ -6,7 +6,7 @@ Stage 0 delivers ADR, feature flag (off), constants, and sync docs. **No runtime
 
 **Acceptance**
 
-- With `SAVVIE_WALLET_AUTH_ENABLED=false`: no SIWE routes; existing login unchanged.
+- With `TAPEHOST_WALLET_AUTH_ENABLED=false`: no SIWE routes; existing login unchanged.
 - With flag `true`: `POST /api/auth/siwe/nonce` and `POST /api/auth/siwe/verify` work; cookie session; `protectedProcedure` succeeds.
 
 **Tasks**
@@ -14,8 +14,8 @@ Stage 0 delivers ADR, feature flag (off), constants, and sync docs. **No runtime
 1. Drizzle migration: Better Auth `walletAddress` model (+ indexes).
 2. Conditionally register `siwe()` in `server/lib/auth.ts` when flag on.
 3. Implement `getNonce` (32-byte hex) and `verifyMessage` (viem).
-4. Set `domain` from `BETTER_AUTH_URL` / `SAVVIE_PUBLIC_URL`; `anonymous: true`; `emailDomainName: "wallet.savvie"` (or similar) for synthetic emails.
-5. Enforce `SAVVIE_WALLET_SIWE_CHAIN_IDS` on verify (wrapper or hook).
+4. Set `domain` from `BETTER_AUTH_URL` / `TAPEHOST_PUBLIC_URL`; `anonymous: true`; `emailDomainName: "wallet.tapehost"` (or similar) for synthetic emails.
+5. Enforce `TAPEHOST_WALLET_SIWE_CHAIN_IDS` on verify (wrapper or hook).
 6. Rate-limit nonce/verify per ADR.
 7. Integration test: sign → session cookie → `user.get`.
 8. Mirror `auth.ts` changes to `packages/server/src/lib/auth.ts`.
@@ -30,7 +30,7 @@ Stage 0 delivers ADR, feature flag (off), constants, and sync docs. **No runtime
 
 **Tasks**
 
-1. Add `wagmi`, `viem` to `savvie-web`.
+1. Add `wagmi`, `viem` to `tapehost-web`.
 2. Wallet provider in `AppProviders`.
 3. Replace primary CTA on `/` when flag on.
 4. Use default chain from env / `1952`.
@@ -59,7 +59,7 @@ Stage 0 delivers ADR, feature flag (off), constants, and sync docs. **No runtime
 
 **Acceptance**
 
-- Wallet primary on serverless lane when `SAVVIE_WALLET_AUTH_CUTOVER=true`.
+- Wallet primary on serverless lane when `TAPEHOST_WALLET_AUTH_CUTOVER=true`.
 - Email/password UI removed from normal journey; credentials retained in DB.
 - Invitations wallet path without password.
 

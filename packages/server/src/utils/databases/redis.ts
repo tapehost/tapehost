@@ -1,7 +1,7 @@
-import type { InferResultType } from "@savvie/server/types/with";
+import type { InferResultType } from "@tapehost/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { resolveServiceNetworks } from "../../services/network";
-import { buildSavvieLabels } from "../docker/savvie-labels";
+import { buildTapehostLabels } from "../docker/tapehost-labels";
 import {
 	calculateResources,
 	generateBindMounts,
@@ -96,7 +96,7 @@ export const buildRedis = async (rawRedis: RedisNested) => {
 				...(Ulimits && { Ulimits }),
 				Labels: {
 					...Labels,
-					...buildSavvieLabels({
+					...buildTapehostLabels({
 						organizationId: redis.environment.project.organizationId,
 						projectId: redis.environment.projectId,
 						projectName: redis.environment.project.name,

@@ -9,7 +9,7 @@ import (
 	"tapeout/apps/shared/paths"
 )
 
-// TestnetAddresses is the Savvie 1952 stack (addresses.testnet.json).
+// TestnetAddresses is the Tapehost 1952 stack (addresses.testnet.json).
 type TestnetAddresses struct {
 	DeploymentMode string   `json:"deploymentMode"`
 	ChainID        uint64   `json:"chainId"`

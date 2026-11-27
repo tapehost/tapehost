@@ -1,9 +1,9 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateGitea,
 	gitea,
 	gitProvider,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";

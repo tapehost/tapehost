@@ -7,9 +7,9 @@
 
 ## Decision summary
 
-Savvie will adopt **wallet-first login** using Better Auth’s built-in **`siwe` plugin** (Better Auth 1.6.23, shipped in `better-auth/dist/plugins/siwe`). Authentication identity is the connected **EOA address** (per chain). **Internal `user.id` (nanoid)** remains the sole foreign key for organizations, projects, billing, GitHub integrations, and API keys. **Smart accounts** and **deployment permissions** are out of scope for login.
+Tapehost will adopt **wallet-first login** using Better Auth’s built-in **`siwe` plugin** (Better Auth 1.6.23, shipped in `better-auth/dist/plugins/siwe`). Authentication identity is the connected **EOA address** (per chain). **Internal `user.id` (nanoid)** remains the sole foreign key for organizations, projects, billing, GitHub integrations, and API keys. **Smart accounts** and **deployment permissions** are out of scope for login.
 
-Email/password and social login **remain enabled** until a later cutover stage; the feature flag `SAVVIE_WALLET_AUTH_ENABLED` defaults **off**.
+Email/password and social login **remain enabled** until a later cutover stage; the feature flag `TAPEHOST_WALLET_AUTH_ENABLED` defaults **off**.
 
 ## Identity model
 
@@ -67,26 +67,26 @@ Response includes `{ token, success, user: { id, walletAddress, chainId } }`.
 
 - **Standard**: [EIP-4361](https://eips.ethereum.org/EIPS/eip-4361) text message.
 - **Parser**: Better Auth `parseSiweMessage` — expects header `"{domain} wants you to sign in with your Ethereum account:"`, address line, statement, then fields: `URI`, `Version`, `Chain ID`, `Nonce`, `Issued At`, optional `Expiration Time` / `Not Before`.
-- **Statement**: `SAVVIE_WALLET_SIWE_STATEMENT` (default: `Sign in to Savvie`).
+- **Statement**: `TAPEHOST_WALLET_SIWE_STATEMENT` (default: `Sign in to Tapehost`).
 - **Version**: `1`.
 - **Domain**: Must normalize-equal plugin `options.domain` (host[:port], case-insensitive, no path).
-- **URI**: App origin (e.g. `https://app.savvie.cloud` or local dev URL).
+- **URI**: App origin (e.g. `https://app.tapehost.cloud` or local dev URL).
 
 ### Chain ID configuration
 
 | Source | Behavior |
 |--------|----------|
-| `SAVVIE_WALLET_SIWE_CHAIN_IDS` | Comma-separated allowlist (e.g. `1952` or `1952,196`) |
+| `TAPEHOST_WALLET_SIWE_CHAIN_IDS` | Comma-separated allowlist (e.g. `1952` or `1952,196`) |
 | Default | `1952` (X Layer testnet, TapeOut) |
-| Default for omitted client `chainId` | First entry in allowlist (`SAVVIE_WALLET_SIWE_DEFAULT_CHAIN_ID`) |
+| Default for omitted client `chainId` | First entry in allowlist (`TAPEHOST_WALLET_SIWE_DEFAULT_CHAIN_ID`) |
 
-Stage 1 must **reject** verify requests whose `chainId` is not in the allowlist (plugin only checks message chain matches body `chainId`, not Savvie allowlist).
+Stage 1 must **reject** verify requests whose `chainId` is not in the allowlist (plugin only checks message chain matches body `chainId`, not Tapehost allowlist).
 
 ## Nonce lifecycle
 
 | Property | Value |
 |----------|--------|
-| Generation | `getNonce()` — Stage 1: `crypto.randomBytes(SAVVIE_WALLET_SIWE_NONCE_ENTROPY_BYTES)` → hex |
+| Generation | `getNonce()` — Stage 1: `crypto.randomBytes(TAPEHOST_WALLET_SIWE_NONCE_ENTROPY_BYTES)` → hex |
 | Storage | `internalAdapter.createVerificationValue({ identifier: \`siwe:${walletAddress}:${chainId}\`, value: nonce, expiresAt })` |
 | TTL | **900 seconds (15 minutes)** — hardcoded in Better Auth SIWE plugin 1.6.23 (not configurable without upstream change) |
 | Single-use | `internalAdapter.consumeVerificationValue(identifier)` on verify; missing/expired → `UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE` |
@@ -105,14 +105,14 @@ Implementation: Express middleware or Better Auth `hooks.before` on SIWE paths �
 
 ## Default organization for new wallet users
 
-Better Auth SIWE creates users via `internalAdapter.createUser`, which uses **`createWithHooks`** and **does** run Savvie `databaseHooks.user.create` in `server/lib/auth.ts` (same as email signup).
+Better Auth SIWE creates users via `internalAdapter.createUser`, which uses **`createWithHooks`** and **does** run Tapehost `databaseHooks.user.create` in `server/lib/auth.ts` (same as email signup).
 
 Existing hook behavior (unchanged in Stage 0):
 
 - **Cloud or first admin** (`IS_CLOUD || !isAdminPresent`): transaction creating `organization` (“My Organization”), `member` role `owner`, `isDefault: true`.
 - Session `before` hook attaches `activeOrganizationId` from default member.
 
-Stage 1 must register the `siwe` plugin only when `SAVVIE_WALLET_AUTH_ENABLED` is true, and verify org bootstrap in integration tests.
+Stage 1 must register the `siwe` plugin only when `TAPEHOST_WALLET_AUTH_ENABLED` is true, and verify org bootstrap in integration tests.
 
 ## Linking wallet to existing email users (same `user.id`)
 
@@ -146,16 +146,16 @@ Implications:
 | Optional profile email | Profile form updates `user.email`; must handle uniqueness | Same |
 | UI shows identity | Show truncated address / ENS; treat synthetic `@` domain as “no email” in UI | Filter `emailDomainName` suffix |
 
-**Unresolved for Stage 1**: Whether Savvie hooks that assume “real” email (HubSpot, invitation match, deletion codes) should skip synthetic addresses — document in implementation checklist.
+**Unresolved for Stage 1**: Whether Tapehost hooks that assume “real” email (HubSpot, invitation match, deletion codes) should skip synthetic addresses — document in implementation checklist.
 
-Better Auth `user.fields.name` maps to Savvie `firstName` in `auth.ts`; SIWE `createUser` passes `name` — may default to wallet address until profile completion.
+Better Auth `user.fields.name` maps to Tapehost `firstName` in `auth.ts`; SIWE `createUser` passes `name` — may default to wallet address until profile completion.
 
 ## Feature flag
 
 | Flag | Layer | Default |
 |------|-------|---------|
-| `SAVVIE_WALLET_AUTH_ENABLED` | API (`server/constants/wallet-auth.ts`) | **disabled** |
-| `VITE_SAVVIE_WALLET_AUTH_ENABLED` | Web dev-only fallback | **disabled** |
+| `TAPEHOST_WALLET_AUTH_ENABLED` | API (`server/constants/wallet-auth.ts`) | **disabled** |
+| `VITE_TAPEHOST_WALLET_AUTH_ENABLED` | Web dev-only fallback | **disabled** |
 
 Public tRPC: `settings.isWalletAuthEnabled` — React hook `useWalletAuthEnabled()`.
 
@@ -165,17 +165,17 @@ Stage 0: flag does **not** register SIWE plugin or routes — **zero behavior ch
 
 | Variable | Required | Default | Purpose |
 |----------|----------|---------|---------|
-| `SAVVIE_WALLET_AUTH_ENABLED` | No | off | Master switch |
-| `VITE_SAVVIE_WALLET_AUTH_ENABLED` | No | off | Local UI experiments without API |
-| `SAVVIE_WALLET_SIWE_CHAIN_IDS` | No | `1952` | Allowlisted chain IDs |
-| `SAVVIE_WALLET_SIWE_STATEMENT` | No | `Sign in to Savvie` | SIWE statement |
-| `SAVVIE_WALLET_AUTH_NONCE_RATE_LIMIT_*` | No | see constants | Stage 1 rate limits |
-| `SAVVIE_WALLET_AUTH_VERIFY_RATE_LIMIT_*` | No | see constants | Stage 1 rate limits |
-| `BETTER_AUTH_URL` / `SAVVIE_PUBLIC_URL` | Existing | — | SIWE `domain` + trusted origins |
+| `TAPEHOST_WALLET_AUTH_ENABLED` | No | off | Master switch |
+| `VITE_TAPEHOST_WALLET_AUTH_ENABLED` | No | off | Local UI experiments without API |
+| `TAPEHOST_WALLET_SIWE_CHAIN_IDS` | No | `1952` | Allowlisted chain IDs |
+| `TAPEHOST_WALLET_SIWE_STATEMENT` | No | `Sign in to Tapehost` | SIWE statement |
+| `TAPEHOST_WALLET_AUTH_NONCE_RATE_LIMIT_*` | No | see constants | Stage 1 rate limits |
+| `TAPEHOST_WALLET_AUTH_VERIFY_RATE_LIMIT_*` | No | see constants | Stage 1 rate limits |
+| `BETTER_AUTH_URL` / `TAPEHOST_PUBLIC_URL` | Existing | — | SIWE `domain` + trusted origins |
 
 No WalletConnect project ID until mobile wallet support is explicitly scoped.
 
-## Duplicate code: `apps/savvie-api/server` vs `packages/server`
+## Duplicate code: `apps/tapehost-api/server` vs `packages/server`
 
 See [docs/PACKAGES_SERVER_SYNC.md](../PACKAGES_SERVER_SYNC.md).
 
@@ -188,15 +188,15 @@ Stage 0 touched:
 
 - Smart accounts, ERC-4337, session keys
 - TapeOut / DeWEB deployment auth changes
-- `apps/savvie-platform`
+- `apps/tapehost-platform`
 - Removing email/password
 - DB migrations in Stage 0
 
 ## Unresolved Better Auth compatibility notes
 
-1. **Nonce TTL**: 15 minutes fixed in plugin; Savvie cannot shorten without fork or wrapper.
+1. **Nonce TTL**: 15 minutes fixed in plugin; Tapehost cannot shorten without fork or wrapper.
 2. **Synthetic email**: Required row for NOT NULL until schema migration; UI/helpers must detect placeholder domains.
-3. **First name mapping**: SIWE uses `name`; Savvie maps Better Auth `name` → `firstName` — confirm `createUser` payload in Stage 1.
+3. **First name mapping**: SIWE uses `name`; Tapehost maps Better Auth `name` → `firstName` — confirm `createUser` payload in Stage 1.
 4. **Org hook + serverless**: Same as email; no change expected.
 5. **Account linking**: No built-in “verify while logged in → attach wallet” in SIWE plugin; Stage 4 needs custom flow.
 6. **`walletAddress` Drizzle table**: Generate via Better Auth CLI / manual migration — Stage 1.
@@ -204,4 +204,4 @@ Stage 0 touched:
 ## References
 
 - Installed: `better-auth@1.6.23` → `dist/plugins/siwe/index.d.mts`, `index.mjs`
-- Savvie: `server/lib/auth.ts`, `server/api/trpc.ts`, audit wallet-first doc
+- Tapehost: `server/lib/auth.ts`, `server/api/trpc.ts`, audit wallet-first doc

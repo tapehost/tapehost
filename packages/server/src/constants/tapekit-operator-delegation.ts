@@ -1,19 +1,19 @@
 /** Max TTL customers may grant (seconds). */
-export const SAVVIE_TAPEKIT_OPERATOR_TTL_MAX_SECONDS_ENV =
-	"SAVVIE_TAPEKIT_OPERATOR_TTL_MAX_SECONDS";
+export const TAPEHOST_TAPEKIT_OPERATOR_TTL_MAX_SECONDS_ENV =
+	"TAPEHOST_TAPEKIT_OPERATOR_TTL_MAX_SECONDS";
 
 /** Default TTL suggested in customer UX (seconds). */
-export const SAVVIE_TAPEKIT_OPERATOR_TTL_DEFAULT_SECONDS_ENV =
-	"SAVVIE_TAPEKIT_OPERATOR_TTL_DEFAULT_SECONDS";
+export const TAPEHOST_TAPEKIT_OPERATOR_TTL_DEFAULT_SECONDS_ENV =
+	"TAPEHOST_TAPEKIT_OPERATOR_TTL_DEFAULT_SECONDS";
 
 /** Optional RPC override for on-chain reconciliation (e.g. local Anvil fork). */
-export const SAVVIE_TAPEKIT_OPERATOR_RPC_ENV = "SAVVIE_TAPEKIT_OPERATOR_RPC";
+export const TAPEHOST_TAPEKIT_OPERATOR_RPC_ENV = "TAPEHOST_TAPEKIT_OPERATOR_RPC";
 
 const DEFAULT_MAX_TTL = 7 * 24 * 60 * 60;
 const DEFAULT_SUGGESTED_TTL = 24 * 60 * 60;
 
 export function resolveTapekitOperatorTtlMaxSeconds(): number {
-	const raw = process.env[SAVVIE_TAPEKIT_OPERATOR_TTL_MAX_SECONDS_ENV]?.trim();
+	const raw = process.env[TAPEHOST_TAPEKIT_OPERATOR_TTL_MAX_SECONDS_ENV]?.trim();
 	if (!raw) {
 		return DEFAULT_MAX_TTL;
 	}
@@ -22,7 +22,7 @@ export function resolveTapekitOperatorTtlMaxSeconds(): number {
 }
 
 export function resolveTapekitOperatorTtlDefaultSeconds(): number {
-	const raw = process.env[SAVVIE_TAPEKIT_OPERATOR_TTL_DEFAULT_SECONDS_ENV]?.trim();
+	const raw = process.env[TAPEHOST_TAPEKIT_OPERATOR_TTL_DEFAULT_SECONDS_ENV]?.trim();
 	const max = resolveTapekitOperatorTtlMaxSeconds();
 	if (!raw) {
 		return Math.min(DEFAULT_SUGGESTED_TTL, max);
@@ -82,6 +82,6 @@ export const TAPEKIT_OPERATOR_PERMISSIONS_UX = {
 	warnings: [
 		"Operator access is per container and expires after the TTL you choose.",
 		"Revoking requires a wallet transaction from the NFT holder.",
-		"If you transfer the NFT, Savvie's operator can still edit the site until you revoke or the TTL expires.",
+		"If you transfer the NFT, Tapehost's operator can still edit the site until you revoke or the TTL expires.",
 	],
 } as const;

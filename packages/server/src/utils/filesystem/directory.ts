@@ -1,7 +1,7 @@
 import fs, { promises as fsPromises } from "node:fs";
 import path from "node:path";
-import { paths } from "@savvie/server/constants";
-import type { Application } from "@savvie/server/services/application";
+import { paths } from "@tapehost/server/constants";
+import type { Application } from "@tapehost/server/services/application";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 
 export const recreateDirectory = async (pathFolder: string): Promise<void> => {

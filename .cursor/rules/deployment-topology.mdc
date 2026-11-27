@@ -1,31 +1,31 @@
 ---
-description: Savvie deployment topology — Vercel API/web, Go savvie-build worker only off-Vercel
+description: Tapehost deployment topology — Vercel API/web, Go tapehost-build worker only off-Vercel
 alwaysApply: true
 ---
 
-# Savvie deployment topology
+# Tapehost deployment topology
 
 ## Where things run
 
 | Component | Host |
 |-----------|------|
-| **savvie-web** | Vercel (static + edge) |
-| **savvie-api** | Vercel (HTTP, tRPC, auth, Postgres queue) |
-| **savvie-build worker** | Go only — AWS Lambda, Cloud Run, Fly, Railway, Vercel Sandbox *for worker image tests*, etc. **Never** co-locate with savvie-api on Vercel |
+| **tapehost-web** | Vercel (static + edge) |
+| **tapehost-api** | Vercel (HTTP, tRPC, auth, Postgres queue) |
+| **tapehost-build worker** | Go only — AWS Lambda, Cloud Run, Fly, Railway, Vercel Sandbox *for worker image tests*, etc. **Never** co-locate with tapehost-api on Vercel |
 
 ## Control plane vs worker
 
-- **savvie-api** owns the database, queue, auth, and deployment state. It does **not** run customer builds, `deweb-deployer`, Foundry, or long CPU work in production (`SAVVIE_RUNTIME=serverless`).
-- **savvie-build** (`build-service`, `deployment-worker`) runs everything else: clone, `build-runner`, DeWEB publish, binaries. The API talks to it **only via HTTP** (`SAVVIE_BUILD_WORKER_URL`, `DEPLOYMENT_WORKER_URL`).
-- Do not add subprocess spawns of `bin/build-runner` or `bin/deweb-deployer` on the API when `IS_SERVERLESS` unless `SAVVIE_DEPLOYMENT_EXECUTE_ON_API=1` (local dev only).
+- **tapehost-api** owns the database, queue, auth, and deployment state. It does **not** run customer builds, `deweb-deployer`, Foundry, or long CPU work in production (`TAPEHOST_RUNTIME=serverless`).
+- **tapehost-build** (`build-service`, `deployment-worker`) runs everything else: clone, `build-runner`, DeWEB publish, binaries. The API talks to it **only via HTTP** (`TAPEHOST_BUILD_WORKER_URL`, `DEPLOYMENT_WORKER_URL`).
+- Do not add subprocess spawns of `bin/build-runner` or `bin/deweb-deployer` on the API when `IS_SERVERLESS` unless `TAPEHOST_DEPLOYMENT_EXECUTE_ON_API=1` (local dev only).
 
 ## Env (production serverless)
 
-- `SAVVIE_BUILD_WORKER_URL` — `build-service` (`POST /v1/build`, `/v1/publish-site`)
-- `SAVVIE_BUILD_HTTP_TOKEN` — optional bearer for worker
+- `TAPEHOST_BUILD_WORKER_URL` — `build-service` (`POST /v1/build`, `/v1/publish-site`)
+- `TAPEHOST_BUILD_HTTP_TOKEN` — optional bearer for worker
 - `DEPLOYMENT_WORKER_URL` — Go `deployment-worker` base (polls API `claim` / `complete`)
 - `DEPLOYMENT_WORKER_TOKEN` — shared secret for `/internal/deployment-worker/*`
 
 ## Tape viewer
 
-- **savvie-web** serves static testnet viewer; **`/testnet-rpc`** on the **browser origin** (Vite proxy in dev, Vercel rewrite or savvie-api route in prod).
+- **tapehost-web** serves static testnet viewer; **`/testnet-rpc`** on the **browser origin** (Vite proxy in dev, Vercel rewrite or tapehost-api route in prod).

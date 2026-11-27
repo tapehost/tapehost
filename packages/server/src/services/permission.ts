@@ -1,5 +1,5 @@
 import type { IncomingMessage } from "node:http";
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	applications,
 	compose,
@@ -13,8 +13,8 @@ import {
 	postgres,
 	projects,
 	redis,
-} from "@savvie/server/db/schema";
-import { hasValidLicense } from "@savvie/server/services/proprietary/license-key";
+} from "@tapehost/server/db/schema";
+import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import {
@@ -698,7 +698,7 @@ export const assertDomainAllowed = (
 const isTraefikLabel = (key: string) =>
 	key.trim().toLowerCase().startsWith("traefik.");
 
-// The swarm provider is enabled and services share savvie-network, so a
+// The swarm provider is enabled and services share tapehost-network, so a
 // Host() label would publish any host without going through domains.
 // Existing traefik labels (set by an admin) may be kept or removed, not changed.
 export const assertNoTraefikLabels = async (

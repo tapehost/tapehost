@@ -3,11 +3,11 @@
 | Status | **Validation complete — production readiness not claimed** |
 |--------|----------------------------------------------------------|
 | Date | 2026-11-26 |
-| Scope | savvie-api / savvie-web / packages/server / deweb-deployer (customer TapeOut path) |
+| Scope | tapehost-api / tapehost-web / packages/server / deweb-deployer (customer TapeOut path) |
 
 ## Executive summary
 
-The **intended V1 operator architecture is implemented and covered by automated unit/integration tests** for auth, provisioning, signing authorization, funding UX, and deployment-gas planning. **End-to-end customer journeys, on-chain migration completion, multi-tenant soak tests, and production KMS hardening were not fully exercised in this validation pass.** Ordinary **savvie-api static deploys** use **operator-testnet-1952** only; legacy **public-testnet-1952** is blocked in deweb-deployer unless `SAVVIE_LEGACY_MIGRATION_TOOL=1`.
+The **intended V1 operator architecture is implemented and covered by automated unit/integration tests** for auth, provisioning, signing authorization, funding UX, and deployment-gas planning. **End-to-end customer journeys, on-chain migration completion, multi-tenant soak tests, and production KMS hardening were not fully exercised in this validation pass.** Ordinary **tapehost-api static deploys** use **operator-testnet-1952** only; legacy **public-testnet-1952** is blocked in deweb-deployer unless `TAPEHOST_LEGACY_MIGRATION_TOOL=1`.
 
 **Verdict:** Suitable for controlled testnet operation with known gaps below. **Not production-ready** per Stage 14 acceptance criteria.
 
@@ -15,8 +15,8 @@ The **intended V1 operator architecture is implemented and covered by automated 
 
 | Suite | Result |
 |-------|--------|
-| `apps/savvie-api` vitest — `server/lib/operator-wallet`, `operator-publishing`, `wallet-auth` | **62 passed** |
-| `apps/savvie-web` vitest — `lib/operator-wallet`, `components/dashboard/operator` | **11 passed** |
+| `apps/tapehost-api` vitest — `server/lib/operator-wallet`, `operator-publishing`, `wallet-auth` | **62 passed** |
+| `apps/tapehost-web` vitest — `lib/operator-wallet`, `components/dashboard/operator` | **11 passed** |
 | `go test ./apps/deweb-deployer/deployer/publish/...` | **pass** |
 
 ---
@@ -81,24 +81,24 @@ The **intended V1 operator architecture is implemented and covered by automated 
 
 ## 4. Legacy account retirement (repo audit)
 
-### Ordinary publish path (savvie-api)
+### Ordinary publish path (tapehost-api)
 
 | Check | Finding |
 |-------|---------|
 | Default profile | `operator-testnet-1952` via `resolveOperatorPublishPlan` + `publish-deweb.ts` default |
-| Legacy profile | `public-testnet-1952` rejected in Go unless `SAVVIE_LEGACY_MIGRATION_TOOL=1` |
-| `SAVVIE_OPERATOR_PUBLISH_ENABLED` | Removed from product path (always operator plan) |
+| Legacy profile | `public-testnet-1952` rejected in Go unless `TAPEHOST_LEGACY_MIGRATION_TOOL=1` |
+| `TAPEHOST_OPERATOR_PUBLISH_ENABLED` | Removed from product path (always operator plan) |
 | Customer manual provision | No `operatorWallet.provision` in router; no web UI |
-| Customer TapeKit delegation UX | No `operatorDelegation` in `appRouter`; no savvie-web references |
+| Customer TapeKit delegation UX | No `operatorDelegation` in `appRouter`; no tapehost-web references |
 | Shared key in API `.env.example` | Documented **migration-tool only** |
 
-### Residual legacy surface (not used by ordinary savvie-api deploy)
+### Residual legacy surface (not used by ordinary tapehost-api deploy)
 
 | Item | Location | Risk |
 |------|----------|------|
-| Dead `operator-delegation.ts` router file | `apps/savvie-api/server/api/routers/` | Low (unwired) — delete in cleanup |
-| **savvie-platform** worker + UI | Still `public-testnet-1952`-centric | **Separate product**; not TapeOut serverless path |
-| Migration tool env | `TESTNET_PRIVATE_KEY` + `SAVVIE_LEGACY_MIGRATION_TOOL=1` | Expected until migrations complete |
+| Dead `operator-delegation.ts` router file | `apps/tapehost-api/server/api/routers/` | Low (unwired) — delete in cleanup |
+| **tapehost-platform** worker + UI | Still `public-testnet-1952`-centric | **Separate product**; not TapeOut serverless path |
+| Migration tool env | `TESTNET_PRIVATE_KEY` + `TAPEHOST_LEGACY_MIGRATION_TOOL=1` | Expected until migrations complete |
 | Historical DB tables | `operator_container_delegation` | Audit only |
 
 ### Site migration status
@@ -134,10 +134,10 @@ Historical deployment rows are **not** deleted by design.
 | Check | Evidence | Result |
 |-------|----------|--------|
 | New sites: operator mints/opens/publishes | `operator_testnet.go` + operator profile | **Pass (Go tests + design)** |
-| No customer `setOperator` UX | None in savvie-web | **Pass** |
+| No customer `setOperator` UX | None in tapehost-web | **Pass** |
 | No `setOperator` in operator publish Go path | grep clean | **Pass** |
 | Migrated sites: holder must equal operator | `readNftHolder` vs operator in migration + publish auth | **Pass (code)** |
-| Customer manual Savvie grant | Removed from product | **Pass** |
+| Customer manual Tapehost grant | Removed from product | **Pass** |
 
 **Gap:** On-chain verification (fork tests / tapekit-operator-verify) not re-run in this validation command batch; ADR 010 cites manual/CI proofs.
 
@@ -150,7 +150,7 @@ Historical deployment rows are **not** deleted by design.
 | Mainnet publishing disabled | **Pass** — `isOperatorWalletChainAllowed` blocks mainnet chain IDs (unit test) |
 | Dev/staging/prod key isolation | **Partial** — relies on env discipline; no automated drift check |
 | Production KMS adapter | **Fail / not ready** — `LocalAes256GcmKeyEncryptionProvider` only; no KMS implementation in tree |
-| Signing service access | Bearer `SAVVIE_OPERATOR_SIGNING_TOKEN` on `/internal/operator-signing/sign` | **Pass (code)** |
+| Signing service access | Bearer `TAPEHOST_OPERATOR_SIGNING_TOKEN` on `/internal/operator-signing/sign` | **Pass (code)** |
 | Gas accounting / recovery | `deployment_publish_gas` + Stage 13 preflight; actual gas wei from worker **not yet** returned | **Partial** |
 | Operator disablement / incident | Admin/lifecycle paths exist; no full IR runbook test | **Partial** |
 
@@ -161,7 +161,7 @@ Historical deployment rows are **not** deleted by design.
 | Criterion | Met? |
 |-----------|------|
 | Journey: register → provision → fund → deploy → retrieve | **Partial** — architecture yes; full E2E not demonstrated here |
-| Legacy shared account unused for ordinary publish | **Yes** for savvie-api static operator path |
+| Legacy shared account unused for ordinary publish | **Yes** for tapehost-api static operator path |
 | No manual operator create / customer permission grant | **Yes** (product UI + router) |
 | All legacy sites migrated or explicitly blocked | **Partial** — blocking logic yes; **inventory not verified** on live DB |
 | Report unresolved risks | **This document** |
@@ -173,7 +173,7 @@ Historical deployment rows are **not** deleted by design.
 1. E2E testnet playbook: two SIWE users, fund operators, deploy, redeploy, retrieve site.
 2. Admin report: applications where `deweb_site_migration.status != completed` and holder ≠ operator.
 3. Wire gas preflight into webhook/github deploy enqueue or document exclusion.
-4. Remove dead `operator-delegation.ts` router; narrow savvie-platform legacy docs.
+4. Remove dead `operator-delegation.ts` router; narrow tapehost-platform legacy docs.
 5. Implement production KMS `KeyEncryptionProvider` and staging smoke before any mainnet approval.
 6. On-chain migration tool completion + operator-signed verification redeploy per ADR 009 §4.3.
 

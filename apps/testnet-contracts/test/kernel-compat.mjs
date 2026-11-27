@@ -21,7 +21,7 @@ const addrs = JSON.parse(fs.readFileSync(addrPath, 'utf8'));
 const net = {
   chainId: 1952,
   key: 'xlayer-testnet',
-  name: 'X Layer Testnet (Savvie TapeKit)',
+  name: 'X Layer Testnet (Tapehost TapeKit)',
   currency: 'OKB',
   area: 2,
   nameSuffix: 'tape',

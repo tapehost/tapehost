@@ -121,7 +121,7 @@ export const sendInvitationEmail = async ({
 	});
 	await sendEmail({
 		email,
-		subject: `You've been invited to join ${organizationName} on Savvie`,
+		subject: `You've been invited to join ${organizationName} on Tapehost`,
 		text: html,
 	});
 };
@@ -139,10 +139,10 @@ export const sendAuthOtpEmail = async ({
 }) => {
 	const subject =
 		purpose === "sign-in"
-			? "Your Savvie sign-in code"
+			? "Your Tapehost sign-in code"
 			: purpose === "email-verification"
-				? "Verify your Savvie email"
-				: "Reset your Savvie password";
+				? "Verify your Tapehost email"
+				: "Reset your Tapehost password";
 	const text = `
 		<p>Your verification code is <strong>${otp}</strong>.</p>
 		<p>It expires in ${expiresInMinutes} minutes. If you did not request this email, you can ignore it.</p>

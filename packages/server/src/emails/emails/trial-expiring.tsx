@@ -30,13 +30,13 @@ export const TrialExpiringEmail = ({
 	planName = "Hobby",
 	daysRemaining = 3,
 	endsOn = "2024-01-01",
-	billingUrl = "https://app.savvie.com/dashboard/settings/billing",
+	billingUrl = "https://app.tapehost.com/dashboard/settings/billing",
 }: TemplateProps) => {
 	const dayLabel = daysRemaining === 1 ? "day" : "days";
 	const previewText =
 		daysRemaining === 1
-			? "Your Savvie trial ends tomorrow"
-			: `Your Savvie trial ends in ${daysRemaining} ${dayLabel}`;
+			? "Your Tapehost trial ends tomorrow"
+			: `Your Tapehost trial ends in ${daysRemaining} ${dayLabel}`;
 
 	return (
 		<Html>
@@ -47,10 +47,10 @@ export const TrialExpiringEmail = ({
 					<Container className="my-[40px] mx-auto max-w-[520px]">
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://raw.githubusercontent.com/Savvie/website/refs/heads/main/apps/docs/public/logo-savvie-blackpng.png"
+								src="https://app.tapehost.com/logo.png"
 								width="190"
 								height="120"
-								alt="Savvie"
+								alt="Tapehost"
 								className="my-0 mx-auto"
 							/>
 						</Section>
@@ -115,10 +115,10 @@ export const TrialExpiringEmail = ({
 							<Text className="text-[#a1a1aa] text-[12px] leading-[18px] m-0">
 								This is an automated email from{" "}
 								<Link
-									href="https://savvie.com"
+									href="https://tapehost.com"
 									className="text-[#71717a] underline"
 								>
-									Savvie Cloud
+									Tapehost Cloud
 								</Link>
 								. If you have any questions about your billing, please contact
 								our{" "}

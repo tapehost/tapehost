@@ -15,7 +15,7 @@ export const scheduleType = pgEnum("scheduleType", [
 	"application",
 	"compose",
 	"server",
-	"savvie-server",
+	"tapehost-server",
 ]);
 
 export const schedules = pgTable("schedule", {
@@ -80,7 +80,7 @@ export const schedulesRelations = relations(schedules, ({ one, many }) => ({
 }));
 
 export const createScheduleSchema = createInsertSchema(schedules, {
-	scheduleType: z.enum(["application", "compose", "server", "savvie-server"]),
+	scheduleType: z.enum(["application", "compose", "server", "tapehost-server"]),
 }).omit({ appName: true, organizationId: true });
 
 export const updateScheduleSchema = createScheduleSchema.extend({

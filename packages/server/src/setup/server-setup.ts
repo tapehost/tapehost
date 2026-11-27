@@ -1,15 +1,15 @@
 import { createWriteStream } from "node:fs";
 import path from "node:path";
-import { IS_CLOUD, paths } from "@savvie/server/constants";
-import { getSavvieUrl } from "@savvie/server/services/admin";
+import { IS_CLOUD, paths } from "@tapehost/server/constants";
+import { getTapehostUrl } from "@tapehost/server/services/admin";
 import {
 	createServerDeployment,
 	updateDeploymentStatus,
-} from "@savvie/server/services/deployment";
+} from "@tapehost/server/services/deployment";
 import {
 	findServerById,
 	updateServerById,
-} from "@savvie/server/services/server";
+} from "@tapehost/server/services/server";
 import {
 	getDefaultMiddlewares,
 	getDefaultServerTraefikConfig,
@@ -17,7 +17,7 @@ import {
 	TRAEFIK_PORT,
 	TRAEFIK_SSL_PORT,
 	TRAEFIK_VERSION,
-} from "@savvie/server/setup/traefik-setup";
+} from "@tapehost/server/setup/traefik-setup";
 import slug from "slugify";
 import { Client } from "ssh2";
 import { recreateDirectory } from "../utils/filesystem/directory";
@@ -85,7 +85,7 @@ export const serverSetup = async (
 		if (IS_CLOUD) {
 			onData?.("\nConfiguring Monitoring: 🔄\n");
 
-			const baseUrl = await getSavvieUrl();
+			const baseUrl = await getTapehostUrl();
 			const token = generateToken();
 			const urlCallback = `${baseUrl}/api/trpc/notification.receiveNotification`;
 
@@ -348,8 +348,8 @@ const installRequirements = async (
 						`Technical details: ${technicalDetail}`,
 						"",
 						"💡 Hints:",
-						"  • Check that the SSH key you added in Savvie is the same one installed on the server (e.g. in ~/.ssh/authorized_keys).",
-						"  • Try generating a new SSH key in Savvie and add only the public key to the server, then try again.",
+						"  • Check that the SSH key you added in Tapehost is the same one installed on the server (e.g. in ~/.ssh/authorized_keys).",
+						"  • Try generating a new SSH key in Tapehost and add only the public key to the server, then try again.",
 						"  • Make sure to follow the instructions on the Setup Server Button on the SSH Keys tab",
 					].join("\n");
 					onData?.(friendlyMessage);
@@ -370,7 +370,7 @@ const installRequirements = async (
 						"",
 						"💡 Hints:",
 						"  • Check that the server IP address and SSH port are correct and the server is powered on.",
-						"  • If the server is in a private network, ensure Savvie can reach it (VPN, firewall rules, or correct security groups).",
+						"  • If the server is in a private network, ensure Tapehost can reach it (VPN, firewall rules, or correct security groups).",
 						"  • Make sure the SSH port (usually 22) is open and the SSH service is running on the server.",
 					].join("\n");
 					onData?.(friendlyMessage);
@@ -404,17 +404,17 @@ const setupDirectories = () => {
 };
 
 const setupMainDirectory = () => `
-	# Check if the /etc/savvie directory exists
-	if [ -d /etc/savvie ]; then
-		echo "/etc/savvie already exists ✅"
+	# Check if the /etc/tapehost directory exists
+	if [ -d /etc/tapehost ]; then
+		echo "/etc/tapehost already exists ✅"
 	else
-		# Create the /etc/savvie directory
-		$SUDO_CMD mkdir -p /etc/savvie
-		echo "Directory /etc/savvie created ✅"
+		# Create the /etc/tapehost directory
+		$SUDO_CMD mkdir -p /etc/tapehost
+		echo "Directory /etc/tapehost created ✅"
 	fi
 	# Ensure the current user owns the directory
 	if [ -n "$SUDO_CMD" ]; then
-		$SUDO_CMD chown -R $CURRENT_USER:$CURRENT_USER /etc/savvie
+		$SUDO_CMD chown -R $CURRENT_USER:$CURRENT_USER /etc/tapehost
 	fi
 `;
 
@@ -478,17 +478,17 @@ export const setupSwarm = () => `
 const isSwarmWorker = `[ "$($SUDO_CMD docker info --format '{{.Swarm.LocalNodeState}} {{.Swarm.ControlAvailable}}' 2>/dev/null)" = "active false" ]`;
 
 export const setupNetwork = () => `
-	# Check if the savvie-network already exists
-	if $SUDO_CMD docker network ls | grep -q 'savvie-network'; then
-		echo "Network savvie-network already exists ✅"
+	# Check if the tapehost-network already exists
+	if $SUDO_CMD docker network ls | grep -q 'tapehost-network'; then
+		echo "Network tapehost-network already exists ✅"
 	elif ${isSwarmWorker}; then
-		echo "Swarm worker: savvie-network is managed by the Swarm manager ✅"
+		echo "Swarm worker: tapehost-network is managed by the Swarm manager ✅"
 	else
-		# Create the savvie-network if it doesn't exist
-		if $SUDO_CMD docker network create --driver overlay --attachable savvie-network; then
+		# Create the tapehost-network if it doesn't exist
+		if $SUDO_CMD docker network create --driver overlay --attachable tapehost-network; then
 			echo "Network created ✅"
 		else
-			echo "Failed to create savvie-network ❌" >&2
+			echo "Failed to create tapehost-network ❌" >&2
 			exit 1
 		fi
 	fi
@@ -553,7 +553,7 @@ if [ -x "$(command -v snap)" ]; then
     SNAP_DOCKER_INSTALLED=$(snap list docker >/dev/null 2>&1 && echo "true" || echo "false")
     if [ "$SNAP_DOCKER_INSTALLED" = "true" ]; then
         echo " - Docker is installed via snap."
-        echo "   Please note that Savvie does not support Docker installed via snap."
+        echo "   Please note that Tapehost does not support Docker installed via snap."
         echo "   Please remove Docker with snap (snap remove docker) and reexecute this script."
         exit 1
     fi
@@ -702,7 +702,7 @@ END { printf "%s", blanks; if (unsupported) exit 2; exit !removed }
 `;
 
 export const createServerTraefikConfig = (
-	traefikDir = "/etc/savvie/traefik",
+	traefikDir = "/etc/tapehost/traefik",
 ) => {
 	const config = getDefaultServerTraefikConfig();
 	const workerConfig = getDefaultServerTraefikConfig(false);
@@ -726,14 +726,14 @@ export const createServerTraefikConfig = (
 					# Write in place: the file is bind-mounted, a new inode would not reach the container.
 					cat "$tmp" > "${configPath}"
 					echo "Removed Swarm provider from Traefik config (Swarm worker), backup at ${configPath}.bak ✅"
-					if $SUDO_CMD docker inspect savvie-traefik > /dev/null 2>&1; then
-						$SUDO_CMD docker restart savvie-traefik > /dev/null
+					if $SUDO_CMD docker inspect tapehost-traefik > /dev/null 2>&1; then
+						$SUDO_CMD docker restart tapehost-traefik > /dev/null
 						echo "Traefik restarted ✅"
 					fi
 				elif [ "$status" -eq 2 ]; then
-					echo "⚠️ Could not remove providers.swarm from ${configPath} automatically. Swarm workers can't use it, remove it manually and restart savvie-traefik."
+					echo "⚠️ Could not remove providers.swarm from ${configPath} automatically. Swarm workers can't use it, remove it manually and restart tapehost-traefik."
 				fi
-			) 9> /tmp/savvie-traefik-config.lock
+			) 9> /tmp/tapehost-traefik-config.lock
 		fi
 	elif ${isSwarmWorker}; then
 		echo "${workerConfig}" > "${configPath}"
@@ -746,10 +746,10 @@ export const createServerTraefikConfig = (
 const createDefaultMiddlewares = () => {
 	const config = getDefaultMiddlewares();
 	const command = `
-	if [ -f "/etc/savvie/traefik/dynamic/middlewares.yml" ]; then
+	if [ -f "/etc/tapehost/traefik/dynamic/middlewares.yml" ]; then
 		echo "Middlewares config already exists ✅"
 	else
-		echo "${config}" > /etc/savvie/traefik/dynamic/middlewares.yml
+		echo "${config}" > /etc/tapehost/traefik/dynamic/middlewares.yml
 	fi
 	`;
 	return command;
@@ -768,30 +768,30 @@ export const installRClone = () => `
 export const createTraefikInstance = () => {
 	const command = `
 	    # Check if dokpyloy-traefik exists
-		if $SUDO_CMD docker service inspect savvie-traefik > /dev/null 2>&1; then
+		if $SUDO_CMD docker service inspect tapehost-traefik > /dev/null 2>&1; then
 			echo "Migrating Traefik to Standalone..."
-			$SUDO_CMD docker service rm savvie-traefik
+			$SUDO_CMD docker service rm tapehost-traefik
 			sleep 8
 			echo "Traefik migrated to Standalone ✅"
 		fi
 
-		if $SUDO_CMD docker inspect savvie-traefik > /dev/null 2>&1; then
+		if $SUDO_CMD docker inspect tapehost-traefik > /dev/null 2>&1; then
 			echo "Traefik already exists ✅"
 		else
-			# Create the savvie-traefik container
+			# Create the tapehost-traefik container
 			TRAEFIK_VERSION=${TRAEFIK_VERSION}
 			$SUDO_CMD docker run -d \
-				--name savvie-traefik \
+				--name tapehost-traefik \
 				--restart always \
-				-v /etc/savvie/traefik/traefik.yml:/etc/traefik/traefik.yml \
-				-v /etc/savvie/traefik/dynamic:/etc/savvie/traefik/dynamic \
+				-v /etc/tapehost/traefik/traefik.yml:/etc/traefik/traefik.yml \
+				-v /etc/tapehost/traefik/dynamic:/etc/tapehost/traefik/dynamic \
 				-v /var/run/docker.sock:/var/run/docker.sock \
 				-p ${TRAEFIK_SSL_PORT}:${TRAEFIK_SSL_PORT} \
 				-p ${TRAEFIK_PORT}:${TRAEFIK_PORT} \
 				-p ${TRAEFIK_HTTP3_PORT}:${TRAEFIK_HTTP3_PORT}/udp \
 				traefik:v$TRAEFIK_VERSION
 
-			$SUDO_CMD docker network connect savvie-network savvie-traefik;
+			$SUDO_CMD docker network connect tapehost-network tapehost-traefik;
 			echo "Traefik version $TRAEFIK_VERSION installed ✅"
 		fi
 	`;
@@ -828,8 +828,8 @@ const setupPermissions = () => `
 		else
 			echo "User $CURRENT_USER already in docker group ✅"
 		fi
-		# Ensure the user owns the savvie directory
-		$SUDO_CMD chown -R $CURRENT_USER:$CURRENT_USER /etc/savvie
+		# Ensure the user owns the tapehost directory
+		$SUDO_CMD chown -R $CURRENT_USER:$CURRENT_USER /etc/tapehost
 		echo "Permissions configured for $CURRENT_USER ✅"
 	else
 		echo "Running as root, no extra permissions needed ✅"

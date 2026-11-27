@@ -4,7 +4,7 @@ Static browser clients and Go server for on-chain DeWEB sites.
 
 - **`web/local-viewer/`** — TapeKit kernel preview against local Anvil (forked mainnet pins).
 - **`web/testnet-viewer/`** — Lightweight reader for the practice harness on public X Layer **1952**.
-- **`config/testnet-viewer.json`** — Default container, seed paths, RPC proxy path, optional `savvieManifestBase` for Savvie-hosted path manifests.
+- **`config/testnet-viewer.json`** — Default container, seed paths, RPC proxy path, optional `tapehostManifestBase` for Tapehost-hosted path manifests.
 - **`viewer/`** — HTTP server (`StartLocal`, `StartTestnet`).
 - **`cmd/deweb-viewer/`** — Standalone CLI.
 

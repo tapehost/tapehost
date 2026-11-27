@@ -1,1 +1,0 @@
-export * from "@savvie/server/db/schema/operator-container-delegation";

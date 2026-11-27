@@ -1,17 +1,17 @@
-import { IS_CLOUD } from "@savvie/server/constants";
+import { IS_CLOUD } from "@tapehost/server/constants";
 import {
 	findServerById,
 	getAccessibleServerIds,
 	type Server,
 	setServerProviderIds,
-} from "@savvie/server/services/server";
-import { setWebServerProviderIds } from "@savvie/server/services/web-server-settings";
+} from "@tapehost/server/services/server";
+import { setWebServerProviderIds } from "@tapehost/server/services/web-server-settings";
 import {
 	LOCAL_SERVER_NAME,
 	reconcileVectorAgent,
 	removeVectorAgent,
 	withVectorTargetLock,
-} from "@savvie/server/setup/vector-setup";
+} from "@tapehost/server/setup/vector-setup";
 import { TRPCError } from "@trpc/server";
 import { assertProvidersBelongToOrg, type VectorTarget } from "./service";
 
@@ -20,7 +20,7 @@ const assertLocalAgentAllowed = (serverId: string | undefined) => {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
 			message:
-				"The Vector agent on the Savvie host is not available in Savvie Cloud",
+				"The Vector agent on the Tapehost host is not available in Tapehost Cloud",
 		});
 	}
 };

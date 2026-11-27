@@ -1,7 +1,7 @@
 import { getAddress } from "viem";
 import {
 	OPERATOR_SIGNING_ALLOWED_OPERATIONS,
-	SAVVIE_OPERATOR_SIGNING_ALLOWED_TO_ENV,
+	TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV,
 	type OperatorSigningOperationType,
 } from "../../constants/operator-wallet";
 import { OperatorWalletSigningError } from "./signing-errors";
@@ -9,7 +9,7 @@ import { OperatorWalletSigningError } from "./signing-errors";
 export function parseOperatorSigningAllowedDestinations(
 	env: NodeJS.ProcessEnv = process.env,
 ): Set<string> {
-	const raw = env[SAVVIE_OPERATOR_SIGNING_ALLOWED_TO_ENV]?.trim();
+	const raw = env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]?.trim();
 	if (!raw) {
 		return new Set();
 	}

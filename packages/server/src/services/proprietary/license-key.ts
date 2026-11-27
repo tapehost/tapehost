@@ -1,9 +1,9 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	organization,
 	organizationRole,
 	user,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { and, eq } from "drizzle-orm";
 import { getOrganizationOwnerId } from "./sso";
 

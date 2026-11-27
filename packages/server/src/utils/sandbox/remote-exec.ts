@@ -1,4 +1,4 @@
-import { findServerById } from "@savvie/server/services/server";
+import { findServerById } from "@tapehost/server/services/server";
 import { nanoid } from "nanoid";
 import { quote } from "shell-quote";
 import { Client, type ClientChannel } from "ssh2";
@@ -28,7 +28,7 @@ export const buildSandboxRemoteExecScript = (
 	marker: string,
 	goneToken: string,
 ) => {
-	const delimiter = `SAVVIE_ENV_${nanoid().replace(/[^a-zA-Z0-9]/g, "")}`;
+	const delimiter = `TAPEHOST_ENV_${nanoid().replace(/[^a-zA-Z0-9]/g, "")}`;
 	const container = quote([containerId]);
 	const args = [
 		"docker exec --env-file /dev/fd/3",
@@ -103,7 +103,7 @@ export const runSandboxExecRemote = async (
 	options: SandboxExecOptions,
 ): Promise<SandboxExecResult> => {
 	const marker = nanoid();
-	const goneToken = `savvie-gone-${nanoid()}`;
+	const goneToken = `tapehost-gone-${nanoid()}`;
 	const script = buildSandboxRemoteExecScript(
 		containerId,
 		options,

@@ -12,7 +12,7 @@ const LABEL_TO_JSON_VRL = `
 if exists(.label) { .label = encode_json(.label) }
 `.trim();
 
-const DEFAULT_METRICS_INDEX = "savvie-metrics-%Y.%m.%d";
+const DEFAULT_METRICS_INDEX = "tapehost-metrics-%Y.%m.%d";
 
 type AuthMode =
 	| { kind: "basic"; username: string; password: string }

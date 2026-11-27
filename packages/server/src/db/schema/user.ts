@@ -208,7 +208,7 @@ export const apiReadTraefikConfig = z.object({
 
 				const mainTraefikPath =
 					process.env.NODE_ENV === "production"
-						? "/etc/savvie/traefik"
+						? "/etc/tapehost/traefik"
 						: path.join(process.cwd(), ".docker/traefik");
 				if (path.startsWith("/") && !path.startsWith(mainTraefikPath)) {
 					return false;

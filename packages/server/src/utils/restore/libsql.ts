@@ -1,6 +1,6 @@
-import type { apiRestoreBackup } from "@savvie/server/db/schema";
-import type { Destination } from "@savvie/server/services/destination";
-import type { Libsql } from "@savvie/server/services/libsql";
+import type { apiRestoreBackup } from "@tapehost/server/db/schema";
+import type { Destination } from "@tapehost/server/services/destination";
+import type { Libsql } from "@tapehost/server/services/libsql";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import { getS3Credentials, getServiceContainerCommand } from "../backups/utils";

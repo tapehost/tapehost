@@ -1,7 +1,7 @@
-import { IS_CLOUD } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
-import { hasValidLicense } from "@savvie/server/services/proprietary/license-key";
-import { getWebServerSettings } from "@savvie/server/services/web-server-settings";
+import { IS_CLOUD } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
+import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
+import { getWebServerSettings } from "@tapehost/server/services/web-server-settings";
 
 export interface PublicWhitelabelingConfig {
 	appName: string | null;

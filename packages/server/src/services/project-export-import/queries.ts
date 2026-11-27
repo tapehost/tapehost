@@ -1,4 +1,4 @@
-import type { db as RealDb } from "@savvie/server/db";
+import type { db as RealDb } from "@tapehost/server/db";
 import type { ServiceType } from "./types";
 
 export type TransferDb = Pick<typeof RealDb, "query">;

@@ -30,7 +30,7 @@ func publishOperatorTestnet1952(ctx context.Context, req PublishRequest, arts []
 	read := &FoundryClient{Bin: bin, RPC: rpc}
 	signing := resolveOperatorSigningClient(&req)
 	if signing == nil {
-		return PublishResult{}, fmt.Errorf("%w: SAVVIE_API_URL and signing token required", ErrOperatorPublishMeta)
+		return PublishResult{}, fmt.Errorf("%w: TAPEHOST_API_URL and signing token required", ErrOperatorPublishMeta)
 	}
 	txSigner := newOperatorTxSigner(req, bin, rpc, signing)
 	chainID, err := read.ChainID(ctx)

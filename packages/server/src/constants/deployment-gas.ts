@@ -1,13 +1,13 @@
 /** Matches `publish.TestnetHarnessChunkBytes` (TapeKit SiteRegistry chunk limit on 1952). */
 export const DEWEB_PUBLISH_CHUNK_BYTES = 24_000;
 
-/** Default one-month DomainBinding fee on Savvie testnet (100_000_000_000_000 wei). */
+/** Default one-month DomainBinding fee on Tapehost testnet (100_000_000_000_000 wei). */
 export const DEWEB_DOMAIN_BINDING_MONTHLY_FEE_WEI = 100_000_000_000_000n;
 
 export const DEWEB_DOMAIN_BINDING_DEFAULT_MONTHS = 1;
 
-export const SAVVIE_OPERATOR_DEPLOY_GAS_RECOMMEND_MULTIPLIER_BPS_ENV =
-	"SAVVIE_OPERATOR_DEPLOY_GAS_RECOMMEND_MULTIPLIER_BPS";
+export const TAPEHOST_OPERATOR_DEPLOY_GAS_RECOMMEND_MULTIPLIER_BPS_ENV =
+	"TAPEHOST_OPERATOR_DEPLOY_GAS_RECOMMEND_MULTIPLIER_BPS";
 
 const DEFAULT_RECOMMEND_MULTIPLIER_BPS = 20_000n;
 
@@ -23,7 +23,7 @@ export const DEPLOYMENT_GAS_PROFILE = {
 
 export function resolveDeploymentGasRecommendMultiplierBps(): bigint {
 	const raw =
-		process.env[SAVVIE_OPERATOR_DEPLOY_GAS_RECOMMEND_MULTIPLIER_BPS_ENV]?.trim();
+		process.env[TAPEHOST_OPERATOR_DEPLOY_GAS_RECOMMEND_MULTIPLIER_BPS_ENV]?.trim();
 	if (!raw) {
 		return DEFAULT_RECOMMEND_MULTIPLIER_BPS;
 	}

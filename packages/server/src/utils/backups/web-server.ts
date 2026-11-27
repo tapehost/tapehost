@@ -2,19 +2,19 @@ import { createWriteStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { IS_CLOUD, paths } from "@savvie/server/constants";
+import { IS_CLOUD, paths } from "@tapehost/server/constants";
 import {
 	ENCRYPTION_KEY_BACKUP_FILE,
 	exportEncryptionKeys,
-} from "@savvie/server/lib/encryption";
-import type { BackupSchedule } from "@savvie/server/services/backup";
+} from "@tapehost/server/lib/encryption";
+import type { BackupSchedule } from "@tapehost/server/services/backup";
 import {
 	createDeploymentBackup,
 	updateDeploymentStatus,
-} from "@savvie/server/services/deployment";
-import { findDestinationById } from "@savvie/server/services/destination";
+} from "@tapehost/server/services/deployment";
+import { findDestinationById } from "@tapehost/server/services/destination";
 import { quote } from "shell-quote";
-import { sendSavvieBackupNotifications } from "../notifications/savvie-backup";
+import { sendTapehostBackupNotifications } from "../notifications/tapehost-backup";
 import { execAsync } from "../process/execAsync";
 import { redactRcloneCredentials } from "./redact";
 import { getBackupFileName, getS3Credentials, normalizeS3Path } from "./utils";
@@ -44,7 +44,7 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 		const destination = await findDestinationById(backup.destinationId);
 		const rcloneFlags = getS3Credentials(destination);
 		const { BASE_PATH } = paths();
-		const tempDir = await mkdtemp(join(tmpdir(), "savvie-backup-"));
+		const tempDir = await mkdtemp(join(tmpdir(), "tapehost-backup-"));
 		const backupFileName = getBackupFileName(
 			backup.customName,
 			"zip",
@@ -57,21 +57,21 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 
 			// First get the container ID
 			const { stdout: containerId } = await execAsync(
-				`docker ps --filter "name=savvie-postgres" --filter "status=running" -q | head -n 1`,
+				`docker ps --filter "name=tapehost-postgres" --filter "status=running" -q | head -n 1`,
 			);
 
 			if (!containerId) {
-				writeStream.write("Savvie postgres container not found❌\n");
+				writeStream.write("Tapehost postgres container not found❌\n");
 				writeStream.end();
-				throw new Error("Savvie postgres container not found");
+				throw new Error("Tapehost postgres container not found");
 			}
 
-			writeStream.write(`Savvie postgres container ID: ${containerId}\n`);
+			writeStream.write(`Tapehost postgres container ID: ${containerId}\n`);
 
 			const postgresContainerId = containerId.trim();
 
 			// First dump the database inside the container
-			const dumpCommand = `docker exec ${postgresContainerId} pg_dump -v -Fc -U savvie -d savvie -f /tmp/database.sql`;
+			const dumpCommand = `docker exec ${postgresContainerId} pg_dump -v -Fc -U tapehost -d tapehost -f /tmp/database.sql`;
 			writeStream.write(`Running dump command: ${dumpCommand}\n`);
 			await execAsync(dumpCommand);
 
@@ -124,7 +124,7 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 			await execAsync(uploadCommand);
 			writeStream.write("Uploaded backup to S3 ✅\n");
 			writeStream.end();
-			await sendSavvieBackupNotifications({
+			await sendTapehostBackupNotifications({
 				type: "success",
 				backupSize: formatBytes(computedBackupSize),
 			});
@@ -148,7 +148,7 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 		writeStream.write("Backup error❌\n");
 		writeStream.write(`${safeErrorMessage}\n`);
 		writeStream.end();
-		await sendSavvieBackupNotifications({
+		await sendTapehostBackupNotifications({
 			type: "error",
 			errorMessage: safeErrorMessage || "Error message not provided",
 			backupSize: formatBytes(computedBackupSize),

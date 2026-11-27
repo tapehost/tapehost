@@ -1,5 +1,5 @@
 import { createPublicClient, http, type Chain, type PublicClient } from "viem";
-import { SAVVIE_TAPEKIT_OPERATOR_RPC_ENV } from "../../constants/tapekit-operator-delegation";
+import { TAPEHOST_TAPEKIT_OPERATOR_RPC_ENV } from "../../constants/tapekit-operator-delegation";
 
 const XLAYER_TESTNET_RPC =
 	process.env.XLAYER_TESTNET_RPC?.trim() ??
@@ -24,7 +24,7 @@ function chainDefinition(chainId: number): Chain {
 }
 
 export function resolveTapekitOperatorRpcUrl(chainId: number): string {
-	const override = process.env[SAVVIE_TAPEKIT_OPERATOR_RPC_ENV]?.trim();
+	const override = process.env[TAPEHOST_TAPEKIT_OPERATOR_RPC_ENV]?.trim();
 	if (override) {
 		return override;
 	}
@@ -38,7 +38,7 @@ export function resolveTapekitOperatorRpcUrl(chainId: number): string {
 }
 
 const TAPEKIT_RPC_TIMEOUT_MS = Number(
-	process.env.SAVVIE_TAPEKIT_RPC_TIMEOUT_MS ?? "12_000",
+	process.env.TAPEHOST_TAPEKIT_RPC_TIMEOUT_MS ?? "12_000",
 );
 
 export function createTapekitPublicClient(chainId: number): PublicClient {

@@ -1,10 +1,10 @@
-import { findAllDeploymentsByApplicationId } from "@savvie/server/services/deployment";
+import { findAllDeploymentsByApplicationId } from "@tapehost/server/services/deployment";
 import {
 	findRegistryByIdWithCredentials,
 	type Registry,
 	safeDockerLoginCommand,
-} from "@savvie/server/services/registry";
-import { createRollback } from "@savvie/server/services/rollbacks";
+} from "@tapehost/server/services/registry";
+import { createRollback } from "@tapehost/server/services/rollbacks";
 import { quote } from "shell-quote";
 import type { ApplicationNested } from "../builders";
 

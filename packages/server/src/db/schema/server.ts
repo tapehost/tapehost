@@ -61,7 +61,7 @@ export const server = pgTable("server", {
 	metricsConfig: jsonb("metricsConfig")
 		.$type<{
 			server: {
-				type: "Savvie" | "Remote";
+				type: "Tapehost" | "Remote";
 				refreshRate: number;
 				port: number;
 				token: string;

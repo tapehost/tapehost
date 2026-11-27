@@ -41,11 +41,11 @@ export const ServerThresholdEmail = ({
 						<Section className="mt-[32px]">
 							<Img
 								src={
-									"https://raw.githubusercontent.com/Savvie/savvie/refs/heads/canary/apps/savvie/logo.png"
+									"https://app.tapehost.com/logo-light.png"
 								}
 								width="100"
 								height="50"
-								alt="Savvie"
+								alt="Tapehost"
 								className="my-0 mx-auto"
 							/>
 						</Section>

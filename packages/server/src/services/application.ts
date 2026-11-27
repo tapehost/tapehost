@@ -1,40 +1,40 @@
-import { docker } from "@savvie/server/constants";
+import { docker } from "@tapehost/server/constants";
 import {
 	assertDockerAvailable,
 	IS_SERVERLESS,
-} from "@savvie/server/runtime/serverless";
-import { db } from "@savvie/server/db";
+} from "@tapehost/server/runtime/serverless";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateApplication,
 	applications,
 	buildAppName,
-} from "@savvie/server/db/schema";
-import { getAdvancedStats } from "@savvie/server/monitoring/utils";
+} from "@tapehost/server/db/schema";
+import { getAdvancedStats } from "@tapehost/server/monitoring/utils";
 import {
 	getBuildCommand,
 	mechanizeDockerContainer,
-} from "@savvie/server/utils/builders";
-import { sendBuildErrorNotifications } from "@savvie/server/utils/notifications/build-error";
-import { getBuildErrorMessage } from "@savvie/server/utils/notifications/build-error-message";
-import { sendBuildSuccessNotifications } from "@savvie/server/utils/notifications/build-success";
+} from "@tapehost/server/utils/builders";
+import { sendBuildErrorNotifications } from "@tapehost/server/utils/notifications/build-error";
+import { getBuildErrorMessage } from "@tapehost/server/utils/notifications/build-error-message";
+import { sendBuildSuccessNotifications } from "@tapehost/server/utils/notifications/build-success";
 import {
 	execAsync,
 	execAsyncRemote,
-} from "@savvie/server/utils/process/execAsync";
-import { cloneBitbucketRepository } from "@savvie/server/utils/providers/bitbucket";
-import { buildRemoteDocker } from "@savvie/server/utils/providers/docker";
+} from "@tapehost/server/utils/process/execAsync";
+import { cloneBitbucketRepository } from "@tapehost/server/utils/providers/bitbucket";
+import { buildRemoteDocker } from "@tapehost/server/utils/providers/docker";
 import {
 	cloneGitRepository,
 	getGitCommitInfo,
-} from "@savvie/server/utils/providers/git";
-import { cloneGiteaRepository } from "@savvie/server/utils/providers/gitea";
-import { cloneGithubRepository } from "@savvie/server/utils/providers/github";
-import { cloneGitlabRepository } from "@savvie/server/utils/providers/gitlab";
-import { createTraefikConfig } from "@savvie/server/utils/traefik/application";
+} from "@tapehost/server/utils/providers/git";
+import { cloneGiteaRepository } from "@tapehost/server/utils/providers/gitea";
+import { cloneGithubRepository } from "@tapehost/server/utils/providers/github";
+import { cloneGitlabRepository } from "@tapehost/server/utils/providers/gitlab";
+import { createTraefikConfig } from "@tapehost/server/utils/traefik/application";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
-import { getSavvieUrl } from "./admin";
+import { getTapehostUrl } from "./admin";
 import {
 	createDeployment,
 	createDeploymentPreview,
@@ -203,7 +203,7 @@ export const deployApplication = async ({
 		serverId: serverId,
 	};
 
-	const buildLink = `${await getSavvieUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
+	const buildLink = `${await getTapehostUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
 	const deployment = await createDeployment({
 		applicationId: applicationId,
 		title: titleLog,
@@ -306,7 +306,7 @@ export const rebuildApplication = async ({
 }) => {
 	const application = await findApplicationById(applicationId);
 	const serverId = application.buildServerId || application.serverId;
-	const buildLink = `${await getSavvieUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
+	const buildLink = `${await getTapehostUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
 
 	const deployment = await createDeployment({
 		applicationId: applicationId,
@@ -410,12 +410,12 @@ export const deployPreviewApplication = async ({
 		);
 		await updateIssueComment({
 			...issueParams,
-			body: `### Savvie Preview Deployment\n\n${buildingComment}`,
+			body: `### Tapehost Preview Deployment\n\n${buildingComment}`,
 		});
 		application.appName = previewDeployment.appName;
-		application.env = `${application.previewEnv}\nSAVVIE_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.buildArgs = `${application.previewBuildArgs}\nSAVVIE_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.buildSecrets = `${application.previewBuildSecrets}\nSAVVIE_DEPLOY_URL=${previewDeployment?.domain?.host}`;
+		application.env = `${application.previewEnv}\nTAPEHOST_DEPLOY_URL=${previewDeployment?.domain?.host}`;
+		application.buildArgs = `${application.previewBuildArgs}\nTAPEHOST_DEPLOY_URL=${previewDeployment?.domain?.host}`;
+		application.buildSecrets = `${application.previewBuildSecrets}\nTAPEHOST_DEPLOY_URL=${previewDeployment?.domain?.host}`;
 		application.rollbackActive = false;
 		application.rollbackRegistry = null;
 
@@ -445,7 +445,7 @@ export const deployPreviewApplication = async ({
 		);
 		await updateIssueComment({
 			...issueParams,
-			body: `### Savvie Preview Deployment\n\n${successComment}`,
+			body: `### Tapehost Preview Deployment\n\n${successComment}`,
 		});
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updatePreviewDeployment(previewDeploymentId, {
@@ -455,7 +455,7 @@ export const deployPreviewApplication = async ({
 		const comment = getIssueComment(application.name, "error", previewDomain);
 		await updateIssueComment({
 			...issueParams,
-			body: `### Savvie Preview Deployment\n\n${comment}`,
+			body: `### Tapehost Preview Deployment\n\n${comment}`,
 		});
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updatePreviewDeployment(previewDeploymentId, {
@@ -527,14 +527,14 @@ export const rebuildPreviewApplication = async ({
 		);
 		await updateIssueComment({
 			...issueParams,
-			body: `### Savvie Preview Deployment\n\n${buildingComment}`,
+			body: `### Tapehost Preview Deployment\n\n${buildingComment}`,
 		});
 
 		// Set application properties for preview deployment
 		application.appName = previewDeployment.appName;
-		application.env = `${application.previewEnv}\nSAVVIE_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.buildArgs = `${application.previewBuildArgs}\nSAVVIE_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.buildSecrets = `${application.previewBuildSecrets}\nSAVVIE_DEPLOY_URL=${previewDeployment?.domain?.host}`;
+		application.env = `${application.previewEnv}\nTAPEHOST_DEPLOY_URL=${previewDeployment?.domain?.host}`;
+		application.buildArgs = `${application.previewBuildArgs}\nTAPEHOST_DEPLOY_URL=${previewDeployment?.domain?.host}`;
+		application.buildSecrets = `${application.previewBuildSecrets}\nTAPEHOST_DEPLOY_URL=${previewDeployment?.domain?.host}`;
 		application.rollbackActive = false;
 		application.rollbackRegistry = null;
 
@@ -557,7 +557,7 @@ export const rebuildPreviewApplication = async ({
 		);
 		await updateIssueComment({
 			...issueParams,
-			body: `### Savvie Preview Deployment\n\n${successComment}`,
+			body: `### Tapehost Preview Deployment\n\n${successComment}`,
 		});
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updatePreviewDeployment(previewDeploymentId, {
@@ -570,7 +570,7 @@ export const rebuildPreviewApplication = async ({
 		const comment = getIssueComment(application.name, "error", previewDomain);
 		await updateIssueComment({
 			...issueParams,
-			body: `### Savvie Preview Deployment\n\n${comment}`,
+			body: `### Tapehost Preview Deployment\n\n${comment}`,
 		});
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updatePreviewDeployment(previewDeploymentId, {
@@ -583,7 +583,7 @@ export const rebuildPreviewApplication = async ({
 };
 
 export const getApplicationStats = async (appName: string) => {
-	if (appName === "savvie") {
+	if (appName === "tapehost") {
 		return await getAdvancedStats(appName);
 	}
 	const filter = {

@@ -1,5 +1,5 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	auditLog,
 	backups,
@@ -7,8 +7,8 @@ import {
 	organization,
 	user,
 	verification,
-} from "@savvie/server/db/schema";
-import { removeVectorAgents } from "@savvie/server/services/organization";
+} from "@tapehost/server/db/schema";
+import { removeVectorAgents } from "@tapehost/server/services/organization";
 import { TRPCError } from "@trpc/server";
 import { eq, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";

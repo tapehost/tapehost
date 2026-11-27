@@ -1,4 +1,4 @@
-import { safeDockerLoginCommand } from "@savvie/server/services/registry";
+import { safeDockerLoginCommand } from "@tapehost/server/services/registry";
 import { quote } from "shell-quote";
 import type { ApplicationNested } from "../builders";
 

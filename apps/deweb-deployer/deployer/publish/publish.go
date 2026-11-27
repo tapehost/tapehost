@@ -114,7 +114,7 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 		}
 		signing := resolveOperatorSigningClient(&req)
 		if signing == nil {
-			return PublishResult{}, fmt.Errorf("%w: SAVVIE_API_URL and signing token required", ErrOperatorPublishMeta)
+			return PublishResult{}, fmt.Errorf("%w: TAPEHOST_API_URL and signing token required", ErrOperatorPublishMeta)
 		}
 		txSigner := newOperatorTxSigner(req, bin, rpc, signing)
 		p := &operatorDelegatedPublisher{
@@ -124,7 +124,7 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 		}
 		return p.publish(ctx, artifacts)
 	case ProfilePublicTestnet1952:
-		if strings.TrimSpace(os.Getenv("SAVVIE_LEGACY_MIGRATION_TOOL")) != "1" {
+		if strings.TrimSpace(os.Getenv("TAPEHOST_LEGACY_MIGRATION_TOOL")) != "1" {
 			return PublishResult{}, fmt.Errorf(
 				"%w: public-testnet-1952 disabled; use %s",
 				ErrSharedKeyForbidden,

@@ -1,37 +1,37 @@
 import path from "node:path";
-import { paths } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
+import { paths } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
 import {
 	type apiTransferService,
 	deployments,
 	network,
 	type ServiceType,
-} from "@savvie/server/db/schema";
-import { removeService } from "@savvie/server/utils/docker/utils";
+} from "@tapehost/server/db/schema";
+import { removeService } from "@tapehost/server/utils/docker/utils";
 import {
 	removeDirectoryCode,
 	removeMonitoringDirectory,
-} from "@savvie/server/utils/filesystem/directory";
+} from "@tapehost/server/utils/filesystem/directory";
 import {
 	execAsync,
 	execAsyncRemote,
-} from "@savvie/server/utils/process/execAsync";
-import { pipeBetweenServers } from "@savvie/server/utils/process/remoteStream";
+} from "@tapehost/server/utils/process/execAsync";
+import { pipeBetweenServers } from "@tapehost/server/utils/process/remoteStream";
 import {
 	readConfig,
 	readRemoteConfig,
 	removeTraefikConfig,
 	writeConfig,
 	writeConfigRemote,
-} from "@savvie/server/utils/traefik/application";
-import { manageDomain } from "@savvie/server/utils/traefik/domain";
-import { removeForwardAuthMiddleware } from "@savvie/server/utils/traefik/forward-auth";
+} from "@tapehost/server/utils/traefik/application";
+import { manageDomain } from "@tapehost/server/utils/traefik/domain";
+import { removeForwardAuthMiddleware } from "@tapehost/server/utils/traefik/forward-auth";
 import {
 	deleteAllMiddlewares,
 	removePathMiddlewares,
-} from "@savvie/server/utils/traefik/middleware";
-import { createRedirectMiddleware } from "@savvie/server/utils/traefik/redirect";
-import { createSecurityMiddleware } from "@savvie/server/utils/traefik/security";
+} from "@tapehost/server/utils/traefik/middleware";
+import { createRedirectMiddleware } from "@tapehost/server/utils/traefik/redirect";
+import { createSecurityMiddleware } from "@tapehost/server/utils/traefik/security";
 import { TRPCError } from "@trpc/server";
 import { eq, inArray, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
@@ -487,8 +487,8 @@ export const transferService = async (
 		}
 	}
 
-	const sourceName = service.server?.name ?? "Savvie Server";
-	const targetName = targetServer?.name ?? "Savvie Server";
+	const sourceName = service.server?.name ?? "Tapehost Server";
+	const targetName = targetServer?.name ?? "Tapehost Server";
 	const originalNetworkIds =
 		"networkIds" in service ? service.networkIds : undefined;
 	let switched = false;

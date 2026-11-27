@@ -1,0 +1,1 @@
+ALTER TABLE "notification" ADD COLUMN "tapehostBackup" boolean DEFAULT false NOT NULL;

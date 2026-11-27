@@ -1,10 +1,10 @@
-import { db } from "@savvie/server/db";
-import { forwardAuthSettings } from "@savvie/server/db/schema";
-import type { Domain } from "@savvie/server/services/domain";
+import { db } from "@tapehost/server/db";
+import { forwardAuthSettings } from "@tapehost/server/db/schema";
+import type { Domain } from "@tapehost/server/services/domain";
 import {
 	FORWARD_AUTH_PORT,
 	FORWARD_AUTH_SERVICE_NAME,
-} from "@savvie/server/setup/forward-auth-setup";
+} from "@tapehost/server/setup/forward-auth-setup";
 import { eq, isNull } from "drizzle-orm";
 import type { ApplicationNested } from "../builders";
 import {

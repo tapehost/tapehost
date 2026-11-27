@@ -1,6 +1,6 @@
-import { db } from "@savvie/server/db";
-import { notifications } from "@savvie/server/db/schema";
-import { VolumeBackupEmail } from "@savvie/server/emails/emails/volume-backup";
+import { db } from "@tapehost/server/db";
+import { notifications } from "@tapehost/server/db/schema";
+import { VolumeBackupEmail } from "@tapehost/server/emails/emails/volume-backup";
 import { render } from "@react-email/components";
 import { format } from "date-fns";
 import { and, eq } from "drizzle-orm";
@@ -178,7 +178,7 @@ export const sendVolumeBackupNotifications = async ({
 					],
 					timestamp: date.toISOString(),
 					footer: {
-						text: "Savvie Volume Backup Notification",
+						text: "Tapehost Volume Backup Notification",
 					},
 				});
 			}
@@ -319,7 +319,7 @@ export const sendVolumeBackupNotifications = async ({
 				await sendMattermostNotification(mattermost, {
 					text: `**${statusEmoji} Volume Backup ${typeStatus}**\n\n**Project:** ${projectName}\n**Application:** ${applicationName}\n**Volume Name:** ${volumeName}\n**Service Type:** ${serviceType}${sizeInfo}\n**Date:** ${format(date, "PP")}\n**Time:** ${format(date, "pp")}${errorMsg}`,
 					channel: mattermost.channel,
-					username: mattermost.username || "Savvie",
+					username: mattermost.username || "Tapehost",
 				});
 			}
 

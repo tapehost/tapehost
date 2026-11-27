@@ -58,8 +58,8 @@ describeIntegration("operator wallet manager", () => {
 	let endPg: (() => Promise<void>) | undefined;
 
 	beforeAll(async () => {
-		process.env.SAVVIE_OPERATOR_WALLET_MASTER_KEY = TEST_MASTER_KEY;
-		process.env.SAVVIE_OPERATOR_WALLET_ENV = "test";
+		process.env.TAPEHOST_OPERATOR_WALLET_MASTER_KEY = TEST_MASTER_KEY;
+		process.env.TAPEHOST_OPERATOR_WALLET_ENV = "test";
 
 		const databaseUrl = process.env.DATABASE_URL!;
 		const postgres = (await import("postgres")).default;
@@ -125,7 +125,7 @@ describeIntegration("operator wallet manager", () => {
 			.from(operatorWallets)
 			.where(eq(operatorWallets.id, meta.id));
 
-		expect(rows[0]?.encryptedPrivateKey.startsWith("savvie:opkey:v1:")).toBe(true);
+		expect(rows[0]?.encryptedPrivateKey.startsWith("tapehost:opkey:v1:")).toBe(true);
 		expect(rows[0]?.encryptedPrivateKey).not.toMatch(/^0x[0-9a-fA-F]{64}$/);
 		expect(rows[0]?.encryptedPrivateKey.length).toBeGreaterThan(40);
 	});
@@ -192,14 +192,14 @@ describeIntegration("operator wallet manager", () => {
 	});
 
 	it("rejects chain mismatch on idempotent provision", async () => {
-		process.env.SAVVIE_OPERATOR_WALLET_CHAIN_IDS = "1952,196";
+		process.env.TAPEHOST_OPERATOR_WALLET_CHAIN_IDS = "1952,196";
 		const userId = nanoid();
 		await ensureUser(userId);
 		await manager.provisionOperatorWallet(userId, 1952);
 		await expect(manager.provisionOperatorWallet(userId, 196)).rejects.toBeInstanceOf(
 			OperatorWalletChainMismatchError,
 		);
-		delete process.env.SAVVIE_OPERATOR_WALLET_CHAIN_IDS;
+		delete process.env.TAPEHOST_OPERATOR_WALLET_CHAIN_IDS;
 	});
 
 	it("rejects corrupted ciphertext without replacing wallet", async () => {
@@ -208,7 +208,7 @@ describeIntegration("operator wallet manager", () => {
 		const wallet = await manager.provisionOperatorWallet(userId, 1952);
 		await db
 			.update(operatorWallets)
-			.set({ encryptedPrivateKey: "savvie:opkey:v1:YQ==" })
+			.set({ encryptedPrivateKey: "tapehost:opkey:v1:YQ==" })
 			.where(eq(operatorWallets.id, wallet.id));
 		await expect(manager.provisionOperatorWallet(userId, 1952)).rejects.toBeInstanceOf(
 			OperatorWalletCorruptedError,

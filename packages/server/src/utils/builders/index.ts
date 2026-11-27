@@ -1,13 +1,13 @@
 import {
 	BUILD_TOKEN_REGEX,
 	isSafeBuildPath,
-} from "@savvie/server/db/schema/utils";
-import { resolveServiceNetworks } from "@savvie/server/services/network";
-import { findRegistryByIdWithCredentials } from "@savvie/server/services/registry";
-import type { InferResultType } from "@savvie/server/types/with";
+} from "@tapehost/server/db/schema/utils";
+import { resolveServiceNetworks } from "@tapehost/server/services/network";
+import { findRegistryByIdWithCredentials } from "@tapehost/server/services/registry";
+import type { InferResultType } from "@tapehost/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
-import { buildSavvieLabels } from "../docker/savvie-labels";
+import { buildTapehostLabels } from "../docker/tapehost-labels";
 import {
 	calculateResources,
 	generateBindMounts,
@@ -191,7 +191,7 @@ export const mechanizeDockerContainer = async (
 				...(Ulimits && { Ulimits }),
 				Labels: {
 					...Labels,
-					...buildSavvieLabels({
+					...buildTapehostLabels({
 						organizationId: application.environment.project.organizationId,
 						projectId: application.environment.projectId,
 						projectName: application.environment.project.name,
@@ -233,8 +233,8 @@ export const mechanizeDockerContainer = async (
 		await service.update({
 			version: Number.parseInt(inspect.Version.Index),
 			...settings,
-			// Savvie sets no service-level labels of its own. A service update
-			// replaces the whole spec, so labels added outside Savvie (e.g.
+			// Tapehost sets no service-level labels of its own. A service update
+			// replaces the whole spec, so labels added outside Tapehost (e.g.
 			// traefik.* for the Swarm provider) are dropped unless carried over.
 			Labels: inspect.Spec?.Labels ?? {},
 			TaskTemplate: {

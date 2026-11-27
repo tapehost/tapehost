@@ -10,14 +10,14 @@ import { getWebServerSettings } from "./web-server-settings";
 
 const SUDO_PREAMBLE = `SUDO=""; if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi`;
 
-const FAIL2BAN_CONFIG_PATH = "/etc/fail2ban/jail.d/savvie.local";
-const FAIL2BAN_DAEMON_CONFIG_PATH = "/etc/fail2ban/fail2ban.d/savvie.local";
-export const FAIL2BAN_MANUAL_JAIL = "savvie-manual";
-const SSHD_DROPIN_PATH = "/etc/ssh/sshd_config.d/00-savvie.conf";
-const SSHD_DROPIN_BACKUP_PATH = "/etc/ssh/sshd_config.d/.00-savvie.conf.prev";
-const SSHD_MAIN_BACKUP_PATH = "/etc/ssh/sshd_config.savvie.bak";
+const FAIL2BAN_CONFIG_PATH = "/etc/fail2ban/jail.d/tapehost.local";
+const FAIL2BAN_DAEMON_CONFIG_PATH = "/etc/fail2ban/fail2ban.d/tapehost.local";
+export const FAIL2BAN_MANUAL_JAIL = "tapehost-manual";
+const SSHD_DROPIN_PATH = "/etc/ssh/sshd_config.d/00-tapehost.conf";
+const SSHD_DROPIN_BACKUP_PATH = "/etc/ssh/sshd_config.d/.00-tapehost.conf.prev";
+const SSHD_MAIN_BACKUP_PATH = "/etc/ssh/sshd_config.tapehost.bak";
 const SSH_REVERT_DELAY_SECONDS = 60;
-const SSH_PENDING_MARKER_PATH = "/run/savvie-ssh-pending";
+const SSH_PENDING_MARKER_PATH = "/run/tapehost-ssh-pending";
 const SSH_CONFIRM_ATTEMPTS = 5;
 
 const runRemote = async (serverId: string, script: string) => {
@@ -62,7 +62,7 @@ const isIpOrCidr = (value: string) => ipOrCidrSchema.safeParse(value).success;
 
 export const getPanelIps = async () => {
 	const ips = IS_CLOUD
-		? (process.env.SAVVIE_CLOUD_IPS?.split(",") ?? [])
+		? (process.env.TAPEHOST_CLOUD_IPS?.split(",") ?? [])
 		: [(await getWebServerSettings())?.serverIp ?? ""];
 	return ips.map((ip) => ip.trim()).filter(isIpOrCidr);
 };
@@ -205,7 +205,7 @@ if [ -f ${FAIL2BAN_CONFIG_PATH} ]; then $SUDO cat ${FAIL2BAN_CONFIG_PATH}; fi
 	return {
 		installed: status.installed === "true",
 		active: status.active === "true",
-		managedBySavvie: config !== null,
+		managedByTapehost: config !== null,
 		config: config ?? DEFAULT_FAIL2BAN_CONFIG,
 		jails,
 		bans: [...bans.values()],
@@ -223,7 +223,7 @@ export const configureFail2ban = async (
 		...new Set([...(await getPanelIps()), ...config.ignoreip]),
 	].filter(isIpOrCidr);
 
-	const jailConfig = `# Managed by Savvie
+	const jailConfig = `# Managed by Tapehost
 [DEFAULT]
 bantime = ${Math.trunc(config.bantime)}
 findtime = ${Math.trunc(config.findtime)}
@@ -236,7 +236,7 @@ banaction_allports = __BANACTION_ALLPORTS__
 enabled = true
 port = __SSH_PORT__
 
-# Holds IPs banned by hand from Savvie: never matches logs, bans on every port until unbanned
+# Holds IPs banned by hand from Tapehost: never matches logs, bans on every port until unbanned
 [${FAIL2BAN_MANUAL_JAIL}]
 enabled = true
 filter =
@@ -246,7 +246,7 @@ banaction = %(banaction_allports)s
 bantime = -1
 `;
 	// The default 1 day purge would drop permanent bans from the database on the next restart
-	const daemonConfig = `# Managed by Savvie
+	const daemonConfig = `# Managed by Tapehost
 [Definition]
 dbpurgeage = 3650d
 `;
@@ -296,9 +296,9 @@ $SUDO mkdir -p /etc/fail2ban/fail2ban.d
 echo '${toBase64(daemonConfig)}' | base64 -d | $SUDO tee ${FAIL2BAN_DAEMON_CONFIG_PATH} >/dev/null
 # Distros without auth.log/secure (e.g. Debian 12) only log sshd to the journal
 if [ ! -f /var/log/auth.log ] && [ ! -f /var/log/secure ]; then
-	printf '[sshd]\\nbackend = systemd\\n' | $SUDO tee /etc/fail2ban/jail.d/savvie-backend.local >/dev/null
+	printf '[sshd]\\nbackend = systemd\\n' | $SUDO tee /etc/fail2ban/jail.d/tapehost-backend.local >/dev/null
 else
-	$SUDO rm -f /etc/fail2ban/jail.d/savvie-backend.local
+	$SUDO rm -f /etc/fail2ban/jail.d/tapehost-backend.local
 fi
 $SUDO systemctl enable fail2ban >/dev/null 2>&1 || true
 $SUDO systemctl restart fail2ban
@@ -336,14 +336,14 @@ export const banFail2banIp = async (serverId: string, ip: string) => {
 	if (!isIp(ip)) throw new Error("Invalid IP address");
 	if ((await getPanelIps()).includes(ip)) {
 		throw new Error(
-			"This is the IP of the Savvie panel. Banning it would cut Savvie off from the server",
+			"This is the IP of the Tapehost panel. Banning it would cut Tapehost off from the server",
 		);
 	}
 	await runRemote(
 		serverId,
 		`
 if ! $SUDO fail2ban-client status ${FAIL2BAN_MANUAL_JAIL} >/dev/null 2>&1; then
-	echo "Save the Fail2ban configuration from Savvie before banning IPs manually" >&2
+	echo "Save the Fail2ban configuration from Tapehost before banning IPs manually" >&2
 	exit 1
 fi
 $SUDO fail2ban-client set ${FAIL2BAN_MANUAL_JAIL} banip ${quote([ip])} >/dev/null
@@ -369,7 +369,7 @@ const KNOWN_PORTS: Record<string, { label: string; risk: PortRisk }> = {
 	"tcp/3306": { label: "MySQL / MariaDB", risk: "high" },
 	"tcp/27017": { label: "MongoDB", risk: "high" },
 	"tcp/6379": { label: "Redis", risk: "high" },
-	"tcp/4500": { label: "Savvie monitoring", risk: "info" },
+	"tcp/4500": { label: "Tapehost monitoring", risk: "info" },
 };
 
 export interface ExposedPort {
@@ -531,14 +531,14 @@ export interface AuthorizedKey {
 	fingerprint: string;
 	comment: string;
 	type: string;
-	usedBySavvie: boolean;
+	usedByTapehost: boolean;
 }
 
 const toFingerprint = (blob: Buffer) =>
 	`SHA256:${createHash("sha256").update(blob).digest("base64").replace(/=+$/, "")}`;
 
 // The stored public key isn't validated against the private key, and SSH authenticates with the private one
-export const getSavvieKeyFingerprint = (sshKey: {
+export const getTapehostKeyFingerprint = (sshKey: {
 	privateKey: string;
 	publicKey: string;
 }) => {
@@ -588,8 +588,8 @@ fi
 			return [key.toLowerCase(), value.join(" ")];
 		}),
 	);
-	const savvieFingerprint = server.sshKey
-		? getSavvieKeyFingerprint(server.sshKey)
+	const tapehostFingerprint = server.sshKey
+		? getTapehostKeyFingerprint(server.sshKey)
 		: null;
 
 	const authorizedKeys: AuthorizedKey[] = (sections.keys ?? []).flatMap(
@@ -605,7 +605,7 @@ fi
 					fingerprint,
 					comment: match[3] === "no comment" ? "" : (match[3] ?? ""),
 					type: match[4] ?? "",
-					usedBySavvie: fingerprint === savvieFingerprint,
+					usedByTapehost: fingerprint === tapehostFingerprint,
 				},
 			];
 		},
@@ -622,7 +622,7 @@ fi
 			maxAuthTries: Number(effective.maxauthtries) || 6,
 		} satisfies SshSettings,
 		pubkeyAuthentication: effective.pubkeyauthentication !== "no",
-		managedBySavvie: sections.dropin?.[0] === "present=true",
+		managedByTapehost: sections.dropin?.[0] === "present=true",
 		authorizedKeys,
 	};
 };
@@ -634,19 +634,19 @@ export const updateSshSettings = async (
 	const server = await findServerById(serverId);
 	if (server.username === "root" && settings.permitRootLogin === "no") {
 		throw new Error(
-			"Savvie connects to this server as root. Use 'prohibit-password' instead of disabling root login, or connect with a sudo user first",
+			"Tapehost connects to this server as root. Use 'prohibit-password' instead of disabling root login, or connect with a sudo user first",
 		);
 	}
 
-	const dropin = `# Managed by Savvie
+	const dropin = `# Managed by Tapehost
 PasswordAuthentication ${settings.passwordAuthentication ? "yes" : "no"}
 ChallengeResponseAuthentication ${settings.passwordAuthentication ? "yes" : "no"}
 PermitRootLogin ${settings.permitRootLogin}
 MaxAuthTries ${Math.trunc(settings.maxAuthTries)}
 `;
 	const token = randomBytes(8).toString("hex");
-	const confirmFile = `/tmp/savvie-ssh-confirm-${token}`;
-	const revertScriptPath = `/tmp/savvie-ssh-revert-${token}.sh`;
+	const confirmFile = `/tmp/tapehost-ssh-confirm-${token}`;
+	const revertScriptPath = `/tmp/tapehost-ssh-revert-${token}.sh`;
 	const restore = `
 if [ -f ${SSHD_DROPIN_BACKUP_PATH} ]; then mv ${SSHD_DROPIN_BACKUP_PATH} ${SSHD_DROPIN_PATH}; else rm -f ${SSHD_DROPIN_PATH}; fi
 if [ -f ${SSHD_MAIN_BACKUP_PATH} ]; then mv ${SSHD_MAIN_BACKUP_PATH} /etc/ssh/sshd_config; fi`;
@@ -704,7 +704,7 @@ $SUDO systemctl reload ssh 2>/dev/null || $SUDO systemctl reload sshd
 `,
 	);
 
-	// A fresh connection proves the new config still lets Savvie in; without it the server reverts on its own.
+	// A fresh connection proves the new config still lets Tapehost in; without it the server reverts on its own.
 	// Retried because sshd can refuse connections for a moment while it reloads.
 	for (let attempt = 1; attempt <= SSH_CONFIRM_ATTEMPTS; attempt++) {
 		await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -717,7 +717,7 @@ $SUDO systemctl reload ssh 2>/dev/null || $SUDO systemctl reload sshd
 		} catch {}
 	}
 	throw new Error(
-		`Savvie could not reconnect after applying the SSH settings. They will be reverted automatically within ${SSH_REVERT_DELAY_SECONDS} seconds`,
+		`Tapehost could not reconnect after applying the SSH settings. They will be reverted automatically within ${SSH_REVERT_DELAY_SECONDS} seconds`,
 	);
 };
 
@@ -731,10 +731,10 @@ export const removeAuthorizedKey = async (
 	const server = await findServerById(serverId);
 	if (
 		server.sshKey &&
-		getSavvieKeyFingerprint(server.sshKey) === fingerprint
+		getTapehostKeyFingerprint(server.sshKey) === fingerprint
 	) {
 		throw new Error(
-			"This is the key Savvie uses to connect to the server and can't be removed",
+			"This is the key Tapehost uses to connect to the server and can't be removed",
 		);
 	}
 
@@ -746,7 +746,7 @@ f="$HOME/.ssh/authorized_keys"
 target=${quote([fingerprint])}
 # Without the lock, two removals at once both rewrite the original file and one of the keys comes back
 if command -v flock >/dev/null 2>&1; then
-	exec 9>"$f.savvie.lock"
+	exec 9>"$f.tapehost.lock"
 	flock -w 30 9 || { echo "Another key removal is in progress, try again" >&2; exit 1; }
 fi
 tmp=$(mktemp)
@@ -758,7 +758,7 @@ while IFS= read -r line || [ -n "$line" ]; do
 	printf '%s\\n' "$line" >> "$tmp"
 done < "$f"
 if [ "$removed" -eq 0 ]; then rm -f "$tmp"; echo "Key not found" >&2; exit 1; fi
-cp "$f" "$f.savvie.bak"
+cp "$f" "$f.tapehost.bak"
 # Writing through the existing file keeps its owner and permissions
 cat "$tmp" > "$f"
 rm -f "$tmp"

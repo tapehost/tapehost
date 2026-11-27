@@ -1,7 +1,7 @@
 import {
 	type cloudflareDnsConfigSchema,
 	proxiableDnsRecordTypes,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import type { z } from "zod";
 import { type DnsClient, dnsFetch } from "./types";
 

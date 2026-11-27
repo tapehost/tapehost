@@ -1,10 +1,10 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateTelemetryProvider,
 	server,
 	telemetryProvider,
 	webServerSettings,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import { and, arrayContains, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -127,7 +127,7 @@ export const createTelemetryProvider = async (
 	return created;
 };
 
-// null is the Savvie host.
+// null is the Tapehost host.
 export type VectorTarget = string | null;
 
 const findTargetsUsingProvider = async (

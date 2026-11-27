@@ -1,6 +1,6 @@
 # testnet-contracts
 
-Foundry project for a **TapeKit-compatible DeWEB stack** on X Layer testnet (chain **1952**). Savvie testnet bytecode mirrors TapeKit interfaces (`vendor/TapeKit/SPEC.md` §B); it is not a byte-identical copy of production TapeOut proxies on mainnet.
+Foundry project for a **TapeKit-compatible DeWEB stack** on X Layer testnet (chain **1952**). Tapehost testnet bytecode mirrors TapeKit interfaces (`vendor/TapeKit/SPEC.md` §B); it is not a byte-identical copy of production TapeOut proxies on mainnet.
 
 ```
 contracts/     TapeoutTestnet*.sol (factory, processor, opener, site registry, domain binding)
@@ -44,7 +44,7 @@ forge test
 On X Layer testnet (area **2**), processor index **0**:
 
 - Name: `{tokenId}.2.0.tape`
-- Requires `DomainBinding.bind(name, container, months)` from the NFT **holder** (Savvie operator when it owns the minted token).
+- Requires `DomainBinding.bind(name, container, months)` from the NFT **holder** (Tapehost operator when it owns the minted token).
 
 ## Legacy harness sites
 

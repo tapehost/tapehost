@@ -1,12 +1,12 @@
 /** Operator-wallet encryption master key — exactly 32 raw bytes after decode (hex or base64). */
-export const SAVVIE_OPERATOR_WALLET_MASTER_KEY_ENV =
-	"SAVVIE_OPERATOR_WALLET_MASTER_KEY";
+export const TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV =
+	"TAPEHOST_OPERATOR_WALLET_MASTER_KEY";
 
 /** Logical environment label bound into encryption context (defaults to NODE_ENV). */
-export const SAVVIE_OPERATOR_WALLET_ENV_ENV = "SAVVIE_OPERATOR_WALLET_ENV";
+export const TAPEHOST_OPERATOR_WALLET_ENV_ENV = "TAPEHOST_OPERATOR_WALLET_ENV";
 
 /** Comma-separated allowlist of chain IDs for operator wallet provisioning (default: X Layer testnet). */
-export const SAVVIE_OPERATOR_WALLET_CHAIN_IDS_ENV = "SAVVIE_OPERATOR_WALLET_CHAIN_IDS";
+export const TAPEHOST_OPERATOR_WALLET_CHAIN_IDS_ENV = "TAPEHOST_OPERATOR_WALLET_CHAIN_IDS";
 
 export const OPERATOR_WALLET_PROVIDER_LOCAL = "local-aes-256-gcm" as const;
 
@@ -30,7 +30,7 @@ export const OPERATOR_WALLET_FORBIDDEN_CHAIN_IDS = [1] as const;
 const DEFAULT_OPERATOR_WALLET_CHAIN_IDS = [1952];
 
 export function parseOperatorWalletChainIds(): number[] {
-	const raw = process.env[SAVVIE_OPERATOR_WALLET_CHAIN_IDS_ENV]?.trim();
+	const raw = process.env[TAPEHOST_OPERATOR_WALLET_CHAIN_IDS_ENV]?.trim();
 	if (!raw) {
 		return [...DEFAULT_OPERATOR_WALLET_CHAIN_IDS];
 	}
@@ -77,17 +77,17 @@ export const OPERATOR_WALLET_LIFECYCLE_REJECTED_DUPLICATE_CONFLICT =
 
 /** Internal bearer for POST /internal/operator-signing/sign (falls back to DEPLOYMENT_WORKER_TOKEN). */
 /** OKB wei threshold for low-balance UX (default 0.01 OKB). */
-export const SAVVIE_OPERATOR_LOW_BALANCE_WARNING_WEI_ENV =
-	"SAVVIE_OPERATOR_LOW_BALANCE_WARNING_WEI";
+export const TAPEHOST_OPERATOR_LOW_BALANCE_WARNING_WEI_ENV =
+	"TAPEHOST_OPERATOR_LOW_BALANCE_WARNING_WEI";
 
 /** Publish-time floor used by Go worker; also used as fallback for warning threshold. */
-export const SAVVIE_OPERATOR_MIN_BALANCE_WEI_ENV = "SAVVIE_OPERATOR_MIN_BALANCE_WEI";
+export const TAPEHOST_OPERATOR_MIN_BALANCE_WEI_ENV = "TAPEHOST_OPERATOR_MIN_BALANCE_WEI";
 
 const DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI = 10_000_000_000_000_000n;
 
 export function resolveOperatorLowBalanceWarningThresholdWei(): bigint {
-	const primary = process.env[SAVVIE_OPERATOR_LOW_BALANCE_WARNING_WEI_ENV]?.trim();
-	const fallback = process.env[SAVVIE_OPERATOR_MIN_BALANCE_WEI_ENV]?.trim();
+	const primary = process.env[TAPEHOST_OPERATOR_LOW_BALANCE_WARNING_WEI_ENV]?.trim();
+	const fallback = process.env[TAPEHOST_OPERATOR_MIN_BALANCE_WEI_ENV]?.trim();
 	const raw = primary || fallback;
 	if (!raw) {
 		return DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI;
@@ -116,10 +116,10 @@ export function resolveOperatorNetworkName(chainId: number): string {
 
 export const OPERATOR_NATIVE_SYMBOL = "OKB" as const;
 
-export const SAVVIE_OPERATOR_SIGNING_TOKEN_ENV = "SAVVIE_OPERATOR_SIGNING_TOKEN";
+export const TAPEHOST_OPERATOR_SIGNING_TOKEN_ENV = "TAPEHOST_OPERATOR_SIGNING_TOKEN";
 
 /** Comma-separated lowercase contract addresses allowed as legacy tx `to` for deweb_testnet_publish. */
-export const SAVVIE_OPERATOR_SIGNING_ALLOWED_TO_ENV = "SAVVIE_OPERATOR_SIGNING_ALLOWED_TO";
+export const TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV = "TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO";
 
 export const OPERATOR_SIGNING_OPERATION_DEWEB_TESTNET_PUBLISH =
 	"deweb_testnet_publish" as const;

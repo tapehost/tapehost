@@ -96,7 +96,7 @@ async function loadConfig() {
     urls: [rpcProxyUrl],
     quorum: 1,
     strictQuorum: 1,
-    operators: { [rpcProxyUrl]: 'savvie-testnet-proxy' },
+    operators: { [rpcProxyUrl]: 'tapehost-testnet-proxy' },
     // Public X Layer testnet RPC rejects batched eth_call when combined gas > 50M (typical Vite JS/CSS reads).
     maxBatch: 1,
     pin: 'latest',
@@ -187,7 +187,7 @@ function setIdentity(res, site) {
     const ok = files.filter((f) => f.verified).length;
     li('ok', `${ok} file(s) on-chain`);
   }
-  li('', 'Savvie testnet');
+  li('', 'Tapehost testnet');
   $('badges').innerHTML = badges.join('');
   document.title = `${display} · tape://`;
 }
@@ -198,7 +198,7 @@ function showWelcome() {
   $('identity').hidden = true;
   $('detailsBtn').disabled = true;
   setDetailsOpen(false);
-  document.title = 'Savvie · DeWEB preview';
+  document.title = 'Tapehost · DeWEB preview';
   message(
     'welcome',
     'DeWEB preview',

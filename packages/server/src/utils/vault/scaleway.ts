@@ -1,4 +1,4 @@
-import type { scalewayVaultConfigSchema } from "@savvie/server/db/schema";
+import type { scalewayVaultConfigSchema } from "@tapehost/server/db/schema";
 import type { z } from "zod";
 import { type VaultClient, vaultFetch } from "./types";
 

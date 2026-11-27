@@ -247,13 +247,13 @@ export function assertSigningResponseSafe(result: OperatorSigningResult): void {
 	if (/0x[0-9a-fA-F]{64}/.test(serialized.replace(result.signedTransaction, ""))) {
 		throw new OperatorWalletSigningError("refusing to return sensitive key material");
 	}
-	if (serialized.includes("savvie:opkey:v")) {
+	if (serialized.includes("tapehost:opkey:v")) {
 		throw new OperatorWalletSigningError("refusing to return ciphertext");
 	}
 }
 
 export function resolveOperatorSigningBearerToken(): string | null {
-	const signing = process.env.SAVVIE_OPERATOR_SIGNING_TOKEN?.trim();
+	const signing = process.env.TAPEHOST_OPERATOR_SIGNING_TOKEN?.trim();
 	if (signing) {
 		return signing;
 	}

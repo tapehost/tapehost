@@ -1,4 +1,4 @@
-import type { dopplerVaultConfigSchema } from "@savvie/server/db/schema";
+import type { dopplerVaultConfigSchema } from "@tapehost/server/db/schema";
 import type { z } from "zod";
 import { type VaultClient, vaultFetch } from "./types";
 

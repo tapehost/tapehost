@@ -1,10 +1,10 @@
-import { db } from "@savvie/server/db";
-import { type apiCreateRedirect, redirects } from "@savvie/server/db/schema";
+import { db } from "@tapehost/server/db";
+import { type apiCreateRedirect, redirects } from "@tapehost/server/db/schema";
 import {
 	createRedirectMiddleware,
 	removeRedirectMiddleware,
 	updateRedirectMiddleware,
-} from "@savvie/server/utils/traefik/redirect";
+} from "@tapehost/server/utils/traefik/redirect";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";

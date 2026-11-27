@@ -1,4 +1,4 @@
-import { getPublicIpWithFallback } from "@savvie/server/wss/utils";
+import { getPublicIpWithFallback } from "@tapehost/server/wss/utils";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { scheduleJob } from "node-schedule";
 import { db } from "../../db/index";
@@ -7,7 +7,7 @@ import { user as userSchema } from "../../db/schema/user";
 export const LICENSE_KEY_URL =
 	// process.env.NODE_ENV === "development"
 	// 	? "http://localhost:4002"
-	"https://licenses-api.savvie.com";
+	"https://licenses-api.tapehost.com";
 
 export const initEnterpriseBackupCronJobs = async () => {
 	scheduleJob("enterprise-check", "0 0 */3 * *", async () => {

@@ -1,4 +1,4 @@
-import type { azureVaultConfigSchema } from "@savvie/server/db/schema";
+import type { azureVaultConfigSchema } from "@tapehost/server/db/schema";
 import type { z } from "zod";
 import { type VaultClient, vaultFetch } from "./types";
 

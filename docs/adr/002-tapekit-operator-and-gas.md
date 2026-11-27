@@ -7,7 +7,7 @@
 
 ## Context
 
-Savvie wants customer-owned circuits on X Layer with Savvie authorized to publish DeWEB content without a customer signature per deployment. Stage 0 verified production TapeKit `SiteRegistry` behavior on a **local Anvil fork of X Layer mainnet (196)** — no mainnet transactions.
+Tapehost wants customer-owned circuits on X Layer with Tapehost authorized to publish DeWEB content without a customer signature per deployment. Stage 0 verified production TapeKit `SiteRegistry` behavior on a **local Anvil fork of X Layer mainnet (196)** — no mainnet transactions.
 
 Sources:
 
@@ -50,7 +50,7 @@ Sources:
 | Behavior | Status |
 |----------|--------|
 | Operator mapping cleared on NFT transfer | **VERIFIED FALSE** — `TestNftTransferDoesNotAutoRevokeOperator_VERIFIED`: operator may still publish after holder transfer until TTL or explicit revoke |
-| Product implication | Savvie **MUST** treat NFT transfer as a security event: prompt revoke or short TTL; new holder should call `setOperator(..., 0)` |
+| Product implication | Tapehost **MUST** treat NFT transfer as a security event: prompt revoke or short TTL; new holder should call `setOperator(..., 0)` |
 
 ### Contract / smart-account NFT holders
 
@@ -64,32 +64,32 @@ Sources:
 
 | Model | Custody | Who pays gas on publish | Complexity | Verdict |
 |-------|---------|-------------------------|------------|---------|
-| **A. Savvie operator EOA, customer-funded** | Savvie holds per-customer operator key; customer tops up operator OKB | **Operator EOA** on each `putFile` / `appendChunk` | Low publish path (existing `cast send`) | **Recommended v1** |
-| **B. Smart account executes each publish** | Customer SA holds OKB; Savvie coordinates UserOps | **Smart account** (via bundler) | High (4337 builder, bundler on 1952 **UNVERIFIED**) | Defer |
+| **A. Tapehost operator EOA, customer-funded** | Tapehost holds per-customer operator key; customer tops up operator OKB | **Operator EOA** on each `putFile` / `appendChunk` | Low publish path (existing `cast send`) | **Recommended v1** |
+| **B. Smart account executes each publish** | Customer SA holds OKB; Tapehost coordinates UserOps | **Smart account** (via bundler) | High (4337 builder, bundler on 1952 **UNVERIFIED**) | Defer |
 | **C. Holder EOA publishes** | No delegation | Holder | N/A | Fails product goal |
 
 ### Recommended flow (Model A) — **VERIFIED compatible with TapeKit**
 
 1. Customer connects **EOA** → SIWE (unchanged).
 2. Customer deploys/funds smart account if needed for **other** product surfaces; for TapeKit **grant**, customer may use **EOA** as NFT holder today given `NotActivated` on contract holders (**VERIFIED**).
-3. Customer (EOA holder) sends **one on-chain tx**: `setOperator(container, savvieOperator, ttl)` — **customer-paid gas**.
-4. Customer transfers OKB to **`savvieOperator` address** (per-operator hot wallet) — **explicit custody**: these funds are spend-only for that customer’s container ops.
-5. Savvie publish worker signs as `savvieOperator` (ordinary txs) — **gas debited from operator EOA**, not smart account balance.
+3. Customer (EOA holder) sends **one on-chain tx**: `setOperator(container, tapehostOperator, ttl)` — **customer-paid gas**.
+4. Customer transfers OKB to **`tapehostOperator` address** (per-operator hot wallet) — **explicit custody**: these funds are spend-only for that customer’s container ops.
+5. Tapehost publish worker signs as `tapehostOperator` (ordinary txs) — **gas debited from operator EOA**, not smart account balance.
 6. Revoke: customer calls `setOperator(container, address(0), 0)` or waits for TTL.
 
 **Do not assume** funding the smart account pays publish gas when using Model A.
 
 ### Custody flags (explicit)
 
-- **Model A**: Savvie stores operator private keys → **high-trust**; mitigate with per-customer operators, minimal OKB float, HSM/KMS, audit logs of `operator ↔ container ↔ user.id`.
-- Customer OKB in Savvie operator wallet is **not** recoverable as “wallet” UX — accounting must show “deployment gas balance”.
-- **NFT transfer without revoke** leaves Savvie operator able to mutate site (**VERIFIED**) — policy + monitoring required.
+- **Model A**: Tapehost stores operator private keys → **high-trust**; mitigate with per-customer operators, minimal OKB float, HSM/KMS, audit logs of `operator ↔ container ↔ user.id`.
+- Customer OKB in Tapehost operator wallet is **not** recoverable as “wallet” UX — accounting must show “deployment gas balance”.
+- **NFT transfer without revoke** leaves Tapehost operator able to mutate site (**VERIFIED**) — policy + monitoring required.
 
 ## Is ERC-4337 required for initial deployment?
 
 | Use case | 4337 needed? |
 |----------|----------------|
-| Savvie publishes via `setOperator` + operator EOA | **NO** (**VERIFIED**) |
+| Tapehost publishes via `setOperator` + operator EOA | **NO** (**VERIFIED**) |
 | Customer SIWE login | **NO** |
 | Customer-owned **contract** SA owns NFT + grants | **BLOCKED** by `NotActivated` (**VERIFIED**) unless EIP-7702 or EOA holder grants |
 | Future: SA-only UX with bundled UserOps | **UNVERIFIED** (bundler on public 1952) |
@@ -99,14 +99,14 @@ Sources:
 | Blocker | Label |
 |---------|--------|
 | ERC-7702 holder path on X Layer in production | **UNVERIFIED** |
-| Public 1952 TapeKit protocol (not Savvie harness) | **BLOCKED** for production semantics on bare testnet |
+| Public 1952 TapeKit protocol (not Tapehost harness) | **BLOCKED** for production semantics on bare testnet |
 | Operator survives NFT transfer | **VERIFIED** — product + legal must accept revoke/TTL policy |
 | Forge Solidity tests mutating SiteRegistry via `vm.prank` on remote fork | **BLOCKED** — use Anvil + Go tests |
-| On-chain `OperatorSet` indexing in Savvie DB | Not implemented (Stage 1+) |
+| On-chain `OperatorSet` indexing in Tapehost DB | Not implemented (Stage 1+) |
 
 ## Human approval requested
 
-1. **Accept Model A** (customer funds Savvie operator EOA; Savvie holds operator keys) vs pursue 4337 UserOps for every publish.
+1. **Accept Model A** (customer funds Tapehost operator EOA; Tapehost holds operator keys) vs pursue 4337 UserOps for every publish.
 2. **Accept security tradeoff**: operator permission **persists across NFT transfer** until TTL/revoke — require short TTL default and revoke UX.
 3. **Accept EOA-as-NFT-holder** for grant transaction if smart-account-owned NFT remains blocked by `NotActivated`, until 7702 is verified on X Layer.
 

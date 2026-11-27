@@ -1,4 +1,4 @@
-import type { Domain } from "@savvie/server/services/domain";
+import type { Domain } from "@tapehost/server/services/domain";
 import type { ApplicationNested } from "../builders";
 import {
 	createServiceConfig,

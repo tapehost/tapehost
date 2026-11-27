@@ -1,17 +1,17 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateMariaDB,
 	backups,
 	buildAppName,
 	mariadb,
-} from "@savvie/server/db/schema";
-import { generatePassword } from "@savvie/server/templates";
-import { buildMariadb } from "@savvie/server/utils/databases/mariadb";
+} from "@tapehost/server/db/schema";
+import { generatePassword } from "@tapehost/server/templates";
+import { buildMariadb } from "@tapehost/server/utils/databases/mariadb";
 import {
 	pullImage,
 	waitForSwarmServiceConvergence,
-} from "@savvie/server/utils/docker/utils";
-import { execAsyncRemote } from "@savvie/server/utils/process/execAsync";
+} from "@tapehost/server/utils/docker/utils";
+import { execAsyncRemote } from "@tapehost/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
 import { eq, getTableColumns } from "drizzle-orm";
 import { quote } from "shell-quote";

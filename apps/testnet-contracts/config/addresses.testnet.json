@@ -7,6 +7,6 @@
   "domainBinding": "0xd7245140565e3725d379128eaea6c048202bfc0c",
   "processor": "0xe2d9ec1fa3cd4faf2e8f8d737127f2be4c644c1b",
   "deployer": "0x74F548d6d654274682933cB896394Bbb855d22E5",
-  "deployedAt": "/Users/ugochukwu/Desktop/projects/savvie/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
-  "description": "TapeKit-compatible DeWEB stack on X Layer testnet 1952 (Savvie testnet contracts)."
+  "deployedAt": "/Users/ugochukwu/Desktop/projects/tapehost/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
+  "description": "TapeKit-compatible DeWEB stack on X Layer testnet 1952 (Tapehost testnet contracts)."
 }

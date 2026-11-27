@@ -1,6 +1,6 @@
-import { logger } from "@savvie/server/lib/logger";
-import type { BackupSchedule } from "@savvie/server/services/backup";
-import type { Destination } from "@savvie/server/services/destination";
+import { logger } from "@tapehost/server/lib/logger";
+import type { BackupSchedule } from "@tapehost/server/services/backup";
+import type { Destination } from "@tapehost/server/services/destination";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
 import { keepLatestNBackups } from ".";

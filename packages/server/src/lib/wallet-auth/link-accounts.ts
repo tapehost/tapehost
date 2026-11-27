@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db";
 import { account, passkey, user } from "../../db/schema";
-import { SAVVIE_WALLET_SIWE_PROVIDER_ID } from "../../constants/wallet-auth";
+import { TAPEHOST_WALLET_SIWE_PROVIDER_ID } from "../../constants/wallet-auth";
 import { normalizeWalletAddressLower } from "./addresses";
 
 export const siweAccountId = (walletAddress: string, chainId: number) =>
@@ -23,7 +23,7 @@ export const findUserIdBySiweAccount = async (
 ) => {
 	const linked = await db.query.account.findFirst({
 		where: and(
-			eq(account.providerId, SAVVIE_WALLET_SIWE_PROVIDER_ID),
+			eq(account.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
 			eq(account.accountId, siweAccountId(walletAddress, chainId)),
 		),
 		columns: { userId: true },
@@ -42,12 +42,12 @@ export const summarizeWalletLinkAuth = async (userId: string) => {
 	});
 
 	const walletAccounts = accounts.filter(
-		(row) => row.providerId === SAVVIE_WALLET_SIWE_PROVIDER_ID,
+		(row) => row.providerId === TAPEHOST_WALLET_SIWE_PROVIDER_ID,
 	);
 
 	let nonWalletMethods = passkeys.length;
 	for (const row of accounts) {
-		if (row.providerId === SAVVIE_WALLET_SIWE_PROVIDER_ID) continue;
+		if (row.providerId === TAPEHOST_WALLET_SIWE_PROVIDER_ID) continue;
 		if (row.providerId === "credential") {
 			if (row.password) nonWalletMethods++;
 			continue;
@@ -74,7 +74,7 @@ export const assertWalletLinkable = async (params: {
 	);
 	if (ownerId && ownerId !== params.userId) {
 		throw new Error(
-			"This wallet is already linked to another Savvie account. Contact support if you need help recovering access.",
+			"This wallet is already linked to another Tapehost account. Contact support if you need help recovering access.",
 		);
 	}
 
@@ -84,7 +84,7 @@ export const assertWalletLinkable = async (params: {
 	});
 	if (byPrimary && byPrimary.id !== params.userId) {
 		throw new Error(
-			"This wallet is already linked to another Savvie account. Contact support if you need help recovering access.",
+			"This wallet is already linked to another Tapehost account. Contact support if you need help recovering access.",
 		);
 	}
 

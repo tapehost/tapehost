@@ -1,8 +1,8 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateDestination,
 	destinations,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";

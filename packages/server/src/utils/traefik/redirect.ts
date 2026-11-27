@@ -1,4 +1,4 @@
-import type { Redirect } from "@savvie/server/services/redirect";
+import type { Redirect } from "@tapehost/server/services/redirect";
 import type { ApplicationNested } from "../builders";
 import {
 	loadOrCreateConfig,

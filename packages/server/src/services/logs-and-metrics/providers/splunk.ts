@@ -56,7 +56,7 @@ export const splunkAdapter: TelemetryProviderAdapter = {
 			type: "text",
 			required: true,
 			signal: "metrics",
-			placeholder: "savvie_metrics",
+			placeholder: "tapehost_metrics",
 			helpText:
 				"An index of type Metrics the token can write to (Allowed Indexes). If the token can't, create a second Splunk provider for metrics with another token. Testing the connection writes a real data point.",
 			fullWidth: true,
@@ -75,8 +75,8 @@ export const splunkAdapter: TelemetryProviderAdapter = {
 				endpoint: normalizeEndpointUrl(config.endpoint ?? ""),
 				default_token: config.apiKey ?? "",
 				index: stringValue(config.extraConfig?.metricsIndex),
-				source: "savvie",
-				sourcetype: "savvie:metrics",
+				source: "tapehost",
+				sourcetype: "tapehost:metrics",
 				buffer: DEFAULT_DISK_BUFFER,
 			};
 		}
@@ -124,9 +124,9 @@ export const splunkAdapter: TelemetryProviderAdapter = {
 					body: JSON.stringify({
 						time: Math.floor(Date.now() / 1000),
 						event: "metric",
-						source: "savvie",
+						source: "tapehost",
 						index: metricsIndex,
-						fields: { metric_name: "savvie.test", _value: 1 },
+						fields: { metric_name: "tapehost.test", _value: 1 },
 					}),
 				},
 			);

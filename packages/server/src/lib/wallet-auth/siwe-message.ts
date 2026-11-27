@@ -1,6 +1,6 @@
 import { SiweMessage } from "siwe";
 import {
-	SAVVIE_WALLET_SIWE_STATEMENT,
+	TAPEHOST_WALLET_SIWE_STATEMENT,
 	parseWalletSiweChainIds,
 } from "../../constants/wallet-auth";
 import { normalizeWalletAddress } from "./addresses";
@@ -34,7 +34,7 @@ export const buildSiweChallengeMessage = (params: {
 	const siwe = new SiweMessage({
 		domain: params.domain,
 		address: normalizeWalletAddress(params.walletAddress),
-		statement: params.statement ?? SAVVIE_WALLET_SIWE_STATEMENT,
+		statement: params.statement ?? TAPEHOST_WALLET_SIWE_STATEMENT,
 		uri: params.uri,
 		version: "1",
 		chainId: params.chainId,

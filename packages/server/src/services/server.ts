@@ -1,14 +1,14 @@
-import { IS_CLOUD } from "@savvie/server/constants";
+import { IS_CLOUD } from "@tapehost/server/constants";
 import { IS_SERVERLESS } from "../runtime/serverless";
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateServer,
 	member,
 	organization,
 	server,
-} from "@savvie/server/db/schema";
-import { hasValidLicense } from "@savvie/server/services/proprietary/license-key";
-import { getWebServerSettings } from "@savvie/server/services/web-server-settings";
+} from "@tapehost/server/db/schema";
+import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
+import { getWebServerSettings } from "@tapehost/server/services/web-server-settings";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { z } from "zod";

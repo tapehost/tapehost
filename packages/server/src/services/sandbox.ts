@@ -1,12 +1,12 @@
 import { posix } from "node:path";
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateSandbox,
 	SANDBOX_DEFAULTS,
 	sandboxes,
-} from "@savvie/server/db/schema";
-import { getAccessibleServerIds } from "@savvie/server/services/server";
-import { getRemoteDocker } from "@savvie/server/utils/servers/remote-docker";
+} from "@tapehost/server/db/schema";
+import { getAccessibleServerIds } from "@tapehost/server/services/server";
+import { getRemoteDocker } from "@tapehost/server/utils/servers/remote-docker";
 import { TRPCError } from "@trpc/server";
 import type Dockerode from "dockerode";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -223,7 +223,7 @@ const settleSandboxesWithDocker = async <T extends Sandbox>(
 		live = new Set(containers.map((container) => container.Id));
 	} catch (error) {
 		console.warn(
-			`[Sandbox] Could not read container status on ${serverId ?? "the Savvie server"}:`,
+			`[Sandbox] Could not read container status on ${serverId ?? "the Tapehost server"}:`,
 			error instanceof Error ? error.message : error,
 		);
 		return rows;

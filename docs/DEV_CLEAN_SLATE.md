@@ -21,7 +21,7 @@ pnpm dev:clean-slate   # db:reset + db:migrate, then prints harness / env steps
 pnpm db:status
 ```
 
-Set `DATABASE_URL` in `apps/savvie-api/.env` from the DB URL (remove Neon URLs). Example:
+Set `DATABASE_URL` in `apps/tapehost-api/.env` from the DB URL (remove Neon URLs). Example:
 
 ```text
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55422/postgres

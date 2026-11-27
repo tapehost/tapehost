@@ -1,4 +1,4 @@
-export const IS_SERVERLESS = process.env.SAVVIE_RUNTIME === "serverless";
+export const IS_SERVERLESS = process.env.TAPEHOST_RUNTIME === "serverless";
 
 export class ServerlessBlockedError extends Error {
 	readonly code = "SOFTBLOCK";
@@ -18,22 +18,22 @@ export function assertDockerAvailable(feature: string): void {
 export function requireDatabaseUrlInServerless(): void {
 	if (IS_SERVERLESS && !process.env.DATABASE_URL?.trim()) {
 		throw new Error(
-			"DATABASE_URL is required when SAVVIE_RUNTIME=serverless",
+			"DATABASE_URL is required when TAPEHOST_RUNTIME=serverless",
 		);
 	}
 }
 
 export function allowLocalBuildExecutionOnApi(): boolean {
-	return process.env.SAVVIE_DEPLOYMENT_EXECUTE_ON_API === "1";
+	return process.env.TAPEHOST_DEPLOYMENT_EXECUTE_ON_API === "1";
 }
 
-export function requireRemoteSavvieBuildWorker(): void {
+export function requireRemoteTapehostBuildWorker(): void {
 	if (!IS_SERVERLESS || allowLocalBuildExecutionOnApi()) {
 		return;
 	}
-	if (!process.env.SAVVIE_BUILD_WORKER_URL?.trim()) {
+	if (!process.env.TAPEHOST_BUILD_WORKER_URL?.trim()) {
 		throw new Error(
-			"SAVVIE_BUILD_WORKER_URL is required when SAVVIE_RUNTIME=serverless",
+			"TAPEHOST_BUILD_WORKER_URL is required when TAPEHOST_RUNTIME=serverless",
 		);
 	}
 }

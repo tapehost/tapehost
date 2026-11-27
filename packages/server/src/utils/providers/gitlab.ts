@@ -1,12 +1,12 @@
 import { join } from "node:path";
-import { paths } from "@savvie/server/constants";
-import type { apiGitlabTestConnection } from "@savvie/server/db/schema";
+import { paths } from "@tapehost/server/constants";
+import type { apiGitlabTestConnection } from "@tapehost/server/db/schema";
 import {
 	findGitlabById,
 	type Gitlab,
 	updateGitlab,
-} from "@savvie/server/services/gitlab";
-import type { InferResultType } from "@savvie/server/types/with";
+} from "@tapehost/server/services/gitlab";
+import type { InferResultType } from "@tapehost/server/types/with";
 import { TRPCError } from "@trpc/server";
 import { quote } from "shell-quote";
 import type { z } from "zod";
@@ -24,7 +24,7 @@ const refreshGitlabTokenIfExpired = async (gitlabProviderId: string) => {
 		return;
 	}
 
-	// Use internal URL for token refresh when GitLab is on same instance as Savvie
+	// Use internal URL for token refresh when GitLab is on same instance as Tapehost
 	const baseUrl = gitlabProvider.gitlabInternalUrl || gitlabProvider.gitlabUrl;
 	const response = await fetch(`${baseUrl}/oauth/token`, {
 		method: "POST",

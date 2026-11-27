@@ -62,7 +62,7 @@ export const influxdbAdapter: TelemetryProviderAdapter = {
 			org: stringValue(config.extraConfig?.org),
 			bucket: stringValue(config.extraConfig?.bucket),
 			token: config.apiKey ?? "",
-			default_namespace: "savvie",
+			default_namespace: "tapehost",
 			version: "2",
 			buffer: DEFAULT_DISK_BUFFER,
 		};
@@ -83,7 +83,7 @@ export const influxdbAdapter: TelemetryProviderAdapter = {
 				"Content-Type": "text/plain; charset=utf-8",
 				Authorization: `Token ${config.apiKey}`,
 			},
-			body: `savvie_test,savvie_test=true value=1 ${Math.floor(Date.now() / 1000)}`,
+			body: `tapehost_test,tapehost_test=true value=1 ${Math.floor(Date.now() / 1000)}`,
 		});
 		if (response.status === 401 || response.status === 403) {
 			throw new Error(

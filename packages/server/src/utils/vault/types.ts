@@ -1,4 +1,4 @@
-import type { VaultProviderConfig } from "@savvie/server/db/schema";
+import type { VaultProviderConfig } from "@tapehost/server/db/schema";
 
 export interface VaultClient<
 	C extends VaultProviderConfig = VaultProviderConfig,

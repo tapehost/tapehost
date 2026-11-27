@@ -39,7 +39,7 @@ export const webServerSettings = pgTable("webServerSettings", {
 	metricsConfig: jsonb("metricsConfig")
 		.$type<{
 			server: {
-				type: "Savvie" | "Remote";
+				type: "Tapehost" | "Remote";
 				refreshRate: number;
 				port: number;
 				token: string;
@@ -62,7 +62,7 @@ export const webServerSettings = pgTable("webServerSettings", {
 		.notNull()
 		.default({
 			server: {
-				type: "Savvie",
+				type: "Tapehost",
 				refreshRate: 60,
 				port: 4500,
 				token: "",
@@ -167,7 +167,7 @@ export const apiUpdateWebServerSettings = createSchema
 		metricsConfig: z
 			.object({
 				server: z.object({
-					type: z.enum(["Savvie", "Remote"]),
+					type: z.enum(["Tapehost", "Remote"]),
 					refreshRate: z.number(),
 					port: z.number(),
 					token: z.string(),

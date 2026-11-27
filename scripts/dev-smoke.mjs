@@ -5,8 +5,8 @@
  */
 const checks = [
 	{ name: "Postgres (55422)", url: null, tcp: 55422 },
-	{ name: "savvie-api", url: "http://127.0.0.1:4000/api/auth/get-session" },
-	{ name: "savvie-web", url: "http://127.0.0.1:5173/login" },
+	{ name: "tapehost-api", url: "http://127.0.0.1:4000/api/auth/get-session" },
+	{ name: "tapehost-web", url: "http://127.0.0.1:5173/login" },
 	{
 		name: "tRPC",
 		url: "http://127.0.0.1:4000/api/trpc/settings.isWalletAuthEnabled?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%7D%7D",

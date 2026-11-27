@@ -30,7 +30,7 @@ export const initializeNetwork = async () => {
 	} else {
 		docker.createNetwork({
 			Attachable: true,
-			Name: "savvie-network",
+			Name: "tapehost-network",
 			Driver: "overlay",
 		});
 		console.log("Network was initialized");
@@ -39,7 +39,7 @@ export const initializeNetwork = async () => {
 
 export const dockerNetworkInitialized = async () => {
 	try {
-		await docker.getNetwork("savvie-network").inspect();
+		await docker.getNetwork("tapehost-network").inspect();
 		return true;
 	} catch {
 		return false;

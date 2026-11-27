@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { paths } from "@savvie/server/constants";
-import type { webServerSettings } from "@savvie/server/db/schema/web-server-settings";
+import { paths } from "@tapehost/server/constants";
+import type { webServerSettings } from "@tapehost/server/db/schema/web-server-settings";
 import { parse, stringify } from "yaml";
 import {
 	loadOrCreateConfig,
@@ -16,7 +16,7 @@ export const updateServerTraefik = (
 	newHost: string | null,
 ) => {
 	const { https, certificateType } = settings || {};
-	const appName = "savvie";
+	const appName = "tapehost";
 	const config: FileConfig = loadOrCreateConfig(appName);
 
 	config.http = config.http || { routers: {}, services: {} };
@@ -43,7 +43,7 @@ export const updateServerTraefik = (
 			loadBalancer: {
 				servers: [
 					{
-						url: `http://savvie:${process.env.PORT || 3000}`,
+						url: `http://tapehost:${process.env.PORT || 3000}`,
 					},
 				],
 				passHostHeader: true,

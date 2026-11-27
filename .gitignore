@@ -1,6 +1,6 @@
 .env
 .env.local
-apps/savvie-api/.env
+apps/tapehost-api/.env
 *.pem
 testnet-wallet.txt
 apps/deweb-deployer/testnet-wallet.txt
@@ -15,8 +15,8 @@ out/
 supabase/.branches/
 supabase/.temp/
 node_modules/
-.savvie-data/
-apps/savvie-platform/web/dist/
-apps/savvie-platform/web/tsconfig.tsbuildinfo
+.tapehost-data/
+apps/tapehost-platform/web/dist/
+apps/tapehost-platform/web/tsconfig.tsbuildinfo
 .docker
-.savvie-build-data/
+.tapehost-build-data/

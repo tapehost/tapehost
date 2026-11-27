@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { paths } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
+import { paths } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateCertificate,
 	certificates,
-} from "@savvie/server/db/schema";
-import { removeDirectoryIfExistsContent } from "@savvie/server/utils/filesystem/directory";
+} from "@tapehost/server/db/schema";
+import { removeDirectoryIfExistsContent } from "@tapehost/server/utils/filesystem/directory";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { quote } from "shell-quote";

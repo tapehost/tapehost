@@ -1,5 +1,5 @@
 packages:
-  - "apps/savvie-api"
-  - "apps/savvie-web"
+  - "apps/tapehost-api"
+  - "apps/tapehost-web"
   - "packages/server"
   - "packages/trpc-openapi"

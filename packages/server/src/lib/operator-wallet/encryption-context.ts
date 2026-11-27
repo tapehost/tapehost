@@ -3,7 +3,7 @@ import {
 } from "../../constants/operator-wallet";
 
 export type OperatorKeyEncryptionContext = {
-	application: "Savvie";
+	application: "Tapehost";
 	environment: string;
 	customerUserId: string;
 	operatorWalletId: string;
@@ -12,7 +12,7 @@ export type OperatorKeyEncryptionContext = {
 };
 
 export function resolveOperatorWalletEnvironment(): string {
-	const explicit = process.env.SAVVIE_OPERATOR_WALLET_ENV?.trim();
+	const explicit = process.env.TAPEHOST_OPERATOR_WALLET_ENV?.trim();
 	if (explicit) {
 		return explicit;
 	}
@@ -25,7 +25,7 @@ export function buildOperatorKeyEncryptionContext(
 	chainId: number,
 ): OperatorKeyEncryptionContext {
 	return {
-		application: "Savvie",
+		application: "Tapehost",
 		environment: resolveOperatorWalletEnvironment(),
 		customerUserId,
 		operatorWalletId,

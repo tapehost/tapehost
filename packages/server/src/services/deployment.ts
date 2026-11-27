@@ -1,7 +1,7 @@
 import { existsSync, promises as fsPromises } from "node:fs";
 import path from "node:path";
-import { paths } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
+import { paths } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateDeployment,
 	type apiCreateDeploymentBackup,
@@ -15,15 +15,15 @@ import {
 	deployments,
 	environments,
 	projects,
-} from "@savvie/server/db/schema";
-import { encodeBase64 } from "@savvie/server/utils/docker/utils";
-import { removeDirectoryIfExistsContent } from "@savvie/server/utils/filesystem/directory";
+} from "@tapehost/server/db/schema";
+import { encodeBase64 } from "@tapehost/server/utils/docker/utils";
+import { removeDirectoryIfExistsContent } from "@tapehost/server/utils/filesystem/directory";
 import {
 	ExecError,
 	execAsync,
 	execAsyncRemote,
-} from "@savvie/server/utils/process/execAsync";
-import { trackDeploymentResult } from "@savvie/server/utils/tracking/posthog";
+} from "@tapehost/server/utils/process/execAsync";
+import { trackDeploymentResult } from "@tapehost/server/utils/tracking/posthog";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
@@ -150,7 +150,7 @@ export const createDeployment = async (
 			const command = `
 				mkdir -p ${LOGS_PATH}/${application.appName};
             	echo "Initializing deployment" >> ${logFilePath};
-			    echo "Building on ${serverId ? "Build Server" : "Savvie Server"}" >> ${logFilePath};
+			    echo "Building on ${serverId ? "Build Server" : "Tapehost Server"}" >> ${logFilePath};
 			`;
 
 			await execAsyncRemote(server.serverId, command);

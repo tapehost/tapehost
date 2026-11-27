@@ -16,7 +16,7 @@ import {
 
 describe("operator wallet chain policy", () => {
 	it("defaults to X Layer testnet chain ID", () => {
-		delete process.env.SAVVIE_OPERATOR_WALLET_CHAIN_IDS;
+		delete process.env.TAPEHOST_OPERATOR_WALLET_CHAIN_IDS;
 		expect(resolveDefaultOperatorWalletChainId()).toBe(1952);
 		expect(parseOperatorWalletChainIds()).toEqual([1952]);
 	});
@@ -38,7 +38,7 @@ describe("operator wallet public metadata", () => {
 			id: "wallet-1",
 			customerUserId: "user-1",
 			operatorAddress: "0x0000000000000000000000000000000000000001",
-			encryptedPrivateKey: "savvie:opkey:v1:opaque",
+			encryptedPrivateKey: "tapehost:opkey:v1:opaque",
 			encryptionProvider: "local-aes-256-gcm",
 			encryptionKeyId: "local:v1:abc",
 			encryptionFormatVersion: 1,

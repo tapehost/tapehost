@@ -12,7 +12,7 @@ import (
 
 const operatorSigningOp = "deweb_testnet_publish"
 
-// operatorTxSigner signs publish txs via Savvie API (no private keys in workers).
+// operatorTxSigner signs publish txs via Tapehost API (no private keys in workers).
 type operatorTxSigner struct {
 	bin     string
 	rpc     string
@@ -38,7 +38,7 @@ func newOperatorTxSigner(
 }
 
 func operatorUseLegacyTx() bool {
-	return strings.TrimSpace(os.Getenv("SAVVIE_OPERATOR_USE_LEGACY_TX")) == "1"
+	return strings.TrimSpace(os.Getenv("TAPEHOST_OPERATOR_USE_LEGACY_TX")) == "1"
 }
 
 func isMempoolRace(err error) bool {

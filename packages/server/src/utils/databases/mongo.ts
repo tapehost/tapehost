@@ -1,7 +1,7 @@
-import type { InferResultType } from "@savvie/server/types/with";
+import type { InferResultType } from "@tapehost/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { resolveServiceNetworks } from "../../services/network";
-import { buildSavvieLabels } from "../docker/savvie-labels";
+import { buildTapehostLabels } from "../docker/tapehost-labels";
 import {
 	calculateResources,
 	generateBindMounts,
@@ -148,7 +148,7 @@ ${command ?? "wait $MONGOD_PID"}`;
 				...(Ulimits && { Ulimits }),
 				Labels: {
 					...Labels,
-					...buildSavvieLabels({
+					...buildTapehostLabels({
 						organizationId: mongo.environment.project.organizationId,
 						projectId: mongo.environment.projectId,
 						projectName: mongo.environment.project.name,

@@ -1,11 +1,11 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreatePreviewDeployment,
 	applications,
 	deployments,
 	organization,
 	previewDeployments,
-} from "@savvie/server/db/schema";
+} from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
@@ -191,7 +191,7 @@ export const createPreviewDeployment = async (
 		owner: application?.owner || "",
 		repo: application?.repository || "",
 		issue_number: Number.parseInt(schema.pullRequestNumber),
-		body: `### Savvie Preview Deployment\n\n${runningComment}`,
+		body: `### Tapehost Preview Deployment\n\n${runningComment}`,
 	});
 
 	const previewDeployment = await db

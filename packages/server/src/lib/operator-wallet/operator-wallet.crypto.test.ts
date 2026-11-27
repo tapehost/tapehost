@@ -11,7 +11,7 @@ import { privateKeyToAccount } from "viem/accounts";
 const TEST_KEY_HEX = "a".repeat(64);
 
 afterEach(() => {
-	delete process.env.SAVVIE_OPERATOR_WALLET_MASTER_KEY;
+	delete process.env.TAPEHOST_OPERATOR_WALLET_MASTER_KEY;
 });
 
 describe("operator wallet master key", () => {
@@ -36,7 +36,7 @@ describe("local AES-256-GCM provider", () => {
 	it("encrypts and decrypts round-trip", () => {
 		const plain = new TextEncoder().encode("secret");
 		const ct = provider.encrypt(plain, ctx);
-		expect(ct.startsWith("savvie:opkey:v1:")).toBe(true);
+		expect(ct.startsWith("tapehost:opkey:v1:")).toBe(true);
 		expect(decoder.decode(provider.decrypt(ct, ctx))).toBe("secret");
 	});
 
@@ -48,9 +48,9 @@ describe("local AES-256-GCM provider", () => {
 
 	it("rejects tampered ciphertext", () => {
 		const ct = provider.encrypt(new Uint8Array([9]), ctx);
-		const payload = Buffer.from(ct.slice("savvie:opkey:v1:".length), "base64");
+		const payload = Buffer.from(ct.slice("tapehost:opkey:v1:".length), "base64");
 		payload[payload.length - 1] ^= 0xff;
-		const tampered = `savvie:opkey:v1:${payload.toString("base64")}`;
+		const tampered = `tapehost:opkey:v1:${payload.toString("base64")}`;
 		expect(() => provider.decrypt(tampered, ctx)).toThrow(/decryption failed/i);
 	});
 
@@ -59,7 +59,7 @@ describe("local AES-256-GCM provider", () => {
 	});
 
 	it("rejects foreign ciphertext version", () => {
-		expect(() => provider.decrypt("savvie:opkey:v99:AA==", ctx)).toThrow(
+		expect(() => provider.decrypt("tapehost:opkey:v99:AA==", ctx)).toThrow(
 			/unsupported/i,
 		);
 	});

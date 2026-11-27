@@ -115,7 +115,7 @@ func DeployTestnet() error {
 	}
 	doc := addrFile{
 		TestnetAddresses: tapeAddrs,
-		Description:      "TapeKit-compatible DeWEB stack on X Layer testnet 1952 (Savvie testnet contracts).",
+		Description:      "TapeKit-compatible DeWEB stack on X Layer testnet 1952 (Tapehost testnet contracts).",
 	}
 	data, _ := json.MarshalIndent(doc, "", "  ")
 	out := paths.TestnetAddressesJSON(cfg.RepoRoot)

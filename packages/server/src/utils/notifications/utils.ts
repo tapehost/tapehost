@@ -11,8 +11,8 @@ import type {
 	slack,
 	teams,
 	telegram,
-} from "@savvie/server/db/schema";
-import { providerFetch } from "@savvie/server/services/logs-and-metrics/provider-fetch";
+} from "@tapehost/server/db/schema";
+import { providerFetch } from "@tapehost/server/services/logs-and-metrics/provider-fetch";
 import nodemailer from "nodemailer";
 import { Resend } from "resend";
 

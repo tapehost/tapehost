@@ -1,10 +1,10 @@
-import { serviceType } from "@savvie/server/db/schema";
-import { APP_NAME_REGEX } from "@savvie/server/db/schema/utils";
+import { serviceType } from "@tapehost/server/db/schema";
+import { APP_NAME_REGEX } from "@tapehost/server/db/schema/utils";
 import { z } from "zod";
 
-export const BUNDLE_FORMAT = "savvie-project-export" as const;
+export const BUNDLE_FORMAT = "tapehost-project-export" as const;
 export const BUNDLE_FORMAT_VERSION = 1 as const;
-export const BUNDLE_EXTENSION = ".savvie";
+export const BUNDLE_EXTENSION = ".tapehost";
 export const MIN_PASSPHRASE_LENGTH = 12;
 export const MAX_BUNDLE_BYTES = 64 * 1024 * 1024;
 

@@ -79,7 +79,7 @@ describe("operator signing service (unit)", () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		process.env.SAVVIE_OPERATOR_WALLET_MASTER_KEY = "d".repeat(64);
+		process.env.TAPEHOST_OPERATOR_WALLET_MASTER_KEY = "d".repeat(64);
 	});
 
 	it("rejects unsupported chains before decryption", async () => {
@@ -154,7 +154,7 @@ describe("operator signing address recovery", () => {
 			signedTransaction: signed,
 			signerAddress: account.address,
 		});
-		expect(serialized).not.toMatch(/savvie:opkey:v/);
+		expect(serialized).not.toMatch(/tapehost:opkey:v/);
 		expect(
 			serialized.includes(createHash("sha256").update(privateKey).digest("hex")),
 		).toBe(false);

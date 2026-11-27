@@ -1,6 +1,6 @@
-import { db } from "@savvie/server/db";
-import { notifications } from "@savvie/server/db/schema";
-import BuildFailedEmail from "@savvie/server/emails/emails/build-failed";
+import { db } from "@tapehost/server/db";
+import { notifications } from "@tapehost/server/db/schema";
+import BuildFailedEmail from "@tapehost/server/emails/emails/build-failed";
 import { render } from "@react-email/components";
 import { format } from "date-fns";
 import { and, eq } from "drizzle-orm";
@@ -92,7 +92,7 @@ export const sendBuildErrorNotifications = async ({
 				if (email) {
 					await sendEmailNotification(
 						email,
-						"Build failed for savvie",
+						"Build failed for tapehost",
 						template,
 					);
 				}
@@ -100,7 +100,7 @@ export const sendBuildErrorNotifications = async ({
 				if (resend) {
 					await sendResendNotification(
 						resend,
-						"Build failed for savvie",
+						"Build failed for tapehost",
 						template,
 					);
 				}
@@ -157,7 +157,7 @@ export const sendBuildErrorNotifications = async ({
 					],
 					timestamp: date.toISOString(),
 					footer: {
-						text: "Savvie Build Notification",
+						text: "Tapehost Build Notification",
 					},
 				});
 			}
@@ -270,7 +270,7 @@ ${errorMessage}
 
 [View Build Details](${buildLink})`,
 					channel: mattermost.channel,
-					username: mattermost.username || "Savvie Bot",
+					username: mattermost.username || "Tapehost Bot",
 				});
 			}
 

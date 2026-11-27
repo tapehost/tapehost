@@ -24,7 +24,7 @@ Static DeWEB publishes issue many operator-funded transactions (mint, open, chun
 - Gas units use conservative **profiles** per operation in `packages/server/src/constants/deployment-gas.ts` (not a single fixed tx count).
 - Cost = `totalGasUnits * gasPrice` (bigint throughout).
 - Live `gasPrice` from the Tapekit public client on the operator chain (default X Layer testnet 1952).
-- **Recommended balance** = estimated minimum × multiplier from `SAVVIE_OPERATOR_DEPLOY_GAS_RECOMMEND_MULTIPLIER_BPS` (default **20000** = 2×).
+- **Recommended balance** = estimated minimum × multiplier from `TAPEHOST_OPERATOR_DEPLOY_GAS_RECOMMEND_MULTIPLIER_BPS` (default **20000** = 2×).
 - RPC failure → `status: "unavailable"`; no fabricated wei amounts.
 - `estimateDigest` hashes plan + gas price + chain for acknowledgement binding.
 
@@ -42,7 +42,7 @@ Static DeWEB publishes issue many operator-funded transactions (mint, open, chun
 
 - `packages/server` — plan chunking, redeploy omitting mint/open, 2× multiplier (`deployment-gas-preflight.test.ts`).
 - `packages/server` — enqueue validation matrix (`validate-deployment-gas-enqueue.test.ts`).
-- `savvie-web` — ack / block helpers (`static-deploy-gas-preflight.test.ts`).
+- `tapehost-web` — ack / block helpers (`static-deploy-gas-preflight.test.ts`).
 
 ## Limitations
 

@@ -7,11 +7,11 @@
 
 ## Executive summary
 
-Today Savvie runs **two parallel publishing models**: (1) **legacy shared testnet EOA** + `public-testnet-1952` mint/open/upload, and (2) **partial operator path** gated by `SAVVIE_OPERATOR_PUBLISH_ENABLED=1`, requiring manual operator provision, manual TapeKit `setOperator`, prior `dewebPublish`, and signing via `/internal/operator-signing/sign`. **V1 decisions require collapsing to a single model**: per-customer operator EOA (auto-provisioned), operator-funded gas, operator mint/open/update, **no customer `setOperator` UX**, and **legacy publisher sunset**.
+Today Tapehost runs **two parallel publishing models**: (1) **legacy shared testnet EOA** + `public-testnet-1952` mint/open/upload, and (2) **partial operator path** gated by `TAPEHOST_OPERATOR_PUBLISH_ENABLED=1`, requiring manual operator provision, manual TapeKit `setOperator`, prior `dewebPublish`, and signing via `/internal/operator-signing/sign`. **V1 decisions require collapsing to a single model**: per-customer operator EOA (auto-provisioned), operator-funded gas, operator mint/open/update, **no customer `setOperator` UX**, and **legacy publisher sunset**.
 
 **Critical tension:** ADR 002 Model A assumed customer-signed `setOperator`. V1 decision #8 removes that. The approved target model is **operator-as-controller**: new NFTs minted to / opened by the **customer operator EOA**; content updates signed with the custodied operator key **as holder or as TapeKit operator** without any customer on-chain authorization step.
 
-**Migration risk:** TapeKit verified that **NFT transfer does not reset container editor** and **operator mappings persist across transfer**. Existing sites owned by the legacy key may require **Savvie-run on-chain migration** (legacy EOA only—never customer-facing) before customer operators can update content without container address changes.
+**Migration risk:** TapeKit verified that **NFT transfer does not reset container editor** and **operator mappings persist across transfer**. Existing sites owned by the legacy key may require **Tapehost-run on-chain migration** (legacy EOA only—never customer-facing) before customer operators can update content without container address changes.
 
 **Recommendation:** Implement in **staged gates** with fork proofs before mainnet; keep legacy key in HSM/vault for migration window only; **production NO-GO** until Stage 9 spikes complete (see risks).
 
@@ -24,12 +24,12 @@ Today Savvie runs **two parallel publishing models**: (1) **legacy shared testne
 | Symbol | Where used | Role |
 |--------|------------|------|
 | `TESTNET_PRIVATE_KEY` | Root `.env.example`, `apps/shared/env/env.go`, CLI/tapeout | Shared publisher fallback |
-| `SAVVIE_TESTNET_PRIVATE_KEY` | `savvie-platform`, `publish_site_http.go` | Platform/worker shared publisher |
+| `TAPEHOST_TESTNET_PRIVATE_KEY` | `tapehost-platform`, `publish_site_http.go` | Platform/worker shared publisher |
 | `testnet-wallet.txt` | `apps/deweb-deployer/`, `apps/shared/env` | File fallback for shared key |
-| `SAVVIE_DEWEB_NETWORK_PROFILE` / default | `publish-deweb.ts` | Defaults to `public-testnet-1952` |
-| `SAVVIE_OPERATOR_PUBLISH_ENABLED` | API, Go HTTP publish, `resolve-publish-plan.ts` | Opt-in operator mode (default **off**) |
-| `SAVVIE_OPERATOR_WALLET_MASTER_KEY` | Operator encryption | Required for operator router boot |
-| `SAVVIE_OPERATOR_SIGNING_TOKEN` | Operator signing HTTP | Worker → API signing |
+| `TAPEHOST_DEWEB_NETWORK_PROFILE` / default | `publish-deweb.ts` | Defaults to `public-testnet-1952` |
+| `TAPEHOST_OPERATOR_PUBLISH_ENABLED` | API, Go HTTP publish, `resolve-publish-plan.ts` | Opt-in operator mode (default **off**) |
+| `TAPEHOST_OPERATOR_WALLET_MASTER_KEY` | Operator encryption | Required for operator router boot |
+| `TAPEHOST_OPERATOR_SIGNING_TOKEN` | Operator signing HTTP | Worker → API signing |
 | `DEPLOYMENT_WORKER_TOKEN` | Signing fallback | Shared with worker auth |
 
 ### 1.2 Signing & publish code paths (legacy)
@@ -40,15 +40,15 @@ Today Savvie runs **two parallel publishing models**: (1) **legacy shared testne
 | Publish router | `apps/deweb-deployer/deployer/publish/publish.go` | Selects harness vs operator-delegated vs local-fork |
 | HTTP publish | `apps/deweb-deployer/deployer/publish_site_http.go` | Resolves PK from env when operator flag off |
 | CLI publish | `apps/deweb-deployer/deployer/publish_site_cli.go` | PK from spec/env (**no** operator gate) |
-| Static deploy (API) | `apps/savvie-api/server/utils/savvie-build/deploy-static.ts` | Merges operator plan only if flag on; else legacy via `invokeDewebPublish` |
-| **savvie-platform worker** | `apps/savvie-platform/internal/publishworker/orchestrator.go` | **Always** `public-testnet-1952` + `SAVVIE_TESTNET_PRIVATE_KEY` — **no operator integration** |
+| Static deploy (API) | `apps/tapehost-api/server/utils/tapehost-build/deploy-static.ts` | Merges operator plan only if flag on; else legacy via `invokeDewebPublish` |
+| **tapehost-platform worker** | `apps/tapehost-platform/internal/publishworker/orchestrator.go` | **Always** `public-testnet-1952` + `TAPEHOST_TESTNET_PRIVATE_KEY` — **no operator integration** |
 | Harness addresses | `apps/testnet-contracts/config/addresses.testnet.json` | Processor, opener, registry on 1952 |
 
 ### 1.3 Fallbacks when operator “missing”
 
 | Condition | Behavior today |
 |-----------|----------------|
-| `SAVVIE_OPERATOR_PUBLISH_ENABLED` unset | `resolveOperatorDelegatedPublishPlan` returns `null` → legacy publish |
+| `TAPEHOST_OPERATOR_PUBLISH_ENABLED` unset | `resolveOperatorDelegatedPublishPlan` returns `null` → legacy publish |
 | Operator enabled, no wallet | **Throws** (fail closed on worker plan) |
 | Operator enabled, no delegation | **Throws** |
 | Operator enabled, no prior `dewebPublish` | **Throws** (no first mint in operator mode) |
@@ -80,7 +80,7 @@ Today Savvie runs **two parallel publishing models**: (1) **legacy shared testne
 | Area | Location | V1 gap |
 |------|----------|--------|
 | Provision | `operatorWallet.provision` tRPC; `OperatorWalletManager` | **Manual** only; no login hook |
-| Encryption | `local-aes-gcm-provider.ts`, `SAVVIE_OPERATOR_WALLET_MASTER_KEY` | Local AES—not KMS |
+| Encryption | `local-aes-gcm-provider.ts`, `TAPEHOST_OPERATOR_WALLET_MASTER_KEY` | Local AES—not KMS |
 | Signing | `signing-service.ts`, `/internal/operator-signing/sign` | Requires **delegation** guard |
 | Balance | `operatorWallet.balance`, Operator UI | OKB display; no ledger (ADR 003) |
 | UX | `/operator` sidebar, `show-operator-hub.tsx` | Manual create, top-up, TapeKit grant UI |
@@ -90,10 +90,10 @@ Today Savvie runs **two parallel publishing models**: (1) **legacy shared testne
 
 | Area | State |
 |------|--------|
-| SIWE | `savvieWalletAuthPlugin` — `/wallet/challenge`, `/wallet/verify`; chains default **1952** |
-| Wallet-first lane | `SAVVIE_WALLET_AUTH_ENABLED` disables email/password in `auth.ts` |
+| SIWE | `tapehostWalletAuthPlugin` — `/wallet/challenge`, `/wallet/verify`; chains default **1952** |
+| Wallet-first lane | `TAPEHOST_WALLET_AUTH_ENABLED` disables email/password in `auth.ts` |
 | Routes | Vite app: `/` → `/home`; **no** `/login` or `/register` in `pages-next` |
-| Sign-in UX | Header `SavvieWalletControl` on dashboard shell |
+| Sign-in UX | Header `TapehostWalletControl` on dashboard shell |
 | Session | Better Auth + `activeOrganizationId`; wallet verify → redirect `/home` |
 | Docs | `WALLET_AUTH_STAGE5_CUTOVER.md` describes `/register` redirects **not present** in current router |
 
@@ -104,7 +104,7 @@ Today Savvie runs **two parallel publishing models**: (1) **legacy shared testne
 | Mint | Shared key → `processor.mint()` | **Not supported** |
 | Open | Shared key must **own** token → `opener.open` | Reuses existing container |
 | Upload | Shared key (holder) direct `putFile` | Operator EOA via API signing + **delegation** |
-| Domains | Savvie app `domain` table (off-chain); on-chain `DomainBinding` not in publish path | Unchanged |
+| Domains | Tapehost app `domain` table (off-chain); on-chain `DomainBinding` not in publish path | Unchanged |
 | Redeploy | New mint **per deployment** (`ContainerNewPerDeployment`) in harness | Reuse container snapshot |
 
 ---
@@ -196,7 +196,7 @@ flowchart TB
 | **A** | Legacy holds NFT; legacy is editor; no operator set | **Path 1:** `setOperator(container, customerOperator, maxTTL)` then optional `transferFrom` → operator |
 | **B** | Legacy holds NFT; operator already = customer operator | Metadata only |
 | **C** | Legacy holds NFT; different operator set | Legacy `setOperator(container, customerOperator, ttl)` |
-| **D** | NFT transferred to customer SIWE EOA (not Savvie operator) | Legacy or holder `setOperator` to Savvie operator **or** transfer NFT to operator EOA |
+| **D** | NFT transferred to customer SIWE EOA (not Tapehost operator) | Legacy or holder `setOperator` to Tapehost operator **or** transfer NFT to operator EOA |
 | **E** | Contract-account NFT holder | **No auto migration** (ADR 004 NO-GO) — manual support |
 
 ### 4.3 Required fork proofs (before production migration)
@@ -214,7 +214,7 @@ Run new suite `tapekit-migration-verify` on Anvil fork of **1952 production Tape
 ### 4.4 Preserving container address & domains
 
 - **Container address** is deterministic from processor/token/open sequence — **do not re-mint** for migration.
-- **Savvie domains** (Traefik/DNS) point to viewer URLs with `container` query — unchanged if container bytes32 stable.
+- **Tapehost domains** (Traefik/DNS) point to viewer URLs with `container` query — unchanged if container bytes32 stable.
 - **On-chain domain bindings** (if used later): may require holder = customer; out of scope for current publish worker.
 
 ### 4.5 Customers who cannot auto-migrate
@@ -236,7 +236,7 @@ Run new suite `tapekit-migration-verify` on Anvil fork of **1952 production Tape
 | Existing user login | Idempotent provision if no active wallet |
 | Backfill job | One-time for all org owners |
 
-**Hook location (implementation):** `savvieWalletAuthPlugin` post-verify and/or Better Auth `session.create.after` when wallet auth provider — **not** email-only sessions.
+**Hook location (implementation):** `tapehostWalletAuthPlugin` post-verify and/or Better Auth `session.create.after` when wallet auth provider — **not** email-only sessions.
 
 **Failure mode:** Fail login with clear error if encryption misconfigured (do not silent-fallback to legacy publish).
 
@@ -269,13 +269,13 @@ This document.
 
 - Auto-provision all customers.
 - New profile: `operator-testnet-1952` (name TBD): mint/open as operator on 1952.
-- Feature flag `SAVVIE_LEGACY_PUBLISH_ALLOWED=1` for rollback.
+- Feature flag `TAPEHOST_LEGACY_PUBLISH_ALLOWED=1` for rollback.
 
 ### Phase 2 — New publishes operator-only
 
 - Default flag: operator on, legacy off for **new** applications.
 - Block `public-testnet-1952` + shared key at HTTP layer (already when operator flag on).
-- Update **savvie-platform** publish worker or retire platform in favor of savvie-api worker.
+- Update **tapehost-platform** publish worker or retire platform in favor of tapehost-api worker.
 
 ### Phase 3 — Site migration batch
 
@@ -300,10 +300,10 @@ This document.
 | Insufficient OKB on operator | Failed deploy mid-upload | Pre-publish balance check (partial in Go) |
 | ADR 002 vs V1 #8 conflict | Rework signing guards | Operator-as-holder model |
 | NFT transfer test flake (ADR 008) | Wrong migration assumptions | Re-run Stage 0 on 1952 fork |
-| savvie-platform legacy worker | Split brain | Single worker code path or deprecate |
+| tapehost-platform legacy worker | Split brain | Single worker code path or deprecate |
 | No gas ledger | Support disputes | ADR 003 implementation before GA |
 
-**Recovery:** `SAVVIE_LEGACY_PUBLISH_ALLOWED=1` + delegation disabled + restore shared key **only** in controlled incident (documented break-glass, not product path).
+**Recovery:** `TAPEHOST_LEGACY_PUBLISH_ALLOWED=1` + delegation disabled + restore shared key **only** in controlled incident (documented break-glass, not product path).
 
 ---
 
@@ -326,7 +326,7 @@ This document.
 | `/login`, `/register` live | Manual QA + wallet-auth tests |
 | Manual create removed | Operator page has no provision button |
 
-### Stage 12 — Publish path cutover (savvie-api)
+### Stage 12 — Publish path cutover (tapehost-api)
 
 | Criterion | Accept when |
 |-----------|-------------|
@@ -347,15 +347,15 @@ This document.
 
 | Criterion | Accept when |
 |-----------|-------------|
-| `SAVVIE_TESTNET_PRIVATE_KEY` absent from prod worker env | Config scan |
-| savvie-platform publish worker updated or disabled | Architecture sign-off |
+| `TAPEHOST_TESTNET_PRIVATE_KEY` absent from prod worker env | Config scan |
+| tapehost-platform publish worker updated or disabled | Architecture sign-off |
 | Delegation UI removed | No `TapekitOperatorDelegation` in web |
 | ADR 008 re-run | CONDITIONAL GO for testnet |
 
 ### Stage 15 — Production gates (out of Stage 9 scope)
 
 - ADR 003 funding approved.
-- KMS for `SAVVIE_OPERATOR_WALLET_MASTER_KEY`.
+- KMS for `TAPEHOST_OPERATOR_WALLET_MASTER_KEY`.
 - Mainnet TapeKit pin & legal review.
 
 ---
@@ -367,7 +367,7 @@ This document.
 | 1 | One operator per customer | Implemented | — |
 | 2 | Auto provision on sign-in/register | **Missing** | Stage 11 |
 | 3 | Encrypted at rest | Implemented | KMS for prod |
-| 4 | Savvie signing | Implemented | Needs mint path |
+| 4 | Tapehost signing | Implemented | Needs mint path |
 | 5 | Customer funds OKB | Partial UI | Ledger optional |
 | 6 | Operator pays gas | Partial | Default path |
 | 7 | No manual create | **Violated** | Remove UI |
@@ -382,7 +382,7 @@ This document.
 ## Appendix B — Files to touch (implementation reference; **no changes in Stage 9**)
 
 - Publish: `testnet_harness.go`, `operator_*.go`, `publish.go`, `publish-deweb.ts`, `deploy-static.ts`, `resolve-publish-plan.ts`
-- Workers: `savvie-build/cmd/deployment-worker`, `savvie-platform/internal/publishworker`
+- Workers: `tapehost-build/cmd/deployment-worker`, `tapehost-platform/internal/publishworker`
 - Auth: `packages/server/src/lib/auth.ts`, `wallet-auth/plugin.ts`, `pages-next/login|register`
 - UX: `show-operator-hub.tsx`, remove `tapekit-operator-delegation.tsx` from product surface
 - Signing: `signing-service.ts`, `publishing-guard.ts`

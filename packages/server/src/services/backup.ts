@@ -1,5 +1,5 @@
-import { db } from "@savvie/server/db";
-import { type apiCreateBackup, backups } from "@savvie/server/db/schema";
+import { db } from "@tapehost/server/db";
+import { type apiCreateBackup, backups } from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";

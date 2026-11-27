@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// OperatorSigningClient signs publishing txs via Savvie API (no private keys in workers).
+// OperatorSigningClient signs publishing txs via Tapehost API (no private keys in workers).
 type OperatorSigningClient interface {
 	SignLegacy(ctx context.Context, req OperatorSignRequest) (signedTx string, signerAddress string, err error)
 }

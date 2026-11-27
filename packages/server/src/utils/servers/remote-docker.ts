@@ -1,5 +1,5 @@
-import { docker } from "@savvie/server/constants";
-import { findServerById } from "@savvie/server/services/server";
+import { docker } from "@tapehost/server/constants";
+import { findServerById } from "@tapehost/server/services/server";
 import Dockerode from "dockerode";
 import { assertDockerAvailable } from "../../runtime/serverless";
 import { sshKeepalive } from "../process/execAsync";

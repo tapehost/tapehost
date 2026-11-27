@@ -1,8 +1,8 @@
 import path from "node:path";
-import { paths } from "@savvie/server/constants";
-import { findComposeById } from "@savvie/server/services/compose";
-import { findDestinationById } from "@savvie/server/services/destination";
-import type { findVolumeBackupById } from "@savvie/server/services/volume-backups";
+import { paths } from "@tapehost/server/constants";
+import { findComposeById } from "@tapehost/server/services/compose";
+import { findDestinationById } from "@tapehost/server/services/destination";
+import type { findVolumeBackupById } from "@tapehost/server/services/volume-backups";
 import { quote } from "shell-quote";
 import {
 	getBackupTimestamp,
@@ -28,21 +28,21 @@ export const createRestartSafeBackupCommand = ({
 	(
 		${backupCommand}
 	)
-	SAVVIE_VOLUME_BACKUP_STATUS=$?
+	TAPEHOST_VOLUME_BACKUP_STATUS=$?
 	(
 		set -e
 		${startCommand}
 	)
-	SAVVIE_VOLUME_RESTART_STATUS=$?
+	TAPEHOST_VOLUME_RESTART_STATUS=$?
 	set -e
-	if [ "$SAVVIE_VOLUME_BACKUP_STATUS" -ne 0 ]; then
-		if [ "$SAVVIE_VOLUME_RESTART_STATUS" -ne 0 ]; then
-			echo "Service restart also failed with exit code $SAVVIE_VOLUME_RESTART_STATUS"
+	if [ "$TAPEHOST_VOLUME_BACKUP_STATUS" -ne 0 ]; then
+		if [ "$TAPEHOST_VOLUME_RESTART_STATUS" -ne 0 ]; then
+			echo "Service restart also failed with exit code $TAPEHOST_VOLUME_RESTART_STATUS"
 		fi
-		exit "$SAVVIE_VOLUME_BACKUP_STATUS"
+		exit "$TAPEHOST_VOLUME_BACKUP_STATUS"
 	fi
-	if [ "$SAVVIE_VOLUME_RESTART_STATUS" -ne 0 ]; then
-		exit "$SAVVIE_VOLUME_RESTART_STATUS"
+	if [ "$TAPEHOST_VOLUME_RESTART_STATUS" -ne 0 ]; then
+		exit "$TAPEHOST_VOLUME_RESTART_STATUS"
 	fi
 	${uploadCommand}
 `;

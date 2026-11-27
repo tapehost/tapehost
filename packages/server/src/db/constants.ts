@@ -9,9 +9,9 @@ requireDatabaseUrlInServerless();
 export const {
 	DATABASE_URL,
 	POSTGRES_PASSWORD_FILE,
-	POSTGRES_USER = "savvie",
-	POSTGRES_DB = "savvie",
-	POSTGRES_HOST = "savvie-postgres",
+	POSTGRES_USER = "tapehost",
+	POSTGRES_DB = "tapehost",
+	POSTGRES_HOST = "tapehost-postgres",
 	POSTGRES_PORT = "5432",
 } = process.env;
 
@@ -33,11 +33,11 @@ if (DATABASE_URL) {
 	)}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}`;
 } else if (IS_SERVERLESS) {
 	throw new Error(
-		"DATABASE_URL is required when SAVVIE_RUNTIME=serverless",
+		"DATABASE_URL is required when TAPEHOST_RUNTIME=serverless",
 	);
 } else if (process.env.NODE_ENV === "test") {
 	dbUrl =
-		"postgres://savvie:amukds4wi9001583845717ad2@localhost:5432/savvie";
+		"postgres://tapehost:amukds4wi9001583845717ad2@localhost:5432/tapehost";
 } else {
 	if (process.env.NODE_ENV !== "test") {
 		console.warn(`
@@ -51,9 +51,9 @@ if (DATABASE_URL) {
 
 	if (process.env.NODE_ENV === "production") {
 		dbUrl =
-			"postgres://savvie:amukds4wi9001583845717ad2@savvie-postgres:5432/savvie";
+			"postgres://tapehost:amukds4wi9001583845717ad2@tapehost-postgres:5432/tapehost";
 	} else {
 		dbUrl =
-			"postgres://savvie:amukds4wi9001583845717ad2@localhost:5432/savvie";
+			"postgres://tapehost:amukds4wi9001583845717ad2@localhost:5432/tapehost";
 	}
 }

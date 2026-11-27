@@ -1,16 +1,16 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	type apiCreateRedis,
 	buildAppName,
 	redis,
-} from "@savvie/server/db/schema";
-import { generatePassword } from "@savvie/server/templates";
-import { buildRedis } from "@savvie/server/utils/databases/redis";
+} from "@tapehost/server/db/schema";
+import { generatePassword } from "@tapehost/server/templates";
+import { buildRedis } from "@tapehost/server/utils/databases/redis";
 import {
 	pullImage,
 	waitForSwarmServiceConvergence,
-} from "@savvie/server/utils/docker/utils";
-import { execAsyncRemote } from "@savvie/server/utils/process/execAsync";
+} from "@tapehost/server/utils/docker/utils";
+import { execAsyncRemote } from "@tapehost/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { quote } from "shell-quote";

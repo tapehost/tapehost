@@ -59,7 +59,7 @@ func StartTestnet() error {
 	addr := fmt.Sprintf("127.0.0.1:%d", cfg.ViewerPort)
 	base := paths.TestnetViewerURL(cfg.ViewerPort)
 	rpcUpstream := cfg.XLayerTestnetRPC
-	manifestUpstream := strings.TrimRight(env.EnvOr("SAVVIE_MANIFEST_UPSTREAM", "http://127.0.0.1:8080/api/v1/public/sites"), "/")
+	manifestUpstream := strings.TrimRight(env.EnvOr("TAPEHOST_MANIFEST_UPSTREAM", "http://127.0.0.1:8080/api/v1/public/sites"), "/")
 
 	fmt.Println("X Layer testnet DeWEB viewer")
 	fmt.Printf("  repo root: %s\n", cfg.RepoRoot)
@@ -67,7 +67,7 @@ func StartTestnet() error {
 	fmt.Printf("  container: %s#%s\n", base, defaultTestnetContainer(cfg.RepoRoot))
 	fmt.Printf("  tape name: %s#1.2.0.tape (requires live DomainBinding)\n", base)
 	fmt.Printf("  RPC proxy: http://%s/testnet-rpc → %s\n", addr, rpcUpstream)
-	fmt.Printf("  Savvie manifest proxy: http://%s/savvie-manifest/{container}/manifest → %s\n", addr, manifestUpstream)
+	fmt.Printf("  Tapehost manifest proxy: http://%s/tapehost-manifest/{container}/manifest → %s\n", addr, manifestUpstream)
 	fmt.Println()
 	fmt.Println("Uses apps/deweb-viewer/config/testnet-viewer.json + apps/testnet-contracts/config/addresses.testnet.json.")
 	fmt.Println("Press Ctrl+C to stop.")
@@ -100,12 +100,12 @@ func StartTestnet() error {
 		w.WriteHeader(res.StatusCode)
 		_, _ = io.Copy(w, res.Body)
 	})
-	mux.HandleFunc("/savvie-manifest/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/tapehost-manifest/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "GET only", http.StatusMethodNotAllowed)
 			return
 		}
-		rest := strings.TrimPrefix(r.URL.Path, "/savvie-manifest/")
+		rest := strings.TrimPrefix(r.URL.Path, "/tapehost-manifest/")
 		if rest == "" || strings.Contains(rest, "..") {
 			http.Error(w, "bad path", http.StatusBadRequest)
 			return

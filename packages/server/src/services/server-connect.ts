@@ -128,10 +128,10 @@ main() {
   restorecon -R /root/.ssh 2>/dev/null || true
   local body code
   body=$(mktemp)
-  # IPv4 first: Savvie saves the address this request comes from and SSHes to it.
+  # IPv4 first: Tapehost saves the address this request comes from and SSHes to it.
   code=$(curl -4 -sSL --post301 --post302 --post303 -o "$body" -w '%{http_code}' --data '' '${postUrl}' 2>/dev/null) ||
     code=$(curl -sSL --post301 --post302 --post303 -o "$body" -w '%{http_code}' --data '' '${postUrl}') ||
-    { echo "Could not reach Savvie." >&2; rm -f "$body"; exit 1; }
+    { echo "Could not reach Tapehost." >&2; rm -f "$body"; exit 1; }
   cat "$body"; echo
   rm -f "$body"
   [ "$code" = "200" ] || exit 1

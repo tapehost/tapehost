@@ -66,7 +66,7 @@ export function formatContactDataForHubSpot(
 			},
 		],
 		context: {
-			pageUri: "https://app.savvie.com/register",
+			pageUri: "https://app.tapehost.com/register",
 			pageName: "Sign Up",
 		},
 	};

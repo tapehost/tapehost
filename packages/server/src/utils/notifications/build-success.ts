@@ -1,7 +1,7 @@
-import { db } from "@savvie/server/db";
-import { notifications } from "@savvie/server/db/schema";
-import BuildSuccessEmail from "@savvie/server/emails/emails/build-success";
-import type { Domain } from "@savvie/server/services/domain";
+import { db } from "@tapehost/server/db";
+import { notifications } from "@tapehost/server/db/schema";
+import BuildSuccessEmail from "@tapehost/server/emails/emails/build-success";
+import type { Domain } from "@tapehost/server/services/domain";
 import { render } from "@react-email/components";
 import { format } from "date-fns";
 import { and, eq } from "drizzle-orm";
@@ -94,7 +94,7 @@ export const sendBuildSuccessNotifications = async ({
 				if (email) {
 					await sendEmailNotification(
 						email,
-						"Build success for savvie",
+						"Build success for tapehost",
 						template,
 					);
 				}
@@ -102,7 +102,7 @@ export const sendBuildSuccessNotifications = async ({
 				if (resend) {
 					await sendResendNotification(
 						resend,
-						"Build success for savvie",
+						"Build success for tapehost",
 						template,
 					);
 				}
@@ -158,7 +158,7 @@ export const sendBuildSuccessNotifications = async ({
 					],
 					timestamp: date.toISOString(),
 					footer: {
-						text: "Savvie Build Notification",
+						text: "Tapehost Build Notification",
 					},
 				});
 			}
@@ -273,7 +273,7 @@ export const sendBuildSuccessNotifications = async ({
 				await sendMattermostNotification(mattermost, {
 					text: `**✅ Build Success**\n\n**Project:** ${projectName}\n**Application:** ${applicationName}\n**Type:** ${applicationType}\n**Date:** ${format(date, "PP")}\n**Time:** ${format(date, "pp")}\n\n[View Build Details](${buildLink})`,
 					channel: mattermost.channel,
-					username: mattermost.username || "Savvie",
+					username: mattermost.username || "Tapehost",
 				});
 			}
 

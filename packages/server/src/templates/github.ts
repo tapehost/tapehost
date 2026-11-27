@@ -1,4 +1,4 @@
-import { providerFetch } from "@savvie/server/services/logs-and-metrics/provider-fetch";
+import { providerFetch } from "@tapehost/server/services/logs-and-metrics/provider-fetch";
 import { parse } from "toml";
 
 /**
@@ -55,7 +55,7 @@ interface TemplateMetadata {
  * Fetches the list of available templates from meta.json
  */
 export async function fetchTemplatesList(
-	baseUrl = "https://templates.savvie.com",
+	baseUrl = "https://templates.tapehost.com",
 ): Promise<TemplateMetadata[]> {
 	const response = await providerFetch(`${baseUrl}/meta.json`, {
 		signal: AbortSignal.timeout(10000),
@@ -86,7 +86,7 @@ const LOGO_MIME_TYPES: Record<string, string> = {
 
 export async function fetchTemplateLogo(
 	templateId: string,
-	baseUrl = "https://templates.savvie.com",
+	baseUrl = "https://templates.tapehost.com",
 ): Promise<string | null> {
 	try {
 		const templates = await fetchTemplatesList(baseUrl);
@@ -123,7 +123,7 @@ export async function fetchTemplateLogo(
  */
 export async function fetchTemplateFiles(
 	templateId: string,
-	baseUrl = "https://templates.savvie.com",
+	baseUrl = "https://templates.tapehost.com",
 ): Promise<{ config: CompleteTemplate; dockerCompose: string }> {
 	const timeout = AbortSignal.timeout(10000);
 	const [templateYmlResponse, dockerComposeResponse] = await Promise.all([

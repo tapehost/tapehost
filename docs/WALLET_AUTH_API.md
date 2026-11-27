@@ -1,10 +1,10 @@
 # Wallet authentication API (Stage 1)
 
-Enabled only when `SAVVIE_WALLET_AUTH_ENABLED=true` at API process start. Routes are served under the existing Better Auth mount: `/api/auth/*`.
+Enabled only when `TAPEHOST_WALLET_AUTH_ENABLED=true` at API process start. Routes are served under the existing Better Auth mount: `/api/auth/*`.
 
 ## POST `/api/auth/wallet/challenge`
 
-**Headers:** `Origin` must match a trusted Savvie origin (same rules as Better Auth).
+**Headers:** `Origin` must match a trusted Tapehost origin (same rules as Better Auth).
 
 **Body:**
 
@@ -15,7 +15,7 @@ Enabled only when `SAVVIE_WALLET_AUTH_ENABLED=true` at API process start. Routes
 }
 ```
 
-`chainId` is optional; defaults to the first entry in `SAVVIE_WALLET_SIWE_CHAIN_IDS` (default `1952`).
+`chainId` is optional; defaults to the first entry in `TAPEHOST_WALLET_SIWE_CHAIN_IDS` (default `1952`).
 
 **Response (200):**
 
@@ -28,7 +28,7 @@ Enabled only when `SAVVIE_WALLET_AUTH_ENABLED=true` at API process start. Routes
 }
 ```
 
-Challenge TTL defaults to **600 seconds** (`SAVVIE_WALLET_CHALLENGE_TTL_SEC`).
+Challenge TTL defaults to **600 seconds** (`TAPEHOST_WALLET_CHALLENGE_TTL_SEC`).
 
 ## POST `/api/auth/wallet/verify`
 
@@ -70,6 +70,6 @@ Requires session. Body matches login verify. On success: creates `siwe` `account
 
 - Provider: `siwe` on `account` (`accountId` = `{checksummedAddress}:{chainId}`).
 - `user.primary_wallet_address` set on first wallet signup (lowercase).
-- New users: synthetic email `{address}@wallet.savvie` (satisfies NOT NULL); `internalAdapter.createUser` runs Savvie org bootstrap hooks.
+- New users: synthetic email `{address}@wallet.tapehost` (satisfies NOT NULL); `internalAdapter.createUser` runs Tapehost org bootstrap hooks.
 - Existing wallet: login only; no email merge, no wallet overwrite.
 - Linked legacy user (Stage 4): same `user.id`; wallet attached via `account` + `primary_wallet_address`.

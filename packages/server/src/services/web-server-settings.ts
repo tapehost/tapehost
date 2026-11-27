@@ -1,5 +1,5 @@
-import { db } from "@savvie/server/db";
-import { webServerSettings } from "@savvie/server/db/schema";
+import { db } from "@tapehost/server/db";
+import { webServerSettings } from "@tapehost/server/db/schema";
 import { and, eq, isNull, or } from "drizzle-orm";
 
 /**

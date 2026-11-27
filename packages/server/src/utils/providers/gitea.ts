@@ -1,11 +1,11 @@
 import { join } from "node:path";
-import { paths } from "@savvie/server/constants";
+import { paths } from "@tapehost/server/constants";
 import {
 	findGiteaById,
 	type Gitea,
 	updateGitea,
-} from "@savvie/server/services/gitea";
-import type { InferResultType } from "@savvie/server/types/with";
+} from "@tapehost/server/services/gitea";
+import type { InferResultType } from "@tapehost/server/types/with";
 import { TRPCError } from "@trpc/server";
 import { quote } from "shell-quote";
 import { getGitTokenAuthConfig } from "./git";
@@ -51,7 +51,7 @@ export const refreshGiteaToken = async (giteaProviderId: string) => {
 		}
 
 		// Token is expired or about to expire, refresh it
-		// Use internal URL when Gitea is on same instance as Savvie
+		// Use internal URL when Gitea is on same instance as Tapehost
 		const baseUrl = giteaProvider.giteaInternalUrl || giteaProvider.giteaUrl;
 		const tokenEndpoint = `${baseUrl}/login/oauth/access_token`;
 		const params = new URLSearchParams({

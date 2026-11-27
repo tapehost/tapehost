@@ -1,0 +1,1 @@
+export * from "@tapehost/server/db/schema/operator-container-delegation";

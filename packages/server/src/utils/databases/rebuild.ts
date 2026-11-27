@@ -1,4 +1,4 @@
-import { db } from "@savvie/server/db";
+import { db } from "@tapehost/server/db";
 import {
 	libsql,
 	mariadb,
@@ -6,13 +6,13 @@ import {
 	mysql,
 	postgres,
 	redis,
-} from "@savvie/server/db/schema";
-import { deployLibsql } from "@savvie/server/services/libsql";
-import { deployMariadb } from "@savvie/server/services/mariadb";
-import { deployMongo } from "@savvie/server/services/mongo";
-import { deployMySql } from "@savvie/server/services/mysql";
-import { deployPostgres } from "@savvie/server/services/postgres";
-import { deployRedis } from "@savvie/server/services/redis";
+} from "@tapehost/server/db/schema";
+import { deployLibsql } from "@tapehost/server/services/libsql";
+import { deployMariadb } from "@tapehost/server/services/mariadb";
+import { deployMongo } from "@tapehost/server/services/mongo";
+import { deployMySql } from "@tapehost/server/services/mysql";
+import { deployPostgres } from "@tapehost/server/services/postgres";
+import { deployRedis } from "@tapehost/server/services/redis";
 import { eq } from "drizzle-orm";
 import { quote } from "shell-quote";
 import { removeService } from "../docker/utils";

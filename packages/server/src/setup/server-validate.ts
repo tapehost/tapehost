@@ -64,7 +64,7 @@ export const validateBuildpacks = () => `
 `;
 
 export const validateTraefik = () => `
-  image=$(docker service inspect savvie-traefik --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null || docker container inspect savvie-traefik --format '{{.Config.Image}}' 2>/dev/null)
+  image=$(docker service inspect tapehost-traefik --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null || docker container inspect tapehost-traefik --format '{{.Config.Image}}' 2>/dev/null)
   if [ -n "$image" ]; then
     echo "$(echo "$image" | sed 's/@.*//' | awk -F: '{print $NF}' | sed 's/^v//') true"
   else
@@ -73,15 +73,15 @@ export const validateTraefik = () => `
 `;
 
 export const validateMainDirectory = () => `
-  if [ -d "/etc/savvie" ]; then
+  if [ -d "/etc/tapehost" ]; then
 	echo true
   else
 	echo false
   fi
 `;
 
-export const validateSavvieNetwork = () => `
-  if docker network ls | grep -q 'savvie-network'; then
+export const validateTapehostNetwork = () => `
+  if docker network ls | grep -q 'tapehost-network'; then
 	echo true
   else
 	echo false
@@ -145,7 +145,7 @@ export const serverValidate = async (serverId: string) => {
           traefikVersion=$(echo $traefikVersionEnabled | awk '{print $1}')
           traefikEnabled=$(echo $traefikVersionEnabled | awk '{print $2}')
 
-          isSavvieNetworkInstalled=$(${validateSavvieNetwork()})
+          isTapehostNetworkInstalled=$(${validateTapehostNetwork()})
           isSwarmInstalled=$(${validateSwarm()})
           isMainDirectoryInstalled=$(${validateMainDirectory()})
 
@@ -153,7 +153,7 @@ export const serverValidate = async (serverId: string) => {
           privilegeMode=$(echo $sudoAccessResult | awk '{print $1}')
           isDockerGroupMember=$(${validateDockerGroup()})
 
-  echo "{\\"docker\\": {\\"version\\": \\"$dockerVersion\\", \\"enabled\\": $dockerEnabled}, \\"rclone\\": {\\"version\\": \\"$rcloneVersion\\", \\"enabled\\": $rcloneEnabled}, \\"nixpacks\\": {\\"version\\": \\"$nixpacksVersion\\", \\"enabled\\": $nixpacksEnabled}, \\"buildpacks\\": {\\"version\\": \\"$buildpacksVersion\\", \\"enabled\\": $buildpacksEnabled}, \\"railpack\\": {\\"version\\": \\"$railpackVersion\\", \\"enabled\\": $railpackEnabled}, \\"traefik\\": {\\"version\\": \\"$traefikVersion\\", \\"enabled\\": $traefikEnabled}, \\"isSavvieNetworkInstalled\\": $isSavvieNetworkInstalled, \\"isSwarmInstalled\\": $isSwarmInstalled, \\"isMainDirectoryInstalled\\": $isMainDirectoryInstalled, \\"privilegeMode\\": \\"$privilegeMode\\", \\"dockerGroupMember\\": $isDockerGroupMember}"
+  echo "{\\"docker\\": {\\"version\\": \\"$dockerVersion\\", \\"enabled\\": $dockerEnabled}, \\"rclone\\": {\\"version\\": \\"$rcloneVersion\\", \\"enabled\\": $rcloneEnabled}, \\"nixpacks\\": {\\"version\\": \\"$nixpacksVersion\\", \\"enabled\\": $nixpacksEnabled}, \\"buildpacks\\": {\\"version\\": \\"$buildpacksVersion\\", \\"enabled\\": $buildpacksEnabled}, \\"railpack\\": {\\"version\\": \\"$railpackVersion\\", \\"enabled\\": $railpackEnabled}, \\"traefik\\": {\\"version\\": \\"$traefikVersion\\", \\"enabled\\": $traefikEnabled}, \\"isTapehostNetworkInstalled\\": $isTapehostNetworkInstalled, \\"isSwarmInstalled\\": $isSwarmInstalled, \\"isMainDirectoryInstalled\\": $isMainDirectoryInstalled, \\"privilegeMode\\": \\"$privilegeMode\\", \\"dockerGroupMember\\": $isDockerGroupMember}"
         `;
 				client.exec(bashCommand, (err, stream) => {
 					if (err) {

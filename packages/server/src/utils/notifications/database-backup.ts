@@ -1,6 +1,6 @@
-import { db } from "@savvie/server/db";
-import { notifications } from "@savvie/server/db/schema";
-import DatabaseBackupEmail from "@savvie/server/emails/emails/database-backup";
+import { db } from "@tapehost/server/db";
+import { notifications } from "@tapehost/server/db/schema";
+import DatabaseBackupEmail from "@tapehost/server/emails/emails/database-backup";
 import { render } from "@react-email/components";
 import { format } from "date-fns";
 import { and, eq } from "drizzle-orm";
@@ -92,7 +92,7 @@ export const sendDatabaseBackupNotifications = async ({
 				if (email) {
 					await sendEmailNotification(
 						email,
-						"Database backup for savvie",
+						"Database backup for tapehost",
 						template,
 					);
 				}
@@ -100,7 +100,7 @@ export const sendDatabaseBackupNotifications = async ({
 				if (resend) {
 					await sendResendNotification(
 						resend,
-						"Database backup for savvie",
+						"Database backup for tapehost",
 						template,
 					);
 				}
@@ -165,7 +165,7 @@ export const sendDatabaseBackupNotifications = async ({
 					],
 					timestamp: date.toISOString(),
 					footer: {
-						text: "Savvie Database Backup Notification",
+						text: "Tapehost Database Backup Notification",
 					},
 				});
 			}
@@ -288,7 +288,7 @@ export const sendDatabaseBackupNotifications = async ({
 				await sendMattermostNotification(mattermost, {
 					text: `**${statusEmoji} Database Backup ${typeStatus}**\n\n**Project:** ${projectName}\n**Application:** ${applicationName}\n**Type:** ${databaseType}\n**Database Name:** ${databaseName}\n**Date:** ${format(date, "PP")}\n**Time:** ${format(date, "pp")}${errorMsg}`,
 					channel: mattermost.channel,
-					username: mattermost.username || "Savvie",
+					username: mattermost.username || "Tapehost",
 				});
 			}
 

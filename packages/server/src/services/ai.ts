@@ -1,7 +1,7 @@
-import { db } from "@savvie/server/db";
-import { ai, organization } from "@savvie/server/db/schema";
-import { aiCustomProviderSchema } from "@savvie/server/db/schema/ai";
-import { selectAIProvider } from "@savvie/server/utils/ai/select-ai-provider";
+import { db } from "@tapehost/server/db";
+import { ai, organization } from "@tapehost/server/db/schema";
+import { aiCustomProviderSchema } from "@tapehost/server/db/schema/ai";
+import { selectAIProvider } from "@tapehost/server/utils/ai/select-ai-provider";
 import { TRPCError } from "@trpc/server";
 import { generateText, Output } from "ai";
 import { and, desc, eq } from "drizzle-orm";

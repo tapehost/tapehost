@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { paths } from "@savvie/server/constants";
-import type { Domain } from "@savvie/server/services/domain";
+import { paths } from "@tapehost/server/constants";
+import type { Domain } from "@tapehost/server/services/domain";
 import { parse, stringify } from "yaml";
 import type { ApplicationNested } from "../builders";
 import { execAsyncRemote } from "../process/execAsync";

@@ -7,21 +7,21 @@
 
 ## Summary
 
-Savvie’s default publish path is **operator-testnet-1952**: each customer’s custodied operator EOA mints/opens (or reuses a container when it already holds the circuit NFT) and signs uploads via `/internal/operator-signing/sign`. The shared **public-testnet-1952** harness is blocked unless `SAVVIE_LEGACY_MIGRATION_TOOL=1` on `deweb-deployer`.
+Tapehost’s default publish path is **operator-testnet-1952**: each customer’s custodied operator EOA mints/opens (or reuses a container when it already holds the circuit NFT) and signs uploads via `/internal/operator-signing/sign`. The shared **public-testnet-1952** harness is blocked unless `TAPEHOST_LEGACY_MIGRATION_TOOL=1` on `deweb-deployer`.
 
 ## What shipped
 
 | Area | Change |
 |------|--------|
 | Go publish | `operator-testnet-1952` profile; legacy profile gated |
-| API / worker | `resolveOperatorPublishPlan` always; no `SAVVIE_OPERATOR_PUBLISH_ENABLED` gate |
+| API / worker | `resolveOperatorPublishPlan` always; no `TAPEHOST_OPERATOR_PUBLISH_ENABLED` gate |
 | Signing guard | `assertOperatorPublishingAuthorized` (holder == operator); no TapeKit delegation for publish |
-| Wallet auth | Auto-provision operator on SIWE verify (`packages/server` + `savvie-api`) |
+| Wallet auth | Auto-provision operator on SIWE verify (`packages/server` + `tapehost-api`) |
 | Operator UI | Funding/status only; no manual create or delegation |
 | tRPC | Removed `operatorWallet.provision` and `operatorDelegation` router |
 | DB | `0214_deweb_site_migration` + admin `dewebSiteMigration.*` |
 | Migration service | Idempotent rows, locks, reconcile holder, tx hash append |
-| savvie-platform | Legacy publish disabled; operator profile directed to savvie-api worker |
+| tapehost-platform | Legacy publish disabled; operator profile directed to tapehost-api worker |
 
 ## Migrated vs unmigrated (runtime rules)
 
@@ -37,19 +37,19 @@ Run `dewebSiteMigration.backfill` (admin) then `reconcile` per application to re
 
 | Dependency | Where | Retirement |
 |------------|-------|------------|
-| `SAVVIE_LEGACY_MIGRATION_TOOL=1` | `deweb-deployer` HTTP/CLI | After all sites `completed` |
-| `TESTNET_PRIVATE_KEY` / `SAVVIE_TESTNET_PRIVATE_KEY` | Migration tool env only | Vault; remove from worker/API runtime post-migration |
+| `TAPEHOST_LEGACY_MIGRATION_TOOL=1` | `deweb-deployer` HTTP/CLI | After all sites `completed` |
+| `TESTNET_PRIVATE_KEY` / `TAPEHOST_TESTNET_PRIVATE_KEY` | Migration tool env only | Vault; remove from worker/API runtime post-migration |
 | `operator_container_delegation` table | DB (historical) | No product writes; schema kept for audit |
 | `operator-delegation.ts` router file | Dead code | Safe to delete in follow-up |
-| savvie-platform publish worker | Legacy-only path when migration tool set | Prefer savvie-api worker for all customer deploys |
+| tapehost-platform publish worker | Legacy-only path when migration tool set | Prefer tapehost-api worker for all customer deploys |
 | On-chain NFT transfer + editor verification bot | Not automated in API | Run via isolated tool per ADR 009 §4.3 |
 
 ## Tests
 
 | Suite | Command |
 |-------|---------|
-| Operator signing (unit) | `pnpm --filter savvie-api test:operator-wallet-signing` |
-| Publish plan / auth (unit) | `pnpm --filter @savvie/server exec vitest run src/lib/operator-publishing` |
+| Operator signing (unit) | `pnpm --filter tapehost-api test:operator-wallet-signing` |
+| Publish plan / auth (unit) | `pnpm --filter @tapehost/server exec vitest run src/lib/operator-publishing` |
 | Go publish | `go test ./apps/deweb-deployer/...` |
 | TapeKit fork proofs | `go test ./apps/tapekit-operator-verify/...` (manual / CI) |
 

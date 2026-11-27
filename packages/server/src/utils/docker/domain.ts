@@ -1,10 +1,10 @@
 import fs, { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { paths } from "@savvie/server/constants";
-import { db } from "@savvie/server/db";
-import { network, patch } from "@savvie/server/db/schema";
-import type { Compose } from "@savvie/server/services/compose";
-import type { Domain } from "@savvie/server/services/domain";
+import { paths } from "@tapehost/server/constants";
+import { db } from "@tapehost/server/db";
+import { network, patch } from "@tapehost/server/db/schema";
+import type { Compose } from "@tapehost/server/services/compose";
+import type { Domain } from "@tapehost/server/services/domain";
 import { eq, inArray } from "drizzle-orm";
 import { quote } from "shell-quote";
 import { parse, stringify } from "yaml";
@@ -17,7 +17,7 @@ import { cloneGitlabRepository } from "../providers/gitlab";
 import { getCreateComposeFileCommand } from "../providers/raw";
 import { randomizeDeployableSpecificationFile } from "./collision";
 import { randomizeSpecificationFile } from "./compose";
-import { buildSavvieLabels } from "./savvie-labels";
+import { buildTapehostLabels } from "./tapehost-labels";
 import type {
 	ComposeSpecification,
 	DefinitionsService,
@@ -214,7 +214,7 @@ type ComposeWithMetadata = Compose & {
 	};
 };
 
-const applySavvieLabelsToCompose = (
+const applyTapehostLabelsToCompose = (
 	result: ComposeSpecification,
 	compose: ComposeWithMetadata,
 ) => {
@@ -223,7 +223,7 @@ const applySavvieLabelsToCompose = (
 
 	for (const [serviceName, service] of Object.entries(result.services ?? {})) {
 		if (!service) continue;
-		const metadataLabels = buildSavvieLabels({
+		const metadataLabels = buildTapehostLabels({
 			organizationId: environment.project.organizationId,
 			projectId: environment.projectId,
 			projectName: environment.project.name,
@@ -234,35 +234,35 @@ const applySavvieLabelsToCompose = (
 			serviceName,
 		});
 		// docker compose interpolates `$` in the file, so user-typed names need `$$` to stay literal.
-		const savvieLabels = Object.fromEntries(
+		const tapehostLabels = Object.fromEntries(
 			Object.entries(metadataLabels).map(([key, value]) => [
 				key,
 				value.replaceAll("$", () => "$$"),
 			]),
 		);
 
-		service.labels = mergeSavvieLabels(service.labels, savvieLabels);
+		service.labels = mergeTapehostLabels(service.labels, tapehostLabels);
 		if (compose.composeType === "docker-compose") {
 			continue;
 		}
 		if (!service.deploy) {
 			service.deploy = {};
 		}
-		service.deploy.labels = mergeSavvieLabels(
+		service.deploy.labels = mergeTapehostLabels(
 			service.deploy.labels,
-			savvieLabels,
+			tapehostLabels,
 		);
 	}
 };
 
-const mergeSavvieLabels = (
+const mergeTapehostLabels = (
 	current: DefinitionsService["labels"],
-	savvieLabels: Record<string, string>,
+	tapehostLabels: Record<string, string>,
 ): DefinitionsService["labels"] => {
 	if (current && !Array.isArray(current)) {
-		return { ...current, ...savvieLabels };
+		return { ...current, ...tapehostLabels };
 	}
-	const entries = Object.entries(savvieLabels);
+	const entries = Object.entries(tapehostLabels);
 	const keys = new Set(entries.map(([key]) => key));
 	const kept = (current ?? []).filter(
 		(label) => !keys.has(label.slice(0, label.indexOf("="))),
@@ -328,10 +328,10 @@ export const addDomainToCompose = async (
 	for (const domain of domains) {
 		const { serviceName, https } = domain;
 		if (!domain.enabled) {
-			// Disabling only drops routing; the service may still talk to others over savvie-network.
+			// Disabling only drops routing; the service may still talk to others over tapehost-network.
 			const service = serviceName ? result.services?.[serviceName] : undefined;
 			if (service && !service.network_mode && !compose.isolatedDeployment) {
-				service.networks = addSavvieNetworkToService(service.networks);
+				service.networks = addTapehostNetworkToService(service.networks);
 			}
 			continue;
 		}
@@ -379,7 +379,7 @@ export const addDomainToCompose = async (
 				: "traefik.swarm.network";
 		const networkName = compose.isolatedDeployment
 			? compose.suffix || compose.appName
-			: "savvie-network";
+			: "tapehost-network";
 
 		if (Array.isArray(labels)) {
 			if (!labels.includes("traefik.enable=true")) {
@@ -402,14 +402,14 @@ export const addDomainToCompose = async (
 		}
 
 		if (!compose.isolatedDeployment) {
-			// Add the savvie-network to the service
-			result.services[serviceName].networks = addSavvieNetworkToService(
+			// Add the tapehost-network to the service
+			result.services[serviceName].networks = addTapehostNetworkToService(
 				result.services[serviceName].networks,
 			);
 		}
 	}
 
-	applySavvieLabelsToCompose(result, compose);
+	applyTapehostLabelsToCompose(result, compose);
 
 	const injectedNetworkNames = await applyServiceNetworks(result, compose);
 
@@ -445,17 +445,17 @@ export const applyServiceNetworks = async (
 		for (const networkId of config.networkIds) {
 			const match = networks.find((n) => n.networkId === networkId);
 			if (!match) continue;
-			service.networks = addSavvieNetworkToService(
+			service.networks = addTapehostNetworkToService(
 				service.networks,
 				match.name,
 			);
 			injectedNetworkNames.add(match.name);
 		}
 
-		if (config.detachSavvieNetwork) {
-			removeNetworkFromService(service, "savvie-network");
+		if (config.detachTapehostNetwork) {
+			removeNetworkFromService(service, "tapehost-network");
 			removeNetworkFromService(service, "default");
-			removeSavvieNetworkLabel(service);
+			removeTapehostNetworkLabel(service);
 		}
 	}
 
@@ -474,12 +474,12 @@ export const declareUsedNetworksInRoot = (
 			return false;
 		});
 
-	if (isUsed("savvie-network")) {
-		result.networks = addSavvieNetworkToRoot(result.networks);
+	if (isUsed("tapehost-network")) {
+		result.networks = addTapehostNetworkToRoot(result.networks);
 	}
 	for (const name of injectedNetworkNames) {
 		if (isUsed(name)) {
-			result.networks = addSavvieNetworkToRoot(result.networks, name);
+			result.networks = addTapehostNetworkToRoot(result.networks, name);
 		}
 	}
 };
@@ -595,9 +595,9 @@ export const createDomainLabels = (
 	return labels;
 };
 
-export const addSavvieNetworkToService = (
+export const addTapehostNetworkToService = (
 	networkService: DefinitionsService["networks"],
-	networkName = "savvie-network",
+	networkName = "tapehost-network",
 ) => {
 	let networks = networkService;
 	const network = networkName;
@@ -637,13 +637,13 @@ export const removeNetworkFromService = (
 	}
 };
 
-const removeSavvieNetworkLabel = (service: DefinitionsService) => {
+const removeTapehostNetworkLabel = (service: DefinitionsService) => {
 	const stripped = (labels: DefinitionsService["labels"]) => {
 		if (Array.isArray(labels)) {
 			return labels.filter(
 				(l) =>
-					l !== "traefik.docker.network=savvie-network" &&
-					l !== "traefik.swarm.network=savvie-network",
+					l !== "traefik.docker.network=tapehost-network" &&
+					l !== "traefik.swarm.network=tapehost-network",
 			);
 		}
 		return labels;
@@ -653,9 +653,9 @@ const removeSavvieNetworkLabel = (service: DefinitionsService) => {
 		service.deploy.labels = stripped(service.deploy.labels);
 };
 
-export const addSavvieNetworkToRoot = (
+export const addTapehostNetworkToRoot = (
 	networkRoot: PropertiesNetworks | undefined,
-	networkName = "savvie-network",
+	networkName = "tapehost-network",
 ) => {
 	let networks = networkRoot;
 	const network = networkName;

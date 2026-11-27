@@ -1,4 +1,4 @@
-import type { DnsProviderConfig } from "@savvie/server/db/schema";
+import type { DnsProviderConfig } from "@tapehost/server/db/schema";
 import { cloudflareClient } from "./cloudflare";
 import { infomaniakClient } from "./infomaniak";
 import { ovhClient } from "./ovh";
