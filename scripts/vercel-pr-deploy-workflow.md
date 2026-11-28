@@ -45,6 +45,8 @@ gh pr create --base main --title "…" --body "…"
 
 Do **not** `git push origin main` from this machine unless you are authenticated to GitHub **as `tapehost`**.
 
+**Agent rule:** Never commit or push directly to `main`. Always `git checkout -b fix/...`, push the branch, `gh pr create`, then `gh auth switch -u tapehost` and `gh pr merge`.
+
 ### Merge (must be **`tapehost`**)
 
 In a browser, log into **github.com as `tapehost`**, open the PR, merge (squash, merge commit, or rebase — all emit a **`push` to `main`** and should trigger Vercel).
