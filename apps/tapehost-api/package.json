@@ -9,6 +9,7 @@
 		"worker:loop": "TAPEHOST_DEPLOYMENT_WORKER_LOOP=1 tsx src/worker.ts",
 		"start": "node dist/index.js",
 		"build": "rimraf dist && tsx esbuild.config.ts",
+		"build:vercel": "tsx esbuild.vercel.ts",
 		"typecheck": "tsc -p tsconfig.build.json",
 		"switch:dev": "node scripts/switchToSrc.js",
 		"switch:prod": "node scripts/switchToDist.js",

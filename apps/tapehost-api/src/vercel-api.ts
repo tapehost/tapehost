@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import "../src/load-env.js";
-import { getPreparedApp } from "../src/app.js";
+import "./load-env.js";
+import { getPreparedApp } from "./app.js";
 
 export default async function handler(
 	req: IncomingMessage,
