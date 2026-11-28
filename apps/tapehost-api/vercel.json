@@ -1,7 +1,7 @@
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
 	"framework": null,
-	"buildCommand": "node esbuild.vercel.mjs",
+	"buildCommand": "node esbuild.vercel.mjs && test -f api/index.js",
 	"outputDirectory": "public",
 	"installCommand": "cd ../.. && pnpm install --frozen-lockfile",
 	"functions": {
