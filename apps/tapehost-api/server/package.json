@@ -1,0 +1,8 @@
+{
+	"name": "@tapehost/server",
+	"type": "module",
+	"exports": {
+		".": "./index.ts",
+		"./*": "./*"
+	}
+}
