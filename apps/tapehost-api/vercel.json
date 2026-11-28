@@ -3,7 +3,6 @@
 	"framework": null,
 	"buildCommand": "true",
 	"installCommand": "cd ../.. && pnpm install --frozen-lockfile",
-	"ignoreCommand": "git diff --quiet HEAD^ HEAD .",
 	"functions": {
 		"api/index.ts": {
 			"maxDuration": 60,

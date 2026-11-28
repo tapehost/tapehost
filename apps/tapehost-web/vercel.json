@@ -3,7 +3,6 @@
 	"buildCommand": "cd ../.. && pnpm install --frozen-lockfile && pnpm --filter tapehost-web build",
 	"outputDirectory": "dist",
 	"installCommand": "cd ../.. && pnpm install --frozen-lockfile",
-	"ignoreCommand": "git diff --quiet HEAD^ HEAD .",
 	"rewrites": [
 		{
 			"source": "/api/:path*",
