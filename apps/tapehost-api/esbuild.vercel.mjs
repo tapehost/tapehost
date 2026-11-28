@@ -19,6 +19,14 @@ await build({
 	target: "node20",
 	format: "esm",
 	sourcemap: false,
+	banner: {
+		js: `import { createRequire as __tapehostCreateRequire } from "node:module";
+import { fileURLToPath as __tapehostFileURLToPath } from "node:url";
+import { dirname as __tapehostDirname } from "node:path";
+const require = __tapehostCreateRequire(import.meta.url);
+const __filename = __tapehostFileURLToPath(import.meta.url);
+const __dirname = __tapehostDirname(__filename);`,
+	},
 	external: [
 		"bcrypt",
 		"ssh2",
@@ -33,6 +41,7 @@ await build({
 	logLevel: "info",
 	plugins: [
 		alias({
+			dotenv: path.join(__dirname, "esbuild/dotenv-stub.mjs"),
 			"@tapehost/server": path.join(serverRoot, "index.ts"),
 			"@tapehost/trpc-openapi": path.join(trpcOpenapiRoot, "src/index.ts"),
 			"@/server": serverRoot,

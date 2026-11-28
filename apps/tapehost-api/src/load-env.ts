@@ -16,8 +16,10 @@ const loadDotenv = (envPath: string, override: boolean) => {
 };
 
 /** Repo root (platform / tapeout). API `.env` wins on conflicts (e.g. Neon `DATABASE_URL`). */
-loadDotenv(path.join(repoRoot, ".env"), false);
-loadDotenv(path.join(apiRoot, ".env"), true);
+if (!process.env.VERCEL) {
+	loadDotenv(path.join(repoRoot, ".env"), false);
+	loadDotenv(path.join(apiRoot, ".env"), true);
+}
 
 const resolveFromRepo = (relativeOrAbsolute: string) =>
 	path.isAbsolute(relativeOrAbsolute)
