@@ -14,11 +14,21 @@ import (
 
 	"tapeout/apps/deweb-deployer/deployer"
 	"tapeout/apps/tapehost-build/internal/job"
+	"tapeout/apps/tapehost-build/internal/orchestrate"
 	"tapeout/apps/tapehost-build/internal/runnerenv"
 )
 
 func main() {
-	addr := envOr("TAPEHOST_BUILD_HTTP_ADDR", ":8090")
+	addr := envOr("TAPEHOST_BUILD_HTTP_ADDR", "")
+	if addr == "" {
+		addr = ":" + envOr("PORT", "8090")
+	}
+	self := "http://127.0.0.1" + addr
+	if !strings.HasPrefix(addr, ":") {
+		self = "http://" + addr
+	}
+	buildToken := strings.TrimSpace(os.Getenv("TAPEHOST_BUILD_HTTP_TOKEN"))
+	orchestrate.StartWorker(self, buildToken)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -26,8 +36,39 @@ func main() {
 	})
 	mux.HandleFunc("POST /v1/build", handleBuild)
 	mux.HandleFunc("POST /v1/publish-site", handlePublishSite)
+	mux.HandleFunc("POST /v1/jobs", handleJobs)
 	log.Printf("tapehost-build-service listen %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
+}
+
+func handleJobs(w http.ResponseWriter, r *http.Request) {
+	if token := strings.TrimSpace(os.Getenv("TAPEHOST_BUILD_HTTP_TOKEN")); token != "" {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	var job orchestrate.JobRequest
+	if err := json.Unmarshal(body, &job); err != nil {
+		http.Error(w, "invalid job json", http.StatusBadRequest)
+		return
+	}
+	if job.DeploymentID == "" || job.QueueID == "" {
+		http.Error(w, "missing queueId or deploymentId", http.StatusBadRequest)
+		return
+	}
+	if err := orchestrate.Enqueue(job); err != nil {
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]any{"accepted": true, "deploymentId": job.DeploymentID})
 }
 
 func handleBuild(w http.ResponseWriter, r *http.Request) {

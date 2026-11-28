@@ -7,6 +7,7 @@ export * from "./bitbucket";
 export * from "./certificate";
 export * from "./compose";
 export * from "./deployment";
+export * from "./deployment-log";
 export * from "./deweb-site-migration";
 export * from "./deployment-queue";
 export * from "./destination";

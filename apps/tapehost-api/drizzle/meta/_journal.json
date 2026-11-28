@@ -1520,6 +1520,13 @@
       "when": 1795213000000,
       "tag": "0216_deweb_tape_binding_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1795213100000,
+      "tag": "0217_deployment_logs",
+      "breakpoints": true
     }
   ]
 }

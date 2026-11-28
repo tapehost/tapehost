@@ -10,41 +10,56 @@ import {
 	completeDeploymentWorkerJob,
 	failDeploymentWorkerJob,
 } from "../queues/deployment-worker-http";
+import { dispatchClaimedJobsToBuildService } from "../queues/deployment-dispatch";
+import { appendDeploymentLogChunks } from "../queues/deployment-logs";
 
 const authorizeDeploymentWorker = (
 	req: express.Request,
 	res: express.Response,
 	next: express.NextFunction,
 ) => {
-	const token = process.env.DEPLOYMENT_WORKER_TOKEN?.trim();
+	const worker = process.env.DEPLOYMENT_WORKER_TOKEN?.trim();
+	const cron = process.env.CRON_SECRET?.trim();
+	const token = worker || cron;
 	if (!token) {
 		res.status(503).json({ error: "DEPLOYMENT_WORKER_TOKEN is not configured" });
 		return;
 	}
 	const header = req.headers.authorization ?? "";
-	if (header !== `Bearer ${token}`) {
+	const ok =
+		(worker && header === `Bearer ${worker}`) ||
+		(cron && header === `Bearer ${cron}`);
+	if (!ok) {
 		res.status(401).json({ error: "unauthorized" });
 		return;
 	}
 	next();
 };
 
+const tickHandler = async (_req: express.Request, res: express.Response) => {
+	if (IS_SERVERLESS && !allowLocalBuildExecutionOnApi()) {
+		try {
+			const batch = Number(process.env.TAPEHOST_DEPLOYMENT_WORKER_BATCH ?? 5);
+			const result = await dispatchClaimedJobsToBuildService(batch);
+			res.json({ ok: true, mode: "dispatch", ...result });
+		} catch (err) {
+			res.status(503).json({
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+		return;
+	}
+	const batch = Number(process.env.TAPEHOST_DEPLOYMENT_WORKER_BATCH ?? 20);
+	await runDeploymentWorkerUntilIdle(batch);
+	res.json({ ok: true, mode: "inline-api" });
+};
+
 export const registerDeploymentWorkerRoutes = (app: express.Express) => {
-	app.post(
-		"/internal/deployment-worker/tick",
-		authorizeDeploymentWorker,
-		async (_req, res) => {
-			if (IS_SERVERLESS && !allowLocalBuildExecutionOnApi()) {
-				res.status(503).json({
-					error:
-						"Inline execution disabled on serverless API; use Go deployment-worker (claim/complete)",
-				});
-				return;
-			}
-			const batch = Number(process.env.TAPEHOST_DEPLOYMENT_WORKER_BATCH ?? 20);
-			await runDeploymentWorkerUntilIdle(batch);
-			res.json({ ok: true, mode: "inline-api" });
-		},
+	app.post("/internal/deployment-worker/tick", authorizeDeploymentWorker, (req, res) =>
+		void tickHandler(req, res),
+	);
+	app.get("/internal/deployment-worker/tick", authorizeDeploymentWorker, (req, res) =>
+		void tickHandler(req, res),
 	);
 
 	app.post(
@@ -67,6 +82,25 @@ export const registerDeploymentWorkerRoutes = (app: express.Express) => {
 				job: claimed.job,
 				plan,
 			});
+		},
+	);
+
+	app.post(
+		"/internal/deployment-worker/logs",
+		authorizeDeploymentWorker,
+		async (req, res) => {
+			const body = req.body as {
+				deploymentId?: string;
+				lines?: string[];
+				chunk?: string;
+			};
+			if (!body.deploymentId) {
+				res.status(400).json({ error: "missing deploymentId" });
+				return;
+			}
+			const lines = body.lines ?? (body.chunk ? [body.chunk] : []);
+			await appendDeploymentLogChunks(body.deploymentId, lines);
+			res.json({ ok: true });
 		},
 	);
 

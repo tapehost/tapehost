@@ -1,5 +1,26 @@
 {
+	"$schema": "https://openapi.vercel.sh/vercel.json",
+	"buildCommand": "cd ../.. && pnpm install --frozen-lockfile && pnpm --filter tapehost-web build",
+	"outputDirectory": "dist",
+	"installCommand": "cd ../.. && pnpm install --frozen-lockfile",
+	"ignoreCommand": "git diff --quiet HEAD^ HEAD .",
 	"rewrites": [
+		{
+			"source": "/api/:path*",
+			"destination": "https://tapehost-api.vercel.app/api/:path*"
+		},
+		{
+			"source": "/health",
+			"destination": "https://tapehost-api.vercel.app/health"
+		},
+		{
+			"source": "/internal/:path*",
+			"destination": "https://tapehost-api.vercel.app/internal/:path*"
+		},
+		{
+			"source": "/testnet-rpc",
+			"destination": "https://tapehost-api.vercel.app/testnet-rpc"
+		},
 		{
 			"source": "/(.*)\\.tape",
 			"destination": "/apps/deweb-viewer/web/testnet-viewer/index.html"
@@ -7,6 +28,10 @@
 		{
 			"source": "/(0x[0-9a-fA-F]{40})",
 			"destination": "/apps/deweb-viewer/web/testnet-viewer/index.html"
+		},
+		{
+			"source": "/((?!apps/|vendor/).*)",
+			"destination": "/index.html"
 		}
 	]
 }

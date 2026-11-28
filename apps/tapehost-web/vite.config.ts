@@ -38,6 +38,36 @@ const tapeLinkRoutes = (): Plugin => ({
 	},
 });
 
+const copyDir = (from: string, to: string) => {
+	if (!fs.existsSync(from)) return;
+	fs.mkdirSync(path.dirname(to), { recursive: true });
+	fs.cpSync(from, to, { recursive: true });
+};
+
+/** Copy viewer + TapeKit kernel into Vite dist so Vercel static hosting can serve tape links. */
+const copyViewerIntoDist = (): Plugin => ({
+	name: "copy-viewer-into-dist",
+	closeBundle() {
+		const dist = path.join(rootDir, "dist");
+		copyDir(
+			path.join(repoRoot, "apps/deweb-viewer/web"),
+			path.join(dist, "apps/deweb-viewer/web"),
+		);
+		copyDir(
+			path.join(repoRoot, "apps/deweb-viewer/config"),
+			path.join(dist, "apps/deweb-viewer/config"),
+		);
+		copyDir(
+			path.join(repoRoot, "apps/testnet-contracts/config"),
+			path.join(dist, "apps/testnet-contracts/config"),
+		);
+		copyDir(
+			path.join(repoRoot, "vendor/TapeKit/kernel/src"),
+			path.join(dist, "vendor/TapeKit/kernel/src"),
+		);
+	},
+});
+
 /** Serve Tape viewer assets from the monorepo so stack:dev needs no port 4173. */
 const tapeViewerStatic = (): Plugin => ({
 	name: "tape-viewer-static",
@@ -101,7 +131,13 @@ export default defineConfig(({ mode }) => {
 	];
 
 	return {
-		plugins: [react(), tailwindcss(), tapeLinkRoutes(), tapeViewerStatic()],
+		plugins: [
+			react(),
+			tailwindcss(),
+			tapeLinkRoutes(),
+			tapeViewerStatic(),
+			copyViewerIntoDist(),
+		],
 		publicDir: path.join(rootDir, "public"),
 		define: {
 			"import.meta.env.VITE_TAPEHOST_RUNTIME": JSON.stringify(

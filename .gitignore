@@ -1,5 +1,6 @@
 .env
 .env.local
+.env.deploy.local
 apps/tapehost-api/.env
 *.pem
 testnet-wallet.txt

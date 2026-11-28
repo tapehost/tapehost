@@ -1,0 +1,12 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - apps/tapehost-build/docker/Dockerfile.worker
+      - --platform=linux/amd64
+      - -t
+      - europe-west1-docker.pkg.dev/long-advice-463822-r7/tapehost/build-service:latest
+      - .
+images:
+  - europe-west1-docker.pkg.dev/long-advice-463822-r7/tapehost/build-service:latest

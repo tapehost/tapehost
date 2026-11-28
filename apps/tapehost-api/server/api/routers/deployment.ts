@@ -365,6 +365,25 @@ export const deploymentRouter = createTRPCRouter({
 			return result;
 		}),
 
+	pollLogs: protectedProcedure
+		.input(
+			z.object({
+				deploymentId: z.string().min(1),
+				afterSeq: z.number().int().min(0).default(0),
+			}),
+		)
+		.query(async ({ input, ctx }) => {
+			await assertDeploymentAccess(
+				ctx,
+				await findDeploymentOwnerById(input.deploymentId),
+				"read",
+			);
+			const { listDeploymentLogsAfter } = await import(
+				"@tapehost/server/queues/deployment-logs"
+			);
+			return listDeploymentLogsAfter(input.deploymentId, input.afterSeq);
+		}),
+
 	readLogs: protectedProcedure
 		.input(
 			z.object({

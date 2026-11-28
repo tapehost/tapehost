@@ -1,4 +1,9 @@
 import { existsSync, promises as fsPromises } from "node:fs";
+import { nanoid } from "nanoid";
+import {
+	allowLocalBuildExecutionOnApi,
+	IS_SERVERLESS,
+} from "@tapehost/server/runtime/serverless";
 import path from "node:path";
 import { paths } from "@tapehost/server/constants";
 import { db } from "@tapehost/server/db";
@@ -233,22 +238,27 @@ export const createQueuedDeployment = async (input: {
 		application.serverId,
 	);
 
-	const { LOGS_PATH } = paths(false);
-	const formattedDateTime = format(new Date(), "yyyy-MM-dd:HH:mm:ss");
-	const fileName = `${application.appName}-${formattedDateTime}.log`;
-	const logFilePath = path.join(LOGS_PATH, application.appName, fileName);
-
-	await fsPromises.mkdir(path.join(LOGS_PATH, application.appName), {
-		recursive: true,
-	});
-	await fsPromises.writeFile(
-		logFilePath,
-		"Queued — waiting for build worker\n",
-	);
+	const deploymentId = nanoid();
+	const useDbLogs = IS_SERVERLESS && !allowLocalBuildExecutionOnApi();
+	let logFilePath = `db://${deploymentId}`;
+	if (!useDbLogs) {
+		const { LOGS_PATH } = paths(false);
+		const formattedDateTime = format(new Date(), "yyyy-MM-dd:HH:mm:ss");
+		const fileName = `${application.appName}-${formattedDateTime}.log`;
+		logFilePath = path.join(LOGS_PATH, application.appName, fileName);
+		await fsPromises.mkdir(path.join(LOGS_PATH, application.appName), {
+			recursive: true,
+		});
+		await fsPromises.writeFile(
+			logFilePath,
+			"Queued — waiting for build worker\n",
+		);
+	}
 
 	const created = await db
 		.insert(deployments)
 		.values({
+			deploymentId,
 			applicationId: input.applicationId!,
 			title: input.title || "Deployment",
 			status: "queued",
@@ -262,6 +272,14 @@ export const createQueuedDeployment = async (input: {
 			code: "BAD_REQUEST",
 			message: "Error creating queued deployment",
 		});
+	}
+	if (useDbLogs) {
+		const { appendDeploymentLogChunks } = await import(
+			"../queues/deployment-logs.js"
+		);
+		await appendDeploymentLogChunks(deploymentId, [
+			"Queued — waiting for build worker",
+		]);
 	}
 	return created[0];
 };

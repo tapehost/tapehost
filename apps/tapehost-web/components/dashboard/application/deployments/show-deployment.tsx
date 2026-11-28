@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { type LogLine, parseLogs } from "../../docker/logs/utils";
 import { VirtualLogList } from "../../docker/logs/virtual-log-list";
+import { api } from "@/utils/api";
 
 interface Props {
 	logPath: string | null;
@@ -20,6 +21,7 @@ interface Props {
 	onClose: () => void;
 	serverId?: string;
 	errorMessage?: string;
+	deploymentId?: string;
 }
 export const ShowDeployment = ({
 	logPath,
@@ -27,6 +29,7 @@ export const ShowDeployment = ({
 	onClose,
 	serverId,
 	errorMessage,
+	deploymentId,
 }: Props) => {
 	const [data, setData] = useState("");
 	const [showExtraLogs, setShowExtraLogs] = useState(false);
@@ -34,9 +37,48 @@ export const ShowDeployment = ({
 	const wsRef = useRef<WebSocket | null>(null);
 	const [copied, setCopied] = useState(false);
 	const [streamError, setStreamError] = useState<string | null>(null);
+	const [afterSeq, setAfterSeq] = useState(0);
+	const { data: isServerless } = api.settings.isServerless.useQuery();
+	const usePoll = Boolean(
+		open &&
+			deploymentId &&
+			(isServerless || logPath?.startsWith("db://")),
+	);
+
+	const poll = api.deployment.pollLogs.useQuery(
+		{ deploymentId: deploymentId ?? "", afterSeq },
+		{
+			enabled: usePoll,
+			refetchInterval: (query) => {
+				const status = query.state.data?.status;
+				if (
+					status === "done" ||
+					status === "error" ||
+					status === "cancelled"
+				) {
+					return false;
+				}
+				return 1500;
+			},
+		},
+	);
 
 	useEffect(() => {
-		if (!open || !logPath) return;
+		if (!open) return;
+		setData("");
+		setAfterSeq(0);
+		setStreamError(null);
+	}, [open, deploymentId, logPath]);
+
+	useEffect(() => {
+		const lines = poll.data?.lines ?? [];
+		if (!usePoll || lines.length === 0) return;
+		setData((current) => `${current}${lines.map((l) => l.chunk).join("\n")}\n`);
+		setAfterSeq(poll.data?.lastSeq ?? afterSeq);
+	}, [poll.data, usePoll]);
+
+	useEffect(() => {
+		if (!open || !logPath || usePoll) return;
 
 		setData("");
 		setStreamError(null);
@@ -44,7 +86,7 @@ export const ShowDeployment = ({
 
 		const wsUrl = `${protocol}//${window.location.host}/listen-deployment?logPath=${encodeURIComponent(logPath)}${serverId ? `&serverId=${encodeURIComponent(serverId)}` : ""}`;
 		const ws = new WebSocket(wsUrl);
-		wsRef.current = ws; // Store WebSocket instance in ref
+		wsRef.current = ws;
 
 		ws.onmessage = (e) => {
 			setData((currentData) => currentData + e.data);
@@ -63,7 +105,7 @@ export const ShowDeployment = ({
 			} else if (ev.code === 4003) {
 				setStreamError("Not authorized to view this deployment log.");
 			}
-			wsRef.current = null; // Clear reference on close
+			wsRef.current = null;
 		};
 
 		return () => {
@@ -72,7 +114,7 @@ export const ShowDeployment = ({
 				wsRef.current = null;
 			}
 		};
-	}, [logPath, open]);
+	}, [logPath, open, usePoll, serverId]);
 
 	useEffect(() => {
 		const logs = parseLogs(data);

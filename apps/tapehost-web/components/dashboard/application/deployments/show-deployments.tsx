@@ -656,6 +656,7 @@ export const ShowDeployments = ({
 					onClose={() => setActiveLog(null)}
 					logPath={activeLog?.logPath || ""}
 					errorMessage={activeLog?.errorMessage || ""}
+					deploymentId={activeLog?.deploymentId}
 				/>
 			</CardContent>
 		</Card>

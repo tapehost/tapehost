@@ -23,10 +23,8 @@ import { buildServerlessStaticSpec } from "../utils/tapehost-build/deploy-static
 import type { DeploymentJob } from "./queue-types";
 
 const appendDeploymentLog = async (deploymentId: string, msg: string) => {
-	const deployment = await findDeploymentById(deploymentId);
-	if (!deployment.logPath) return;
-	const fs = await import("node:fs/promises");
-	await fs.appendFile(deployment.logPath, `${msg}\n`, "utf8");
+	const { appendDeploymentLogChunks } = await import("./deployment-logs.js");
+	await appendDeploymentLogChunks(deploymentId, [msg]);
 };
 
 export const claimDeploymentWorkerJob = async (workerId?: string) => {
@@ -57,6 +55,7 @@ export const buildPlanForRemoteWorker = async (
 		enableSubmodules: boolean;
 		appName: string;
 	};
+	existingPublish?: import("@tapehost/server/db/schema").DewebPublishSnapshot | null;
 }> => {
 	const application = await findApplicationById(job.applicationId);
 	if (application.buildType !== "static") {
@@ -76,9 +75,11 @@ export const buildPlanForRemoteWorker = async (
 			deploymentId,
 			queueId,
 		});
+		const existing = await findDeploymentById(deploymentId);
 		return {
 			spec: { ...spec, sourceDirPath: undefined, workspaceRoot: "", artifactRoot: "" },
 			operatorPublish,
+			existingPublish: existing.dewebPublish ?? null,
 			github: {
 				owner: application.owner ?? "",
 				repository: application.repository ?? "",

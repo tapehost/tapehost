@@ -1,0 +1,4 @@
+# Dispatch deployment queue every minute (host crontab — not Vercel Cron).
+# Replace API_BASE and CRON_SECRET from .env.deploy.local.
+#
+# * * * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" "https://YOUR_API_HOST/internal/deployment-worker/tick" >/dev/null

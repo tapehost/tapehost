@@ -26,6 +26,7 @@ export const deploymentQueue = pgTable("deployment_queue", {
 		.notNull()
 		.$defaultFn(() => new Date().toISOString()),
 	claimedAt: text("claimedAt"),
+	dispatchedAt: text("dispatchedAt"),
 	leaseExpiresAt: text("leaseExpiresAt"),
 	workerId: text("workerId"),
 	attempt: integer("attempt").notNull().default(0),
