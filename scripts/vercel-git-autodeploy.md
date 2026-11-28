@@ -67,6 +67,6 @@ Use host **crontab** — see `scripts/crontab-tick.example`.
 
 **Hobby + split identities:** direct `git push origin main` from a machine logged in as a GitHub user *other than* the user linked on the Vercel team may **not** start a production build. Use the PR workflow instead: your account pushes a branch and opens a PR; user **`tapehost`** merges on GitHub. See [`vercel-pr-deploy-workflow.md`](vercel-pr-deploy-workflow.md).
 
-After `tapehost` merges to `main`, Vercel Git should build both projects (when paths under each root change — `ignoreCommand` in each `vercel.json`).
+After `tapehost` merges to `main`, Vercel Git builds both projects on each push (no ignored-build-step; see `vercel-pr-deploy-workflow.md`).
 
 Optional bypass: Vercel **Deploy Hooks** + GitHub Actions on `push` to `main` (same doc).

@@ -58,6 +58,10 @@ gh pr merge <number> --merge   # or --squash
 
 After merge, check **Vercel → tapehost-api / tapehost-web → Deployments** (production, building → ready).
 
+### “Ignored Build Step” / deployment canceled
+
+In each project’s **Ignored Build Step**, Vercel **skips** the deploy when the command exits **0**. We previously used `git diff --quiet HEAD^ HEAD .` from the app root: a merge that only changed `plan.md` or `scripts/` had **no diff under `apps/tapehost-api`**, so the build was **canceled** even though production had never built successfully with the fixed root directory. **`ignoreCommand` was removed** so every `main` deploy runs a full build.
+
 ### Squash vs merge commit
 
 - **Squash and merge**: one new commit on `main`; **author** on GitHub may still show the PR opener; Vercel cares about the **webhook `push` on `main`**, not local `git config` on feature branches.
