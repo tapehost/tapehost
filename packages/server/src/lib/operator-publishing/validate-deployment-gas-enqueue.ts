@@ -13,6 +13,7 @@ export async function validateDeploymentGasEnqueue(input: {
 	applicationId: string;
 	customerUserId: string;
 	gasPreflightAck?: DeploymentGasPreflightAck;
+	networkProfile?: string | null;
 }): Promise<void> {
 	const app = await db.query.applications.findFirst({
 		where: eq(applications.applicationId, input.applicationId),
@@ -28,6 +29,7 @@ export async function validateDeploymentGasEnqueue(input: {
 		deploymentId: `enqueue-${input.applicationId}`,
 		customerUserId: input.customerUserId,
 		customerService,
+		networkProfile: input.networkProfile,
 	});
 
 	if (preflight.estimate.status === "unavailable") {

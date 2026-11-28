@@ -37,6 +37,7 @@ export const buildServerlessBuildPlan = async (
 		application,
 		deployment.deploymentId,
 		sourceDirPath,
+		job.applicationType === "application" ? job.networkProfile : undefined,
 	);
 	return {
 		applicationId: job.applicationId,

@@ -4,6 +4,9 @@ import {
 	resolveOperatorLowBalanceWarningThresholdWei,
 	resolveOperatorNetworkName,
 } from "../../constants/operator-wallet";
+import type { DeployableDeWebNetworkProfile } from "../deweb-publish/network";
+import { networkDisplayName } from "../deweb-publish/network";
+import { normalizeDeploymentNetworkProfile } from "../deweb-publish/deployment-networks";
 import type { OperatorWalletPublicMetadata } from "./public-metadata";
 import type { OperatorWalletCustomerService } from "./customer-service";
 import { fetchOperatorWalletBalanceWei } from "./on-chain-balance";
@@ -11,6 +14,7 @@ import { fetchOperatorWalletBalanceWei } from "./on-chain-balance";
 export type OperatorBalanceSnapshotStatus = "ok" | "unavailable";
 
 export type OperatorBalanceSnapshot = {
+	networkProfile?: DeployableDeWebNetworkProfile;
 	operatorAddress: string;
 	chainId: number;
 	networkName: string;
@@ -26,13 +30,20 @@ export type OperatorBalanceSnapshot = {
 
 export async function fetchOperatorWalletBalanceSnapshot(
 	wallet: Pick<OperatorWalletPublicMetadata, "operatorAddress" | "chainId">,
+	opts?: {
+		networkProfile?: DeployableDeWebNetworkProfile | string | null;
+	},
 ): Promise<OperatorBalanceSnapshot> {
 	const checkedAt = new Date().toISOString();
 	const threshold = resolveOperatorLowBalanceWarningThresholdWei();
+	const networkProfile = normalizeDeploymentNetworkProfile(
+		opts?.networkProfile,
+	);
 	const base = {
+		networkProfile,
 		operatorAddress: getAddress(wallet.operatorAddress),
 		chainId: wallet.chainId,
-		networkName: resolveOperatorNetworkName(wallet.chainId),
+		networkName: networkDisplayName(networkProfile),
 		nativeSymbol: OPERATOR_NATIVE_SYMBOL,
 		lowBalanceWarningWei: threshold.toString(),
 		checkedAt,
@@ -42,6 +53,7 @@ export async function fetchOperatorWalletBalanceSnapshot(
 		const balanceWei = await fetchOperatorWalletBalanceWei(
 			base.operatorAddress,
 			base.chainId,
+			networkProfile,
 		);
 		return {
 			...base,
@@ -65,10 +77,13 @@ export async function resolveAuthenticatedOperatorBalanceSnapshot(
 		OperatorWalletCustomerService,
 		"getForAuthenticatedCustomer"
 	>,
+	opts?: {
+		networkProfile?: DeployableDeWebNetworkProfile | string | null;
+	},
 ): Promise<OperatorBalanceSnapshot | null> {
 	const meta = await customerService.getForAuthenticatedCustomer(customerUserId);
 	if (!meta) {
 		return null;
 	}
-	return fetchOperatorWalletBalanceSnapshot(meta);
+	return fetchOperatorWalletBalanceSnapshot(meta, opts);
 }

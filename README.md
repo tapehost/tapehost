@@ -96,6 +96,8 @@ pnpm db:migrate
 pnpm stack:dev   # API :4000 + web :5173
 ```
 
+**Mainnet-fork deploys (local):** In another terminal run `./bin/tapeout start-local`, set `TAPEHOST_ENABLE_MAINNET_FORK=1` and `LOCAL_RPC=http://127.0.0.1:8545` in `apps/tapehost-api/.env`, then choose **Mainnet** in the deploy modal. Operator OKB on the fork is separate from public testnet (same address, two balances in Operator settings).
+
 ## Configuration
 
 - [`config/network.json`](config/network.json) — chain metadata, RPCs, faucet, TapeKit area code `2`

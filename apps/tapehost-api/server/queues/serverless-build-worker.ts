@@ -34,6 +34,9 @@ const runOneServerlessJob = async (
 			job.applicationType === "application"
 				? job.gasPreflightAck
 				: undefined,
+		networkProfile:
+			job.applicationType === "application" ? job.networkProfile : undefined,
+		job,
 	});
 };
 

@@ -129,6 +129,9 @@ export const deployments = pgTable("deployment", {
 		onDelete: "cascade",
 	}),
 	dewebPublish: jsonb("dewebPublish").$type<DewebPublishSnapshot | null>(),
+	targetNetworkProfile: text("targetNetworkProfile"),
+	sourceCommitSha: text("sourceCommitSha"),
+	sourceCommitMessage: text("sourceCommitMessage"),
 });
 
 export const deploymentsRelations = relations(deployments, ({ one }) => ({

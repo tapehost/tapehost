@@ -31,6 +31,10 @@ import { RefreshToken } from "./refresh-token";
 import { DewebPublishLinks } from "@/components/dashboard/deweb/deweb-publish-links";
 import { ShowDeployment } from "./show-deployment";
 import { useStaticDeployWithGasPreflight } from "./use-static-deploy-with-gas-preflight";
+import {
+	deploymentNetworkBadge,
+	resolveDeploymentNetworkProfile,
+} from "@/lib/deployment-network-display";
 
 interface Props {
 	id: string;
@@ -121,17 +125,22 @@ export const ShowDeployments = ({
 	const [removingDeploymentIds, setRemovingDeploymentIds] = useState<
 		Set<string>
 	>(new Set());
-	const { data: deployments, isPending: isLoadingDeployments } =
-		api.deployment.allByType.useQuery(
-			{
-				id,
-				type,
-			},
-			{
-				enabled: !!id,
-				refetchInterval: 1000,
-			},
-		);
+	const {
+		data: deployments,
+		isPending,
+		isError,
+		error,
+	} = api.deployment.allByType.useQuery(
+		{
+			id,
+			type,
+		},
+		{
+			enabled: !!id,
+			refetchInterval: (query) => (query.state.error ? false : 1000),
+		},
+	);
+	const isLoadingDeployments = isPending && !deployments;
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
@@ -332,7 +341,11 @@ export const ShowDeployments = ({
 					</div>
 				)}
 
-				{isLoadingDeployments ? (
+				{isError ? (
+					<AlertBlock type="error" className="mt-4">
+						{error?.message ?? "Failed to load deployments."}
+					</AlertBlock>
+				) : isLoadingDeployments ? (
 					<div className="flex w-full flex-row items-center justify-center gap-3 pt-10 min-h-[25vh]">
 						<Loader2 className="size-6 text-muted-foreground animate-spin" />
 						<span className="text-base text-muted-foreground">
@@ -364,6 +377,9 @@ export const ShowDeployments = ({
 								(!showTitle ||
 									(commitRef &&
 										!titleText.toLowerCase().includes(commitRef.toLowerCase())));
+							const networkProfile = resolveDeploymentNetworkProfile(
+								deployment,
+							);
 							const showDeweb =
 								deployment.status === "done" && deployment.dewebPublish;
 							const buildDurationSeconds =
@@ -399,6 +415,14 @@ export const ShowDeployments = ({
 													</span>
 													<span aria-hidden>·</span>
 													<DateTooltip date={deployment.createdAt} />
+													{networkProfile ? (
+														<>
+															<span aria-hidden>·</span>
+															<Badge variant="secondary" className="text-xs">
+																{deploymentNetworkBadge(networkProfile)}
+															</Badge>
+														</>
+													) : null}
 													{buildDurationSeconds != null ? (
 														<>
 															<span aria-hidden>·</span>

@@ -127,6 +127,38 @@ export const operatorWalletRouter = createTRPCRouter({
 		}
 	}),
 
+	balances: protectedProcedure.query(async ({ ctx }) => {
+		try {
+			const wallet = await customerService.getForAuthenticatedCustomer(
+				ctx.user.id,
+			);
+			if (!wallet) {
+				return null;
+			}
+			const { listDeploymentNetworks } = await import(
+				"@tapehost/server/lib/deweb-publish/deployment-networks"
+			);
+			const { fetchOperatorWalletBalanceSnapshot } = await import(
+				"@tapehost/server/lib/operator-wallet/balance-snapshot"
+			);
+			const networks = listDeploymentNetworks();
+			const snapshots = await Promise.all(
+				networks.map((net) =>
+					fetchOperatorWalletBalanceSnapshot(wallet, {
+						networkProfile: net.networkProfile,
+					}),
+				),
+			);
+			return {
+				operatorAddress: wallet.operatorAddress,
+				chainId: wallet.chainId,
+				snapshots,
+			};
+		} catch (err) {
+			mapOperatorWalletError(err);
+		}
+	}),
+
 	disable: protectedProcedure.mutation(async ({ ctx }) => {
 		try {
 			await customerService.disableForAuthenticatedCustomer(ctx.user.id);

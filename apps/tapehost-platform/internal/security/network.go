@@ -31,6 +31,14 @@ func ValidateDeploymentNetwork(profile string, chainID int64) error {
 			return ErrChainIDMismatch
 		}
 		return nil
+	case "operator-mainnet-fork":
+		if strings.TrimSpace(os.Getenv("TAPEHOST_ENABLE_MAINNET_FORK")) != "1" {
+			return fmt.Errorf("%w: mainnet fork disabled", ErrUnsupportedNetwork)
+		}
+		if chainID != 0 && chainID != AllowedChainID {
+			return ErrChainIDMismatch
+		}
+		return nil
 	case LegacyNetworkProfile:
 		if strings.TrimSpace(os.Getenv("TAPEHOST_LEGACY_MIGRATION_TOOL")) != "1" {
 			return fmt.Errorf("%w: legacy shared publisher disabled", ErrUnsupportedNetwork)

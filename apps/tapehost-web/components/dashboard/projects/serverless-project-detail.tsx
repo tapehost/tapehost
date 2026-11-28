@@ -2,6 +2,7 @@ import { Loader2, PlusIcon } from "lucide-react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
+import { formatDistanceToNow } from "date-fns";
 import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
@@ -22,6 +23,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { deploymentNetworkBadge } from "@/lib/deployment-network-display";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
 
@@ -103,6 +105,30 @@ export const ServerlessProjectDetail = () => {
 			refetchInterval: false,
 		},
 	);
+	const { data: githubHead } = api.application.githubHeadCommit.useQuery(
+		{ applicationId },
+		{ enabled: !!applicationId && application?.sourceType === "github" },
+	);
+	const { data: latestDeweb } = api.deployment.latestDewebPublish.useQuery(
+		{ applicationId },
+		{ enabled: !!applicationId },
+	);
+	const { data: deployments } = api.deployment.all.useQuery(
+		{ applicationId },
+		{ enabled: !!applicationId },
+	);
+	const latestDoneDeployment = useMemo(() => {
+		if (!deployments?.length) return null;
+		return (
+			deployments.find((d) => d.status === "done" && d.dewebPublish) ??
+			deployments[0]
+		);
+	}, [deployments]);
+	const deployedSha =
+		latestDoneDeployment?.sourceCommitSha ??
+		latestDoneDeployment?.description?.replace(/^Commit:\s*/i, "")?.split(
+			/\s/,
+		)[0];
 
 	useEffect(() => {
 		if (
@@ -186,10 +212,76 @@ export const ServerlessProjectDetail = () => {
 									<CardDescription>{project.description}</CardDescription>
 								) : null}
 								{application?.owner && application.repository ? (
-									<p className="text-sm text-muted-foreground">
-										{application.owner}/{application.repository}
-										{application.branch ? ` · ${application.branch}` : ""}
-									</p>
+									<div className="flex flex-col gap-2 text-sm text-muted-foreground">
+										<a
+											href={
+												githubHead?.repositoryUrl ??
+												`https://github.com/${application.owner}/${application.repository}`
+											}
+											target="_blank"
+											rel="noreferrer"
+											className="w-fit font-medium text-foreground hover:underline"
+										>
+											{application.owner}/{application.repository}
+											{application.branch ? ` · ${application.branch}` : ""}
+										</a>
+										{githubHead ? (
+											<div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+												<p className="uppercase tracking-wide text-muted-foreground">
+													Latest commit
+												</p>
+												<p className="mt-0.5 font-medium text-foreground">
+													{githubHead.message || "(no message)"}
+												</p>
+												<p className="mt-1">
+													<a
+														href={githubHead.htmlUrl}
+														target="_blank"
+														rel="noreferrer"
+														className="font-mono hover:underline"
+													>
+														{githubHead.shortSha}
+													</a>
+													{githubHead.committedAt ? (
+														<>
+															{" "}
+															·{" "}
+															{formatDistanceToNow(
+																new Date(githubHead.committedAt),
+																{ addSuffix: true },
+															)}
+														</>
+													) : null}
+													{deployedSha &&
+													githubHead.sha &&
+													deployedSha !== githubHead.sha ? (
+														<span className="ml-2 text-amber-700 dark:text-amber-400">
+															(Newer commits not deployed)
+														</span>
+													) : null}
+												</p>
+											</div>
+										) : null}
+										{latestDeweb ? (
+											<p className="text-xs">
+												Latest on-chain:{" "}
+												<span className="font-medium text-foreground">
+													{deploymentNetworkBadge(
+														latestDeweb.networkProfile ?? latestDeweb.profile,
+													)}
+												</span>
+												{deployedSha ? (
+													<>
+														{" "}
+														· deployed{" "}
+														<span className="font-mono">
+															{deployedSha.slice(0, 7)}
+														</span>
+													</>
+												) : null}
+											</p>
+										) : null}
+									</div>
 								) : null}
 							</div>
 							<div className="flex shrink-0 flex-row flex-wrap items-center gap-3">

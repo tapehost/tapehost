@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/utils/api";
 import {
@@ -6,13 +6,22 @@ import {
 	shouldBlockDeployWithoutAck,
 	type GasPreflightAck,
 } from "@/lib/operator-wallet/static-deploy-gas-preflight";
+import {
+	readStoredDeployNetwork,
+	writeStoredDeployNetwork,
+} from "@/lib/deployment-network-storage";
 import { DeploymentGasPreflightModal } from "./deployment-gas-preflight-modal";
+import {
+	DeploymentNetworkModal,
+	type DeployableNetworkProfile,
+} from "./deployment-network-modal";
 
 type DeployFn = (input: {
 	applicationId: string;
 	title?: string;
 	description?: string;
 	gasPreflightAck?: GasPreflightAck;
+	networkProfile?: DeployableNetworkProfile;
 }) => Promise<unknown>;
 
 type Options = {
@@ -20,6 +29,8 @@ type Options = {
 	enabled: boolean;
 	runDeploy: DeployFn;
 	onSuccess?: () => void | Promise<void>;
+	/** When redeploying, default the network picker to this profile */
+	defaultNetworkProfile?: DeployableNetworkProfile | null;
 };
 
 export function useStaticDeployWithGasPreflight({
@@ -27,9 +38,15 @@ export function useStaticDeployWithGasPreflight({
 	enabled,
 	runDeploy,
 	onSuccess,
+	defaultNetworkProfile,
 }: Options) {
 	const preflightMutation = api.deploymentGas.preflight.useMutation();
-	const [modalOpen, setModalOpen] = useState(false);
+	const { data: networkOptions } = api.deployment.listDeploymentNetworks.useQuery(
+		undefined,
+		{ enabled },
+	);
+	const [networkModalOpen, setNetworkModalOpen] = useState(false);
+	const [gasModalOpen, setGasModalOpen] = useState(false);
 	const [preflight, setPreflight] = useState<
 		Awaited<ReturnType<typeof preflightMutation.mutateAsync>> | null
 	>(null);
@@ -37,6 +54,54 @@ export function useStaticDeployWithGasPreflight({
 	const [pendingDescription, setPendingDescription] = useState<
 		string | undefined
 	>();
+	const [selectedNetwork, setSelectedNetwork] =
+		useState<DeployableNetworkProfile>("operator-testnet-1952");
+
+	useEffect(() => {
+		const stored = readStoredDeployNetwork(applicationId);
+		const fallback =
+			defaultNetworkProfile ??
+			stored ??
+			("operator-testnet-1952" as DeployableNetworkProfile);
+		setSelectedNetwork(fallback);
+	}, [applicationId, defaultNetworkProfile]);
+
+	const runPreflightForNetwork = useCallback(
+		async (networkProfile: DeployableNetworkProfile, opts?: {
+			title?: string;
+			description?: string;
+		}) => {
+			try {
+				const result = await preflightMutation.mutateAsync({
+					applicationId,
+					networkProfile,
+				});
+
+				if (result.estimate.status === "unavailable") {
+					toast.error(
+						"Gas estimate unavailable. Try again before deploying.",
+					);
+					return;
+				}
+
+				if (!shouldBlockDeployWithoutAck(result)) {
+					await runDeploy({ applicationId, networkProfile, ...opts });
+					await onSuccess?.();
+					return;
+				}
+
+				setPreflight(result);
+				setGasModalOpen(true);
+			} catch (error) {
+				toast.error(
+					error instanceof Error
+						? error.message
+						: "Deployment gas preflight failed",
+				);
+			}
+		},
+		[applicationId, onSuccess, preflightMutation, runDeploy],
+	);
 
 	const runPreflightAndMaybeDeploy = useCallback(
 		async (opts?: { title?: string; description?: string }) => {
@@ -49,36 +114,40 @@ export function useStaticDeployWithGasPreflight({
 			setPendingTitle(opts?.title);
 			setPendingDescription(opts?.description);
 
-			try {
-				const result = await preflightMutation.mutateAsync({
-					applicationId,
-				});
-
-				if (result.estimate.status === "unavailable") {
-					toast.error(
-						"Gas estimate unavailable. Try again before deploying.",
-					);
-					return;
-				}
-
-				if (!shouldBlockDeployWithoutAck(result)) {
-					await runDeploy({ applicationId, ...opts });
-					await onSuccess?.();
-					return;
-				}
-
-				setPreflight(result);
-				setModalOpen(true);
-			} catch (error) {
-				toast.error(
-					error instanceof Error
-						? error.message
-						: "Deployment gas preflight failed",
-				);
+			if (!networkOptions || networkOptions.length <= 1) {
+				const profile = selectedNetwork;
+				writeStoredDeployNetwork(applicationId, profile);
+				await runPreflightForNetwork(profile, opts);
+				return;
 			}
+
+			setNetworkModalOpen(true);
 		},
-		[applicationId, enabled, onSuccess, preflightMutation, runDeploy],
+		[
+			applicationId,
+			enabled,
+			networkOptions,
+			onSuccess,
+			runDeploy,
+			runPreflightForNetwork,
+			selectedNetwork,
+		],
 	);
+
+	const confirmNetwork = useCallback(async () => {
+		writeStoredDeployNetwork(applicationId, selectedNetwork);
+		setNetworkModalOpen(false);
+		await runPreflightForNetwork(selectedNetwork, {
+			title: pendingTitle,
+			description: pendingDescription,
+		});
+	}, [
+		applicationId,
+		pendingDescription,
+		pendingTitle,
+		runPreflightForNetwork,
+		selectedNetwork,
+	]);
 
 	const proceedDespiteWarning = useCallback(async () => {
 		if (!preflight || preflight.estimate.status !== "ok") {
@@ -91,8 +160,9 @@ export function useStaticDeployWithGasPreflight({
 				title: pendingTitle,
 				description: pendingDescription,
 				gasPreflightAck: ack,
+				networkProfile: selectedNetwork,
 			});
-			setModalOpen(false);
+			setGasModalOpen(false);
 			setPreflight(null);
 			await onSuccess?.();
 		} catch (error) {
@@ -107,17 +177,29 @@ export function useStaticDeployWithGasPreflight({
 		pendingTitle,
 		preflight,
 		runDeploy,
+		selectedNetwork,
 	]);
 
 	const modal = (
-		<DeploymentGasPreflightModal
-			open={modalOpen}
-			onOpenChange={setModalOpen}
-			preflight={preflight}
-			loading={preflightMutation.isPending}
-			onProceedAnyway={() => void proceedDespiteWarning()}
-			onTopUp={() => setModalOpen(false)}
-		/>
+		<>
+			<DeploymentNetworkModal
+				open={networkModalOpen}
+				onOpenChange={setNetworkModalOpen}
+				options={networkOptions ?? []}
+				selected={selectedNetwork}
+				onSelect={setSelectedNetwork}
+				onConfirm={() => void confirmNetwork()}
+				loading={preflightMutation.isPending}
+			/>
+			<DeploymentGasPreflightModal
+				open={gasModalOpen}
+				onOpenChange={setGasModalOpen}
+				preflight={preflight}
+				loading={preflightMutation.isPending}
+				onProceedAnyway={() => void proceedDespiteWarning()}
+				onTopUp={() => setGasModalOpen(false)}
+			/>
+		</>
 	);
 
 	return {

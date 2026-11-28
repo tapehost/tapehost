@@ -165,6 +165,23 @@ interface Props {
 	serverId: string | null;
 }
 
+export const getGitCommitInfoFromDir = async (codeDir: string) => {
+	const result = { message: "", hash: "" };
+	try {
+		const gitCommand = `git -C ${codeDir} log -1 --pretty=format:"%H---DELIMITER---%B"`;
+		const { stdout } = await execAsync(gitCommand);
+		const stdoutResult = stdout.trim();
+		const parts = stdoutResult.split("---DELIMITER---");
+		if (parts?.length === 2) {
+			result.hash = parts[0]?.trim() || "";
+			result.message = parts[1]?.trim() || "";
+		}
+		return result.hash ? result : null;
+	} catch {
+		return null;
+	}
+};
+
 export const getGitCommitInfo = async ({
 	appName,
 	type = "application",

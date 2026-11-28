@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { DewebPublishSnapshot } from "@/lib/tapekit";
+import { deploymentNetworkBadge } from "@/lib/deployment-network-display";
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
 import { useWalletTapehostSync } from "@/src/providers/wallet-tapehost-sync-provider";
 import { api } from "@/utils/api";
@@ -168,7 +169,13 @@ function LatestPublishCard({
 								{projectName}
 							</p>
 						) : null}
-						<p className="text-xs text-muted-foreground">{publishedAgo}</p>
+						<p className="text-xs text-muted-foreground">
+							{publishedAgo}
+							{" · "}
+							{deploymentNetworkBadge(
+								snapshot.networkProfile ?? snapshot.profile,
+							)}
+						</p>
 					</div>
 				</div>
 				<div className="flex flex-col gap-2 sm:shrink-0 sm:items-end">

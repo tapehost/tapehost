@@ -1,16 +1,16 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { db } from "../../db";
-import { deployments } from "../../db/schema/deployment";
 import {
 	OPERATOR_WALLET_STATUS_ACTIVE,
 } from "../../constants/operator-wallet";
 import { operatorWallets } from "../../db/schema/operator-wallet";
 import { resolveCustomerUserIdForApplication } from "../operator-wallet/customer-resolution";
-import type { DewebPublishSnapshot } from "../../db/schema/deployment";
-import { normalizeDewebPublishSnapshot } from "../deweb-publish/snapshot";
+import type { DeployableDeWebNetworkProfile } from "../deweb-publish/network";
+import { normalizeDeploymentNetworkProfile } from "../deweb-publish/deployment-networks";
+import { findLatestDewebPublishForNetwork } from "../deweb-publish/find-latest-publish";
 
 export type OperatorPublishPlan = {
-	profile: "operator-testnet-1952";
+	profile: DeployableDeWebNetworkProfile;
 	containerPolicy: "new-per-deployment" | "reuse-existing";
 	operatorWalletId: string;
 	operatorAddress: string;
@@ -30,7 +30,10 @@ export async function resolveOperatorPublishPlan(input: {
 	applicationId: string;
 	deploymentId: string;
 	queueId: string;
+	networkProfile?: DeployableDeWebNetworkProfile | string | null;
 }): Promise<OperatorPublishPlan> {
+	const profile = normalizeDeploymentNetworkProfile(input.networkProfile);
+
 	const customerUserId = await resolveCustomerUserIdForApplication(
 		input.applicationId,
 	);
@@ -51,8 +54,9 @@ export async function resolveOperatorPublishPlan(input: {
 		);
 	}
 
-	const snap = normalizeDewebPublishSnapshot(
-		await findLatestDewebPublish(input.applicationId),
+	const snap = await findLatestDewebPublishForNetwork(
+		input.applicationId,
+		profile,
 	);
 	if (snap?.container) {
 		const bindStatus = snap.tapeBinding?.bindingStatus;
@@ -60,7 +64,7 @@ export async function resolveOperatorPublishPlan(input: {
 			snap.tapeUrlReady !== true &&
 			(bindStatus === "binding_failed" || bindStatus === "skipped");
 		return {
-			profile: "operator-testnet-1952",
+			profile,
 			containerPolicy: "reuse-existing",
 			operatorWalletId: wallet.id,
 			operatorAddress: wallet.operatorAddress,
@@ -78,7 +82,7 @@ export async function resolveOperatorPublishPlan(input: {
 	}
 
 	return {
-		profile: "operator-testnet-1952",
+		profile,
 		containerPolicy: "new-per-deployment",
 		operatorWalletId: wallet.id,
 		operatorAddress: wallet.operatorAddress,
@@ -97,20 +101,7 @@ export async function resolveOperatorDelegatedPublishPlan(input: {
 	applicationId: string;
 	deploymentId: string;
 	queueId: string;
+	networkProfile?: DeployableDeWebNetworkProfile | string | null;
 }): Promise<OperatorPublishPlan> {
 	return resolveOperatorPublishPlan(input);
-}
-
-async function findLatestDewebPublish(
-	applicationId: string,
-): Promise<DewebPublishSnapshot | null> {
-	const row = await db.query.deployments.findFirst({
-		where: and(
-			eq(deployments.applicationId, applicationId),
-			eq(deployments.status, "done"),
-			isNotNull(deployments.dewebPublish),
-		),
-		orderBy: desc(deployments.finishedAt),
-	});
-	return row?.dewebPublish ?? null;
 }

@@ -25,7 +25,10 @@ import { buildRemoteDocker } from "@tapehost/server/utils/providers/docker";
 import {
 	cloneGitRepository,
 	getGitCommitInfo,
+	getGitCommitInfoFromDir,
 } from "@tapehost/server/utils/providers/git";
+import { normalizeDeploymentNetworkProfile } from "@tapehost/server/lib/deweb-publish/deployment-networks";
+import type { DeploymentJob } from "../queues/queue-types";
 import { cloneGiteaRepository } from "@tapehost/server/utils/providers/gitea";
 import { cloneGithubRepository } from "@tapehost/server/utils/providers/github";
 import { cloneGitlabRepository } from "@tapehost/server/utils/providers/gitlab";
@@ -199,6 +202,8 @@ export const executeServerlessStaticBuildForDeployment = async ({
 	titleLog,
 	descriptionLog,
 	gasPreflightAck,
+	networkProfile,
+	job,
 }: {
 	applicationId: string;
 	deploymentId: string;
@@ -209,6 +214,8 @@ export const executeServerlessStaticBuildForDeployment = async ({
 		estimateDigest: string;
 		proceedDespiteLowBalance: boolean;
 	};
+	networkProfile?: string;
+	job: DeploymentJob;
 }) => {
 	const application = await findApplicationById(applicationId);
 	if (application.buildType !== "static") {
@@ -220,6 +227,14 @@ export const executeServerlessStaticBuildForDeployment = async ({
 
 	const buildLink = `${await getTapehostUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
 	const deployment = await findDeploymentById(deploymentId);
+	const resolvedNetworkProfile = normalizeDeploymentNetworkProfile(
+		networkProfile ?? deployment.targetNetworkProfile,
+	);
+	if (!deployment.targetNetworkProfile) {
+		await updateDeployment(deploymentId, {
+			targetNetworkProfile: resolvedNetworkProfile,
+		});
+	}
 	const appendLog = async (msg: string) => {
 		if (!deployment.logPath) return;
 		await fs.mkdir(path.dirname(deployment.logPath), { recursive: true });
@@ -238,19 +253,20 @@ export const executeServerlessStaticBuildForDeployment = async ({
 		const { buildServerlessBuildPlan } = await import(
 			"../queues/serverless-build-plan"
 		);
-		const plan = await buildServerlessBuildPlan(
-			{
-				applicationType: "application",
-				applicationId,
-				type: "deploy",
-				titleLog,
-				descriptionLog,
-			},
-			deploymentId,
-			appendLog,
-		);
+		const plan = await buildServerlessBuildPlan(job, deploymentId, appendLog);
 		const spec = plan.spec;
 		const sourceDir = plan.sourceDirPath;
+		if (application.sourceType !== "docker") {
+			const commitInfo = await getGitCommitInfoFromDir(sourceDir);
+			if (commitInfo) {
+				await updateDeployment(deploymentId, {
+					sourceCommitSha: commitInfo.hash,
+					sourceCommitMessage: commitInfo.message,
+					title: commitInfo.message,
+					description: `Commit: ${commitInfo.hash}`,
+				});
+			}
+		}
 		const buildResult = await runServerlessStaticBuild(spec, appendLog);
 		await assertNotCancelled();
 		const { resolveCustomerUserIdForApplication } = await import(
@@ -268,6 +284,7 @@ export const executeServerlessStaticBuildForDeployment = async ({
 				queueId,
 				customerUserId,
 				gasPreflightAck,
+				networkProfile: resolvedNetworkProfile,
 			},
 		);
 		await appendLog(
@@ -296,6 +313,7 @@ export const executeServerlessStaticBuildForDeployment = async ({
 				customerUserId,
 				customerService,
 				files,
+				networkProfile: resolvedNetworkProfile,
 			});
 			await recordDeploymentGasOutcome({
 				applicationId,

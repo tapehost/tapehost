@@ -104,15 +104,15 @@ func CastPublishRaw(bin, rpcURL, signedHex string) (string, error) {
 	}
 	out, err := CastOutput(bin, rpcURL, "publish", signedHex)
 	if err != nil {
-		return extractCastTxHash(out), err
+		return ExtractCastTxHash(out), err
 	}
-	hash := extractCastTxHash(out)
+	hash := ExtractCastTxHash(out)
 	if hash == "" {
 		raw, rpcErr := CastOutput(bin, rpcURL, append([]string{"rpc", "eth_sendRawTransaction"}, signedHex)...)
 		if rpcErr != nil {
 			return "", rpcErr
 		}
-		hash = extractCastTxHash(raw)
+		hash = ExtractCastTxHash(raw)
 		if hash == "" {
 			hash = strings.Trim(strings.Trim(raw, `"`), "\n")
 		}
@@ -137,7 +137,7 @@ func CastSendTx(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...s
 	}
 	args = append(args, "--confirmations", "1")
 	out, err := CastOutput(bin, rpcURL, args...)
-	return extractCastTxHash(out), err
+	return ExtractCastTxHash(out), err
 }
 
 func castProgress(format string, args ...any) {
@@ -320,7 +320,7 @@ func castSendWithKeyAsync(bin, rpc, pk, contract, sig, valueWei, gasPrice, prior
 	cmd.Dir = castWorkingDir()
 	out, err := cmd.CombinedOutput()
 	s := strings.TrimSpace(string(out))
-	hash := extractCastTxHash(s)
+	hash := ExtractCastTxHash(s)
 	if err != nil {
 		if s != "" {
 			return hash, fmt.Errorf("%s", s)
@@ -473,7 +473,8 @@ func castSubprocessEnv() []string {
 	return out
 }
 
-func extractCastTxHash(output string) string {
+// ExtractCastTxHash returns the last 0x…64-char hash in cast stdout (e.g. transaction hash).
+func ExtractCastTxHash(output string) string {
 	all := castTxHashRE.FindAllString(output, -1)
 	if len(all) == 0 {
 		return ""
