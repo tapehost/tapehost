@@ -17,8 +17,17 @@ await build({
 	platform: "node",
 	target: "node20",
 	format: "esm",
-	packages: "external",
-	sourcemap: true,
+	sourcemap: false,
+	external: [
+		"bcrypt",
+		"ssh2",
+		"dockerode",
+		"node-pty",
+		"cpu-features",
+		"bufferutil",
+		"utf-8-validate",
+		"sharp",
+	],
 	logLevel: "info",
 	plugins: [
 		alias({
