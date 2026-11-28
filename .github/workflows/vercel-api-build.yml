@@ -23,3 +23,4 @@ jobs:
       - run: node esbuild.vercel.mjs
         working-directory: apps/tapehost-api
       - run: test -f apps/tapehost-api/api/index.js && wc -c apps/tapehost-api/api/index.js
+      - run: bash scripts/vercel-api-build-local.sh
