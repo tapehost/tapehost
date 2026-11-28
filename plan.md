@@ -26,7 +26,9 @@ This plan covers the Tapehost control plane (API + web + build service + Postgre
 
 ### Vercel Git autodeploy (2026-11-28)
 
-Two projects on team **tapehost45-1957**: `tapehost-api` (`apps/tapehost-api`), `tapehost-web` (`apps/tapehost-web`). GitHub repo **`tapehost/tapehost`**. Push to `main` triggers production builds when paths under each root change. Setup: [`scripts/vercel-git-autodeploy.md`](scripts/vercel-git-autodeploy.md). Blocker until fixed: Vercel **GitHub Login Connection** (connect GitHub on the team, then link `tapehost/tapehost`). Web proxies to `https://tapehost-api.vercel.app` until custom domains are wired.
+Two projects on team **tapehost45-1957**: `tapehost-api` (`apps/tapehost-api`), `tapehost-web` (`apps/tapehost-web`). GitHub repo **`tapehost/tapehost`**. **Hobby:** production Git deploys are reliable when user **`tapehost`** updates **`main`** (merge a PR); day-to-day commits use your normal GitHub user on branches — see [`scripts/vercel-pr-deploy-workflow.md`](scripts/vercel-pr-deploy-workflow.md). Setup: [`scripts/vercel-git-autodeploy.md`](scripts/vercel-git-autodeploy.md). Vercel **GitHub Login Connection** should be **`tapehost`**, not only the tapehost45 email login. Web proxies to `https://tapehost-api.vercel.app` until custom domains are wired.
+
+**Monorepo fix (2026-11-28):** Vercel **root directory** set via CLI to `apps/tapehost-api` / `apps/tapehost-web` (was `.`); API framework **Other** (was Next.js). Redeploy requires a new `main` update merged as `tapehost` or Deploy Hooks.
 
 ---
 
