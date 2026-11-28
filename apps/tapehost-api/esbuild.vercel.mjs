@@ -8,6 +8,7 @@ const serverRoot = path.resolve(__dirname, "server");
 const libRoot = path.resolve(__dirname, "lib");
 const utilsRoot = path.resolve(__dirname, "utils");
 const templatesRoot = path.resolve(__dirname, "templates");
+const trpcOpenapiRoot = path.resolve(__dirname, "../../packages/trpc-openapi");
 
 await build({
 	entryPoints: ["src/vercel-api.ts"],
@@ -23,6 +24,7 @@ await build({
 	plugins: [
 		alias({
 			"@tapehost/server": path.join(serverRoot, "index.ts"),
+			"@tapehost/trpc-openapi": path.join(trpcOpenapiRoot, "src/index.ts"),
 			"@/server": serverRoot,
 			"@/lib": libRoot,
 			"@/utils": utilsRoot,
