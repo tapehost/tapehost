@@ -1,7 +1,7 @@
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
 	"framework": null,
-	"buildCommand": "pnpm run build:vercel",
+	"buildCommand": "cd ../.. && pnpm --filter tapehost-api run build:vercel",
 	"outputDirectory": "public",
 	"installCommand": "cd ../.. && pnpm install --frozen-lockfile",
 	"functions": {

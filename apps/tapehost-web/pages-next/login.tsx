@@ -35,8 +35,10 @@ export default function LoginPage() {
 			<AuthGateway variant="login" walletEnabled={walletAuthEnabled} />
 			{settingsUnreachable ? (
 				<AlertBlock type="warning" className="mt-4">
-					Could not reach the API. Start the stack with{" "}
-					<code className="text-xs">pnpm stack:dev</code> (port 4000).
+					Could not reach the API. Wallet, Google, and GitHub sign-in need a
+					working <code className="text-xs">/api</code> backend—check{" "}
+					<code className="text-xs">api.testnet.tapehost.com</code> and Vercel{" "}
+					<code className="text-xs">tapehost-api</code> deploys.
 				</AlertBlock>
 			) : null}
 		</OnboardingLayout>
