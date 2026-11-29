@@ -94,7 +94,15 @@ export const registerNextApiRoutes = async (app: Express) => {
 		wrapNextHandler(stripeWebhookHandler),
 	);
 
-	app.use(express.json({ limit: "25mb" }));
+	app.use(
+		express.json({
+			limit: "25mb",
+			verify: (req, _res, buf) => {
+				(req as express.Request & { rawBody?: string }).rawBody =
+					buf.toString("utf8");
+			},
+		}),
+	);
 
 	app.post("/api/deploy/github", wrapNextHandler(deployGithubHandler));
 	app.all(

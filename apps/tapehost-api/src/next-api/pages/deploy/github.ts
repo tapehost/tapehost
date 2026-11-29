@@ -10,13 +10,13 @@ import {
 	shouldDeploy,
 } from "@tapehost/server";
 import { db } from "@tapehost/server/db";
-import { Webhooks } from "@octokit/webhooks";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { applications, compose, github } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { deploy } from "@/server/utils/deploy";
+import { verifyGithubWebhookInstallation } from "./github-webhook-verify.js";
 import {
 	extractCommitMessage,
 	extractHash,
@@ -64,32 +64,33 @@ export default async function handler(
 		return;
 	}
 
-	const githubResult = await db.query.github.findFirst({
-		where: eq(github.githubInstallationId, githubBody.installation.id),
+	const githubResults = await db.query.github.findMany({
+		where: eq(github.githubInstallationId, String(githubBody.installation.id)),
 	});
 
-	if (!githubResult) {
+	if (githubResults.length === 0) {
 		res.status(400).json({ message: "Github Installation not found" });
 		return;
 	}
 
-	if (!githubResult.githubWebhookSecret) {
+	const rawBody = (req as NextApiRequest & { rawBody?: string }).rawBody;
+	const verification = await verifyGithubWebhookInstallation({
+		payload: rawBody ?? JSON.stringify(githubBody),
+		signature: signature as string,
+		installations: githubResults,
+	});
+
+	if (verification.status === "missing_secret") {
 		res.status(400).json({ message: "Github Webhook Secret not set" });
 		return;
 	}
-	const webhooks = new Webhooks({
-		secret: githubResult.githubWebhookSecret,
-	});
 
-	const verified = await webhooks.verify(
-		JSON.stringify(githubBody),
-		signature as string,
-	);
-
-	if (!verified) {
+	if (verification.status === "unauthorized") {
 		res.status(401).json({ message: "Unauthorized" });
 		return;
 	}
+
+	const { verifiedGithubIds, primaryGithubId } = verification;
 
 	if (req.headers["x-github-event"] === "ping") {
 		res.status(200).json({ message: "Ping received, webhook is active" });
@@ -145,7 +146,7 @@ export default async function handler(
 					eq(applications.triggerType, "tag"),
 					eq(applications.repository, repository),
 					eq(applications.owner, owner),
-					eq(applications.githubId, githubResult.githubId),
+					inArray(applications.githubId, verifiedGithubIds),
 				),
 			});
 
@@ -184,7 +185,7 @@ export default async function handler(
 					eq(compose.triggerType, "tag"),
 					eq(compose.repository, repository),
 					eq(compose.owner, owner),
-					eq(compose.githubId, githubResult.githubId),
+					inArray(compose.githubId, verifiedGithubIds),
 				),
 			});
 
@@ -258,7 +259,7 @@ export default async function handler(
 					eq(applications.branch, branchName),
 					eq(applications.repository, repository),
 					eq(applications.owner, owner),
-					eq(applications.githubId, githubResult.githubId),
+					inArray(applications.githubId, verifiedGithubIds),
 				),
 			});
 
@@ -306,7 +307,7 @@ export default async function handler(
 					eq(compose.branch, branchName),
 					eq(compose.repository, repository),
 					eq(compose.owner, owner),
-					eq(compose.githubId, githubResult.githubId),
+					inArray(compose.githubId, verifiedGithubIds),
 				),
 			});
 
@@ -363,11 +364,13 @@ export default async function handler(
 		const action = githubBody?.action;
 
 		if (action === "closed") {
-			const previewDeploymentResult =
-				await findPreviewDeploymentsByPullRequestIdForGithub(
-					prId,
-					githubResult.githubId,
-				);
+			const previewDeploymentResult = (
+				await Promise.all(
+					verifiedGithubIds.map((gid) =>
+						findPreviewDeploymentsByPullRequestIdForGithub(prId, gid),
+					),
+				)
+			).flat();
 
 			if (previewDeploymentResult.length > 0) {
 				for (const previewDeployment of previewDeploymentResult) {
@@ -422,7 +425,7 @@ export default async function handler(
 					eq(applications.branch, branch),
 					eq(applications.isPreviewDeploymentsActive, true),
 					eq(applications.owner, owner),
-					eq(applications.githubId, githubResult.githubId),
+					inArray(applications.githubId, verifiedGithubIds),
 				),
 				with: {
 					previewDeployments: true,
@@ -438,7 +441,9 @@ export default async function handler(
 				// If the app requires collaborator permissions, verify them
 				if (app.previewRequireCollaboratorPermissions !== false) {
 					try {
-						const githubProvider = await findGithubById(githubResult.githubId);
+						const githubProvider = await findGithubById(
+							app.githubId ?? primaryGithubId,
+						);
 						const { hasWriteAccess, permission } =
 							await checkUserRepositoryPermissions(
 								githubProvider,
@@ -490,7 +495,7 @@ export default async function handler(
 					prNumber: Number.parseInt(prNumber),
 					prAuthor,
 					permission: userPermission,
-					githubId: githubResult.githubId,
+					githubId: primaryGithubId,
 				});
 			}
 
