@@ -261,7 +261,7 @@ export const executeServerlessStaticBuildForDeployment = async ({
 		const plan = await buildServerlessBuildPlan(job, deploymentId, appendLog);
 		const spec = plan.spec;
 		const sourceDir = plan.sourceDirPath;
-		if (application.sourceType !== "docker") {
+		if (application.sourceType === "github") {
 			const commitInfo = await getGitCommitInfoFromDir(sourceDir);
 			if (commitInfo) {
 				await updateDeployment(deploymentId, {
@@ -271,8 +271,17 @@ export const executeServerlessStaticBuildForDeployment = async ({
 					description: `Commit: ${commitInfo.hash}`,
 				});
 			}
+		} else if (application.sourceType === "cli") {
+			await updateDeployment(deploymentId, {
+				title: "CLI deploy",
+				description: "Deployed via tapehost CLI",
+			});
 		}
 		const buildResult = await runServerlessStaticBuild(spec, appendLog);
+		if (application.sourceType === "cli") {
+			const { removeStagedCliZip } = await import("./cli-source-staging.js");
+			await removeStagedCliZip(deploymentId);
+		}
 		await assertNotCancelled();
 		const { resolveCustomerUserIdForApplication } = await import(
 			"@tapehost/server/lib/operator-wallet/customer-resolution"

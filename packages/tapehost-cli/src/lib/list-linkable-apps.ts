@@ -18,7 +18,9 @@ export async function listLinkableApplications(
 		for (const env of project.environments ?? []) {
 			for (const app of env.applications ?? []) {
 				let sourceLabel = app.sourceType;
-				if (
+				if (app.sourceType === "cli") {
+					sourceLabel = "CLI";
+				} else if (
 					app.sourceType === "github" &&
 					app.owner &&
 					app.repository

@@ -20,7 +20,10 @@ export const queuePartitionKey = (job: DeploymentJob): string => {
 	return `application:${job.applicationId}`;
 };
 
-export const enqueuePostgresDeploymentJob = async (job: DeploymentJob) => {
+export const enqueuePostgresDeploymentJob = async (
+	job: DeploymentJob,
+	opts?: { deploymentId: string },
+) => {
 	const applicationId =
 		job.applicationType === "application" ||
 		job.applicationType === "application-preview"
@@ -33,16 +36,18 @@ export const enqueuePostgresDeploymentJob = async (job: DeploymentJob) => {
 		throw new Error("enqueuePostgresDeploymentJob: missing service id");
 	}
 
-	const deployment = await createQueuedDeployment({
-		applicationId,
-		composeId,
-		title: job.titleLog,
-		description: job.descriptionLog,
-		targetNetworkProfile:
-			job.applicationType === "application"
-				? job.networkProfile
-				: undefined,
-	});
+	const deployment = opts?.deploymentId
+		? { deploymentId: opts.deploymentId }
+		: await createQueuedDeployment({
+				applicationId,
+				composeId,
+				title: job.titleLog,
+				description: job.descriptionLog,
+				targetNetworkProfile:
+					job.applicationType === "application"
+						? job.networkProfile
+						: undefined,
+			});
 
 	const payload = JSON.stringify(job);
 	await db.insert(deploymentQueue).values({

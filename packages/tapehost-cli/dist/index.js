@@ -4,7 +4,7 @@
 import { defineCommand as defineCommand9, runCommand, runMain } from "citty";
 
 // src/commands/deploy.ts
-import * as p2 from "@clack/prompts";
+import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
 
 // src/lib/config.ts
@@ -68,6 +68,12 @@ function saveProjectLink(link, cwd = process.cwd()) {
   fs.writeFileSync(projectLinkPath(cwd), `${JSON.stringify(link, null, 2)}
 `);
 }
+function clearProjectLink(cwd = process.cwd()) {
+  const filePath = projectLinkPath(cwd);
+  if (fs.existsSync(filePath)) {
+    fs.unlinkSync(filePath);
+  }
+}
 function resolveCredentialsFromEnv() {
   const apiKey = process.env.TAPEHOST_API_KEY?.trim();
   if (!apiKey) {
@@ -106,15 +112,15 @@ function absoluteTapeHref(href) {
   if (!href?.trim()) {
     return null;
   }
-  const path2 = href.trim();
-  if (/^https?:\/\//i.test(path2)) {
-    return path2;
+  const path4 = href.trim();
+  if (/^https?:\/\//i.test(path4)) {
+    return path4;
   }
   const base = resolveTapeLinkBase();
-  if (path2.startsWith("/")) {
-    return `${base}${path2}`;
+  if (path4.startsWith("/")) {
+    return `${base}${path4}`;
   }
-  return `${base}/${path2}`;
+  return `${base}/${path4}`;
 }
 
 // src/lib/gas-preflight.ts
@@ -231,16 +237,164 @@ async function waitForDeploymentById(client, deploymentId, applicationId, opts) 
   throw new Error("Deployment timed out");
 }
 
-// src/lib/require-project-link.ts
-import * as p from "@clack/prompts";
-function requireProjectLink() {
-  const link = loadProjectLink();
-  if (link) {
-    return link;
+// src/commands/deploy.ts
+import fs4 from "fs";
+
+// src/lib/ensure-project-link.ts
+import path2 from "path";
+function isStaleProjectLinkError(error) {
+  if (!(error instanceof Error)) {
+    return false;
   }
-  p.cancel("This directory is not linked to Tapehost.");
-  p.log.info("Run `tapehost link` to pick a project, or `tapehost init` to create one.");
-  process.exit(1);
+  const msg = error.message.toLowerCase();
+  return msg.includes("not authorized to access this service") || msg.includes("not authorized to access this application") || msg.includes("don't have access to this service") || msg.includes("service not found");
+}
+async function ensureProjectLink(client, cwd = process.cwd()) {
+  const existing = loadProjectLink(cwd);
+  if (existing) {
+    try {
+      await client.application.one.query({
+        applicationId: existing.applicationId
+      });
+      return existing;
+    } catch (error) {
+      if (!isStaleProjectLinkError(error)) {
+        throw error;
+      }
+      clearProjectLink(cwd);
+    }
+  }
+  const folderName = path2.basename(cwd);
+  const name = folderName || "app";
+  const created = await client.application.ensureCliProject.mutate({
+    name,
+    buildPath: "/"
+  });
+  const link = {
+    applicationId: created.applicationId,
+    projectId: created.projectId,
+    environmentId: created.environmentId,
+    defaultNetwork: "operator-testnet-1952"
+  };
+  saveProjectLink(link, cwd);
+  return link;
+}
+
+// src/lib/project-zip.ts
+import { execFile } from "child_process";
+import fs2 from "fs";
+import os2 from "os";
+import path3 from "path";
+import { promisify } from "util";
+var execFileAsync = promisify(execFile);
+var DEFAULT_IGNORE = /* @__PURE__ */ new Set([
+  ".git",
+  ".tapehost",
+  "node_modules",
+  ".next",
+  "dist",
+  ".vercel",
+  ".cursor"
+]);
+function loadIgnoreExtra(cwd) {
+  const file = path3.join(cwd, ".tapehostignore");
+  if (!fs2.existsSync(file)) {
+    return /* @__PURE__ */ new Set();
+  }
+  const lines = fs2.readFileSync(file, "utf8").split("\n");
+  const out = /* @__PURE__ */ new Set();
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) {
+      continue;
+    }
+    out.add(t.replace(/\/$/, ""));
+  }
+  return out;
+}
+async function zipProjectDirectory(cwd = process.cwd()) {
+  const ignore = /* @__PURE__ */ new Set([...DEFAULT_IGNORE, ...loadIgnoreExtra(cwd)]);
+  const tmpZip = path3.join(
+    os2.tmpdir(),
+    `tapehost-deploy-${Date.now()}.zip`
+  );
+  const excludes = [...ignore].flatMap((entry) => ["-x", `${entry}/*`, entry]);
+  await execFileAsync(
+    "zip",
+    ["-r", "-q", tmpZip, ".", ...excludes],
+    { cwd, maxBuffer: 64 * 1024 * 1024 }
+  );
+  const stat = fs2.statSync(tmpZip);
+  if (stat.size === 0) {
+    throw new Error("Project zip is empty");
+  }
+  return tmpZip;
+}
+
+// src/lib/upload-cli-source.ts
+import fs3 from "fs";
+
+// src/lib/trpc.ts
+import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import superjson from "superjson";
+function hasAuthCredentials() {
+  if (resolveCredentialsFromEnv()?.apiKey) {
+    return true;
+  }
+  return Boolean(loadGlobalCredentials()?.apiKey?.trim());
+}
+function resolveApiKey() {
+  const fromEnv = resolveCredentialsFromEnv()?.apiKey;
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const stored = loadGlobalCredentials()?.apiKey;
+  if (!stored) {
+    throw new Error(
+      "Not logged in. Run `tapehost login` or set TAPEHOST_API_KEY."
+    );
+  }
+  return stored;
+}
+function createTapehostClient() {
+  const apiUrl = resolveApiUrl();
+  const apiKey = resolveApiKey();
+  return createTRPCClient({
+    links: [
+      httpBatchLink({
+        url: `${apiUrl}/api/trpc`,
+        headers: () => ({
+          "x-api-key": apiKey
+        }),
+        transformer: superjson
+      })
+    ]
+  });
+}
+
+// src/lib/upload-cli-source.ts
+async function uploadCliSource(deploymentId, zipPath) {
+  const apiUrl = resolveApiUrl();
+  const apiKey = resolveApiKey();
+  const body = fs3.readFileSync(zipPath);
+  const res = await fetch(`${apiUrl}/api/cli/deploy/${deploymentId}/source`, {
+    method: "PUT",
+    headers: {
+      "x-api-key": apiKey,
+      "content-type": "application/zip"
+    },
+    body
+  });
+  if (!res.ok) {
+    const text3 = await res.text();
+    let message = text3;
+    try {
+      const json = JSON.parse(text3);
+      message = json.message ?? text3;
+    } catch {
+    }
+    throw new Error(message || `Upload failed (${res.status})`);
+  }
 }
 
 // src/lib/stderr-status.ts
@@ -300,47 +454,11 @@ function createStderrStatus(initialLabel) {
   };
 }
 
-// src/lib/trpc.ts
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
-import superjson from "superjson";
-function hasAuthCredentials() {
-  if (resolveCredentialsFromEnv()?.apiKey) {
-    return true;
-  }
-  return Boolean(loadGlobalCredentials()?.apiKey?.trim());
-}
-function resolveApiKey() {
-  const fromEnv = resolveCredentialsFromEnv()?.apiKey;
-  if (fromEnv) {
-    return fromEnv;
-  }
-  const stored = loadGlobalCredentials()?.apiKey;
-  if (!stored) {
-    throw new Error(
-      "Not logged in. Run `tapehost login` or set TAPEHOST_API_KEY."
-    );
-  }
-  return stored;
-}
-function createTapehostClient() {
-  const apiUrl = resolveApiUrl();
-  const apiKey = resolveApiKey();
-  return createTRPCClient({
-    links: [
-      httpBatchLink({
-        url: `${apiUrl}/api/trpc`,
-        headers: () => ({
-          "x-api-key": apiKey
-        }),
-        transformer: superjson
-      })
-    ]
-  });
-}
-
 // src/commands/deploy.ts
 var deployCommand = defineCommand({
-  meta: { description: "Deploy linked application (GitHub source)" },
+  meta: {
+    description: "Deploy this directory (CLI upload or linked GitHub project)"
+  },
   args: {
     prod: {
       type: "boolean",
@@ -354,23 +472,31 @@ var deployCommand = defineCommand({
     }
   },
   async run({ args }) {
-    const link = requireProjectLink();
     const client = createTapehostClient();
+    const link = await ensureProjectLink(client);
+    const application = await client.application.one.query({
+      applicationId: link.applicationId
+    });
+    const useCliSource = application.sourceType === "cli";
+    if (useCliSource && args.prod) {
+      p.cancel("CLI directory deploy is testnet-only for now. Omit --prod.");
+      process.exit(1);
+    }
     const networks = await client.deployment.listDeploymentNetworks.query();
     const networkProfile = args.prod ? "operator-mainnet-fork" : "operator-testnet-1952";
     const allowed = networks.some((n) => n.networkProfile === networkProfile);
     if (!allowed) {
-      p2.cancel(
+      p.cancel(
         args.prod ? "Mainnet deploy is not enabled on this host." : "Testnet deploy is not available."
       );
       process.exit(1);
     }
     if (args.prod) {
-      const ok = await p2.confirm({
+      const ok = await p.confirm({
         message: "Deploy to mainnet? This can incur real OKB gas fees on X Layer."
       });
-      if (p2.isCancel(ok) || !ok) {
-        p2.cancel("Cancelled");
+      if (p.isCancel(ok) || !ok) {
+        p.cancel("Cancelled");
         process.exit(0);
       }
     }
@@ -385,22 +511,22 @@ var deployCommand = defineCommand({
         networkProfile
       });
     } catch (error) {
-      p2.cancel(
+      p.cancel(
         error instanceof Error ? error.message : "Gas preflight failed"
       );
       process.exit(1);
     }
     if (preflight.estimate.status === "unavailable") {
-      p2.cancel("Gas estimate unavailable. Try again later.");
+      p.cancel("Gas estimate unavailable. Try again later.");
       process.exit(1);
     }
     let acknowledgedLowBalance = false;
     if (shouldBlockDeployWithoutAck(preflight)) {
-      const ok = await p2.confirm({
+      const ok = await p.confirm({
         message: "Operator wallet balance may be low for this deploy. Continue anyway?"
       });
-      if (p2.isCancel(ok) || !ok) {
-        p2.cancel("Cancelled");
+      if (p.isCancel(ok) || !ok) {
+        p.cancel("Cancelled");
         process.exit(0);
       }
       acknowledgedLowBalance = true;
@@ -411,15 +537,15 @@ var deployCommand = defineCommand({
       proceedDespiteLowBalance: acknowledgedLowBalance || void 0
     });
     if (preflight.estimate.status === "unavailable") {
-      p2.cancel("Gas estimate unavailable. Try again later.");
+      p.cancel("Gas estimate unavailable. Try again later.");
       process.exit(1);
     }
     if (shouldBlockDeployWithoutAck(preflight) && !acknowledgedLowBalance) {
-      const ok = await p2.confirm({
+      const ok = await p.confirm({
         message: "Operator wallet balance may be low for this deploy. Continue anyway?"
       });
-      if (p2.isCancel(ok) || !ok) {
-        p2.cancel("Cancelled");
+      if (p.isCancel(ok) || !ok) {
+        p.cancel("Cancelled");
         process.exit(0);
       }
       acknowledgedLowBalance = true;
@@ -429,7 +555,7 @@ var deployCommand = defineCommand({
         proceedDespiteLowBalance: true
       });
       if (preflight.estimate.status === "unavailable") {
-        p2.cancel("Gas estimate unavailable. Try again later.");
+        p.cancel("Gas estimate unavailable. Try again later.");
         process.exit(1);
       }
     }
@@ -437,37 +563,68 @@ var deployCommand = defineCommand({
       preflight,
       acknowledgedLowBalance
     );
-    const useRedeploy = before.some((d) => d.status === "done");
-    p2.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
-    const spinner4 = p2.spinner();
-    spinner4.start("Starting deployment\u2026");
-    if (useRedeploy) {
-      await client.application.redeploy.mutate({
+    const useRedeploy = !useCliSource && before.some((d) => d.status === "done");
+    p.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
+    const spinner4 = p.spinner();
+    let deploymentId;
+    if (useCliSource) {
+      spinner4.start("Reserving deployment\u2026");
+      const reserved = await client.application.reserveCliDeploy.mutate({
         applicationId: link.applicationId,
         networkProfile,
         gasPreflightAck
       });
+      deploymentId = reserved.deploymentId;
+      spinner4.stop("Packing source\u2026");
+      const packSpinner = p.spinner();
+      packSpinner.start("Creating zip\u2026");
+      const zipPath = await zipProjectDirectory();
+      try {
+        packSpinner.stop("Uploading\u2026");
+        const uploadSpinner = p.spinner();
+        uploadSpinner.start("Uploading source\u2026");
+        await uploadCliSource(deploymentId, zipPath);
+        uploadSpinner.stop("Queueing build\u2026");
+        await client.application.commitCliDeploy.mutate({
+          applicationId: link.applicationId,
+          deploymentId,
+          gasPreflightAck,
+          networkProfile
+        });
+      } finally {
+        fs4.unlink(zipPath, () => void 0);
+      }
     } else {
-      await client.application.deploy.mutate({
-        applicationId: link.applicationId,
-        networkProfile,
-        gasPreflightAck
-      });
+      spinner4.start("Starting deployment\u2026");
+      if (useRedeploy) {
+        await client.application.redeploy.mutate({
+          applicationId: link.applicationId,
+          networkProfile,
+          gasPreflightAck
+        });
+      } else {
+        await client.application.deploy.mutate({
+          applicationId: link.applicationId,
+          networkProfile,
+          gasPreflightAck
+        });
+      }
+      spinner4.stop("Deployment queued");
+      deploymentId = await findNewestDeploymentAfter(
+        client,
+        link.applicationId,
+        previousTopId
+      );
     }
-    const deploymentId = await findNewestDeploymentAfter(
-      client,
-      link.applicationId,
-      previousTopId
-    );
-    spinner4.stop("Deployment queued");
+    p.log.success("Deployment queued");
     const dash = projectDeploymentsUrl(link.projectId);
-    p2.log.info(`Dashboard: ${dash}`);
-    p2.log.info(`Deployment: ${deploymentId}`);
+    p.log.info(`Dashboard: ${dash}`);
+    p.log.info(`Deployment: ${deploymentId}`);
     if (!args.logs) {
-      p2.log.message("Live logs: open the dashboard, or use `tapehost deploy --logs`.");
+      p.log.message("Live logs: open the dashboard, or use `tapehost deploy --logs`.");
     }
     if (args.logs) {
-      p2.log.step("Build logs");
+      p.log.step("Build logs");
       const buildStatus = createStderrStatus("Building\u2026");
       buildStatus.start();
       let result2;
@@ -492,9 +649,9 @@ var deployCommand = defineCommand({
         buildStatus.stop();
       }
       if (result2.status === "done") {
-        p2.log.success("Deployment complete");
+        p.log.success("Deployment complete");
       } else {
-        p2.log.warn(`Deployment ${result2.status}`);
+        p.log.warn(`Deployment ${result2.status}`);
       }
       finishDeploy(
         link.projectId,
@@ -504,12 +661,12 @@ var deployCommand = defineCommand({
         { skipIds: true }
       );
       if (result2.status === "error") {
-        p2.cancel(result2.errorMessage || "Deployment failed");
+        p.cancel(result2.errorMessage || "Deployment failed");
         process.exit(1);
       }
       return;
     }
-    const waitSpinner = p2.spinner();
+    const waitSpinner = p.spinner();
     waitSpinner.start("Waiting for completion\u2026");
     const result = await waitForDeploymentById(
       client,
@@ -528,7 +685,7 @@ var deployCommand = defineCommand({
       { skipIds: true }
     );
     if (result.status === "error") {
-      p2.cancel(result.errorMessage || "Deployment failed");
+      p.cancel(result.errorMessage || "Deployment failed");
       process.exit(1);
     }
   }
@@ -536,30 +693,44 @@ var deployCommand = defineCommand({
 async function finishDeploy(projectId, deploymentId, networkProfile, status, opts) {
   const client = createTapehostClient();
   if (!opts?.skipIds) {
-    p2.log.info(`Dashboard: ${projectDeploymentsUrl(projectId)}`);
-    p2.log.info(`Deployment: ${deploymentId}`);
+    p.log.info(`Dashboard: ${projectDeploymentsUrl(projectId)}`);
+    p.log.info(`Deployment: ${deploymentId}`);
   }
-  p2.log.info(`Network: ${networkProfile}`);
-  p2.log.info(`Status: ${status}`);
+  p.log.info(`Network: ${networkProfile}`);
+  p.log.info(`Status: ${status}`);
   if (status === "done") {
     try {
       const access = await client.deployment.tapeAccess.query({ deploymentId });
       const tapeLink = absoluteTapeHref(access?.tapeUrl);
       const viewerLink = absoluteTapeHref(access?.containerViewerUrl);
       if (tapeLink) {
-        p2.log.success(`Tape URL: ${tapeLink}`);
+        p.log.success(`Tape URL: ${tapeLink}`);
       } else if (viewerLink) {
-        p2.log.success(`Viewer: ${viewerLink}`);
+        p.log.success(`Viewer: ${viewerLink}`);
       }
     } catch {
     }
   }
-  p2.outro("");
+  p.outro("");
 }
 
 // src/commands/deployments.ts
 import * as p3 from "@clack/prompts";
 import { defineCommand as defineCommand2 } from "citty";
+
+// src/lib/require-project-link.ts
+import * as p2 from "@clack/prompts";
+function requireProjectLink() {
+  const link = loadProjectLink();
+  if (link) {
+    return link;
+  }
+  p2.cancel("This directory is not linked to Tapehost.");
+  p2.log.info("Run `tapehost link` to pick a project, or `tapehost init` to create one.");
+  process.exit(1);
+}
+
+// src/commands/deployments.ts
 var deploymentsCommand = defineCommand2({
   meta: { description: "List deployments for the linked application" },
   async run() {
@@ -598,6 +769,9 @@ function slugify(name) {
 var initCommand = defineCommand3({
   meta: { description: "Create a serverless DeWEB project and link this directory" },
   async run() {
+    p4.log.info(
+      "Tip: run `tapehost deploy` from your app folder to publish without Git first."
+    );
     const client = createTapehostClient();
     const providers = await client.github.githubProviders.query();
     if (providers.length === 0) {
@@ -784,7 +958,9 @@ async function listLinkableApplications(client) {
     for (const env of project.environments ?? []) {
       for (const app of env.applications ?? []) {
         let sourceLabel = app.sourceType;
-        if (app.sourceType === "github" && app.owner && app.repository) {
+        if (app.sourceType === "cli") {
+          sourceLabel = "CLI";
+        } else if (app.sourceType === "github" && app.owner && app.repository) {
           sourceLabel = `${app.owner}/${app.repository}`;
         }
         out.push({

@@ -11,14 +11,20 @@ import {
 	findNewestDeploymentAfter,
 	waitForDeploymentById,
 } from "../lib/find-new-deployment";
-import { requireProjectLink } from "../lib/require-project-link";
+import fs from "node:fs";
+import { ensureProjectLink } from "../lib/ensure-project-link";
+import { zipProjectDirectory } from "../lib/project-zip";
+import { uploadCliSource } from "../lib/upload-cli-source";
 import { createStderrStatus } from "../lib/stderr-status";
 import { createTapehostClient } from "../lib/trpc";
 
 type NetworkProfile = "operator-testnet-1952" | "operator-mainnet-fork";
 
 export const deployCommand = defineCommand({
-	meta: { description: "Deploy linked application (GitHub source)" },
+	meta: {
+		description:
+			"Deploy this directory (CLI upload or linked GitHub project)",
+	},
 	args: {
 		prod: {
 			type: "boolean",
@@ -32,9 +38,16 @@ export const deployCommand = defineCommand({
 		},
 	},
 	async run({ args }) {
-		const link = requireProjectLink();
-
 		const client = createTapehostClient();
+		const link = await ensureProjectLink(client);
+		const application = await client.application.one.query({
+			applicationId: link.applicationId,
+		});
+		const useCliSource = application.sourceType === "cli";
+		if (useCliSource && args.prod) {
+			p.cancel("CLI directory deploy is testnet-only for now. Omit --prod.");
+			process.exit(1);
+		}
 		const networks = await client.deployment.listDeploymentNetworks.query();
 		const networkProfile: NetworkProfile = args.prod
 			? "operator-mainnet-fork"
@@ -134,33 +147,64 @@ export const deployCommand = defineCommand({
 			preflight,
 			acknowledgedLowBalance,
 		);
-		const useRedeploy = before.some((d) => d.status === "done");
+		const useRedeploy =
+			!useCliSource && before.some((d) => d.status === "done");
 
 		p.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
 		const spinner = p.spinner();
-		spinner.start("Starting deployment…");
+		let deploymentId: string;
 
-		if (useRedeploy) {
-			await client.application.redeploy.mutate({
+		if (useCliSource) {
+			spinner.start("Reserving deployment…");
+			const reserved = await client.application.reserveCliDeploy.mutate({
 				applicationId: link.applicationId,
 				networkProfile,
 				gasPreflightAck,
 			});
+			deploymentId = reserved.deploymentId;
+			spinner.stop("Packing source…");
+			const packSpinner = p.spinner();
+			packSpinner.start("Creating zip…");
+			const zipPath = await zipProjectDirectory();
+			try {
+				packSpinner.stop("Uploading…");
+				const uploadSpinner = p.spinner();
+				uploadSpinner.start("Uploading source…");
+				await uploadCliSource(deploymentId, zipPath);
+				uploadSpinner.stop("Queueing build…");
+				await client.application.commitCliDeploy.mutate({
+					applicationId: link.applicationId,
+					deploymentId,
+					gasPreflightAck,
+					networkProfile,
+				});
+			} finally {
+				fs.unlink(zipPath, () => undefined);
+			}
 		} else {
-			await client.application.deploy.mutate({
-				applicationId: link.applicationId,
-				networkProfile,
-				gasPreflightAck,
-			});
+			spinner.start("Starting deployment…");
+			if (useRedeploy) {
+				await client.application.redeploy.mutate({
+					applicationId: link.applicationId,
+					networkProfile,
+					gasPreflightAck,
+				});
+			} else {
+				await client.application.deploy.mutate({
+					applicationId: link.applicationId,
+					networkProfile,
+					gasPreflightAck,
+				});
+			}
+			spinner.stop("Deployment queued");
+			deploymentId = await findNewestDeploymentAfter(
+				client,
+				link.applicationId,
+				previousTopId,
+			);
 		}
 
-		const deploymentId = await findNewestDeploymentAfter(
-			client,
-			link.applicationId,
-			previousTopId,
-		);
-
-		spinner.stop("Deployment queued");
+		p.log.success("Deployment queued");
 		const dash = projectDeploymentsUrl(link.projectId);
 		p.log.info(`Dashboard: ${dash}`);
 		p.log.info(`Deployment: ${deploymentId}`);

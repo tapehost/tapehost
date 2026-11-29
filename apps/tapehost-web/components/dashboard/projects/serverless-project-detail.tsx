@@ -244,7 +244,29 @@ export const ServerlessProjectDetail = () => {
 								{project.description ? (
 									<CardDescription>{project.description}</CardDescription>
 								) : null}
-								{application?.owner && application.repository ? (
+								{application?.sourceType === "cli" &&
+								!application?.owner &&
+								!application?.repository ? (
+									<div className="flex flex-col gap-2 text-sm text-muted-foreground">
+										<span className="font-medium text-foreground">
+											Source: <code className="text-xs">tapehost deploy</code>
+										</span>
+										{permissions?.service.create ? (
+											<Button
+												asChild
+												variant="outline"
+												size="sm"
+												className="w-fit"
+											>
+												<Link
+													href={`/project/${projectId}?tab=configuration`}
+												>
+													Connect Git repository
+												</Link>
+											</Button>
+										) : null}
+									</div>
+								) : application?.owner && application.repository ? (
 									<div className="flex flex-col gap-2 text-sm text-muted-foreground">
 										<a
 											href={

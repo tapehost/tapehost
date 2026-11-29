@@ -44,34 +44,61 @@ run: pnpm tapehost deploy
 
 Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`.
 
+### `.tapehostignore`
+
+Optional file in the project root (same rules as `.gitignore` lines). Always excluded: `.git`, `.tapehost`, `node_modules`, `.next`, `dist`, `.vercel`, `.cursor`.
+
+### API (CLI upload)
+
+| Env | Purpose |
+|-----|---------|
+| `TAPEHOST_CLI_SOURCE_DIR` | Where staged deploy zips are stored (default: `$TMP/tapehost-cli-sources`) |
+| `TAPEHOST_CLI_SOURCE_MAX_MB` | Max upload size (default `200`) |
+
+Requires `zip` on your PATH for `tapehost deploy` packaging.
+
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `tapehost init` | Create serverless project + GitHub app link; writes `.tapehost/project.json` |
-| `tapehost link` | Pick an app from your org (or pass application ID) |
+| `tapehost deploy` | **Primary flow:** auto-create project if needed, zip cwd, upload, build, publish (no Git, no dashboard) |
+| `tapehost init` | Create serverless project + GitHub link (optional; Git-first setup) |
+| `tapehost link` | Pick an existing app (CLI or GitHub) |
 | `tapehost` (no subcommand) | Same as `tapehost deploy` |
 | `tapehost login` / `logout` / `whoami` | Auth |
-| `tapehost deploy` | Deploy testnet (default); spinner + dashboard link |
-| `tapehost deploy --prod` | Mainnet fork profile; confirms OKB fees |
 | `tapehost deploy --logs` | Stream build logs in the terminal |
+| `tapehost deploy --prod` | GitHub-linked apps only (mainnet fork) |
 | `tapehost deployments` | List recent deployments |
 | `tapehost inspect <id>` | Deployment details + tape URL when done |
 
 ## Deploy semantics
 
-- Serverless static apps build from **linked GitHub** on **tapehost-build** (push latest branch before `deploy`, or redeploy current ref).
-- Default network: `operator-testnet-1952`. `--prod` uses `operator-mainnet-fork` when enabled on the API.
+### CLI directory (default)
+
+1. First `tapehost deploy` in a folder creates a serverless project + app (`sourceType: cli`) and writes `.tapehost/project.json`.
+2. CLI zips the directory (respecting `.tapehostignore`), uploads via `PUT /api/cli/deploy/:deploymentId/source`, then queues build → DeWEB publish on **tapehost-build**.
+3. **Git is optional:** connect a repository later in the dashboard (Configuration) or via `tapehost init` / `saveGithubProvider`. After Git is linked, `tapehost deploy` uses GitHub until you add a future `--local` flag.
+
+### GitHub-linked apps
+
+- Build from **linked GitHub** on **tapehost-build** (redeploy uses latest branch ref).
+- Use `tapehost init` or `tapehost link` to bind a repo first.
+
+- Default network: `operator-testnet-1952`. `--prod` uses `operator-mainnet-fork` when enabled on the API (GitHub apps).
 - Gas preflight matches the dashboard (`deploymentGas.preflight` + ack on deploy).
+
+**Local dev:** use `TAPEHOST_DEPLOYMENT_EXECUTE_ON_API=1` on tapehost-api so the inline worker can read staged zips. Remote build-service zip handoff is a follow-up.
 
 ## Manual smoke checklist
 
-1. `pnpm db:start` then **`pnpm db:migrate`** after pulling API changes (needs `deployment_queue.dispatchedAt`, `deployment_log`, `cli_device_auth`).
-2. `pnpm stack:dev` (API :4000, web :5173). Node `^24.22` is expected; Node 25 only prints engine warnings.
+1. `pnpm db:start` then **`pnpm db:migrate`** (includes `0221_cli_source_type`, `0219_cli_device_auth`, deployment logs/queue).
+2. `pnpm stack:dev` (API :4000, web :5173).
 3. `pnpm cli:build` → `pnpm tapehost login` → `pnpm tapehost whoami`.
-4. `pnpm tapehost init` or `pnpm tapehost link` → `pnpm tapehost deploy` → open dashboard link → verify deployment completes.
-5. `pnpm tapehost deploy --logs` shows log lines; without flag, terminal stays quiet.
+4. In a small static/Vite app: `pnpm tapehost deploy` (no `.tapehost` yet) → full tape URL in terminal.
+5. `pnpm tapehost deploy --logs` — logs without spinner garbling.
+6. Dashboard: project card **Connect Git repository**; detail shows `tapehost deploy` source.
 
 ## Database
 
-CLI device login requires migration **`0219_cli_device_auth`**.
+- CLI device login: **`0219_cli_device_auth`**
+- CLI source type enum: **`0221_cli_source_type`**

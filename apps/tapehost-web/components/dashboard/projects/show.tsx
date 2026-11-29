@@ -367,6 +367,9 @@ export const ShowProjects = () => {
 											const primaryApplication =
 												accessibleEnvironment?.applications?.[0];
 											const repoLink = applicationRepoLink(primaryApplication);
+											const cliNeedsGit =
+												primaryApplication?.sourceType === "cli" &&
+												!primaryApplication?.owner;
 
 											const projectHref = hasNoEnvironments
 												? null
@@ -565,6 +568,16 @@ export const ShowProjects = () => {
 																			{repoLink.label}
 																		</span>
 																	</a>
+																	<span className="shrink-0">·</span>
+																</>
+															) : cliNeedsGit && projectHref ? (
+																<>
+																	<Link
+																		href={`${projectHref}?tab=configuration`}
+																		className="pointer-events-auto truncate font-medium text-foreground/80 hover:text-foreground hover:underline"
+																	>
+																		Connect Git repository
+																	</Link>
 																	<span className="shrink-0">·</span>
 																</>
 															) : null}

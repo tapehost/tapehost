@@ -9,6 +9,9 @@ import { createTapehostClient } from "../lib/trpc";
 export const initCommand = defineCommand({
 	meta: { description: "Create a serverless DeWEB project and link this directory" },
 	async run() {
+		p.log.info(
+			"Tip: run `tapehost deploy` from your app folder to publish without Git first.",
+		);
 		const client = createTapehostClient();
 		const providers = await client.github.githubProviders.query();
 		if (providers.length === 0) {

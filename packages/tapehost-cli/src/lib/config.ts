@@ -81,6 +81,13 @@ export function saveProjectLink(link: ProjectLink, cwd = process.cwd()) {
 	fs.writeFileSync(projectLinkPath(cwd), `${JSON.stringify(link, null, 2)}\n`);
 }
 
+export function clearProjectLink(cwd = process.cwd()) {
+	const filePath = projectLinkPath(cwd);
+	if (fs.existsSync(filePath)) {
+		fs.unlinkSync(filePath);
+	}
+}
+
 export function resolveCredentialsFromEnv():
 	| Pick<GlobalCredentials, "apiKey">
 	| null {
