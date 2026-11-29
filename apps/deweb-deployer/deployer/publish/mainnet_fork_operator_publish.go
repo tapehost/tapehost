@@ -21,22 +21,33 @@ func publishMainnetForkOperatorNew(
 	if err != nil {
 		return PublishResult{}, err
 	}
-	if chainID != localExpectedChainID {
-		return PublishResult{}, fmt.Errorf("%w: got %d want %d", ErrChainIDMismatch, chainID, localExpectedChainID)
+	wantChain := resolveMainnetForkExpectedChainID()
+	if chainID != wantChain {
+		return PublishResult{}, fmt.Errorf(
+			"%w: got %d want %d (%s)",
+			ErrChainIDMismatch,
+			chainID,
+			wantChain,
+			mainnetForkChainIDHint(),
+		)
 	}
 
+	if addrs.Processor == "" {
+		return PublishResult{}, fmt.Errorf("mainnet fork: processor address missing in %s", "config/addresses.mainnet-fork.json")
+	}
 	before, err := highestContiguousProcessorTokenID(ctx, read, addrs.Processor)
 	if err != nil {
-		return PublishResult{}, err
+		before = 0
 	}
-
-	txMint, err := mintMainnetOrderGuardOnFork(ctx, read, addrs.Factory)
+	_, txMint, tokenID, err := mintMainnetProcessorOnFork(ctx, read, addrs.Processor, req.OperatorAddress)
 	if err != nil {
 		return PublishResult{}, err
 	}
-	tokenID, err := waitNewProcessorTokenAfterMint(ctx, read, addrs.Processor, txMint, before)
-	if err != nil {
-		return PublishResult{}, err
+	if tokenID == "" {
+		tokenID, err = waitNewProcessorTokenAfterMint(ctx, read, addrs.Processor, txMint, before)
+		if err != nil {
+			return PublishResult{}, err
+		}
 	}
 
 	res := PublishResult{
@@ -97,6 +108,10 @@ func publishMainnetForkOperatorNew(
 	req.TokenID = tokenID
 	req.SiteRegistry = addrs.SiteRegistry
 	req.Opener = addrs.Opener
+
+	if err := ensureMainnetForkOperatorBalance(ctx, read, req.OperatorAddress); err != nil {
+		return res, err
+	}
 
 	delegated, err := (&operatorDelegatedPublisher{
 		client:   chain,

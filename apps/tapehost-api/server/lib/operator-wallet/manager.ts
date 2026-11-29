@@ -5,6 +5,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import type { Hex } from "viem";
 import {
 	isOperatorWalletChainAllowed,
+	operatorWalletAcceptsSigningChainId,
 	OPERATOR_WALLET_FORMAT_VERSION,
 	OPERATOR_WALLET_LIFECYCLE_DISABLED,
 	OPERATOR_WALLET_LIFECYCLE_PROVISION_RETURNED,
@@ -396,7 +397,7 @@ export class OperatorWalletManager {
 		if (!row) {
 			throw new OperatorWalletNotFoundError();
 		}
-		if (row.chainId !== tx.chainId) {
+		if (!operatorWalletAcceptsSigningChainId(row.chainId, tx.chainId)) {
 			throw new OperatorWalletChainMismatchError(tx.chainId, row.chainId);
 		}
 

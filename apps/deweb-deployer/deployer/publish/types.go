@@ -14,7 +14,7 @@ const (
 	ProfileOperatorDelegatedFork NetworkProfile = "operator-delegated-fork"
 	// ProfileOperatorTestnet1952 is public X Layer testnet; mint/open/update via customer operator EOA.
 	ProfileOperatorTestnet1952 NetworkProfile = "operator-testnet-1952"
-	// ProfileOperatorMainnetFork is Anvil chain 1952 forked from X Layer mainnet; operator-signed publishes.
+	// ProfileOperatorMainnetFork is local Anvil chain 196 (--optimism) forked from X Layer mainnet; operator-signed publishes.
 	ProfileOperatorMainnetFork NetworkProfile = "operator-mainnet-fork"
 )
 

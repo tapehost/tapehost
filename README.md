@@ -96,7 +96,7 @@ pnpm db:migrate
 pnpm stack:dev   # API :4000 + web :5173
 ```
 
-**Mainnet-fork deploys (local):** In another terminal run `./bin/tapeout start-local`, set `TAPEHOST_ENABLE_MAINNET_FORK=1` and `LOCAL_RPC=http://127.0.0.1:8545` in `apps/tapehost-api/.env`, then choose **Mainnet** in the deploy modal. Operator OKB on the fork is separate from public testnet (same address, two balances in Operator settings).
+**Mainnet-fork deploys (local):** Run Anvil with **`--optimism`** and **chain id 196** while forking X Layer mainnet, e.g. `anvil --optimism --chain-id 196 --fork-url https://rpc.xlayer.tech --host 127.0.0.1 --port 8545`. Set `TAPEHOST_ENABLE_MAINNET_FORK=1`, `LOCAL_RPC=http://127.0.0.1:8545`, then choose **Mainnet** in the deploy modal. Publish tapes out a minimal circuit on pinned OrderGuard (`config/addresses.mainnet-fork.json`). `./bin/tapeout start-local` (1952) is for testnet harness proofs only.
 
 ## Configuration
 

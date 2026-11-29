@@ -5,7 +5,10 @@ import {
 	resolveOperatorNetworkName,
 } from "../../constants/operator-wallet";
 import type { DeployableDeWebNetworkProfile } from "../deweb-publish/network";
-import { networkDisplayName } from "../deweb-publish/network";
+import {
+	NETWORK_PROFILE_CHAIN_ID,
+	networkDisplayName,
+} from "../deweb-publish/network";
 import { normalizeDeploymentNetworkProfile } from "../deweb-publish/deployment-networks";
 import type { OperatorWalletPublicMetadata } from "./public-metadata";
 import type { OperatorWalletCustomerService } from "./customer-service";
@@ -39,10 +42,14 @@ export async function fetchOperatorWalletBalanceSnapshot(
 	const networkProfile = normalizeDeploymentNetworkProfile(
 		opts?.networkProfile,
 	);
+	const chainId =
+		(networkProfile &&
+			NETWORK_PROFILE_CHAIN_ID[networkProfile]) ??
+		wallet.chainId;
 	const base = {
 		networkProfile,
 		operatorAddress: getAddress(wallet.operatorAddress),
-		chainId: wallet.chainId,
+		chainId,
 		networkName: networkDisplayName(networkProfile),
 		nativeSymbol: OPERATOR_NATIVE_SYMBOL,
 		lowBalanceWarningWei: threshold.toString(),

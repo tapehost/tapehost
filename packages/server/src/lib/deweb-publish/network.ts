@@ -56,7 +56,7 @@ export const NETWORK_PROFILE_CHAIN_ID: Partial<Record<DeWebNetworkProfile, numbe
 	"public-testnet-1952": 1952,
 	"local-fork": 1952,
 	"operator-delegated-fork": 1952,
-	"operator-mainnet-fork": 1952,
+	"operator-mainnet-fork": 196,
 };
 
 export function assertChainMatchesNetwork(input: {

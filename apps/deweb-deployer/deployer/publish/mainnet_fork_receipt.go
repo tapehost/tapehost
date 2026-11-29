@@ -11,6 +11,7 @@ import (
 )
 
 const erc721TransferTopic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+const cpuCreatedTopic = "0x0bab67c8d0307c4d667aad1d3a522e51b827452ed4235649c668a1d7e0c19454"
 
 type castReceipt struct {
 	Status string `json:"status"`
@@ -18,6 +19,44 @@ type castReceipt struct {
 		Address string   `json:"address"`
 		Topics  []string `json:"topics"`
 	} `json:"logs"`
+}
+
+func parseCPUCreatedCircuits(bin, rpc, txHash string) (string, error) {
+	txHash = strings.TrimSpace(txHash)
+	out, err := foundry.CastOutput(bin, rpc, "receipt", "--json", txHash)
+	if err != nil {
+		return "", err
+	}
+	start := strings.Index(out, "{")
+	if start < 0 {
+		return "", fmt.Errorf("receipt json not found for %s", txHash)
+	}
+	var rec castReceipt
+	if err := json.Unmarshal([]byte(out[start:]), &rec); err != nil {
+		return "", err
+	}
+	for _, lg := range rec.Logs {
+		if len(lg.Topics) < 3 {
+			continue
+		}
+		if strings.ToLower(lg.Topics[0]) != cpuCreatedTopic {
+			continue
+		}
+		addr := topicToAddress(lg.Topics[2])
+		if addr == "" {
+			continue
+		}
+		return addr, nil
+	}
+	return "", fmt.Errorf("CPUCreated event not found in tx %s", txHash)
+}
+
+func topicToAddress(topic string) string {
+	topic = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(topic)), "0x")
+	if len(topic) < 40 {
+		return ""
+	}
+	return "0x" + topic[len(topic)-40:]
 }
 
 func highestContiguousProcessorTokenID(

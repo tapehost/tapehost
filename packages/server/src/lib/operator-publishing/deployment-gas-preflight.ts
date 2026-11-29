@@ -88,6 +88,7 @@ export async function runDeploymentGasPreflight(input: {
 			!publishPlan.tapeBindOnly && artifact.files.length > 0,
 		includeDomainBinding: true,
 		artifactSource: artifact.source,
+		networkProfile: publishPlan.profile,
 	});
 
 	const estimate = await estimateDeploymentGasCost(

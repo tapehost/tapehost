@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	isOperatorWalletChainAllowed,
+	operatorWalletAcceptsSigningChainId,
 	OPERATOR_WALLET_FORBIDDEN_CHAIN_IDS,
 	parseOperatorWalletChainIds,
 	resolveDefaultOperatorWalletChainId,
@@ -29,6 +30,14 @@ describe("operator wallet chain policy", () => {
 
 	it("rejects unsupported chain IDs", () => {
 		expect(isOperatorWalletChainAllowed(999_999)).toBe(false);
+	});
+
+	it("allows signing on another allowed deployment chain", () => {
+		process.env.TAPEHOST_OPERATOR_WALLET_CHAIN_IDS = "1952,196";
+		expect(operatorWalletAcceptsSigningChainId(1952, 196)).toBe(true);
+		expect(operatorWalletAcceptsSigningChainId(196, 1952)).toBe(true);
+		expect(operatorWalletAcceptsSigningChainId(1952, 999_999)).toBe(false);
+		delete process.env.TAPEHOST_OPERATOR_WALLET_CHAIN_IDS;
 	});
 });
 

@@ -6,6 +6,7 @@ import {
 import { operatorWallets } from "../../db/schema/operator-wallet";
 import { resolveCustomerUserIdForApplication } from "../operator-wallet/customer-resolution";
 import type { DeployableDeWebNetworkProfile } from "../deweb-publish/network";
+import { NETWORK_PROFILE_CHAIN_ID } from "../deweb-publish/network";
 import { normalizeDeploymentNetworkProfile } from "../deweb-publish/deployment-networks";
 import { findLatestDewebPublishForNetwork } from "../deweb-publish/find-latest-publish";
 
@@ -81,6 +82,7 @@ export async function resolveOperatorPublishPlan(input: {
 		};
 	}
 
+	const profileChainId = NETWORK_PROFILE_CHAIN_ID[profile];
 	return {
 		profile,
 		containerPolicy: "new-per-deployment",
@@ -88,7 +90,7 @@ export async function resolveOperatorPublishPlan(input: {
 		operatorAddress: wallet.operatorAddress,
 		applicationId: input.applicationId,
 		queueId: input.queueId,
-		chainId: wallet.chainId,
+		chainId: profileChainId ?? wallet.chainId,
 		idempotencyKey: `${input.queueId}:${input.deploymentId}`,
 	};
 }
