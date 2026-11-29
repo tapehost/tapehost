@@ -6,6 +6,9 @@ describe("safeReturnToPath", () => {
 		expect(safeReturnToPath("/cli/login?code=ABCD1234")).toBe(
 			"/cli/login?code=ABCD1234",
 		);
+		expect(safeReturnToPath("/cli/login?code=ABCD1234&auto=1")).toBe(
+			"/cli/login?code=ABCD1234&auto=1",
+		);
 	});
 
 	it("rejects off-origin redirects", () => {
