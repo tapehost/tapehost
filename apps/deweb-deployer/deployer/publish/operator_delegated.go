@@ -3,6 +3,7 @@ package publish
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -115,6 +116,9 @@ func (p *operatorDelegatedPublisher) publish(ctx context.Context, arts []Artifac
 			}
 			res.TransactionHashes = appendUnique(res.TransactionHashes, tx)
 		}
+		if err := p.pruneStaleFiles(ctx, container, registry, arts, &res); err != nil {
+			publishLog("warning: prune stale files on %s: %v", container, err)
+		}
 		return nil
 	})
 	if err != nil {
@@ -127,27 +131,174 @@ func (p *operatorDelegatedPublisher) publish(ctx context.Context, arts []Artifac
 }
 
 func (p *operatorDelegatedPublisher) putOne(ctx context.Context, container, registry string, art Artifact) (PublishedFile, error) {
-	dataHex := "0x" + hex.EncodeToString(art.Bytes)
+	data := art.Bytes
 	shaArg := "0x" + art.SHA256Hex
 	pf := PublishedFile{
 		Path:        art.RelPath,
 		ContentType: art.ContentType,
-		Size:        int64(len(art.Bytes)),
+		Size:        int64(len(data)),
 		SHA256:      art.SHA256Hex,
 	}
+	first := data
+	if len(first) > TestnetHarnessChunkBytes {
+		first = data[:TestnetHarnessChunkBytes]
+	}
+	receiptLag := false
 	tx, err := p.sendContractCall(ctx, registry,
-		"putFile(address,string,string,bytes32,bytes)", "", container, art.RelPath, art.ContentType, shaArg, dataHex)
+		"putFile(address,string,string,bytes32,bytes)", "", container, art.RelPath, art.ContentType, shaArg, "0x"+hex.EncodeToString(first))
 	pf.TxHash = tx
 	if err != nil {
-		pf.PublishErr = err.Error()
-		return pf, fmt.Errorf("putFile %s: %w", art.RelPath, err)
+		if isBroadcastIndexerLag(err) {
+			receiptLag = true
+			publishLog("putFile %s: tx %s broadcast; confirming via site registry (receipt/indexer lag)", art.RelPath, tx)
+		} else {
+			pf.PublishErr = err.Error()
+			return pf, fmt.Errorf("putFile %s: %w", art.RelPath, err)
+		}
 	}
-	info, err := p.client.Call(ctx, registry,
-		"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, art.RelPath)
+
+	for off, expect := TestnetHarnessChunkBytes, uint64(1); off < len(data); off, expect = off+TestnetHarnessChunkBytes, expect+1 {
+		end := off + TestnetHarnessChunkBytes
+		if end > len(data) {
+			end = len(data)
+		}
+		chunkHex := "0x" + hex.EncodeToString(data[off:end])
+		ctxTx, err := p.sendContractCall(ctx, registry,
+			"appendChunk(address,string,uint256,bytes)", "", container, art.RelPath, fmt.Sprintf("%d", expect), chunkHex)
+		if err != nil {
+			if isBroadcastIndexerLag(err) {
+				receiptLag = true
+				publishLog("appendChunk %s@%d: tx %s broadcast; confirming via site registry (receipt/indexer lag)", art.RelPath, expect, ctxTx)
+			} else {
+				pf.PublishErr = err.Error()
+				return pf, fmt.Errorf("appendChunk %s@%d: %w", art.RelPath, expect, err)
+			}
+		}
+		if pf.TxHash == "" {
+			pf.TxHash = ctxTx
+		}
+	}
+
+	if receiptLag {
+		pf.Verified, err = p.waitVerifyFile(ctx, container, registry, art)
+	} else {
+		var info string
+		info, err = p.client.Call(ctx, registry,
+			"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, art.RelPath)
+		if err == nil {
+			pf.Verified = VerifyFileOnChain(art.SHA256Hex, int64(len(art.Bytes)), info, 3, 1)
+		}
+	}
 	if err != nil {
 		pf.PublishErr = err.Error()
 		return pf, err
 	}
-	pf.Verified = VerifyFileOnChain(art.SHA256Hex, int64(len(art.Bytes)), info, 3, 1)
 	return pf, nil
+}
+
+func (p *operatorDelegatedPublisher) waitVerifyFile(ctx context.Context, container, registry string, art Artifact) (bool, error) {
+	const attempts = 48
+	var lastErr error
+	for i := 0; i < attempts; i++ {
+		if i > 0 {
+			time.Sleep(2 * time.Second)
+		}
+		info, err := p.client.Call(ctx, registry,
+			"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, art.RelPath)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if VerifyFileOnChain(art.SHA256Hex, int64(len(art.Bytes)), info, 3, 1) {
+			return true, nil
+		}
+	}
+	if lastErr != nil {
+		return false, fmt.Errorf("putFile %s: rpc fileInfo failed after upload: %w", art.RelPath, lastErr)
+	}
+	return false, fmt.Errorf("putFile %s: not visible on site registry after ~%ds (receipt/indexer lag)", art.RelPath, attempts*2)
+}
+
+func (p *operatorDelegatedPublisher) pruneStaleFiles(
+	ctx context.Context,
+	container, registry string,
+	arts []Artifact,
+	res *PublishResult,
+) error {
+	count, err := siteRegistryPathCount(ctx, p.client, registry, container)
+	if err != nil || count == 0 {
+		return err
+	}
+	existing := make([]string, 0, count)
+	const pageSize = uint64(64)
+	for from := uint64(0); from < count; from += pageSize {
+		n := pageSize
+		if from+n > count {
+			n = count - from
+		}
+		raw, err := p.client.Call(ctx, registry,
+			"pathsRange(address,uint256,uint256)(string[])",
+			container, fmt.Sprintf("%d", from), fmt.Sprintf("%d", n))
+		if err != nil {
+			return err
+		}
+		existing = append(existing, parseCastStringArray(raw)...)
+	}
+	stale := findStalePaths(existing, arts)
+	for _, oldPath := range stale {
+		publishLog("removing stale file %s from container %s", oldPath, container)
+		tx, err := p.sendContractCall(ctx, registry, "removeFile(address,string)", "", container, oldPath)
+		if err != nil && !isBroadcastIndexerLag(err) {
+			return fmt.Errorf("removeFile %s: %w", oldPath, err)
+		}
+		if tx != "" {
+			res.TransactionHashes = appendUnique(res.TransactionHashes, tx)
+		}
+	}
+	return nil
+}
+
+func findStalePaths(existing []string, arts []Artifact) []string {
+	keep := make(map[string]struct{}, len(arts))
+	for _, a := range arts {
+		keep[a.RelPath] = struct{}{}
+	}
+	var stale []string
+	seen := make(map[string]struct{})
+	for _, p := range existing {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if _, ok := keep[p]; ok {
+			continue
+		}
+		if _, dup := seen[p]; dup {
+			continue
+		}
+		seen[p] = struct{}{}
+		stale = append(stale, p)
+	}
+	return stale
+}
+
+func parseCastStringArray(raw string) []string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || trimmed == "[]" {
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(trimmed), &out); err == nil {
+		return out
+	}
+	// Fallback for unquoted cast output like [index.html, assets/app.js]
+	trimmed = strings.TrimPrefix(trimmed, "[")
+	trimmed = strings.TrimSuffix(trimmed, "]")
+	for _, part := range strings.Split(trimmed, ",") {
+		s := strings.Trim(strings.TrimSpace(part), "\"'")
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }

@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@tapehost/server/db";
-import { deploymentQueue } from "@tapehost/server/db/schema";
+import { deploymentQueue, deployments } from "@tapehost/server/db/schema";
 import { requireRemoteTapehostBuildWorker } from "../runtime/serverless";
 import {
 	buildPlanForRemoteWorker,
@@ -10,7 +10,11 @@ import { releaseExpiredDeploymentLeases } from "./postgres-deployment-queue";
 import { reconcileStuckRunningDeployments } from "./reconcile-stuck-deployments";
 import { appendDeploymentLogChunks } from "./deployment-logs";
 
-const requeueClaim = async (queueId: string, message: string) => {
+const requeueClaim = async (
+	queueId: string,
+	deploymentId: string,
+	message: string,
+) => {
 	await db
 		.update(deploymentQueue)
 		.set({
@@ -22,6 +26,18 @@ const requeueClaim = async (queueId: string, message: string) => {
 			lastError: message,
 		})
 		.where(eq(deploymentQueue.queueId, queueId));
+	await db
+		.update(deployments)
+		.set({
+			status: "queued",
+			startedAt: null,
+		})
+		.where(
+			and(
+				eq(deployments.deploymentId, deploymentId),
+				eq(deployments.status, "running"),
+			),
+		);
 };
 
 export const dispatchClaimedJobsToBuildService = async (batch = 5) => {
@@ -50,6 +66,7 @@ export const dispatchClaimedJobsToBuildService = async (batch = 5) => {
 		const job = await claimDeploymentWorkerJob(`cron-tick-${i}`);
 		if (!job) break;
 		claimed += 1;
+		let accepted = false;
 		try {
 			const plan = await buildPlanForRemoteWorker(
 				job.job,
@@ -70,7 +87,7 @@ export const dispatchClaimedJobsToBuildService = async (batch = 5) => {
 				},
 			};
 			const ac = new AbortController();
-			const t = setTimeout(() => ac.abort(), 8_000);
+			const t = setTimeout(() => ac.abort(), 15_000);
 			const res = await fetch(`${workerUrl}/v1/jobs`, {
 				method: "POST",
 				headers: {
@@ -87,19 +104,29 @@ export const dispatchClaimedJobsToBuildService = async (batch = 5) => {
 				const text = await res.text();
 				throw new Error(`build-service ${res.status}: ${text.slice(0, 400)}`);
 			}
+			accepted = true;
 			await db
 				.update(deploymentQueue)
 				.set({ dispatchedAt: new Date().toISOString() })
 				.where(eq(deploymentQueue.queueId, job.queueId));
-			await appendDeploymentLogChunks(job.deploymentId, [
-				"Dispatched to tapehost-build",
-			]);
+			try {
+				await appendDeploymentLogChunks(job.deploymentId, [
+					"Dispatched to tapehost-build",
+				]);
+			} catch (logErr) {
+				console.warn(
+					`[dispatch] post-accept log append failed for ${job.deploymentId}:`,
+					logErr,
+				);
+			}
 			dispatched += 1;
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			errors.push(message);
-			await requeueClaim(job.queueId, message);
-			requeued += 1;
+			if (!accepted) {
+				await requeueClaim(job.queueId, job.deploymentId, message);
+				requeued += 1;
+			}
 		}
 	}
 
