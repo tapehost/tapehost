@@ -2,7 +2,6 @@ import { Loader2, PlusIcon } from "lucide-react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { formatDistanceToNow } from "date-fns";
 import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
@@ -23,7 +22,12 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { deploymentNetworkBadge } from "@/lib/deployment-network-display";
+import { DeploymentCommitLine } from "@/components/dashboard/application/deployments/deployment-commit-line";
+import {
+	deploymentCommitInfo,
+	githubCommitUrl,
+	truncateCommitMessage,
+} from "@/lib/deployment-commit";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
 
@@ -109,10 +113,6 @@ export const ServerlessProjectDetail = () => {
 		{ applicationId },
 		{ enabled: !!applicationId && application?.sourceType === "github" },
 	);
-	const { data: latestDeweb } = api.deployment.latestDewebPublish.useQuery(
-		{ applicationId },
-		{ enabled: !!applicationId },
-	);
 	const { data: deployments } = api.deployment.all.useQuery(
 		{ applicationId },
 		{ enabled: !!applicationId },
@@ -129,6 +129,39 @@ export const ServerlessProjectDetail = () => {
 		latestDoneDeployment?.description?.replace(/^Commit:\s*/i, "")?.split(
 			/\s/,
 		)[0];
+
+	const headerCommit = useMemo(() => {
+		if (latestDoneDeployment) {
+			const fromDeployment = deploymentCommitInfo(latestDoneDeployment);
+			if (fromDeployment) {
+				return fromDeployment;
+			}
+		}
+		if (githubHead?.sha) {
+			const rawMessage = githubHead.message?.trim() || null;
+			return {
+				sha: githubHead.sha,
+				shortSha:
+					githubHead.shortSha?.trim() || githubHead.sha.slice(0, 7),
+				message: rawMessage ? truncateCommitMessage(rawMessage) : null,
+			};
+		}
+		return null;
+	}, [latestDoneDeployment, githubHead]);
+
+	const headerCommitHref = useMemo(() => {
+		if (!headerCommit?.sha) {
+			return githubHead?.htmlUrl ?? null;
+		}
+		if (application?.owner && application?.repository) {
+			return githubCommitUrl(
+				application.owner,
+				application.repository,
+				headerCommit.sha,
+			);
+		}
+		return githubHead?.htmlUrl ?? null;
+	}, [headerCommit, application, githubHead]);
 
 	useEffect(() => {
 		if (
@@ -225,60 +258,18 @@ export const ServerlessProjectDetail = () => {
 											{application.owner}/{application.repository}
 											{application.branch ? ` · ${application.branch}` : ""}
 										</a>
-										{githubHead ? (
-											<div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs">
-												<p className="uppercase tracking-wide text-muted-foreground">
-													Latest commit
-												</p>
-												<p className="mt-0.5 font-medium text-foreground">
-													{githubHead.message || "(no message)"}
-												</p>
-												<p className="mt-1">
-													<a
-														href={githubHead.htmlUrl}
-														target="_blank"
-														rel="noreferrer"
-														className="font-mono hover:underline"
-													>
-														{githubHead.shortSha}
-													</a>
-													{githubHead.committedAt ? (
-														<>
-															{" "}
-															·{" "}
-															{formatDistanceToNow(
-																new Date(githubHead.committedAt),
-																{ addSuffix: true },
-															)}
-														</>
-													) : null}
-													{deployedSha &&
-													githubHead.sha &&
-													deployedSha !== githubHead.sha ? (
-														<span className="ml-2 text-amber-700 dark:text-amber-400">
-															(Newer commits not deployed)
-														</span>
-													) : null}
-												</p>
-											</div>
+										{headerCommit ? (
+											<DeploymentCommitLine
+												shortSha={headerCommit.shortSha}
+												message={headerCommit.message}
+												commitHref={headerCommitHref}
+											/>
 										) : null}
-										{latestDeweb ? (
-											<p className="text-xs">
-												Latest on-chain:{" "}
-												<span className="font-medium text-foreground">
-													{deploymentNetworkBadge(
-														latestDeweb.networkProfile ?? latestDeweb.profile,
-													)}
-												</span>
-												{deployedSha ? (
-													<>
-														{" "}
-														· deployed{" "}
-														<span className="font-mono">
-															{deployedSha.slice(0, 7)}
-														</span>
-													</>
-												) : null}
+										{deployedSha &&
+										githubHead?.sha &&
+										deployedSha !== githubHead.sha ? (
+											<p className="text-xs text-amber-700 dark:text-amber-400">
+												Newer commits on GitHub — redeploy to publish.
 											</p>
 										) : null}
 									</div>
@@ -345,7 +336,18 @@ export const ServerlessProjectDetail = () => {
 
 								{permissions?.deployment.read && (
 									<TabsContent value="deployments" className="pt-4">
-										<ShowDeployments id={applicationId} type="application" />
+										<ShowDeployments
+											id={applicationId}
+											type="application"
+											gitHubRepository={
+												application?.owner && application?.repository
+													? {
+															owner: application.owner,
+															repository: application.repository,
+														}
+													: null
+											}
+										/>
 									</TabsContent>
 								)}
 								{permissions?.service.create && (

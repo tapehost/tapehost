@@ -391,6 +391,14 @@ const Service = () => {
 													type="application"
 													serverId={data?.serverId || ""}
 													refreshToken={data?.refreshToken || ""}
+													gitHubRepository={
+														data?.owner && data?.repository
+															? {
+																	owner: data.owner,
+																	repository: data.repository,
+																}
+															: null
+													}
 												/>
 											</div>
 										</TabsContent>
