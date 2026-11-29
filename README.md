@@ -40,7 +40,8 @@ cp .env.example .env
 Terminal 1 — starts Anvil; **this downloads state** from `ANVIL_FORK_URL`:
 
 ```bash
-./bin/tapeout start-local
+pnpm chain
+# or: ./bin/tapeout start-local
 ```
 
 Terminal 2 — verify read-only:
@@ -96,7 +97,7 @@ pnpm db:migrate
 pnpm stack:dev   # API :4000 + web :5173
 ```
 
-**Mainnet-fork deploys (local):** Run Anvil with **`--optimism`** and **chain id 196** while forking X Layer mainnet, e.g. `anvil --optimism --chain-id 196 --fork-url https://rpc.xlayer.tech --host 127.0.0.1 --port 8545`. Set `TAPEHOST_ENABLE_MAINNET_FORK=1`, `LOCAL_RPC=http://127.0.0.1:8545`, then choose **Mainnet** in the deploy modal. Publish tapes out a minimal circuit on pinned OrderGuard (`config/addresses.mainnet-fork.json`). `./bin/tapeout start-local` (1952) is for testnet harness proofs only.
+**Mainnet-fork deploys (local):** `pnpm chain:mainnet-fork` (Anvil **196** + `--optimism`, forks X Layer mainnet). Set `TAPEHOST_ENABLE_MAINNET_FORK=1`, `LOCAL_RPC=http://127.0.0.1:8545`, then choose **Mainnet** in the deploy modal. `pnpm chain` (default **1952**) is for testnet harness proofs only.
 
 ## Configuration
 

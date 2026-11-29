@@ -8,7 +8,7 @@ import (
 	"tapeout/apps/shared/foundry"
 )
 
-// Start runs Anvil with chain ID 1952 while forking X Layer mainnet (196).
+// Start runs Anvil forking X Layer mainnet (default local chain id 1952; use CHAIN_ID=196 for mainnet-fork deploys).
 func Start() error {
 	cfg, err := env.Load()
 	if err != nil {
@@ -30,12 +30,19 @@ func Start() error {
 		"--host", host,
 		"--port", fmt.Sprintf("%d", port),
 	}
+	if cfg.ChainID == 196 {
+		args = append(args, "--optimism")
+	}
 	if block := os.Getenv("ANVIL_FORK_BLOCK"); block != "" {
 		args = append(args, "--fork-block-number", block)
 	}
 
+	profile := "X Layer testnet harness (chain 1952)"
+	if cfg.ChainID == 196 {
+		profile = "X Layer mainnet fork (Tapehost Mainnet deploys)"
+	}
 	fmt.Println("Starting Anvil")
-	fmt.Printf("  local chain id:  %d (X Layer Testnet profile)\n", cfg.ChainID)
+	fmt.Printf("  local chain id:  %d (%s)\n", cfg.ChainID, profile)
 	fmt.Printf("  fork URL:        %s (X Layer mainnet)\n", cfg.AnvilForkURL)
 	fmt.Printf("  listen:          %s\n", listen)
 	fmt.Println()
