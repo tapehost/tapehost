@@ -114,7 +114,7 @@ export const registerNextApiRoutes = async (app: Express) => {
 	app.get("/api/connect/:token", wrapNextHandler(connectHandler));
 
 	app.all("/api/providers/github/setup", wrapNextHandler(githubSetupHandler));
-	/** Same handler — GitHub App Setup URL from tapehost-platform / legacy docs. */
+	/** GitHub App Setup URL (also mounted at /api/v1 for older install links). */
 	app.all(
 		"/api/v1/github/installations/callback",
 		wrapNextHandler(githubSetupHandler),

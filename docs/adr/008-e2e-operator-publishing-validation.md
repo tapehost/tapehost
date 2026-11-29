@@ -24,7 +24,7 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 | **4** | Gas funding design | **Design only** — ADR 003 Proposed | **All ADR 003 decision rows — open** |
 | **5** | Smart-account spike | **Report only** — ADR 004 | **Product NO-GO** on SA-owned NFT |
 | **6** | Customer delegation | **Done** — DB, tRPC, UX, signing guard | EOA holder grant; formal ADR 002/004 approvals **open** |
-| **7** | Delegated publish | **Partial** — `operator-delegated-fork`, worker plan | **No first-deploy** mint path; `tapehost-platform` worker **unchanged**; Model A **not approved** |
+| **7** | Delegated publish | **Partial** — `operator-delegated-fork`, worker plan | **No first-deploy** mint path; legacy Go platform worker since removed; Model A **not approved** |
 
 **Missing for stated E2E journey:** automated 16-step journey; three-customer concurrent publish harness; gas ledger; production KMS; public **1952** production TapeKit (vs harness / fork).
 
@@ -99,7 +99,7 @@ Local/unit/fork evidence supports **engineering confidence** in Stages 1–3, 6,
 1. **First container / mint-open** for operator-only publish mode.
 2. **Public 1952** production TapeKit vs harness vs fork (three environments).
 3. **Fork flake:** operator after NFT transfer (`NotOwner` vs ADR 002 “operator persists”).
-4. **`tapehost-platform` publishworker** still shared-key testnet path.
+4. ~~Legacy Go platform publish worker~~ removed; use tapehost-api + tapehost-build only.
 5. **Gas deposits, ledger, reconciliation** (Stage 4).
 6. **KMS / HSM** instead of `TAPEHOST_OPERATOR_WALLET_MASTER_KEY`.
 7. **DB-backed publish locks / nonce** across multiple workers.

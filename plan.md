@@ -44,7 +44,7 @@ Two projects on team **tapehost45-1957**: `tapehost-api` (`apps/tapehost-api`), 
 | Chain 1952 | `apps/testnet-contracts` harness + `deweb-deployer` publish + operator signing |
 | Ops | Cron dispatch, migrations, observability, rollback, DR |
 
-Out of scope: mainnet writes; official TapeOut protocol on bare 1952; customer smart-account delegation (ADR 004 = NO-GO); the legacy Go control plane `apps/tapehost-platform`.
+Out of scope: mainnet writes; official TapeOut protocol on bare 1952; customer smart-account delegation (ADR 004 = NO-GO).
 
 ---
 

@@ -1,6 +1,0 @@
-DROP TABLE IF EXISTS deployment_logs;
-DROP TABLE IF EXISTS artifacts;
-DROP TABLE IF EXISTS deployments;
-DROP TABLE IF EXISTS projects;
-DROP TABLE IF EXISTS sessions;
-DROP TABLE IF EXISTS users;
