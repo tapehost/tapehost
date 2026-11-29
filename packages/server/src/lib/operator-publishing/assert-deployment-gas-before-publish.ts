@@ -38,6 +38,7 @@ export async function assertDeploymentGasBeforePublish(input: {
 	bundleDir: string;
 	customerUserId: string;
 	gasPreflightAck?: GasPreflightAck;
+	networkProfile?: string | null;
 }): Promise<void> {
 	const customerService = new OperatorWalletCustomerService();
 	const files = await loadFilesFromBundleDir(input.bundleDir);
@@ -47,6 +48,7 @@ export async function assertDeploymentGasBeforePublish(input: {
 		customerUserId: input.customerUserId,
 		customerService,
 		files: files.length ? files : undefined,
+		networkProfile: input.networkProfile,
 	});
 
 	if (preflight.estimate.status === "unavailable") {

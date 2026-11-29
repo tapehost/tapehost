@@ -368,6 +368,35 @@ export const applicationRouter = createTRPCRouter({
 			};
 		}),
 
+	githubHeadCommit: protectedProcedure
+		.input(apiFindOneApplication)
+		.query(async ({ input, ctx }) => {
+			await checkServiceAccess(ctx, input.applicationId, "read");
+			const application = await findApplicationById(input.applicationId);
+			if (
+				application.sourceType !== "github" ||
+				!application.githubId ||
+				!application.owner ||
+				!application.repository ||
+				!application.branch
+			) {
+				return null;
+			}
+			const { getGithubBranchHeadCommit } = await import(
+				"@tapehost/server/utils/providers/github"
+			);
+			try {
+				return await getGithubBranchHeadCommit({
+					githubId: application.githubId,
+					owner: application.owner,
+					repo: application.repository,
+					branch: application.branch,
+				});
+			} catch {
+				return null;
+			}
+		}),
+
 	reload: protectedProcedure
 		.input(apiReloadApplication)
 		.mutation(async ({ input, ctx }) => {
@@ -522,6 +551,7 @@ export const applicationRouter = createTRPCRouter({
 						applicationId: input.applicationId,
 						customerUserId: ctx.user.id,
 						gasPreflightAck: input.gasPreflightAck,
+						networkProfile: input.networkProfile,
 					});
 				} catch (error) {
 					throw new TRPCError({
@@ -542,6 +572,7 @@ export const applicationRouter = createTRPCRouter({
 				server: !!application.serverId,
 				serverId: application.serverId ?? undefined,
 				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
 			};
 
 			if (IS_MANAGED_CLOUD && application.serverId) {
@@ -961,6 +992,7 @@ export const applicationRouter = createTRPCRouter({
 						applicationId: input.applicationId,
 						customerUserId: ctx.user.id,
 						gasPreflightAck: input.gasPreflightAck,
+						networkProfile: input.networkProfile,
 					});
 				} catch (error) {
 					throw new TRPCError({
@@ -981,6 +1013,7 @@ export const applicationRouter = createTRPCRouter({
 				server: !!application.serverId,
 				serverId: application.serverId ?? undefined,
 				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
 			};
 			if (IS_MANAGED_CLOUD && application.serverId) {
 				if (!process.env.SERVER_URL?.trim()) {

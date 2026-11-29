@@ -36,14 +36,15 @@ export const ShowOperatorHub = () => {
 	);
 
 	const {
-		data: balance,
+		data: balances,
 		isLoading: balanceLoading,
 		refetch: refetchBalance,
 		isFetching: balanceFetching,
-	} = api.operatorWallet.balance.useQuery(undefined, {
+	} = api.operatorWallet.balances.useQuery(undefined, {
 		enabled: !!wallet,
 		refetchOnWindowFocus: true,
 	});
+	const balance = balances?.snapshots?.[0] ?? null;
 
 	const onRefreshBalance = async () => {
 		await refetchBalance();
@@ -157,35 +158,50 @@ export const ShowOperatorHub = () => {
 											<Copy className="size-4" />
 										</Button>
 									</div>
-									<div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border bg-muted/30 p-4">
-										<div>
-											<p className="text-sm text-muted-foreground">Balance</p>
-											<p className="text-2xl font-semibold tabular-nums">
-												{balanceLoading && !balance ? (
-													<span className="text-muted-foreground">…</span>
-												) : balance?.status === "unavailable" ? (
-													<span className="text-muted-foreground text-base">
-														Unavailable
-													</span>
-												) : balance?.balanceWei != null ? (
-													`${formatOkbBalanceWei(balance.balanceWei)} ${balance.nativeSymbol}`
-												) : (
-													"—"
-												)}
-											</p>
-											{balance?.checkedAt ? (
-												<p className="text-xs text-muted-foreground mt-1">
-													Last checked{" "}
-													{formatDistanceToNow(new Date(balance.checkedAt), {
-														addSuffix: true,
-													})}
-												</p>
-											) : null}
-										</div>
+									<div className="flex flex-col gap-3">
+										{(balances?.snapshots ?? []).map((snap) => (
+											<div
+												key={snap.networkProfile ?? snap.networkName}
+												className="flex flex-wrap items-end justify-between gap-4 rounded-lg border bg-muted/30 p-4"
+											>
+												<div>
+													<p className="text-sm text-muted-foreground">
+														{snap.networkName}
+													</p>
+													<p className="text-xl font-semibold tabular-nums">
+														{balanceLoading && !snap.balanceWei ? (
+															<span className="text-muted-foreground">…</span>
+														) : snap.status === "unavailable" ? (
+															<span className="text-muted-foreground text-base">
+																Unavailable
+															</span>
+														) : snap.balanceWei != null ? (
+															`${formatOkbBalanceWei(snap.balanceWei)} ${snap.nativeSymbol}`
+														) : (
+															"—"
+														)}
+													</p>
+													{snap.networkProfile === "operator-mainnet-fork" ? (
+														<p className="text-xs text-muted-foreground mt-1">
+															Fund on your local Anvil fork (same address).
+														</p>
+													) : null}
+													{snap.checkedAt ? (
+														<p className="text-xs text-muted-foreground mt-1">
+															Last checked{" "}
+															{formatDistanceToNow(new Date(snap.checkedAt), {
+																addSuffix: true,
+															})}
+														</p>
+													) : null}
+												</div>
+											</div>
+										))}
 										<Button
 											type="button"
 											variant="outline"
 											size="sm"
+											className="w-fit"
 											disabled={balanceFetching}
 											onClick={onRefreshBalance}
 										>
@@ -194,7 +210,7 @@ export const ShowOperatorHub = () => {
 											) : (
 												<RefreshCw className="mr-2 size-4" />
 											)}
-											Refresh
+											Refresh balances
 										</Button>
 									</div>
 								</div>

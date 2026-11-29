@@ -432,6 +432,11 @@ const gasPreflightAckSchema = z
 	})
 	.optional();
 
+const deploymentNetworkProfileSchema = z.enum([
+	"operator-testnet-1952",
+	"operator-mainnet-fork",
+]);
+
 export const apiDeployApplication = createSchema
 	.pick({
 		applicationId: true,
@@ -441,6 +446,9 @@ export const apiDeployApplication = createSchema
 		title: z.string().optional(),
 		description: z.string().optional(),
 		gasPreflightAck: gasPreflightAckSchema,
+		networkProfile: deploymentNetworkProfileSchema
+			.optional()
+			.default("operator-testnet-1952"),
 	});
 
 export const apiRedeployApplication = createSchema
@@ -452,6 +460,9 @@ export const apiRedeployApplication = createSchema
 		title: z.string().optional(),
 		description: z.string().optional(),
 		gasPreflightAck: gasPreflightAckSchema,
+		networkProfile: deploymentNetworkProfileSchema
+			.optional()
+			.default("operator-testnet-1952"),
 	});
 
 export const apiReloadApplication = createSchema

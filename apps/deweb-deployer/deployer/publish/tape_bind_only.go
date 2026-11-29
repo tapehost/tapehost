@@ -46,7 +46,11 @@ func publishOperatorTapeBindOnly(
 			bin = cfg.FoundryBin
 		}
 		if rpc == "" {
-			rpc = cfg.XLayerTestnetRPC
+			if req.Profile == ProfileOperatorMainnetFork {
+				rpc = env.LocalAnvilRPC()
+			} else {
+				rpc = cfg.XLayerTestnetRPC
+			}
 		}
 		if root == "" {
 			root = cfg.RepoRoot
@@ -77,7 +81,7 @@ func publishOperatorTapeBindOnly(
 		)
 	}
 
-	addrs, err := loadHarnessAddrs(root)
+	addrs, err := loadAddrsForOperatorProfile(root, req.Profile)
 	if err != nil {
 		return PublishResult{}, err
 	}

@@ -62,13 +62,29 @@ export const deploymentRouter = createTRPCRouter({
 		}),
 
 	latestDewebPublish: protectedProcedure
-		.input(apiFindAllByApplication)
+		.input(
+			apiFindAllByApplication.extend({
+				networkProfile: z
+					.enum(["operator-testnet-1952", "operator-mainnet-fork"])
+					.optional(),
+			}),
+		)
 		.query(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				deployment: ["read"],
 			});
-			return await findLatestDewebPublishForApplication(input.applicationId);
+			return await findLatestDewebPublishForApplication(
+				input.applicationId,
+				input.networkProfile,
+			);
 		}),
+
+	listDeploymentNetworks: protectedProcedure.query(async () => {
+		const { listDeploymentNetworks } = await import(
+			"@tapehost/server/lib/deweb-publish/deployment-networks"
+		);
+		return listDeploymentNetworks();
+	}),
 
 	latestTapeAccess: protectedProcedure
 		.input(apiFindAllByApplication)

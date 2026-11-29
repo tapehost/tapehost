@@ -21,6 +21,9 @@ export const deploymentGasRouter = createTRPCRouter({
 				deploymentId: z.string().min(1).optional(),
 				files: z.array(fileInput).optional(),
 				proceedDespiteLowBalance: z.boolean().optional(),
+				networkProfile: z
+					.enum(["operator-testnet-1952", "operator-mainnet-fork"])
+					.optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -39,6 +42,7 @@ export const deploymentGasRouter = createTRPCRouter({
 				customerUserId: ctx.user.id,
 				customerService,
 				files: input.files,
+				networkProfile: input.networkProfile,
 			});
 
 			const recordId = await recordDeploymentGasPreflight({

@@ -80,6 +80,7 @@ export function dewebPublisherChildEnv(
 function isOperatorPublishProfile(profile: string): boolean {
 	return (
 		profile === "operator-testnet-1952" ||
+		profile === "operator-mainnet-fork" ||
 		profile === "operator-delegated-fork"
 	);
 }

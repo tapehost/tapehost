@@ -22,6 +22,12 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DeploymentCommitLine } from "@/components/dashboard/application/deployments/deployment-commit-line";
+import {
+	deploymentCommitInfo,
+	githubCommitUrl,
+	truncateCommitMessage,
+} from "@/lib/deployment-commit";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
 
@@ -103,6 +109,59 @@ export const ServerlessProjectDetail = () => {
 			refetchInterval: false,
 		},
 	);
+	const { data: githubHead } = api.application.githubHeadCommit.useQuery(
+		{ applicationId },
+		{ enabled: !!applicationId && application?.sourceType === "github" },
+	);
+	const { data: deployments } = api.deployment.all.useQuery(
+		{ applicationId },
+		{ enabled: !!applicationId },
+	);
+	const latestDoneDeployment = useMemo(() => {
+		if (!deployments?.length) return null;
+		return (
+			deployments.find((d) => d.status === "done" && d.dewebPublish) ??
+			deployments[0]
+		);
+	}, [deployments]);
+	const deployedSha =
+		latestDoneDeployment?.sourceCommitSha ??
+		latestDoneDeployment?.description?.replace(/^Commit:\s*/i, "")?.split(
+			/\s/,
+		)[0];
+
+	const headerCommit = useMemo(() => {
+		if (latestDoneDeployment) {
+			const fromDeployment = deploymentCommitInfo(latestDoneDeployment);
+			if (fromDeployment) {
+				return fromDeployment;
+			}
+		}
+		if (githubHead?.sha) {
+			const rawMessage = githubHead.message?.trim() || null;
+			return {
+				sha: githubHead.sha,
+				shortSha:
+					githubHead.shortSha?.trim() || githubHead.sha.slice(0, 7),
+				message: rawMessage ? truncateCommitMessage(rawMessage) : null,
+			};
+		}
+		return null;
+	}, [latestDoneDeployment, githubHead]);
+
+	const headerCommitHref = useMemo(() => {
+		if (!headerCommit?.sha) {
+			return githubHead?.htmlUrl ?? null;
+		}
+		if (application?.owner && application?.repository) {
+			return githubCommitUrl(
+				application.owner,
+				application.repository,
+				headerCommit.sha,
+			);
+		}
+		return githubHead?.htmlUrl ?? null;
+	}, [headerCommit, application, githubHead]);
 
 	useEffect(() => {
 		if (
@@ -186,10 +245,34 @@ export const ServerlessProjectDetail = () => {
 									<CardDescription>{project.description}</CardDescription>
 								) : null}
 								{application?.owner && application.repository ? (
-									<p className="text-sm text-muted-foreground">
-										{application.owner}/{application.repository}
-										{application.branch ? ` · ${application.branch}` : ""}
-									</p>
+									<div className="flex flex-col gap-2 text-sm text-muted-foreground">
+										<a
+											href={
+												githubHead?.repositoryUrl ??
+												`https://github.com/${application.owner}/${application.repository}`
+											}
+											target="_blank"
+											rel="noreferrer"
+											className="w-fit font-medium text-foreground hover:underline"
+										>
+											{application.owner}/{application.repository}
+											{application.branch ? ` · ${application.branch}` : ""}
+										</a>
+										{headerCommit ? (
+											<DeploymentCommitLine
+												shortSha={headerCommit.shortSha}
+												message={headerCommit.message}
+												commitHref={headerCommitHref}
+											/>
+										) : null}
+										{deployedSha &&
+										githubHead?.sha &&
+										deployedSha !== githubHead.sha ? (
+											<p className="text-xs text-amber-700 dark:text-amber-400">
+												Newer commits on GitHub — redeploy to publish.
+											</p>
+										) : null}
+									</div>
 								) : null}
 							</div>
 							<div className="flex shrink-0 flex-row flex-wrap items-center gap-3">
@@ -253,7 +336,18 @@ export const ServerlessProjectDetail = () => {
 
 								{permissions?.deployment.read && (
 									<TabsContent value="deployments" className="pt-4">
-										<ShowDeployments id={applicationId} type="application" />
+										<ShowDeployments
+											id={applicationId}
+											type="application"
+											gitHubRepository={
+												application?.owner && application?.repository
+													? {
+															owner: application.owner,
+															repository: application.repository,
+														}
+													: null
+											}
+										/>
 									</TabsContent>
 								)}
 								{permissions?.service.create && (

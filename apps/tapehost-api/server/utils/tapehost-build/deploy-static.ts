@@ -77,6 +77,7 @@ export const buildServerlessStaticSpec = (
 	application: ApplicationNested,
 	deploymentId: string,
 	sourceDirPath: string,
+	networkProfile?: string,
 ): TapehostBuildJobSpec => {
 	const { workspaceRoot, artifactRoot } = dataRoots();
 	const rootDir =
@@ -89,7 +90,10 @@ export const buildServerlessStaticSpec = (
 		sourceDirPath,
 		rootDirectory: rootDir || undefined,
 		outputDirectory: application.publishDirectory?.replace(/^\//, "") || undefined,
-		networkProfile: process.env.TAPEHOST_BUILD_NETWORK_PROFILE ?? "",
+		networkProfile:
+			networkProfile?.trim() ||
+			process.env.TAPEHOST_BUILD_NETWORK_PROFILE?.trim() ||
+			"operator-testnet-1952",
 		workspaceRoot,
 		artifactRoot,
 	};
@@ -125,6 +129,7 @@ export const publishStaticBundleToDeweb = async (
 		applicationId: string;
 		queueId?: string;
 		customerUserId?: string;
+		networkProfile?: string;
 		gasPreflightAck?: {
 			estimateDigest: string;
 			proceedDespiteLowBalance: boolean;
@@ -147,6 +152,7 @@ export const publishStaticBundleToDeweb = async (
 			bundleDir,
 			customerUserId: context.customerUserId,
 			gasPreflightAck: context.gasPreflightAck,
+			networkProfile: context.networkProfile,
 		});
 		await log("Deployment gas preflight verified before publish");
 	}
@@ -159,6 +165,7 @@ export const publishStaticBundleToDeweb = async (
 			applicationId: context.applicationId,
 			deploymentId,
 			queueId: context.queueId ?? deploymentId,
+			networkProfile: context.networkProfile,
 		});
 		operatorFields = plan;
 	}

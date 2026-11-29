@@ -55,6 +55,20 @@ export function isOperatorWalletChainAllowed(chainId: number): boolean {
 	return parseOperatorWalletChainIds().includes(chainId);
 }
 
+/** Custodied EOAs may sign publishes on any allowed operator chain (e.g. 1952 wallet → 196 fork). */
+export function operatorWalletAcceptsSigningChainId(
+	walletChainId: number,
+	txChainId: number,
+): boolean {
+	if (walletChainId === txChainId) {
+		return true;
+	}
+	return (
+		isOperatorWalletChainAllowed(walletChainId) &&
+		isOperatorWalletChainAllowed(txChainId)
+	);
+}
+
 export const OPERATOR_WALLET_LIFECYCLE_PROVISIONED = "provisioned" as const;
 export const OPERATOR_WALLET_LIFECYCLE_PROVISION_RETURNED =
 	"provision_returned_existing" as const;

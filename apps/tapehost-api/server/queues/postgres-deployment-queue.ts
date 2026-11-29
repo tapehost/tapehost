@@ -38,6 +38,10 @@ export const enqueuePostgresDeploymentJob = async (job: DeploymentJob) => {
 		composeId,
 		title: job.titleLog,
 		description: job.descriptionLog,
+		targetNetworkProfile:
+			job.applicationType === "application"
+				? job.networkProfile
+				: undefined,
 	});
 
 	const payload = JSON.stringify(job);

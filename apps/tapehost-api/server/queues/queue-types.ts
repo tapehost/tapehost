@@ -11,6 +11,7 @@ type DeployJob =
 				estimateDigest: string;
 				proceedDespiteLowBalance: boolean;
 			};
+			networkProfile?: "operator-testnet-1952" | "operator-mainnet-fork";
 	  }
 	| {
 			composeId: string;

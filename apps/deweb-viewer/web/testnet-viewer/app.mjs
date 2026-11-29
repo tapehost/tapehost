@@ -15,9 +15,15 @@ import {
   domainBindingConfigured,
   XLAYER_TESTNET_NETWORK_KEY,
 } from '../../config/build-xlayer-testnet-network.mjs';
+import {
+  buildXLayerMainnet196Network,
+  XLAYER_MAINNET_NETWORK_KEY,
+} from '../../config/build-xlayer-mainnet-network.mjs';
 
-const VIEWER_CFG_URL = '/apps/deweb-viewer/config/testnet-viewer.json';
+const TESTNET_VIEWER_CFG_URL = '/apps/deweb-viewer/config/testnet-viewer.json';
+const MAINNET_VIEWER_CFG_URL = '/apps/deweb-viewer/config/mainnet-viewer.json';
 const TESTNET_ADDR_URL = '/apps/testnet-contracts/config/addresses.testnet.json';
+const TESTNET_VIEWER_PREFIX = '/testnet';
 const FRAME_HTML = '/apps/deweb-viewer/web/local-viewer/frame.html';
 const VIEWER_HOME = '/apps/deweb-viewer/web/testnet-viewer/index.html';
 
@@ -54,39 +60,85 @@ function applyHarnessSearchOverrides(addrs) {
   return addrs;
 }
 
+function viewerNetworkMode() {
+  const path = location.pathname;
+  return path === TESTNET_VIEWER_PREFIX || path.startsWith(`${TESTNET_VIEWER_PREFIX}/`)
+    ? 'testnet'
+    : 'mainnet';
+}
+
+function viewerPathPrefix() {
+  return viewerNetworkMode() === 'testnet' ? TESTNET_VIEWER_PREFIX : '';
+}
+
+function stripViewerPathPrefix(path) {
+  if (path === TESTNET_VIEWER_PREFIX) return '/';
+  if (path.startsWith(`${TESTNET_VIEWER_PREFIX}/`)) {
+    return path.slice(TESTNET_VIEWER_PREFIX.length);
+  }
+  return path;
+}
+
 async function loadConfig() {
-  const r = await fetch(VIEWER_CFG_URL, { cache: 'no-store' });
-  if (!r.ok) throw new Error('missing apps/deweb-viewer/config/testnet-viewer.json');
+  const mode = viewerNetworkMode();
+  const cfgUrl = mode === 'testnet' ? TESTNET_VIEWER_CFG_URL : MAINNET_VIEWER_CFG_URL;
+  const r = await fetch(cfgUrl, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`missing ${cfgUrl}`);
   cfg = await r.json();
-  const ar = await fetch(TESTNET_ADDR_URL, { cache: 'no-store' });
+  cfg.viewerMode = mode;
+
+  const addrUrl =
+    mode === 'testnet'
+      ? TESTNET_ADDR_URL
+      : cfg.addressesConfigPath || '/config/addresses.mainnet-fork.json';
+  const ar = await fetch(addrUrl, { cache: 'no-store' });
   let addrs = {};
   if (ar.ok) addrs = await ar.json();
   const jsonSiteRegistry = String(addrs.siteRegistry || '').toLowerCase();
   addrs = applyHarnessSearchOverrides({ ...addrs });
   if (!addrs.factory || !addrs.opener) {
-    throw new Error('addresses.testnet.json missing TapeKit stack (run deploy-testnet)');
+    throw new Error(
+      mode === 'testnet'
+        ? 'addresses.testnet.json missing TapeKit stack (run deploy-testnet)'
+        : `${addrUrl} missing TapeKit stack (mainnet pins)`,
+    );
   }
   const sp = new URLSearchParams(location.search);
   const qReg = sp.get('siteRegistry')?.trim().toLowerCase();
-  if (qReg && jsonSiteRegistry && qReg !== jsonSiteRegistry && !sp.get('factory')?.trim()) {
+  if (
+    mode === 'testnet' &&
+    qReg &&
+    jsonSiteRegistry &&
+    qReg !== jsonSiteRegistry &&
+    !sp.get('factory')?.trim()
+  ) {
     throw new Error(
       'This site used a different testnet harness than addresses.testnet.json. Open by container address, redeploy the site, or add factory=…&siteRegistry=… query params from the deployment record.',
     );
   }
-  const proxyPath = cfg.rpcProxyPath || '/testnet-rpc';
+  const proxyPath = cfg.rpcProxyPath || (mode === 'testnet' ? '/testnet-rpc' : '/mainnet-rpc');
   const rpcProxyUrl = proxyPath.startsWith('http') ? proxyPath : new URL(proxyPath, location.origin).href;
   if (addrs.siteRegistry) cfg.siteRegistry = addrs.siteRegistry;
   if (addrs.defaultContainer) cfg.defaultContainer = addrs.defaultContainer;
-  cfg.networkKey = XLAYER_TESTNET_NETWORK_KEY;
+  cfg.networkKey = mode === 'testnet' ? XLAYER_TESTNET_NETWORK_KEY : XLAYER_MAINNET_NETWORK_KEY;
   cfg.rpcProxyUrl = rpcProxyUrl;
 
-  const net = buildXLayerTestnet1952Network({
-    factory: addrs.factory,
-    opener: addrs.opener,
-    siteRegistry: addrs.siteRegistry || cfg.siteRegistry,
-    domainBinding: addrs.domainBinding,
-    rpcProxyUrl,
-  });
+  const net =
+    mode === 'testnet'
+      ? buildXLayerTestnet1952Network({
+          factory: addrs.factory,
+          opener: addrs.opener,
+          siteRegistry: addrs.siteRegistry || cfg.siteRegistry,
+          domainBinding: addrs.domainBinding,
+          rpcProxyUrl,
+        })
+      : buildXLayerMainnet196Network({
+          factory: addrs.factory,
+          opener: addrs.opener,
+          siteRegistry: addrs.siteRegistry || cfg.siteRegistry,
+          domainBinding: addrs.domainBinding,
+          rpcProxyUrl,
+        });
   cfg.domainBindingConfigured = domainBindingConfigured(net);
 
   // IndexedDB open can hang in some embedded/automation contexts; memory is enough for testnet viewer.
@@ -187,7 +239,7 @@ function setIdentity(res, site) {
     const ok = files.filter((f) => f.verified).length;
     li('ok', `${ok} file(s) on-chain`);
   }
-  li('', 'Tapehost testnet');
+  li('', cfg.viewerMode === 'mainnet' ? 'X Layer mainnet' : 'Tapehost testnet');
   $('badges').innerHTML = badges.join('');
   document.title = `${display} · tape://`;
 }
@@ -202,7 +254,7 @@ function showWelcome() {
   message(
     'welcome',
     'DeWEB preview',
-  `<p class="lede">Open TapeKit sites stored on-chain — enter a Tape name or container in the bar above.</p><p class="hint">X Layer testnet · content verified before render</p>`,
+  `<p class="lede">Open TapeKit sites stored on-chain — enter a Tape name or container in the bar above.</p><p class="hint">${cfg.viewerMode === 'mainnet' ? 'X Layer mainnet' : 'X Layer testnet'} · content verified before render</p>`,
   );
 }
 
@@ -234,15 +286,15 @@ async function loadEntry(site, entryPath, onProgress) {
   return entry;
 }
 
-const TAPE_PATH_RE = /^\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/|$)/i;
-const CONTAINER_PATH_RE = /^\/0x[0-9a-fA-F]{40}(?:\/|$)/;
+const TAPE_PATH_RE = /^\/(?:testnet\/)?[0-9]+(?:\.[0-9]+)+\.tape(?:\/|$)/i;
+const CONTAINER_PATH_RE = /^\/(?:testnet\/)?0x[0-9a-fA-F]{40}(?:\/|$)/;
 
 function pathTapeUrlMode() {
   return TAPE_PATH_RE.test(location.pathname) || CONTAINER_PATH_RE.test(location.pathname);
 }
 
 function fromPathname() {
-  const path = location.pathname;
+  const path = stripViewerPathPrefix(location.pathname);
   const tape = path.match(/^\/([0-9]+(?:\.[0-9]+)+\.tape)(?:\/(.*))?$/i);
   if (tape) return tape[2] ? `${tape[1]}/${tape[2]}` : tape[1];
   const cont = path.match(/^\/(0x[0-9a-fA-F]{40})(?:\/(.*))?$/i);
@@ -257,11 +309,12 @@ function hashFor(res, path) {
 
 function browserUrlFor(res, subPath) {
   const q = location.search;
+  const prefix = viewerPathPrefix();
   if (res.name) {
     const sub = subPath ? `/${subPath}` : '';
-    return `/${res.name}${sub}${q}`;
+    return `${prefix}/${res.name}${sub}${q}`;
   }
-  return `/${res.container}${q}`;
+  return `${prefix}/${res.container}${q}`;
 }
 
 function canDisplayAfterResolve(res, parsed) {
@@ -327,8 +380,8 @@ async function open(input, opts = {}) {
   }
   if (seq !== openSeq) return;
 
-  if (res.network !== XLAYER_TESTNET_NETWORK_KEY && res.network !== undefined) {
-    return message('bad', 'Wrong network', `<p>This viewer only serves ${esc(cfg.networkKey)}.</p>`);
+  if (res.network !== cfg.networkKey && res.network !== undefined) {
+    return message('bad', 'Wrong network', `<p>This page serves ${esc(cfg.networkKey)} only — use ${cfg.viewerMode === 'testnet' ? 'a mainnet Tape URL (no /testnet prefix)' : '/testnet/… for testnet'}.</p>`);
   }
 
   if (!canDisplayAfterResolve(res, parsed)) {

@@ -74,32 +74,18 @@ func StartTestnet() error {
 	fmt.Println()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/testnet-rpc", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "POST only", http.StatusMethodNotAllowed)
-			return
-		}
-		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		up, err := http.NewRequest(http.MethodPost, rpcUpstream, strings.NewReader(string(body)))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		up.Header.Set("Content-Type", "application/json")
-		res, err := http.DefaultClient.Do(up)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
-			return
-		}
-		defer res.Body.Close()
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(res.StatusCode)
-		_, _ = io.Copy(w, res.Body)
-	})
+	mainnetUpstream := strings.TrimSpace(os.Getenv("TAPEHOST_MAINNET_FORK_RPC"))
+	if mainnetUpstream == "" {
+		mainnetUpstream = strings.TrimSpace(os.Getenv("XLAYER_MAINNET_RPC"))
+	}
+	if mainnetUpstream == "" {
+		mainnetUpstream = strings.TrimSpace(os.Getenv("LOCAL_RPC"))
+	}
+	if mainnetUpstream == "" {
+		mainnetUpstream = "https://rpc.xlayer.tech"
+	}
+	mux.HandleFunc("/mainnet-rpc", rpcPostProxy(mainnetUpstream))
+	mux.HandleFunc("/testnet-rpc", rpcPostProxy(rpcUpstream))
 	mux.HandleFunc("/tapehost-manifest/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "GET only", http.StatusMethodNotAllowed)
@@ -133,6 +119,35 @@ func StartTestnet() error {
 	srv := &http.Server{Addr: addr, Handler: mux}
 	fmt.Printf("serving %s\n", cfg.RepoRoot)
 	return srv.ListenAndServe()
+}
+
+func rpcPostProxy(upstream string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		up, err := http.NewRequest(http.MethodPost, upstream, strings.NewReader(string(body)))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		up.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(up)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer res.Body.Close()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(res.StatusCode)
+		_, _ = io.Copy(w, res.Body)
+	}
 }
 
 func listenStatic(repoRoot, addr string) error {

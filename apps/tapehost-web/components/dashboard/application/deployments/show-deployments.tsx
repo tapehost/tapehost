@@ -1,7 +1,5 @@
 import copy from "copy-to-clipboard";
 import {
-	ChevronDown,
-	ChevronUp,
 	Clock,
 	Copy,
 	Loader2,
@@ -31,6 +29,12 @@ import { RefreshToken } from "./refresh-token";
 import { DewebPublishLinks } from "@/components/dashboard/deweb/deweb-publish-links";
 import { ShowDeployment } from "./show-deployment";
 import { useStaticDeployWithGasPreflight } from "./use-static-deploy-with-gas-preflight";
+import {
+	deploymentNetworkBadge,
+	resolveDeploymentNetworkProfile,
+} from "@/lib/deployment-network-display";
+import { deploymentCommitInfo, githubCommitUrl } from "@/lib/deployment-commit";
+import { DeploymentCommitLine } from "./deployment-commit-line";
 
 interface Props {
 	id: string;
@@ -44,6 +48,7 @@ interface Props {
 		| "volumeBackup";
 	refreshToken?: string;
 	serverId?: string;
+	gitHubRepository?: { owner: string; repository: string } | null;
 }
 
 export const formatDuration = (seconds: number) => {
@@ -52,17 +57,6 @@ export const formatDuration = (seconds: number) => {
 	const remainingSeconds = seconds % 60;
 	return `${minutes}m ${remainingSeconds}s`;
 };
-
-const GENERIC_DEPLOYMENT_TITLES = new Set([
-	"manual deployment",
-	"initial deployment",
-	"rebuild deployment",
-	"retry deployment",
-	"redeploy",
-]);
-
-const isGenericDeploymentTitle = (title: string) =>
-	GENERIC_DEPLOYMENT_TITLES.has(title.trim().toLowerCase());
 
 const deploymentStatusLabel = (
 	status: RouterOutputs["deployment"]["all"][number]["status"],
@@ -102,18 +96,12 @@ const deploymentStatusDotClass = (
 	}
 };
 
-const parseCommitRef = (description: string | null | undefined) => {
-	const text = description?.trim();
-	if (!text) return null;
-	const hashMatch = text.match(/^Hash:\s*(.+)$/i);
-	return (hashMatch?.[1] ?? text).trim();
-};
-
 export const ShowDeployments = ({
 	id,
 	type,
 	refreshToken,
 	serverId,
+	gitHubRepository,
 }: Props) => {
 	const [activeLog, setActiveLog] = useState<
 		RouterOutputs["deployment"]["all"][number] | null
@@ -121,17 +109,22 @@ export const ShowDeployments = ({
 	const [removingDeploymentIds, setRemovingDeploymentIds] = useState<
 		Set<string>
 	>(new Set());
-	const { data: deployments, isPending: isLoadingDeployments } =
-		api.deployment.allByType.useQuery(
-			{
-				id,
-				type,
-			},
-			{
-				enabled: !!id,
-				refetchInterval: 1000,
-			},
-		);
+	const {
+		data: deployments,
+		isPending,
+		isError,
+		error,
+	} = api.deployment.allByType.useQuery(
+		{
+			id,
+			type,
+		},
+		{
+			enabled: !!id,
+			refetchInterval: (query) => (query.state.error ? false : 1000),
+		},
+	);
+	const isLoadingDeployments = isPending && !deployments;
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
@@ -178,29 +171,12 @@ export const ShowDeployments = ({
 	} = api.compose.cancelDeployment.useMutation();
 
 	const [url, setUrl] = React.useState("");
-	const [expandedDescriptions, setExpandedDescriptions] = useState<Set<string>>(
-		new Set(),
-	);
 
 	const webhookUrl = useMemo(
 		() =>
 			`${url}/api/deploy${type === "compose" ? "/compose" : ""}/${refreshToken}`,
 		[url, refreshToken, type],
 	);
-
-	const MAX_DESCRIPTION_LENGTH = 200;
-
-	const truncateDescription = (description: string): string => {
-		if (description.length <= MAX_DESCRIPTION_LENGTH) {
-			return description;
-		}
-		const truncated = description.slice(0, MAX_DESCRIPTION_LENGTH);
-		const lastSpace = truncated.lastIndexOf(" ");
-		if (lastSpace > MAX_DESCRIPTION_LENGTH - 20 && lastSpace > 0) {
-			return `${truncated.slice(0, lastSpace)}...`;
-		}
-		return `${truncated}...`;
-	};
 
 	// Check for stuck deployment (more than 9 minutes) - only for the most recent deployment
 	const stuckDeployment = useMemo(() => {
@@ -332,7 +308,11 @@ export const ShowDeployments = ({
 					</div>
 				)}
 
-				{isLoadingDeployments ? (
+				{isError ? (
+					<AlertBlock type="error" className="mt-4">
+						{error?.message ?? "Failed to load deployments."}
+					</AlertBlock>
+				) : isLoadingDeployments ? (
 					<div className="flex w-full flex-row items-center justify-center gap-3 pt-10 min-h-[25vh]">
 						<Loader2 className="size-6 text-muted-foreground animate-spin" />
 						<span className="text-base text-muted-foreground">
@@ -350,20 +330,20 @@ export const ShowDeployments = ({
 					<div className="flex flex-col gap-2">
 						{deployments?.map((deployment) => {
 							const titleText = deployment?.title?.trim() || "";
-							const showTitle =
-								titleText.length > 0 && !isGenericDeploymentTitle(titleText);
-							const needsTruncation = titleText.length > MAX_DESCRIPTION_LENGTH;
-							const isExpanded = expandedDescriptions.has(
-								deployment.deploymentId,
-							);
+							const commit = deploymentCommitInfo(deployment);
+							const commitHref =
+								commit?.sha && gitHubRepository
+									? githubCommitUrl(
+											gitHubRepository.owner,
+											gitHubRepository.repository,
+											commit.sha,
+										)
+									: null;
 							const canDelete =
 								deployment.status === "done" || deployment.status === "error";
-							const commitRef = parseCommitRef(deployment.description);
-							const showCommitRef =
-								Boolean(commitRef) &&
-								(!showTitle ||
-									(commitRef &&
-										!titleText.toLowerCase().includes(commitRef.toLowerCase())));
+							const networkProfile = resolveDeploymentNetworkProfile(
+								deployment,
+							);
 							const showDeweb =
 								deployment.status === "done" && deployment.dewebPublish;
 							const buildDurationSeconds =
@@ -399,6 +379,14 @@ export const ShowDeployments = ({
 													</span>
 													<span aria-hidden>·</span>
 													<DateTooltip date={deployment.createdAt} />
+													{networkProfile ? (
+														<>
+															<span aria-hidden>·</span>
+															<Badge variant="secondary" className="text-xs">
+																{deploymentNetworkBadge(networkProfile)}
+															</Badge>
+														</>
+													) : null}
 													{buildDurationSeconds != null ? (
 														<>
 															<span aria-hidden>·</span>
@@ -410,49 +398,15 @@ export const ShowDeployments = ({
 													) : null}
 												</div>
 
-												{showTitle ? (
-													<div className="flex flex-col gap-1">
-														<p className="text-sm font-medium leading-snug tracking-tight">
-															{isExpanded || !needsTruncation
-																? titleText
-																: truncateDescription(titleText)}
-														</p>
-														{needsTruncation ? (
-															<button
-																type="button"
-																onClick={() => {
-																	const next = new Set(expandedDescriptions);
-																	if (next.has(deployment.deploymentId)) {
-																		next.delete(deployment.deploymentId);
-																	} else {
-																		next.add(deployment.deploymentId);
-																	}
-																	setExpandedDescriptions(next);
-																}}
-																className="flex w-fit cursor-pointer items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-																aria-label={
-																	isExpanded
-																		? "Collapse commit message"
-																		: "Expand commit message"
-																}
-															>
-																{isExpanded ? (
-																	<>
-																		<ChevronUp className="size-3" />
-																		Show less
-																	</>
-																) : (
-																	<>
-																		<ChevronDown className="size-3" />
-																		Show more
-																	</>
-																)}
-															</button>
-														) : null}
-													</div>
-												) : showCommitRef ? (
-													<p className="truncate font-mono text-xs text-muted-foreground">
-														{commitRef}
+												{commit ? (
+													<DeploymentCommitLine
+														shortSha={commit.shortSha || null}
+														message={commit.message}
+														commitHref={commitHref}
+													/>
+												) : titleText ? (
+													<p className="truncate text-xs text-foreground">
+														{titleText}
 													</p>
 												) : null}
 											</div>

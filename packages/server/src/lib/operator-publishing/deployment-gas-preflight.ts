@@ -70,11 +70,13 @@ export async function runDeploymentGasPreflight(input: {
 	customerUserId: string;
 	customerService: OperatorWalletCustomerService;
 	files?: DeploymentGasArtifactFile[];
+	networkProfile?: string | null;
 }): Promise<DeploymentGasPreflightResult> {
 	const publishPlan = await resolveOperatorPublishPlan({
 		applicationId: input.applicationId,
 		deploymentId: input.deploymentId,
 		queueId: input.deploymentId,
+		networkProfile: input.networkProfile,
 	});
 
 	const artifact = await resolveArtifactFiles(input.applicationId, input.files);
@@ -86,15 +88,18 @@ export async function runDeploymentGasPreflight(input: {
 			!publishPlan.tapeBindOnly && artifact.files.length > 0,
 		includeDomainBinding: true,
 		artifactSource: artifact.source,
+		networkProfile: publishPlan.profile,
 	});
 
 	const estimate = await estimateDeploymentGasCost(
 		plan,
 		publishPlan.chainId,
+		publishPlan.profile,
 	);
 	const balance = await resolveAuthenticatedOperatorBalanceSnapshot(
 		input.customerUserId,
 		input.customerService,
+		{ networkProfile: publishPlan.profile },
 	);
 
 	let shortfallWei: string | null = null;

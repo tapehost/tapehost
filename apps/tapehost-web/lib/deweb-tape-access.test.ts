@@ -25,7 +25,7 @@ describe("buildDewebTapeAccess", () => {
       },
     });
     expect(access.tapeUrlReady).toBe(true);
-    expect(access.tapeUrl).toBe("/myapp.cpu0");
+    expect(access.tapeUrl).toBe("/testnet/myapp.cpu0");
     expect(access.tapeUrl).not.toContain(
       "0000000000000000000000000000000000000001",
     );
@@ -45,7 +45,7 @@ describe("buildDewebTapeAccess", () => {
     expect(access.tapeUrl).toBeNull();
     expect(access.bindingRetryAvailable).toBe(true);
     expect(access.primaryOpenHref).toBe(
-      "/0x0000000000000000000000000000000000000001",
+      "/testnet/0x0000000000000000000000000000000000000001",
     );
   });
 

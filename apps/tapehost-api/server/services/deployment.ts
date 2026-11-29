@@ -216,6 +216,7 @@ export const createQueuedDeployment = async (input: {
 	composeId?: string;
 	title: string;
 	description?: string;
+	targetNetworkProfile?: string;
 }) => {
 	if (!input.applicationId && !input.composeId) {
 		throw new TRPCError({
@@ -264,6 +265,7 @@ export const createQueuedDeployment = async (input: {
 			status: "queued",
 			logPath: logFilePath,
 			description: input.description ?? "",
+			targetNetworkProfile: input.targetNetworkProfile ?? null,
 		})
 		.returning();
 
@@ -891,19 +893,12 @@ export const findAllDeploymentsByApplicationId = async (
 
 export const findLatestDewebPublishForApplication = async (
 	applicationId: string,
+	networkProfile?: string | null,
 ) => {
-	const { normalizeDewebPublishSnapshot } = await import(
-		"@tapehost/server/lib/deweb-publish/snapshot"
+	const { findLatestDewebPublishForNetwork } = await import(
+		"@tapehost/server/lib/deweb-publish/find-latest-publish"
 	);
-	const row = await db.query.deployments.findFirst({
-		where: and(
-			eq(deployments.applicationId, applicationId),
-			eq(deployments.status, "done"),
-			isNotNull(deployments.dewebPublish),
-		),
-		orderBy: desc(deployments.finishedAt),
-	});
-	return normalizeDewebPublishSnapshot(row?.dewebPublish) ?? null;
+	return findLatestDewebPublishForNetwork(applicationId, networkProfile);
 };
 
 export const findAllDeploymentsByComposeId = async (composeId: string) => {
