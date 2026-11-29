@@ -117,7 +117,11 @@ function isTapeUrlReady(
 	profile: string | null,
 	snap: DewebPublishSnapshot,
 ): boolean {
-	if (profile && LOCAL_FORK_PROFILES.has(profile)) {
+	if (
+		profile &&
+		LOCAL_FORK_PROFILES.has(profile) &&
+		profile !== "operator-mainnet-fork"
+	) {
 		return false;
 	}
 	if (snap.tapeUrlReady === true) {

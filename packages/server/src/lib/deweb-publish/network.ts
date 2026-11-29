@@ -50,7 +50,7 @@ export function resolveDeWebNetworkProfile(snap: {
 	return null;
 }
 
-/** Expected chain IDs per profile (mainnet profiles are not enabled for Tape URL in this stage). */
+/** Expected chain IDs per network profile. */
 export const NETWORK_PROFILE_CHAIN_ID: Partial<Record<DeWebNetworkProfile, number>> = {
 	"operator-testnet-1952": 1952,
 	"public-testnet-1952": 1952,
@@ -94,6 +94,21 @@ export function isOperatorMainnetForkProfile(
 	profile: DeWebNetworkProfile | null,
 ): boolean {
 	return profile === "operator-mainnet-fork";
+}
+
+/** Tape viewer routes: `/testnet/{name|container}` vs root paths for mainnet. */
+export function isTestnetTapeViewerProfile(
+	profile: DeWebNetworkProfile | null,
+): boolean {
+	if (!profile || isOperatorMainnetForkProfile(profile)) {
+		return false;
+	}
+	return (
+		profile === "operator-testnet-1952" ||
+		profile === "public-testnet-1952" ||
+		profile === "local-fork" ||
+		profile === "operator-delegated-fork"
+	);
 }
 
 export function networkDisplayName(profile: DeWebNetworkProfile | null): string {
