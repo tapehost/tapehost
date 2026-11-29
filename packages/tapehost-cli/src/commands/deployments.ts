@@ -1,16 +1,12 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { loadProjectLink } from "../lib/config";
+import { requireProjectLink } from "../lib/require-project-link";
 import { createTapehostClient } from "../lib/trpc";
 
 export const deploymentsCommand = defineCommand({
 	meta: { description: "List deployments for the linked application" },
 	async run() {
-		const link = loadProjectLink();
-		if (!link) {
-			p.cancel("No linked project.");
-			process.exit(1);
-		}
+		const link = requireProjectLink();
 		const client = createTapehostClient();
 		const list = await client.deployment.all.query({
 			applicationId: link.applicationId,

@@ -6,9 +6,10 @@ import {
 
 describe("gasPreflightAckFromResult", () => {
 	it("builds ack from ok estimate", () => {
-		const ack = gasPreflightAckFromResult({
-			estimate: { status: "ok", estimateDigest: "abc" },
-		});
+		const ack = gasPreflightAckFromResult(
+			{ estimate: { status: "ok", estimateDigest: "abc" } },
+			true,
+		);
 		expect(ack.estimateDigest).toBe("abc");
 		expect(ack.proceedDespiteLowBalance).toBe(true);
 	});

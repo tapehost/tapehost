@@ -49,7 +49,8 @@ Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`.
 | Command | Description |
 |---------|-------------|
 | `tapehost init` | Create serverless project + GitHub app link; writes `.tapehost/project.json` |
-| `tapehost link` | Link cwd to an existing application |
+| `tapehost link` | Pick an app from your org (or pass application ID) |
+| `tapehost` (no subcommand) | Same as `tapehost deploy` |
 | `tapehost login` / `logout` / `whoami` | Auth |
 | `tapehost deploy` | Deploy testnet (default); spinner + dashboard link |
 | `tapehost deploy --prod` | Mainnet fork profile; confirms OKB fees |
@@ -65,8 +66,8 @@ Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`.
 
 ## Manual smoke checklist
 
-1. `pnpm stack:dev` (API :4000, web :5173).
-2. Apply migration `0219_cli_device_auth.sql` (`pnpm db:migrate`).
+1. `pnpm db:start` then **`pnpm db:migrate`** after pulling API changes (needs `deployment_queue.dispatchedAt`, `deployment_log`, `cli_device_auth`).
+2. `pnpm stack:dev` (API :4000, web :5173). Node `^24.22` is expected; Node 25 only prints engine warnings.
 3. `pnpm cli:build` → `pnpm tapehost login` → `pnpm tapehost whoami`.
 4. `pnpm tapehost init` or `pnpm tapehost link` → `pnpm tapehost deploy` → open dashboard link → verify deployment completes.
 5. `pnpm tapehost deploy --logs` shows log lines; without flag, terminal stays quiet.

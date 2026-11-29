@@ -1,6 +1,7 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
 import { projectDeploymentsUrl } from "../lib/dashboard-url";
+import { absoluteTapeHref } from "../lib/tape-access-url";
 import {
 	gasPreflightAckFromResult,
 	shouldBlockDeployWithoutAck,
@@ -10,7 +11,8 @@ import {
 	findNewestDeploymentAfter,
 	waitForDeploymentById,
 } from "../lib/find-new-deployment";
-import { loadProjectLink } from "../lib/config";
+import { requireProjectLink } from "../lib/require-project-link";
+import { createStderrStatus } from "../lib/stderr-status";
 import { createTapehostClient } from "../lib/trpc";
 
 type NetworkProfile = "operator-testnet-1952" | "operator-mainnet-fork";
@@ -30,11 +32,7 @@ export const deployCommand = defineCommand({
 		},
 	},
 	async run({ args }) {
-		const link = loadProjectLink();
-		if (!link) {
-			p.cancel("No linked project. Run `tapehost link` or `tapehost init`.");
-			process.exit(1);
-		}
+		const link = requireProjectLink();
 
 		const client = createTapehostClient();
 		const networks = await client.deployment.listDeploymentNetworks.query();
@@ -86,6 +84,7 @@ export const deployCommand = defineCommand({
 			process.exit(1);
 		}
 
+		let acknowledgedLowBalance = false;
 		if (shouldBlockDeployWithoutAck(preflight)) {
 			const ok = await p.confirm({
 				message:
@@ -95,14 +94,46 @@ export const deployCommand = defineCommand({
 				p.cancel("Cancelled");
 				process.exit(0);
 			}
-			await client.deploymentGas.preflight.mutate({
+			acknowledgedLowBalance = true;
+		}
+
+		// Enqueue re-runs gas preflight; digest includes live gas price — refresh right before deploy.
+		preflight = await client.deploymentGas.preflight.mutate({
+			applicationId: link.applicationId,
+			networkProfile,
+			proceedDespiteLowBalance: acknowledgedLowBalance || undefined,
+		});
+
+		if (preflight.estimate.status === "unavailable") {
+			p.cancel("Gas estimate unavailable. Try again later.");
+			process.exit(1);
+		}
+
+		if (shouldBlockDeployWithoutAck(preflight) && !acknowledgedLowBalance) {
+			const ok = await p.confirm({
+				message:
+					"Operator wallet balance may be low for this deploy. Continue anyway?",
+			});
+			if (p.isCancel(ok) || !ok) {
+				p.cancel("Cancelled");
+				process.exit(0);
+			}
+			acknowledgedLowBalance = true;
+			preflight = await client.deploymentGas.preflight.mutate({
 				applicationId: link.applicationId,
 				networkProfile,
 				proceedDespiteLowBalance: true,
 			});
+			if (preflight.estimate.status === "unavailable") {
+				p.cancel("Gas estimate unavailable. Try again later.");
+				process.exit(1);
+			}
 		}
 
-		const gasPreflightAck = gasPreflightAckFromResult(preflight);
+		const gasPreflightAck = gasPreflightAckFromResult(
+			preflight,
+			acknowledgedLowBalance,
+		);
 		const useRedeploy = before.some((d) => d.status === "done");
 
 		p.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
@@ -129,13 +160,50 @@ export const deployCommand = defineCommand({
 			previousTopId,
 		);
 
+		spinner.stop("Deployment queued");
+		const dash = projectDeploymentsUrl(link.projectId);
+		p.log.info(`Dashboard: ${dash}`);
+		p.log.info(`Deployment: ${deploymentId}`);
+		if (!args.logs) {
+			p.log.message("Live logs: open the dashboard, or use `tapehost deploy --logs`.");
+		}
+
 		if (args.logs) {
-			spinner.stop("Building…");
-			const result = await waitForDeploymentById(client, deploymentId, {
-				showLogs: true,
-				onLogLine: (line) => process.stdout.write(`${line}\n`),
-			});
-			finishDeploy(link.projectId, deploymentId, networkProfile, result.status);
+			p.log.step("Build logs");
+			const buildStatus = createStderrStatus("Building…");
+			buildStatus.start();
+			let result: Awaited<ReturnType<typeof waitForDeploymentById>>;
+			try {
+				result = await waitForDeploymentById(
+					client,
+					deploymentId,
+					link.applicationId,
+					{
+						showLogs: true,
+						onLogLine: (line) => {
+							buildStatus.setLabel("Building…");
+							buildStatus.beforeLogLine();
+							process.stdout.write(`${line}\n`);
+							buildStatus.afterLogLine();
+						},
+						onAuthBlip: () => buildStatus.setLabel("Building… (reconnecting)"),
+					},
+				);
+			} finally {
+				buildStatus.stop();
+			}
+			if (result.status === "done") {
+				p.log.success("Deployment complete");
+			} else {
+				p.log.warn(`Deployment ${result.status}`);
+			}
+			finishDeploy(
+				link.projectId,
+				deploymentId,
+				networkProfile,
+				result.status,
+				{ skipIds: true },
+			);
 			if (result.status === "error") {
 				p.cancel(result.errorMessage || "Deployment failed");
 				process.exit(1);
@@ -143,9 +211,15 @@ export const deployCommand = defineCommand({
 			return;
 		}
 
-		spinner.message("Deployment in progress…");
-		const result = await waitForDeploymentById(client, deploymentId, {});
-		spinner.stop(
+		const waitSpinner = p.spinner();
+		waitSpinner.start("Waiting for completion…");
+		const result = await waitForDeploymentById(
+			client,
+			deploymentId,
+			link.applicationId,
+			{},
+		);
+		waitSpinner.stop(
 			result.status === "done"
 				? "Deployment complete"
 				: `Deployment ${result.status}`,
@@ -155,6 +229,7 @@ export const deployCommand = defineCommand({
 			deploymentId,
 			networkProfile,
 			result.status,
+			{ skipIds: true },
 		);
 		if (result.status === "error") {
 			p.cancel(result.errorMessage || "Deployment failed");
@@ -168,20 +243,24 @@ async function finishDeploy(
 	deploymentId: string,
 	networkProfile: NetworkProfile,
 	status: string,
+	opts?: { skipIds?: boolean },
 ) {
 	const client = createTapehostClient();
-	const dash = projectDeploymentsUrl(projectId);
-	p.log.info(`Dashboard: ${dash}`);
-	p.log.info(`Deployment: ${deploymentId}`);
+	if (!opts?.skipIds) {
+		p.log.info(`Dashboard: ${projectDeploymentsUrl(projectId)}`);
+		p.log.info(`Deployment: ${deploymentId}`);
+	}
 	p.log.info(`Network: ${networkProfile}`);
 	p.log.info(`Status: ${status}`);
 	if (status === "done") {
 		try {
 			const access = await client.deployment.tapeAccess.query({ deploymentId });
-			if (access.tapeUrl) {
-				p.log.success(`Tape URL: ${access.tapeUrl}`);
-			} else if (access.containerViewerUrl) {
-				p.log.success(`Viewer: ${access.containerViewerUrl}`);
+			const tapeLink = absoluteTapeHref(access?.tapeUrl);
+			const viewerLink = absoluteTapeHref(access?.containerViewerUrl);
+			if (tapeLink) {
+				p.log.success(`Tape URL: ${tapeLink}`);
+			} else if (viewerLink) {
+				p.log.success(`Viewer: ${viewerLink}`);
 			}
 		} catch {
 			// optional

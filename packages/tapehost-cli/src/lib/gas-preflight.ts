@@ -16,6 +16,7 @@ export type GasPreflightAck = {
 
 export function gasPreflightAckFromResult(
 	result: DeploymentGasPreflightResult,
+	proceedDespiteLowBalance: boolean,
 ): GasPreflightAck {
 	const digest = result.estimate.estimateDigest;
 	if (!digest) {
@@ -23,7 +24,7 @@ export function gasPreflightAckFromResult(
 	}
 	return {
 		estimateDigest: digest,
-		proceedDespiteLowBalance: true,
+		proceedDespiteLowBalance,
 	};
 }
 

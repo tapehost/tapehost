@@ -133,6 +133,7 @@ export async function confirmCliDevice(
 		name: `CLI ${new Date().toISOString().slice(0, 10)}`,
 		prefix: "thcli",
 		metadata: { organizationId },
+		rateLimitEnabled: false,
 	});
 
 	await db

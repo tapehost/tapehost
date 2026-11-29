@@ -1,6 +1,7 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { loadProjectLink } from "../lib/config";
+import { requireProjectLink } from "../lib/require-project-link";
+import { absoluteTapeHref } from "../lib/tape-access-url";
 import { createTapehostClient } from "../lib/trpc";
 
 export const inspectCommand = defineCommand({
@@ -13,11 +14,7 @@ export const inspectCommand = defineCommand({
 		},
 	},
 	async run({ args }) {
-		const link = loadProjectLink();
-		if (!link) {
-			p.cancel("No linked project.");
-			process.exit(1);
-		}
+		const link = requireProjectLink();
 		const deploymentId = String(args.deploymentId);
 		const client = createTapehostClient();
 		const list = await client.deployment.all.query({
@@ -41,9 +38,11 @@ export const inspectCommand = defineCommand({
 			const access = await client.deployment.tapeAccess.query({
 				deploymentId: row.deploymentId,
 			});
-			if (access.tapeUrl) p.log.success(`Tape URL: ${access.tapeUrl}`);
-			if (access.containerViewerUrl) {
-				p.log.info(`Viewer: ${access.containerViewerUrl}`);
+			const tapeLink = absoluteTapeHref(access?.tapeUrl);
+			const viewerLink = absoluteTapeHref(access?.containerViewerUrl);
+			if (tapeLink) p.log.success(`Tape URL: ${tapeLink}`);
+			if (viewerLink) {
+				p.log.info(`Viewer: ${viewerLink}`);
 			}
 		}
 		if (row.errorMessage) {

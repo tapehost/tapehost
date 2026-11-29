@@ -235,10 +235,15 @@ export const executeServerlessStaticBuildForDeployment = async ({
 			targetNetworkProfile: resolvedNetworkProfile,
 		});
 	}
+	const { appendDeploymentLogLine } = await import(
+		"../queues/deployment-logs.js"
+	);
 	const appendLog = async (msg: string) => {
-		if (!deployment.logPath) return;
-		await fs.mkdir(path.dirname(deployment.logPath), { recursive: true });
-		await fs.appendFile(deployment.logPath, `${msg}\n`, "utf8");
+		await appendDeploymentLogLine(
+			deploymentId,
+			deployment.logPath,
+			msg,
+		);
 	};
 	const assertNotCancelled = async () => {
 		const current = await findDeploymentById(deploymentId);
