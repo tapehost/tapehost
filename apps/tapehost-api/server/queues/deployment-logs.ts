@@ -28,6 +28,9 @@ export const appendDeploymentLogChunks = async (
 	}
 
 	await db.transaction(async (tx) => {
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext(${deploymentId}))`,
+		);
 		const [{ maxSeq }] = await tx
 			.select({
 				maxSeq: sql<number>`coalesce(max(${deploymentLog.seq}), 0)`,
