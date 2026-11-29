@@ -17,6 +17,7 @@ supabase/.branches/
 supabase/.temp/
 node_modules/
 .tapehost-data/
+.tapehost/
 .savvie-data/
 .docker
 .tapehost-build-data/

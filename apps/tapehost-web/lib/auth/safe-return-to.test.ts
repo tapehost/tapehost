@@ -1,0 +1,15 @@
+import { describe, expect, it } from "vitest";
+import { safeReturnToPath } from "./safe-return-to";
+
+describe("safeReturnToPath", () => {
+	it("returns CLI authorize path from query", () => {
+		expect(safeReturnToPath("/cli/login?code=ABCD1234")).toBe(
+			"/cli/login?code=ABCD1234",
+		);
+	});
+
+	it("rejects off-origin redirects", () => {
+		expect(safeReturnToPath("https://evil.test/phish")).toBe("/home");
+		expect(safeReturnToPath("//evil.test/phish")).toBe("/home");
+	});
+});

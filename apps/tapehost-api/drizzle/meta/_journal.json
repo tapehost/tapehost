@@ -1534,6 +1534,13 @@
       "when": 1795213200000,
       "tag": "0218_deployment_network_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1795213300000,
+      "tag": "0219_cli_device_auth",
+      "breakpoints": true
     }
   ]
 }

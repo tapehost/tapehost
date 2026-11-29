@@ -12,6 +12,7 @@ import { auth } from "../server/lib/auth.js";
 import { IS_SERVERLESS } from "../server/runtime/serverless.js";
 import { registerDeploymentWorkerRoutes } from "../server/internal/deployment-worker-routes.js";
 import { registerOperatorSigningRoutes } from "../server/internal/operator-signing-routes.js";
+import { registerCliDeviceRoutes } from "../server/internal/cli-device-routes.js";
 import { testnetRpcProxy } from "../server/utils/testnet-rpc-proxy.js";
 
 const corsOrigin: cors.CorsOptions["origin"] = (origin, cb) => {
@@ -73,6 +74,7 @@ export const prepareApp = async (app: Express): Promise<Express> => {
 	app.use(express.json({ limit: "25mb" }));
 	registerDeploymentWorkerRoutes(app);
 	registerOperatorSigningRoutes(app);
+	registerCliDeviceRoutes(app);
 	app.use("/api/trpc", trpcMiddleware);
 	registerOpenApiRoutes(app);
 	return app;
