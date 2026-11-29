@@ -4,6 +4,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { buildSiweChallengeMessage } from "./siwe-message";
 import { checkRateLimit, resetRateLimits } from "./rate-limit";
 import { walletSyntheticEmail, isWalletSyntheticEmail } from "./synthetic-email";
+import { assertSiweSignatureValid } from "./verify-signature";
 
 describe("wallet auth core", () => {
 	it("verifies valid personal_sign signature with viem", async () => {
@@ -34,6 +35,20 @@ describe("wallet auth core", () => {
 			"0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266@wallet.tapehost",
 		);
 		expect(isWalletSyntheticEmail(email)).toBe(true);
+	});
+
+	it("rejects malformed signatures with UNAUTHORIZED instead of throwing viem errors", async () => {
+		const account = privateKeyToAccount(generatePrivateKey());
+		await expect(
+			assertSiweSignatureValid({
+				address: account.address,
+				message: "test message",
+				signature: `0x${"11".repeat(65)}`,
+			}),
+		).rejects.toMatchObject({
+			status: "UNAUTHORIZED",
+			body: { message: "Invalid signature" },
+		});
 	});
 
 	it("rate limits keys", () => {

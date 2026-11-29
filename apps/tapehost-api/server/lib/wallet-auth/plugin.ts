@@ -45,7 +45,7 @@ import {
 	assertWalletLinkable,
 	siweAccountId,
 } from "./link-accounts";
-import { verifyMessage } from "viem";
+import { assertSiweSignatureValid } from "./verify-signature";
 
 const walletAddressSchema = z
 	.string()
@@ -275,16 +275,11 @@ export const tapehostWalletAuthPlugin = () => ({
 						});
 					}
 
-					const valid = await verifyMessage({
+					await assertSiweSignatureValid({
 						address: walletAddress,
 						message,
-						signature: signature as `0x${string}`,
+						signature,
 					});
-					if (!valid) {
-						throw new APIError("UNAUTHORIZED", {
-							message: "Invalid signature",
-						});
-					}
 
 					const consumed = await tx
 						.update(walletAuthChallenge)
@@ -570,16 +565,11 @@ export const tapehostWalletAuthPlugin = () => ({
 						expectedChainId: locked.chainId,
 					});
 
-					const valid = await verifyMessage({
+					await assertSiweSignatureValid({
 						address: walletAddress,
 						message,
-						signature: signature as `0x${string}`,
+						signature,
 					});
-					if (!valid) {
-						throw new APIError("UNAUTHORIZED", {
-							message: "Invalid signature",
-						});
-					}
 
 					const consumed = await tx
 						.update(walletAuthChallenge)
@@ -879,16 +869,11 @@ export const tapehostWalletAuthPlugin = () => ({
 						expectedChainId: locked.chainId,
 					});
 
-					const valid = await verifyMessage({
+					await assertSiweSignatureValid({
 						address: walletAddress,
 						message,
-						signature: signature as `0x${string}`,
+						signature,
 					});
-					if (!valid) {
-						throw new APIError("UNAUTHORIZED", {
-							message: "Invalid signature",
-						});
-					}
 
 					const consumed = await tx
 						.update(walletAuthChallenge)
