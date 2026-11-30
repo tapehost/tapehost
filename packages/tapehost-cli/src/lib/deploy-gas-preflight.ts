@@ -22,7 +22,7 @@ export type DeployGasPreflightOutcome = {
 export async function runDeployGasPreflight(
 	client: TapehostClient,
 	input: {
-		applicationId: string;
+		projectId: string;
 		networkProfile: NetworkProfile;
 	},
 ): Promise<DeployGasPreflightOutcome> {
@@ -31,7 +31,7 @@ export async function runDeployGasPreflight(
 	let preflight: DeploymentGasPreflightResult;
 	try {
 		preflight = await client.deploymentGas.preflight.mutate({
-			applicationId: input.applicationId,
+			projectId: input.projectId,
 			networkProfile: input.networkProfile,
 		});
 	} catch (error) {
@@ -61,7 +61,7 @@ export async function runDeployGasPreflight(
 	}
 
 	preflight = await client.deploymentGas.preflight.mutate({
-		applicationId: input.applicationId,
+		projectId: input.projectId,
 		networkProfile: input.networkProfile,
 		proceedDespiteLowBalance: acknowledgedLowBalance || undefined,
 	});
@@ -83,7 +83,7 @@ export async function runDeployGasPreflight(
 		}
 		acknowledgedLowBalance = true;
 		preflight = await client.deploymentGas.preflight.mutate({
-			applicationId: input.applicationId,
+			projectId: input.projectId,
 			networkProfile: input.networkProfile,
 			proceedDespiteLowBalance: true,
 		});

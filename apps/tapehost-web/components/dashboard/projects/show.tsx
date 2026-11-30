@@ -64,8 +64,23 @@ import { HandleProject } from "./handle-project";
 import { ProjectEnvironment } from "./project-environment";
 
 type ProjectListItem = inferRouterOutputs<AppRouter>["project"]["all"][number];
-type ProjectApplication =
-	ProjectListItem["environments"][number]["applications"][number];
+type ProjectEnvironmentRow = NonNullable<ProjectListItem["environments"]>[number];
+type ProjectApplication = ProjectEnvironmentRow["applications"][number];
+
+const countServicesInProject = (project: ProjectListItem) =>
+	(project.environments ?? []).reduce((total, env) => {
+		return (
+			total +
+			(env.applications?.length || 0) +
+			(env.libsql?.length || 0) +
+			(env.mariadb?.length || 0) +
+			(env.mongo?.length || 0) +
+			(env.mysql?.length || 0) +
+			(env.postgres?.length || 0) +
+			(env.redis?.length || 0) +
+			(env.compose?.length || 0)
+		);
+	}, 0);
 
 const applicationRepoLink = (
 	app: ProjectApplication | undefined,
@@ -202,33 +217,8 @@ export const ShowProjects = () => {
 						new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
 					break;
 				case "services": {
-					const aTotalServices = a.environments.reduce((total, env) => {
-						return (
-							total +
-							(env.applications?.length || 0) +
-							(env.libsql?.length || 0) +
-							(env.mariadb?.length || 0) +
-							(env.mongo?.length || 0) +
-							(env.mysql?.length || 0) +
-							(env.postgres?.length || 0) +
-							(env.redis?.length || 0) +
-							(env.compose?.length || 0)
-						);
-					}, 0);
-					const bTotalServices = b.environments.reduce((total, env) => {
-						return (
-							total +
-							(env.applications?.length || 0) +
-							(env.libsql?.length || 0) +
-							(env.mariadb?.length || 0) +
-							(env.mongo?.length || 0) +
-							(env.mysql?.length || 0) +
-							(env.postgres?.length || 0) +
-							(env.redis?.length || 0) +
-							(env.compose?.length || 0)
-						);
-					}, 0);
-					comparison = aTotalServices - bTotalServices;
+					comparison =
+						countServicesInProject(a) - countServicesInProject(b);
 					break;
 				}
 				default:
@@ -342,27 +332,31 @@ export const ShowProjects = () => {
 									)}
 									<div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 										{filteredProjects?.map((project) => {
-											const emptyServices = project?.environments
-												.map(
-													(env) =>
-														env.applications.length === 0 &&
-														env.compose.length === 0 &&
-														env.libsql.length === 0 &&
-														env.mariadb.length === 0 &&
-														env.mongo.length === 0 &&
-														env.mysql.length === 0 &&
-														env.postgres.length === 0 &&
-														env.redis.length === 0,
-												)
-												.every(Boolean);
+											const environments = project.environments ?? [];
+											const emptyServices =
+												environments.length === 0 ||
+												environments
+													.map(
+														(env) =>
+															(env.applications?.length ?? 0) === 0 &&
+															(env.compose?.length ?? 0) === 0 &&
+															(env.libsql?.length ?? 0) === 0 &&
+															(env.mariadb?.length ?? 0) === 0 &&
+															(env.mongo?.length ?? 0) === 0 &&
+															(env.mysql?.length ?? 0) === 0 &&
+															(env.postgres?.length ?? 0) === 0 &&
+															(env.redis?.length ?? 0) === 0,
+													)
+													.every(Boolean);
 											const canDeleteEntireProject =
 												emptyServices || isServerless === true;
 
 											const accessibleEnvironment =
-												project?.environments.find((env) => env.isDefault) ||
-												project?.environments?.[0];
+												environments.find((env) => env.isDefault) ??
+												environments[0];
 
-											const hasNoEnvironments = !accessibleEnvironment;
+											const hasNoEnvironments =
+												!isServerless && !accessibleEnvironment;
 											const primaryApplication =
 												accessibleEnvironment?.applications?.[0];
 											const repoLink = applicationRepoLink(primaryApplication);
@@ -370,11 +364,11 @@ export const ShowProjects = () => {
 												primaryApplication?.sourceType === "cli" &&
 												!primaryApplication?.owner;
 
-											const projectHref = hasNoEnvironments
-												? null
-												: isServerless
-													? `/project/${project.projectId}`
-													: `/project/${project.projectId}/environment/${accessibleEnvironment?.environmentId}`;
+											const projectHref = isServerless
+												? `/project/${project.projectId}`
+												: accessibleEnvironment
+													? `/project/${project.projectId}/environment/${accessibleEnvironment.environmentId}`
+													: null;
 
 											return (
 												<div key={project.projectId} className="min-w-0">

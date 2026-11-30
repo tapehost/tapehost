@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { executeServerlessStaticBuildForDeployment } from "@tapehost/server/services/application";
+import {
+	executeServerlessProjectStaticBuild,
+	executeServerlessStaticBuildForDeployment,
+} from "../services/application";
 import {
 	claimNextPostgresDeploymentJob,
 	completePostgresDeploymentJob,
@@ -16,13 +19,26 @@ const runOneServerlessJob = async (
 	deploymentId: string,
 	job: DeploymentJob,
 ): Promise<void> => {
-	if (job.applicationType !== "application") {
-		throw new Error(
-			`Serverless worker supports application builds only (got ${job.applicationType})`,
-		);
-	}
 	if (job.type !== "deploy" && job.type !== "redeploy") {
 		throw new Error(`Unsupported job type ${job.type}`);
+	}
+	if (job.applicationType === "project") {
+		await executeServerlessProjectStaticBuild({
+			projectId: job.projectId,
+			deploymentId,
+			queueId,
+			titleLog: job.titleLog,
+			descriptionLog: job.descriptionLog,
+			gasPreflightAck: job.gasPreflightAck,
+			networkProfile: job.networkProfile,
+			job,
+		});
+		return;
+	}
+	if (job.applicationType !== "application") {
+		throw new Error(
+			`Serverless worker supports project or application builds (got ${job.applicationType})`,
+		);
 	}
 	await executeServerlessStaticBuildForDeployment({
 		applicationId: job.applicationId,
@@ -30,12 +46,8 @@ const runOneServerlessJob = async (
 		queueId,
 		titleLog: job.titleLog,
 		descriptionLog: job.descriptionLog,
-		gasPreflightAck:
-			job.applicationType === "application"
-				? job.gasPreflightAck
-				: undefined,
-		networkProfile:
-			job.applicationType === "application" ? job.networkProfile : undefined,
+		gasPreflightAck: job.gasPreflightAck,
+		networkProfile: job.networkProfile,
 		job,
 	});
 };

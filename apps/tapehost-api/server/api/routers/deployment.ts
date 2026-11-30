@@ -27,6 +27,8 @@ import {
 	findMemberByUserId,
 } from "@tapehost/server/services/permission";
 import { findServerById } from "@tapehost/server/services/server";
+import { assertUserCanAccessProject } from "@tapehost/server/services/project";
+import { findAllDeploymentsByProjectId } from "../../../../../packages/server/src/services/deployment";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
@@ -38,6 +40,7 @@ import {
 	apiFindAllByServer,
 	apiFindAllByType,
 	deployments,
+	projects,
 	server,
 } from "@/server/db/schema";
 import { myQueue } from "@/server/queues/queueSetup";
@@ -45,6 +48,33 @@ import { fetchDeployApiJobs, type QueueJobRow } from "@/server/utils/deploy";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
 
 export const deploymentRouter = createTRPCRouter({
+	allByProject: protectedProcedure
+		.input(z.object({ projectId: z.string().min(1) }))
+		.query(async ({ input, ctx }) => {
+			const project = await db.query.projects.findFirst({
+				where: eq(projects.projectId, input.projectId),
+			});
+			if (!project) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Project not found",
+				});
+			}
+			assertUserCanAccessProject(
+				project,
+				ctx.user.id,
+				ctx.session.activeOrganizationId,
+			);
+			const { normalizeDewebPublishSnapshot } = await import(
+				"@tapehost/server/lib/deweb-publish/snapshot"
+			);
+			const list = await findAllDeploymentsByProjectId(input.projectId);
+			return list.map((row) => ({
+				...row,
+				dewebPublish: normalizeDewebPublishSnapshot(row.dewebPublish),
+			}));
+		}),
+
 	all: protectedProcedure
 		.input(apiFindAllByApplication)
 		.query(async ({ input, ctx }) => {

@@ -42,7 +42,7 @@ export const TapehostWalletControl = () => {
 	}, [refetchSession, utils.project.all, utils.user.get]);
 
 	const onSessionCleared = useCallback(async () => {
-		await flushClientState();
+		await flushClientState({ clearSession: true });
 	}, [flushClientState]);
 
 	const {
@@ -104,7 +104,7 @@ export const TapehostWalletControl = () => {
 		setOpen(false);
 		try {
 			await authClient.signOut().catch(() => undefined);
-			await flushClientState();
+			await flushClientState({ clearSession: true });
 			await refetchSession();
 			await disconnectAsync();
 			openWalletModal();

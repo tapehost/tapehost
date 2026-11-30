@@ -5,6 +5,10 @@ import { validateRequest } from "../lib/auth";
 import { findApplicationById } from "../services/application";
 import { findDeploymentById } from "../services/deployment";
 import {
+	assertUserCanAccessProject,
+	findProjectById,
+} from "@tapehost/server/services/project";
+import {
 	assertValidCliZipBuffer,
 	cliSourceMaxBytes,
 	writeStagedCliZip,
@@ -46,26 +50,42 @@ export function registerCliDeployRoutes(app: Express) {
 			}
 			try {
 				const deployment = await findDeploymentById(deploymentId);
-				if (!deployment.applicationId) {
-					res.status(404).json({ message: "Deployment not found" });
-					return;
-				}
 				if (deployment.status !== "queued") {
 					res.status(409).json({
 						message: "Deployment is not waiting for source upload",
 					});
 					return;
 				}
-				const application = await findApplicationById(deployment.applicationId);
-				if (application.sourceType !== "cli") {
-					res.status(409).json({
-						message: "This application does not use CLI source uploads",
+				if (deployment.projectId) {
+					const project = await findProjectById(deployment.projectId);
+					if (project.sourceType !== "cli") {
+						res.status(409).json({
+							message: "This project does not use CLI source uploads",
+						});
+						return;
+					}
+					assertUserCanAccessProject(
+						project,
+						ctx.user.id,
+						ctx.session.activeOrganizationId,
+					);
+				} else if (deployment.applicationId) {
+					const application = await findApplicationById(
+						deployment.applicationId,
+					);
+					if (application.sourceType !== "cli") {
+						res.status(409).json({
+							message: "This application does not use CLI source uploads",
+						});
+						return;
+					}
+					await checkServicePermissionAndAccess(ctx, application.applicationId, {
+						deployment: ["create"],
 					});
+				} else {
+					res.status(404).json({ message: "Deployment not found" });
 					return;
 				}
-				await checkServicePermissionAndAccess(ctx, application.applicationId, {
-					deployment: ["create"],
-				});
 				await assertValidCliZipBuffer(body);
 				await writeStagedCliZip(deploymentId, body);
 				res.json({ ok: true, deploymentId, bytes: body.length });

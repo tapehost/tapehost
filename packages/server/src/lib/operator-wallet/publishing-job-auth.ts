@@ -16,6 +16,14 @@ export type PublishingJobAuthorizationInput = {
 type ApplicationDeploymentJob = {
 	applicationType: string;
 	applicationId?: string;
+	projectId?: string;
+};
+
+const deployUnitIdFromJob = (job: ApplicationDeploymentJob): string | undefined => {
+	if (job.applicationType === "project") {
+		return job.projectId;
+	}
+	return job.applicationId;
 };
 
 export type AuthorizedPublishingJob = {
@@ -65,7 +73,8 @@ export async function assertActivePublishingJobAuthorization(
 		);
 	}
 
-	if (!job.applicationId || job.applicationId !== input.applicationId) {
+	const jobDeployUnitId = deployUnitIdFromJob(job);
+	if (!jobDeployUnitId || jobDeployUnitId !== input.applicationId) {
 		throw new OperatorWalletSigningUnauthorizedError(
 			"applicationId does not match publishing job",
 		);

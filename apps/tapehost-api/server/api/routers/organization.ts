@@ -21,13 +21,117 @@ import {
 	organizationRole,
 	user,
 } from "@/server/db/schema";
+import { slugify } from "@/lib/slug";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
+
+const organizationSlugSchema = z
+	.string()
+	.min(1)
+	.max(64)
+	.regex(
+		/^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+		"Use lowercase letters, numbers, and hyphens only",
+	);
+
+async function resolveOrganizationSlug(
+	requestedSlug: string | undefined,
+	name: string,
+) {
+	const fromInput = requestedSlug?.trim();
+	const candidate = (fromInput || slugify(name) || "").slice(0, 64);
+	const slugValue = candidate || nanoid(10);
+	const taken = await db.query.organization.findFirst({
+		where: eq(organization.slug, slugValue),
+		columns: { id: true },
+	});
+	if (taken) {
+		throw new TRPCError({
+			code: "CONFLICT",
+			message: "Organization slug is already taken",
+		});
+	}
+	return slugValue;
+}
+
+async function insertOrganizationInvitation(input: {
+	organizationId: string;
+	organizationName: string;
+	email: string;
+	role: string;
+	inviterId: string;
+}) {
+	const email = input.email.toLowerCase();
+	const existingUser = await db.query.user.findFirst({
+		where: eq(user.email, email),
+	});
+	if (existingUser) {
+		const existingMember = await db.query.member.findFirst({
+			where: and(
+				eq(member.organizationId, input.organizationId),
+				eq(member.userId, existingUser.id),
+			),
+		});
+		if (existingMember) {
+			throw new TRPCError({
+				code: "CONFLICT",
+				message: "User is already a member of this organization",
+			});
+		}
+	}
+	const existingInvitation = await db.query.invitation.findFirst({
+		where: and(
+			eq(invitation.organizationId, input.organizationId),
+			eq(invitation.email, email),
+			eq(invitation.status, "pending"),
+		),
+	});
+	if (existingInvitation) {
+		throw new TRPCError({
+			code: "CONFLICT",
+			message: "An invitation has already been sent to this email",
+		});
+	}
+	if (input.role === "owner") {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Cannot invite a user with the owner role",
+		});
+	}
+	const [created] = await db
+		.insert(invitation)
+		.values({
+			id: nanoid(),
+			organizationId: input.organizationId,
+			email,
+			role: input.role as "admin" | "member",
+			status: "pending",
+			expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+			inviterId: input.inviterId,
+		})
+		.returning();
+	if (IS_CLOUD && created) {
+		const host =
+			process.env.NODE_ENV === "development"
+				? "http://localhost:3000"
+				: "https://app.tapehost.com";
+		const inviteLink = `${host}/invitation?token=${created.id}`;
+		await sendInvitationEmail({
+			email,
+			inviteLink,
+			organizationName: input.organizationName,
+		});
+	}
+	return created;
+}
+
 export const organizationRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(
 			z.object({
 				name: z.string().min(1),
 				logo: z.string().optional(),
+				slug: organizationSlugSchema.optional(),
+				inviteEmails: z.array(z.string().email()).max(25).optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -42,11 +146,14 @@ export const organizationRouter = createTRPCRouter({
 				await assertOrganizationLimit(ctx.user.id);
 			}
 
+			const orgSlug = await resolveOrganizationSlug(input.slug, input.name);
+			const { inviteEmails: _inviteEmails, slug: _slug, ...orgFields } =
+				input;
 			const result = await db
 				.insert(organization)
 				.values({
-					...input,
-					slug: nanoid(),
+					...orgFields,
+					slug: orgSlug,
 					createdAt: new Date(),
 					ownerId: ctx.user.id,
 				})
@@ -77,6 +184,28 @@ export const organizationRouter = createTRPCRouter({
 				resourceId: result.id,
 				resourceName: result.name,
 			});
+
+			const invites = input.inviteEmails ?? [];
+			for (const inviteEmail of invites) {
+				try {
+					await insertOrganizationInvitation({
+						organizationId: result.id,
+						organizationName: result.name,
+						email: inviteEmail,
+						role: "member",
+						inviterId: ctx.user.id,
+					});
+				} catch (error) {
+					if (
+						error instanceof TRPCError &&
+						error.code === "CONFLICT"
+					) {
+						continue;
+					}
+					throw error;
+				}
+			}
+
 			return result;
 		}),
 	all: protectedProcedure.query(async ({ ctx }) => {

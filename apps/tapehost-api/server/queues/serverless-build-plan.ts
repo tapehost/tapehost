@@ -1,4 +1,4 @@
-import { findApplicationById } from "@tapehost/server/services/application";
+import { findProjectDeployUnit } from "@tapehost/server/services/project";
 import { findDeploymentById } from "@tapehost/server/services/deployment";
 import {
 	buildServerlessStaticSpec,
@@ -8,7 +8,7 @@ import type { TapehostBuildJobSpec } from "../utils/tapehost-build/types";
 import type { DeploymentJob } from "./queue-types";
 
 export type ServerlessBuildPlan = {
-	applicationId: string;
+	projectId: string;
 	deploymentId: string;
 	spec: TapehostBuildJobSpec;
 	sourceDirPath: string;
@@ -19,11 +19,41 @@ export const buildServerlessBuildPlan = async (
 	deploymentId: string,
 	appendLog: (msg: string) => Promise<void>,
 ): Promise<ServerlessBuildPlan> => {
+	if (job.applicationType === "project") {
+		const unit = await findProjectDeployUnit(job.projectId);
+		if (unit.buildType !== "static") {
+			throw new Error(
+				`Serverless builds require buildType=static (got ${unit.buildType})`,
+			);
+		}
+		const deployment = await findDeploymentById(deploymentId);
+		await appendLog("Starting static build → DeWEB publish");
+		const sourceDirPath = await prepareServerlessStaticSource(
+			unit,
+			deploymentId,
+			appendLog,
+		);
+		const spec = buildServerlessStaticSpec(
+			unit,
+			deployment.deploymentId,
+			sourceDirPath,
+			job.networkProfile,
+		);
+		return {
+			projectId: job.projectId,
+			deploymentId: deployment.deploymentId,
+			spec,
+			sourceDirPath,
+		};
+	}
+
 	if (job.applicationType !== "application") {
 		throw new Error(
-			`Serverless builds support applications only (got ${job.applicationType})`,
+			`Serverless builds support project or application jobs (got ${job.applicationType})`,
 		);
 	}
+
+	const { findApplicationById } = await import("@tapehost/server/services/application");
 	const application = await findApplicationById(job.applicationId);
 	if (application.buildType !== "static") {
 		throw new Error(
@@ -44,7 +74,7 @@ export const buildServerlessBuildPlan = async (
 		job.applicationType === "application" ? job.networkProfile : undefined,
 	);
 	return {
-		applicationId: job.applicationId,
+		projectId: application.environment.projectId,
 		deploymentId: deployment.deploymentId,
 		spec,
 		sourceDirPath,

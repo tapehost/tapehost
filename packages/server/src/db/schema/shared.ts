@@ -16,6 +16,26 @@ export const certificateType = pgEnum("certificateType", [
 
 export const triggerType = pgEnum("triggerType", ["push", "tag"]);
 
+export const sourceType = pgEnum("sourceType", [
+	"docker",
+	"git",
+	"github",
+	"gitlab",
+	"bitbucket",
+	"gitea",
+	"drop",
+	"cli",
+]);
+
+export const buildType = pgEnum("buildType", [
+	"dockerfile",
+	"heroku_buildpacks",
+	"paketo_buildpacks",
+	"nixpacks",
+	"static",
+	"railpack",
+]);
+
 export const sqldNode = pgEnum("sqldNode", ["primary", "replica"]);
 
 export interface HealthCheckSwarm {

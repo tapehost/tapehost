@@ -11,6 +11,9 @@ import { nudgeDeploymentWorker } from "./nudge-deployment-worker";
 const LEASE_MS = 30 * 60 * 1000;
 
 export const queuePartitionKey = (job: DeploymentJob): string => {
+	if (job.applicationType === "project") {
+		return `project:${job.projectId}`;
+	}
 	if (job.applicationType === "compose") {
 		return `compose:${job.composeId}`;
 	}
@@ -24,6 +27,8 @@ export const enqueuePostgresDeploymentJob = async (
 	job: DeploymentJob,
 	opts?: { deploymentId: string },
 ) => {
+	const projectId =
+		job.applicationType === "project" ? job.projectId : undefined;
 	const applicationId =
 		job.applicationType === "application" ||
 		job.applicationType === "application-preview"
@@ -32,19 +37,21 @@ export const enqueuePostgresDeploymentJob = async (
 	const composeId =
 		job.applicationType === "compose" ? job.composeId : undefined;
 
-	if (!applicationId && !composeId) {
-		throw new Error("enqueuePostgresDeploymentJob: missing service id");
+	if (!projectId && !applicationId && !composeId) {
+		throw new Error("enqueuePostgresDeploymentJob: missing target id");
 	}
 
 	const deployment = opts?.deploymentId
 		? { deploymentId: opts.deploymentId }
 		: await createQueuedDeployment({
+				projectId,
 				applicationId,
 				composeId,
 				title: job.titleLog,
 				description: job.descriptionLog,
 				targetNetworkProfile:
-					job.applicationType === "application"
+					job.applicationType === "application" ||
+					job.applicationType === "project"
 						? job.networkProfile
 						: undefined,
 			});

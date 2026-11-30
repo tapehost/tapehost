@@ -1,32 +1,10 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@tapehost/server/db";
-import { applications, environments, projects } from "@tapehost/server/db/schema";
+import { projects } from "@tapehost/server/db/schema";
 import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
-import {
-	addNewEnvironment,
-	addNewProject,
-	addNewService,
-} from "./permission";
-import {
-	createApplication,
-	findApplicationById,
-	updateApplication,
-} from "./application";
 import { createProject } from "./project";
-
-export type PermissionCtx = {
-	session: { activeOrganizationId: string };
-	user: { id: string; ownerId: string; role: "member" | "admin" | "owner" };
-};
-
-const slugName = (name: string) =>
-	name
-		.trim()
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.slice(0, 48) || "app";
+import type { PermissionCtx } from "@tapehost/server/services/permission";
 
 export async function ensureCliProject(
 	ctx: PermissionCtx,
@@ -41,7 +19,6 @@ export async function ensureCliProject(
 			message: "CLI-first deploy requires serverless Tapehost",
 		});
 	}
-	const orgId = ctx.session.activeOrganizationId;
 
 	const projectName = input.name.trim();
 	if (!projectName) {
@@ -51,98 +28,60 @@ export async function ensureCliProject(
 		});
 	}
 
-	// Avoid Drizzle relational loads on `application`: Postgres json_build_array caps at 100 args.
-	const existingProject = await db.query.projects.findFirst({
+	const scope = {
+		ownerUserId: ctx.user.id,
+		organizationId: ctx.session.activeOrganizationId || null,
+	};
+
+	const orgFilter = scope.organizationId
+		? eq(projects.organizationId, scope.organizationId)
+		: isNull(projects.organizationId);
+
+	const existing = await db.query.projects.findFirst({
 		where: and(
-			eq(projects.organizationId, orgId),
+			eq(projects.ownerUserId, scope.ownerUserId),
 			eq(projects.name, projectName),
+			orgFilter,
 		),
-		columns: { projectId: true },
+		columns: { projectId: true, sourceType: true },
 	});
 
-	if (existingProject) {
-		const envRows = await db.query.environments.findMany({
-			where: eq(environments.projectId, existingProject.projectId),
-			columns: { environmentId: true, isDefault: true },
-			orderBy: [desc(environments.isDefault)],
+	if (existing?.sourceType === "cli") {
+		return {
+			projectId: existing.projectId,
+			created: false as const,
+		};
+	}
+
+	if (existing) {
+		throw new TRPCError({
+			code: "CONFLICT",
+			message:
+				"A project with this name already exists. Link it in the dashboard or use a different directory name.",
 		});
-		if (envRows.length) {
-			const env = envRows.find((e) => e.isDefault) ?? envRows[0]!;
-			const [cliApp] = await db
-				.select({ applicationId: applications.applicationId })
-				.from(applications)
-				.where(
-					and(
-						eq(applications.environmentId, env.environmentId),
-						eq(applications.sourceType, "cli"),
-					),
-				)
-				.limit(1);
-
-			if (cliApp) {
-				await addNewService(ctx, cliApp.applicationId);
-				return {
-					projectId: existingProject.projectId,
-					environmentId: env.environmentId,
-					applicationId: cliApp.applicationId,
-					created: false as const,
-				};
-			}
-
-			const appSlug = slugName(projectName);
-			const app = await createApplication({
-				name: projectName,
-				appName: appSlug,
-				description:
-					"Static frontend: deploy from CLI, connect Git later in the dashboard.",
-				environmentId: env.environmentId,
-				buildType: "static",
-				sourceType: "cli",
-			});
-			await updateApplication(app.applicationId, {
-				sourceType: "cli",
-				autoDeploy: false,
-				buildPath: input.buildPath?.trim() || "/",
-			});
-			await addNewService(ctx, app.applicationId);
-			return {
-				projectId: existingProject.projectId,
-				environmentId: env.environmentId,
-				applicationId: app.applicationId,
-				created: true as const,
-			};
-		}
 	}
 
 	const created = await createProject(
-		{ name: projectName, description: "" },
-		orgId,
+		{
+			name: projectName,
+			description:
+				"Static frontend: deploy from CLI, connect Git later in the dashboard.",
+			sourceType: "cli",
+			buildType: "static",
+		},
+		scope,
 	);
-	await addNewProject(ctx, created.project.projectId);
-	await addNewEnvironment(ctx, created.environment.environmentId);
 
-	const appSlug = slugName(projectName);
-	const app = await createApplication({
-		name: projectName,
-		appName: appSlug,
-		description:
-			"Static frontend: deploy from CLI, connect Git later in the dashboard.",
-		environmentId: created.environment.environmentId,
-		buildType: "static",
-		sourceType: "cli",
-	});
-	await updateApplication(app.applicationId, {
-		sourceType: "cli",
-		autoDeploy: false,
-		buildPath: input.buildPath?.trim() || "/",
-	});
-	await addNewService(ctx, app.applicationId);
-	await findApplicationById(app.applicationId);
+	const buildPath = input.buildPath?.trim() || "/";
+	if (buildPath !== "/") {
+		const { updateProjectById } = await import("@tapehost/server/services/project");
+		await updateProjectById(created.project.projectId, {
+			buildPath,
+		});
+	}
 
 	return {
 		projectId: created.project.projectId,
-		environmentId: created.environment.environmentId,
-		applicationId: app.applicationId,
 		created: true as const,
 	};
 }

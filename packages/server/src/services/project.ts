@@ -1,31 +1,65 @@
 import { db } from "@tapehost/server/db";
 import {
 	type apiCreateProject,
-	applications,
-	libsql,
-	mariadb,
-	mongo,
-	mysql,
-	postgres,
+	deployments,
+	github,
+	projectTags,
 	projects,
-	redis,
 } from "@tapehost/server/db/schema";
+import { buildAppName } from "@tapehost/server/db/schema/utils";
+import type { ProjectDeployUnit } from "@tapehost/server/types/deploy-unit";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
-import { createProductionEnvironment } from "./environment";
 
 export type Project = typeof projects.$inferSelect;
 
+export type ProjectScope = {
+	ownerUserId: string;
+	organizationId?: string | null;
+};
+
+const tapeoutDefaults = (
+	kind: NonNullable<z.infer<typeof apiCreateProject>["tapeoutServiceKind"]>,
+) => {
+	if (kind === "deweb_frontend") {
+		return {
+			buildType: "static" as const,
+			sourceType: "github" as const,
+			description:
+				"Static frontend: build with tapehost-build, publish to TapeOut DeWEB.",
+		};
+	}
+	return {
+		buildType: "static" as const,
+		sourceType: "github" as const,
+		description: "TapeOut circuit package: build artifacts published on-chain.",
+	};
+};
+
 export const createProject = async (
 	input: z.infer<typeof apiCreateProject>,
-	organizationId: string,
+	scope: ProjectScope,
 ) => {
+	const appName = buildAppName("app");
+	const kind = input.tapeoutServiceKind;
+	const defaults = kind ? tapeoutDefaults(kind) : null;
+
 	const newProject = await db
 		.insert(projects)
 		.values({
-			...input,
-			organizationId: organizationId,
+			name: input.name,
+			description:
+				input.description?.trim() ||
+				defaults?.description ||
+				input.description ||
+				"",
+			env: input.env ?? "",
+			ownerUserId: scope.ownerUserId,
+			organizationId: scope.organizationId ?? null,
+			appName,
+			sourceType: input.sourceType ?? defaults?.sourceType ?? "github",
+			buildType: input.buildType ?? defaults?.buildType ?? "static",
 		})
 		.returning()
 		.then((value) => value[0]);
@@ -37,80 +71,131 @@ export const createProject = async (
 		});
 	}
 
-	// Automatically create a production environment
-	const newEnvironment = await createProductionEnvironment(
-		newProject.projectId,
-	);
-	return {
-		project: newProject,
-		environment: newEnvironment,
-	};
+	return { project: newProject };
 };
-
-export const serviceColumns = {
-	name: true,
-	description: true,
-	appName: true,
-	createdAt: true,
-	serverId: true,
-	applicationStatus: true,
-} as const;
 
 export const findProjectById = async (projectId: string) => {
 	const project = await db.query.projects.findFirst({
 		where: eq(projects.projectId, projectId),
-		with: {
-			environments: {
-				with: {
-					applications: {
-						columns: {
-							...serviceColumns,
-							applicationId: true,
-							icon: true,
-						},
-						with: { server: { columns: { name: true } } },
-					},
-					compose: {
-						columns: {
-							...serviceColumns,
-							composeId: true,
-							composeStatus: true,
-						},
-						with: { server: { columns: { name: true } } },
-					},
-					libsql: {
-						columns: { ...serviceColumns, libsqlId: true },
-						with: { server: { columns: { name: true } } },
-					},
-					mariadb: {
-						columns: { ...serviceColumns, mariadbId: true },
-						with: { server: { columns: { name: true } } },
-					},
-					mongo: {
-						columns: { ...serviceColumns, mongoId: true },
-						with: { server: { columns: { name: true } } },
-					},
-					mysql: {
-						columns: { ...serviceColumns, mysqlId: true },
-						with: { server: { columns: { name: true } } },
-					},
-					postgres: {
-						columns: { ...serviceColumns, postgresId: true },
-						with: { server: { columns: { name: true } } },
-					},
-					redis: {
-						columns: { ...serviceColumns, redisId: true },
-						with: { server: { columns: { name: true } } },
-					},
-				},
-			},
-			projectTags: {
-				with: {
-					tag: true,
-				},
-			},
-		},
 	});
+	if (!project) {
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "Project not found",
+		});
+	}
+
+	// Load children with explicit queries — nested `with.deployments` trips Drizzle
+	// relation resolution (referencedTable) on partially-null deployment FKs.
+	const [projectDeployments, tagsForProject, githubProvider] = await Promise.all([
+		db
+			.select()
+			.from(deployments)
+			.where(eq(deployments.projectId, projectId))
+			.orderBy(desc(deployments.createdAt))
+			.limit(20),
+		db.query.projectTags.findMany({
+			where: eq(projectTags.projectId, projectId),
+			with: { tag: true },
+		}),
+		project.githubId
+			? db.query.github.findFirst({
+					where: eq(github.githubId, project.githubId),
+				})
+			: Promise.resolve(null),
+	]);
+
+	return {
+		...project,
+		deployments: projectDeployments,
+		projectTags: tagsForProject,
+		github: githubProvider,
+	};
+};
+
+export const findProjectDeployUnit = async (
+	projectId: string,
+): Promise<ProjectDeployUnit> => {
+	const project = await db.query.projects.findFirst({
+		where: eq(projects.projectId, projectId),
+	});
+	if (!project) {
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "Project not found",
+		});
+	}
+	return {
+		projectId: project.projectId,
+		name: project.name,
+		appName: project.appName,
+		sourceType: project.sourceType,
+		buildType: project.buildType,
+		buildPath: project.buildPath,
+		owner: project.owner,
+		repository: project.repository,
+		branch: project.branch,
+		githubId: project.githubId,
+		enableSubmodules: project.enableSubmodules,
+		ownerUserId: project.ownerUserId,
+		organizationId: project.organizationId,
+	};
+};
+
+export const updateProjectStatus = async (
+	projectId: string,
+	status: Project["deployStatus"],
+) => {
+	await db
+		.update(projects)
+		.set({ deployStatus: status })
+		.where(eq(projects.projectId, projectId));
+};
+
+export const assertUserCanAccessProject = (
+	project: Pick<Project, "ownerUserId" | "organizationId">,
+	userId: string,
+	activeOrganizationId?: string | null,
+) => {
+	if (project.ownerUserId === userId) {
+		return;
+	}
+	if (
+		project.organizationId &&
+		activeOrganizationId &&
+		project.organizationId === activeOrganizationId
+	) {
+		return;
+	}
+	throw new TRPCError({
+		code: "FORBIDDEN",
+		message: "You do not have access to this project",
+	});
+};
+
+export const listProjectsForAccount = async (
+	userId: string,
+	activeOrganizationId?: string | null,
+) => {
+	if (activeOrganizationId) {
+		return db.query.projects.findMany({
+			where: eq(projects.organizationId, activeOrganizationId),
+			orderBy: [desc(projects.createdAt)],
+		});
+	}
+	return db.query.projects.findMany({
+		where: and(eq(projects.ownerUserId, userId), isNull(projects.organizationId)),
+		orderBy: [desc(projects.createdAt)],
+	});
+};
+
+export const deleteProject = async (projectId: string) => {
+	const project = await db
+		.delete(projects)
+		.where(eq(projects.projectId, projectId))
+		.returning()
+		.then((res) => res[0]);
+
 	if (!project) {
 		throw new TRPCError({
 			code: "NOT_FOUND",
@@ -120,92 +205,29 @@ export const findProjectById = async (projectId: string) => {
 	return project;
 };
 
-export const deleteProject = async (projectId: string) => {
-	const project = await db
-		.delete(projects)
-		.where(eq(projects.projectId, projectId))
-		.returning()
-		.then((value) => value[0]);
-
-	return project;
+export const validUniqueServerAppName = async (appName: string) => {
+	const existing = await db.query.projects.findFirst({
+		where: eq(projects.appName, appName),
+		columns: { projectId: true },
+	});
+	return !existing;
 };
 
 export const updateProjectById = async (
 	projectId: string,
-	projectData: Partial<Project>,
+	data: Partial<Project>,
 ) => {
-	const result = await db
+	const updated = await db
 		.update(projects)
-		.set({
-			...projectData,
-		})
+		.set(data)
 		.where(eq(projects.projectId, projectId))
 		.returning()
 		.then((res) => res[0]);
-
-	return result;
-};
-
-export const validUniqueServerAppName = async (appName: string) => {
-	const query = await db.query.environments.findMany({
-		columns: { environmentId: true },
-		with: {
-			applications: {
-				where: eq(applications.appName, appName),
-				columns: {
-					appName: true,
-				},
-			},
-			libsql: {
-				where: eq(libsql.appName, appName),
-				columns: {
-					appName: true,
-				},
-			},
-			mariadb: {
-				where: eq(mariadb.appName, appName),
-				columns: {
-					appName: true,
-				},
-			},
-			mongo: {
-				where: eq(mongo.appName, appName),
-				columns: {
-					appName: true,
-				},
-			},
-			mysql: {
-				where: eq(mysql.appName, appName),
-				columns: {
-					appName: true,
-				},
-			},
-			postgres: {
-				where: eq(postgres.appName, appName),
-				columns: {
-					appName: true,
-				},
-			},
-			redis: {
-				where: eq(redis.appName, appName),
-				columns: {
-					appName: true,
-				},
-			},
-		},
-	});
-
-	// Filter out items with non-empty fields
-	const nonEmptyProjects = query.filter(
-		(project) =>
-			project.applications.length > 0 ||
-			project.libsql.length > 0 ||
-			project.mariadb.length > 0 ||
-			project.mongo.length > 0 ||
-			project.mysql.length > 0 ||
-			project.postgres.length > 0 ||
-			project.redis.length > 0,
-	);
-
-	return nonEmptyProjects.length === 0;
+	if (!updated) {
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "Project not found",
+		});
+	}
+	return updated;
 };

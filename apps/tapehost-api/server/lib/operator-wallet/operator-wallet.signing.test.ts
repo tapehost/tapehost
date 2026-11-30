@@ -19,7 +19,7 @@ vi.mock("./publishing-job-auth", () => ({
 	assertActivePublishingJobAuthorization: vi.fn(async (input: unknown) => input),
 }));
 vi.mock("./customer-resolution", () => ({
-	resolveCustomerUserIdForApplication: vi.fn(async () => "customer-a"),
+	resolveCustomerUserIdForDeployUnit: vi.fn(async () => "customer-a"),
 }));
 vi.mock("../tapekit-operator-delegation/load-deweb-context", () => ({
 	loadDewebPublishingContextForApplication: vi.fn(async () => ({

@@ -11,11 +11,13 @@ import {
 	createPort,
 	createPostgres,
 	createPreviewDeployment,
-	createProject,
 	createRedirect,
 	createRedis,
 	createSecurity,
+	assertUserCanAccessProject,
+	createProject,
 	deleteProject,
+	listProjectsForAccount,
 	findApplicationById,
 	findComposeById,
 	findEnvironmentById,
@@ -47,7 +49,7 @@ import {
 } from "@tapehost/server/services/permission";
 import { serviceColumns } from "@tapehost/server/services/project";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { TAPEHOST_WALLET_PROFILE_ONBOARDING_STEP } from "@/server/constants/wallet-auth";
@@ -74,6 +76,20 @@ import {
 	redis,
 } from "@/server/db/schema";
 import { getBillingStatus } from "@/server/utils/billing";
+import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
+import { prepareProjectDeploy } from "@tapehost/server/services/project-deploy";
+import { assertServiceCredentialAccess } from "@tapehost/server/services/service-credentials";
+import type { DeploymentJob } from "@/server/queues/queue-types";
+import { enqueuePostgresDeploymentJob } from "@/server/queues/postgres-deployment-queue";
+import { myQueue } from "@/server/queues/queueSetup";
+import { ensureCliProject } from "@/server/services/ensure-cli-project";
+import { stagedCliZipExists } from "@/server/services/cli-source-staging";
+import { createQueuedDeployment } from "@/server/services/deployment";
+import {
+	apiDeployProject,
+	apiRedeployProject,
+	apiSaveProjectGithub,
+} from "@/server/db/schema/project";
 
 export const projectRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -91,13 +107,13 @@ export const projectRouter = createTRPCRouter({
 					});
 				}
 
-				const project = await createProject(
-					input,
-					ctx.session.activeOrganizationId,
-				);
-				await addNewProject(ctx, project.project.projectId);
-
-				await addNewEnvironment(ctx, project?.environment?.environmentId || "");
+				const project = await createProject(input, {
+					ownerUserId: ctx.user.id,
+					organizationId: ctx.session.activeOrganizationId || null,
+				});
+				if (ctx.session.activeOrganizationId) {
+					await addNewProject(ctx, project.project.projectId);
+				}
 
 				await audit(ctx, {
 					action: "create",
@@ -218,13 +234,11 @@ export const projectRouter = createTRPCRouter({
 				return project;
 			}
 			const project = await findProjectById(input.projectId);
-
-			if (project.organizationId !== ctx.session.activeOrganizationId) {
-				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this project",
-				});
-			}
+			assertUserCanAccessProject(
+				project,
+				ctx.user.id,
+				ctx.session.activeOrganizationId,
+			);
 			return project;
 		}),
 	all: protectedProcedure.query(async ({ ctx }) => {
@@ -346,6 +360,13 @@ export const projectRouter = createTRPCRouter({
 				},
 				orderBy: desc(projects.createdAt),
 			});
+		}
+
+		if (IS_SERVERLESS) {
+			return listProjectsForAccount(
+				ctx.user.id,
+				ctx.session.activeOrganizationId || null,
+			);
 		}
 
 		return await db.query.projects.findMany({
@@ -538,6 +559,31 @@ export const projectRouter = createTRPCRouter({
 	),
 
 	homeStats: protectedProcedure.query(async ({ ctx }) => {
+		if (IS_SERVERLESS && !ctx.session.activeOrganizationId) {
+			const owned = await db.query.projects.findMany({
+				where: and(
+					eq(projects.ownerUserId, ctx.user.id),
+					isNull(projects.organizationId),
+				),
+				columns: { projectId: true, deployStatus: true },
+			});
+			const status = { running: 0, error: 0, idle: 0 };
+			for (const p of owned) {
+				if (p.deployStatus === "done") status.running++;
+				else if (p.deployStatus === "error") status.error++;
+				else status.idle++;
+			}
+			return {
+				projects: owned.length,
+				environments: 0,
+				applications: owned.length,
+				compose: 0,
+				databases: 0,
+				services: owned.length,
+				status,
+			};
+		}
+
 		const isPrivileged = ctx.user.role === "owner" || ctx.user.role === "admin";
 
 		let accessedProjects: string[] = [];
@@ -680,10 +726,13 @@ export const projectRouter = createTRPCRouter({
 	}),
 
 	onboardingStatus: protectedProcedure.query(async ({ ctx }) => {
+		const projectWhere = ctx.session.activeOrganizationId
+			? eq(projects.organizationId, ctx.session.activeOrganizationId)
+			: and(eq(projects.ownerUserId, ctx.user.id), isNull(projects.organizationId));
 		const projectCountRows = await db
 			.select({ projectCount: sql<number>`count(*)::int` })
 			.from(projects)
-			.where(eq(projects.organizationId, ctx.session.activeOrganizationId));
+			.where(projectWhere);
 		const projectCount = projectCountRows[0]?.projectCount ?? 0;
 
 		const billingStatus = await getBillingStatus(ctx.user.ownerId);
@@ -811,14 +860,11 @@ export const projectRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const currentProject = await findProjectById(input.projectId);
-				if (
-					currentProject.organizationId !== ctx.session.activeOrganizationId
-				) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to delete this project",
-					});
-				}
+				assertUserCanAccessProject(
+					currentProject,
+					ctx.user.id,
+					ctx.session.activeOrganizationId,
+				);
 				await checkProjectAccess(ctx, "delete", input.projectId);
 				const deletedProject = await deleteProject(input.projectId);
 
@@ -838,14 +884,11 @@ export const projectRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const currentProject = await findProjectById(input.projectId);
-				if (
-					currentProject.organizationId !== ctx.session.activeOrganizationId
-				) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to update this project",
-					});
-				}
+				assertUserCanAccessProject(
+					currentProject,
+					ctx.user.id,
+					ctx.session.activeOrganizationId,
+				);
 
 				if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
 					const { accessedProjects } = await findMemberByUserId(
@@ -881,6 +924,222 @@ export const projectRouter = createTRPCRouter({
 				throw error;
 			}
 		}),
+	saveGithub: protectedProcedure
+		.input(apiSaveProjectGithub)
+		.mutation(async ({ input, ctx }) => {
+			const project = await findProjectById(input.projectId);
+			assertUserCanAccessProject(
+				project,
+				ctx.user.id,
+				ctx.session.activeOrganizationId,
+			);
+			await assertServiceCredentialAccess(ctx.session, input);
+			await updateProjectById(input.projectId, {
+				repository: input.repository,
+				branch: input.branch,
+				sourceType: "github",
+				owner: input.owner,
+				buildPath: input.buildPath,
+				githubId: input.githubId,
+				enableSubmodules: input.enableSubmodules,
+			});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "project",
+				resourceId: project.projectId,
+				resourceName: project.name,
+			});
+			return findProjectById(input.projectId);
+		}),
+
+	deploy: protectedProcedure
+		.input(apiDeployProject)
+		.mutation(async ({ input, ctx }) => {
+			const { unit } = await prepareProjectDeploy(input, ctx);
+			const { validateDeploymentGasEnqueue } = await import(
+				"@tapehost/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+			);
+			try {
+				await validateDeploymentGasEnqueue({
+					projectId: input.projectId,
+					customerUserId: ctx.user.id,
+					gasPreflightAck: input.gasPreflightAck,
+					networkProfile: input.networkProfile,
+				});
+			} catch (error) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						error instanceof Error
+							? error.message
+							: "deployment gas preflight failed",
+				});
+			}
+			const jobData: DeploymentJob = {
+				projectId: input.projectId,
+				titleLog: input.title || "Manual deployment",
+				descriptionLog: input.description || "",
+				type: "deploy",
+				applicationType: "project",
+				server: false,
+				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
+			};
+			await myQueue.add("deployments", jobData, {
+				removeOnComplete: true,
+				removeOnFail: true,
+			});
+			await audit(ctx, {
+				action: "deploy",
+				resourceType: "project",
+				resourceId: unit.projectId,
+				resourceName: unit.appName,
+			});
+			return true;
+		}),
+
+	redeploy: protectedProcedure
+		.input(apiRedeployProject)
+		.mutation(async ({ input, ctx }) => {
+			const { unit } = await prepareProjectDeploy(
+				{ ...input, title: input.title || "Rebuild deployment" },
+				ctx,
+			);
+			const { validateDeploymentGasEnqueue } = await import(
+				"@tapehost/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+			);
+			try {
+				await validateDeploymentGasEnqueue({
+					projectId: input.projectId,
+					customerUserId: ctx.user.id,
+					gasPreflightAck: input.gasPreflightAck,
+					networkProfile: input.networkProfile,
+				});
+			} catch (error) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						error instanceof Error
+							? error.message
+							: "deployment gas preflight failed",
+				});
+			}
+			const jobData: DeploymentJob = {
+				projectId: input.projectId,
+				titleLog: input.title || "Rebuild deployment",
+				descriptionLog: input.description || "",
+				type: "redeploy",
+				applicationType: "project",
+				server: false,
+				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
+			};
+			await myQueue.add("deployments", jobData, {
+				removeOnComplete: true,
+				removeOnFail: true,
+			});
+			await audit(ctx, {
+				action: "rebuild",
+				resourceType: "project",
+				resourceId: unit.projectId,
+				resourceName: unit.appName,
+			});
+			return true;
+		}),
+
+	ensureCliProject: protectedProcedure
+		.input(
+			z.object({
+				name: z.string().min(1).max(128),
+				buildPath: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => ensureCliProject(ctx, input)),
+
+	reserveCliDeploy: protectedProcedure
+		.input(apiDeployProject)
+		.mutation(async ({ input, ctx }) => {
+			const project = await findProjectById(input.projectId);
+			assertUserCanAccessProject(
+				project,
+				ctx.user.id,
+				ctx.session.activeOrganizationId,
+			);
+			if (project.sourceType !== "cli") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "reserveCliDeploy requires a CLI-sourced project",
+				});
+			}
+			const { validateDeploymentGasEnqueue } = await import(
+				"@tapehost/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+			);
+			try {
+				await validateDeploymentGasEnqueue({
+					projectId: input.projectId,
+					customerUserId: ctx.user.id,
+					gasPreflightAck: input.gasPreflightAck,
+					networkProfile: input.networkProfile,
+				});
+			} catch (error) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						error instanceof Error
+							? error.message
+							: "deployment gas preflight failed",
+				});
+			}
+			const deployment = await createQueuedDeployment({
+				projectId: input.projectId,
+				title: input.title || "tapehost deploy",
+				description: input.description || "Waiting for source upload",
+				targetNetworkProfile: input.networkProfile,
+			});
+			return { deploymentId: deployment.deploymentId };
+		}),
+
+	commitCliDeploy: protectedProcedure
+		.input(
+			apiDeployProject.extend({
+				deploymentId: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const project = await findProjectById(input.projectId);
+			assertUserCanAccessProject(
+				project,
+				ctx.user.id,
+				ctx.session.activeOrganizationId,
+			);
+			if (project.sourceType !== "cli") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "commitCliDeploy requires a CLI-sourced project",
+				});
+			}
+			if (!(await stagedCliZipExists(input.deploymentId))) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "Upload CLI source before starting the deployment",
+				});
+			}
+			const jobData: DeploymentJob = {
+				projectId: input.projectId,
+				titleLog: "tapehost deploy",
+				descriptionLog: "Deployed via tapehost CLI",
+				type: "deploy",
+				applicationType: "project",
+				server: false,
+				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
+			};
+			await enqueuePostgresDeploymentJob(jobData, {
+				deploymentId: input.deploymentId,
+			});
+			return true;
+		}),
+
 	duplicate: protectedProcedure
 		.input(
 			z.object({

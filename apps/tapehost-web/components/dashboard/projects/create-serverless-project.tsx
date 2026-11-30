@@ -206,9 +206,8 @@ export const CreateServerlessProject = () => {
 	}, [router.pathname, router.query.github, router]);
 
 	const createProject = api.project.create.useMutation();
-	const createApplication = api.application.create.useMutation();
-	const saveGithub = api.application.saveGithubProvider.useMutation();
-	const deployApplication = api.application.deploy.useMutation();
+	const saveGithub = api.project.saveGithub.useMutation();
+	const deployProject = api.project.deploy.useMutation();
 	const hasGithub = (githubProviders?.length ?? 0) > 0;
 
 	const activeStep = !hasGithub
@@ -227,22 +226,13 @@ export const CreateServerlessProject = () => {
 			const projectResult = await createProject.mutateAsync({
 				name: values.projectName,
 				description: "",
-			});
-
-			const projectId = projectResult.project.projectId;
-			const environmentId = projectResult.environment.environmentId;
-			const appSlug = slugify(values.projectName);
-
-			const app = await createApplication.mutateAsync({
-				name: values.projectName,
-				appName: appSlug,
-				description: "",
-				environmentId,
 				tapeoutServiceKind: "deweb_frontend",
 			});
 
+			const projectId = projectResult.project.projectId;
+
 			await saveGithub.mutateAsync({
-				applicationId: app.applicationId,
+				projectId,
 				githubId: values.githubId,
 				owner: values.owner,
 				repository: values.repo,
@@ -258,8 +248,8 @@ export const CreateServerlessProject = () => {
 
 			let deploymentStarted = false;
 			try {
-				await deployApplication.mutateAsync({
-					applicationId: app.applicationId,
+				await deployProject.mutateAsync({
+					projectId,
 				});
 				deploymentStarted = true;
 				toast.success("Deployment started");

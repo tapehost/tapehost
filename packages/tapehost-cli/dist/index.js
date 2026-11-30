@@ -51,16 +51,22 @@ function clearGlobalCredentials() {
     fs.unlinkSync(filePath);
   }
 }
-function loadProjectLink(cwd = process.cwd()) {
+function readProjectLinkFile(cwd = process.cwd()) {
   const filePath = projectLinkPath(cwd);
   if (!fs.existsSync(filePath)) {
     return null;
   }
-  const raw = JSON.parse(fs.readFileSync(filePath, "utf8"));
-  if (!raw.applicationId?.trim() || !raw.projectId?.trim()) {
+  return JSON.parse(fs.readFileSync(filePath, "utf8"));
+}
+function loadProjectLink(cwd = process.cwd()) {
+  const raw = readProjectLinkFile(cwd);
+  if (!raw?.projectId?.trim()) {
     return null;
   }
-  return raw;
+  return {
+    projectId: raw.projectId.trim(),
+    defaultNetwork: raw.defaultNetwork
+  };
 }
 function saveProjectLink(link, cwd = process.cwd()) {
   const dir = path.dirname(projectLinkPath(cwd));
@@ -235,7 +241,7 @@ async function runDeployGasPreflight(client, input) {
   let preflight;
   try {
     preflight = await client.deploymentGas.preflight.mutate({
-      applicationId: input.applicationId,
+      projectId: input.projectId,
       networkProfile: input.networkProfile
     });
   } catch (error) {
@@ -261,7 +267,7 @@ async function runDeployGasPreflight(client, input) {
     acknowledgedLowBalance = true;
   }
   preflight = await client.deploymentGas.preflight.mutate({
-    applicationId: input.applicationId,
+    projectId: input.projectId,
     networkProfile: input.networkProfile,
     proceedDespiteLowBalance: acknowledgedLowBalance || void 0
   });
@@ -280,7 +286,7 @@ async function runDeployGasPreflight(client, input) {
     }
     acknowledgedLowBalance = true;
     preflight = await client.deploymentGas.preflight.mutate({
-      applicationId: input.applicationId,
+      projectId: input.projectId,
       networkProfile: input.networkProfile,
       proceedDespiteLowBalance: true
     });
@@ -318,12 +324,12 @@ var isTransientAuthError = (error) => {
 };
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 var authBackoffMs = (n) => Math.min(1e3 * n, 8e3);
-async function findNewestDeploymentAfter(client, applicationId, previousTopId) {
+async function findNewestDeploymentAfter(client, projectId, previousTopId) {
   const deadline = Date.now() + 6e4;
   let authBlips = 0;
   while (Date.now() < deadline) {
     try {
-      const list = await client.deployment.all.query({ applicationId });
+      const list = await client.deployment.allByProject.query({ projectId });
       authBlips = 0;
       const top = list[0];
       if (top && top.deploymentId !== previousTopId) {
@@ -341,7 +347,7 @@ async function findNewestDeploymentAfter(client, applicationId, previousTopId) {
   }
   throw new Error("Timed out waiting for deployment to appear in queue");
 }
-async function waitForDeploymentById(client, deploymentId, applicationId, opts) {
+async function waitForDeploymentById(client, deploymentId, projectId, opts) {
   const pollMs = 2500;
   const timeoutMs = 45 * 60 * 1e3;
   const started = Date.now();
@@ -349,7 +355,7 @@ async function waitForDeploymentById(client, deploymentId, applicationId, opts) 
   let authBlips = 0;
   while (Date.now() - started < timeoutMs) {
     try {
-      const list = await client.deployment.all.query({ applicationId });
+      const list = await client.deployment.allByProject.query({ projectId });
       const row2 = list.find((d) => d.deploymentId === deploymentId);
       if (!row2) {
         throw new Error("Deployment not found");
@@ -405,15 +411,41 @@ function isStaleProjectLinkError(error) {
     return false;
   }
   const msg = error.message.toLowerCase();
-  return msg.includes("not authorized to access this service") || msg.includes("not authorized to access this application") || msg.includes("don't have access to this service") || msg.includes("service not found");
+  return msg.includes("do not have access to this project") || msg.includes("project not found") || msg.includes("not authorized");
+}
+async function migrateLegacyProjectLink(client, cwd) {
+  const raw = readProjectLinkFile(cwd);
+  const legacyAppId = raw?.applicationId?.trim();
+  if (!legacyAppId || raw?.projectId?.trim()) {
+    return null;
+  }
+  try {
+    const app = await client.application.one.query({
+      applicationId: legacyAppId
+    });
+    const projectId = app.environment?.project?.projectId?.trim() || app.projectId?.trim();
+    if (!projectId) {
+      return null;
+    }
+    const link = {
+      projectId,
+      defaultNetwork: raw.defaultNetwork ?? "operator-testnet-1952"
+    };
+    saveProjectLink(link, cwd);
+    return link;
+  } catch {
+    clearProjectLink(cwd);
+    return null;
+  }
 }
 async function ensureProjectLink(client, cwd = process.cwd()) {
-  const existing = loadProjectLink(cwd);
+  let existing = loadProjectLink(cwd);
+  if (!existing) {
+    existing = await migrateLegacyProjectLink(client, cwd);
+  }
   if (existing) {
     try {
-      await client.application.one.query({
-        applicationId: existing.applicationId
-      });
+      await client.project.one.query({ projectId: existing.projectId });
       return existing;
     } catch (error) {
       if (!isStaleProjectLinkError(error)) {
@@ -424,14 +456,12 @@ async function ensureProjectLink(client, cwd = process.cwd()) {
   }
   const folderName = path2.basename(cwd);
   const name = folderName || "app";
-  const created = await client.application.ensureCliProject.mutate({
+  const created = await client.project.ensureCliProject.mutate({
     name,
     buildPath: "/"
   });
   const link = {
-    applicationId: created.applicationId,
     projectId: created.projectId,
-    environmentId: created.environmentId,
     defaultNetwork: "operator-testnet-1952"
   };
   saveProjectLink(link, cwd);
@@ -632,10 +662,10 @@ var deployCommand = defineCommand({
   async run({ args }) {
     const client = createTapehostClient();
     const link = await ensureProjectLink(client);
-    const application = await client.application.one.query({
-      applicationId: link.applicationId
+    const project = await client.project.one.query({
+      projectId: link.projectId
     });
-    const useCliSource = application.sourceType === "cli";
+    const useCliSource = project.sourceType === "cli";
     if (useCliSource && args.prod) {
       p3.cancel("CLI directory deploy is testnet-only for now. Omit --prod.");
       process.exit(1);
@@ -658,12 +688,12 @@ var deployCommand = defineCommand({
         process.exit(0);
       }
     }
-    const before = await client.deployment.all.query({
-      applicationId: link.applicationId
+    const before = await client.deployment.allByProject.query({
+      projectId: link.projectId
     });
     const previousTopId = before[0]?.deploymentId ?? null;
     const { gasPreflightAck } = await runDeployGasPreflight(client, {
-      applicationId: link.applicationId,
+      projectId: link.projectId,
       networkProfile
     });
     const useRedeploy = !useCliSource && before.some((d) => d.status === "done");
@@ -672,8 +702,8 @@ var deployCommand = defineCommand({
     let deploymentId;
     if (useCliSource) {
       spinner5.start("Reserving deployment\u2026");
-      const reserved = await client.application.reserveCliDeploy.mutate({
-        applicationId: link.applicationId,
+      const reserved = await client.project.reserveCliDeploy.mutate({
+        projectId: link.projectId,
         networkProfile,
         gasPreflightAck
       });
@@ -688,8 +718,8 @@ var deployCommand = defineCommand({
         uploadSpinner.start("Uploading source\u2026");
         await uploadCliSource(deploymentId, zipPath);
         uploadSpinner.stop("Queueing build\u2026");
-        await client.application.commitCliDeploy.mutate({
-          applicationId: link.applicationId,
+        await client.project.commitCliDeploy.mutate({
+          projectId: link.projectId,
           deploymentId,
           gasPreflightAck,
           networkProfile
@@ -700,14 +730,14 @@ var deployCommand = defineCommand({
     } else {
       spinner5.start("Starting deployment\u2026");
       if (useRedeploy) {
-        await client.application.redeploy.mutate({
-          applicationId: link.applicationId,
+        await client.project.redeploy.mutate({
+          projectId: link.projectId,
           networkProfile,
           gasPreflightAck
         });
       } else {
-        await client.application.deploy.mutate({
-          applicationId: link.applicationId,
+        await client.project.deploy.mutate({
+          projectId: link.projectId,
           networkProfile,
           gasPreflightAck
         });
@@ -715,7 +745,7 @@ var deployCommand = defineCommand({
       spinner5.stop("Deployment queued");
       deploymentId = await findNewestDeploymentAfter(
         client,
-        link.applicationId,
+        link.projectId,
         previousTopId
       );
     }
@@ -735,7 +765,7 @@ var deployCommand = defineCommand({
         result2 = await waitForDeploymentById(
           client,
           deploymentId,
-          link.applicationId,
+          link.projectId,
           {
             showLogs: true,
             onLogLine: (line) => {
@@ -774,7 +804,7 @@ var deployCommand = defineCommand({
     const result = await waitForDeploymentById(
       client,
       deploymentId,
-      link.applicationId,
+      link.projectId,
       {}
     );
     waitSpinner.stop(
@@ -839,8 +869,8 @@ var deploymentsCommand = defineCommand2({
   async run() {
     const link = requireProjectLink();
     const client = createTapehostClient();
-    const list = await client.deployment.all.query({
-      applicationId: link.applicationId
+    const list = await client.deployment.allByProject.query({
+      projectId: link.projectId
     });
     if (list.length === 0) {
       p5.outro("No deployments yet.");
@@ -862,13 +892,6 @@ var deploymentsCommand = defineCommand2({
 import * as p6 from "@clack/prompts";
 import open from "open";
 import { defineCommand as defineCommand3 } from "citty";
-
-// src/lib/slug.ts
-function slugify(name) {
-  return name.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]+/gu, "").replace(/[\s_]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
-}
-
-// src/commands/init.ts
 var initCommand = defineCommand3({
   meta: { description: "Create a serverless DeWEB project and link this directory" },
   async run() {
@@ -962,20 +985,12 @@ ${connect.installUrl}`);
     spinner5.start("Creating project\u2026");
     const created = await client.project.create.mutate({
       name: String(projectName).trim(),
-      description: ""
-    });
-    const projectId = created.project.projectId;
-    const environmentId = created.environment.environmentId;
-    const appSlug = slugify(String(projectName));
-    const app = await client.application.create.mutate({
-      name: String(projectName).trim(),
-      appName: appSlug,
       description: "",
-      environmentId,
       tapeoutServiceKind: "deweb_frontend"
     });
-    await client.application.saveGithubProvider.mutate({
-      applicationId: app.applicationId,
+    const projectId = created.project.projectId;
+    await client.project.saveGithub.mutate({
+      projectId,
       githubId: String(githubId),
       owner,
       repository: name,
@@ -986,16 +1001,14 @@ ${connect.installUrl}`);
       enableSubmodules: false
     });
     saveProjectLink({
-      applicationId: app.applicationId,
       projectId,
-      environmentId,
       defaultNetwork: "operator-testnet-1952"
     });
     spinner5.stop("Project created");
     const web = resolveWebUrl();
     p6.log.success(`Dashboard: ${web}/project/${projectId}?tab=deployments`);
     p6.outro(
-      `Linked ${app.appName}. Run \`tapehost deploy\` to publish from GitHub.`
+      `Linked ${String(projectName).trim()}. Run \`tapehost deploy\` to publish from GitHub.`
     );
   }
 });
@@ -1016,8 +1029,8 @@ var inspectCommand = defineCommand4({
     const link = requireProjectLink();
     const deploymentId = String(args.deploymentId);
     const client = createTapehostClient();
-    const list = await client.deployment.all.query({
-      applicationId: link.applicationId
+    const list = await client.deployment.allByProject.query({
+      projectId: link.projectId
     });
     const row2 = list.find(
       (d) => d.deploymentId === deploymentId || d.deploymentId.startsWith(deploymentId)
@@ -1054,12 +1067,34 @@ import * as p8 from "@clack/prompts";
 import { defineCommand as defineCommand5 } from "citty";
 
 // src/lib/list-linkable-apps.ts
-async function listLinkableApplications(client) {
+function sourceLabelForProject(project) {
+  if (project.sourceType === "cli") {
+    return "CLI";
+  }
+  if (project.sourceType === "github" && project.owner && project.repository) {
+    return `${project.owner}/${project.repository}`;
+  }
+  return project.sourceType?.trim() || "project";
+}
+async function listLinkableProjects(client) {
   const projects = await client.project.all.query();
   const out = [];
   for (const project of projects) {
+    const topLevel = project.sourceType;
+    if (topLevel) {
+      out.push({
+        projectId: project.projectId,
+        projectName: project.name,
+        sourceLabel: sourceLabelForProject(
+          project
+        )
+      });
+      continue;
+    }
+    let linked = false;
     for (const env of project.environments ?? []) {
       for (const app of env.applications ?? []) {
+        linked = true;
         let sourceLabel = app.sourceType;
         if (app.sourceType === "cli") {
           sourceLabel = "CLI";
@@ -1067,41 +1102,49 @@ async function listLinkableApplications(client) {
           sourceLabel = `${app.owner}/${app.repository}`;
         }
         out.push({
-          applicationId: app.applicationId,
           projectId: project.projectId,
-          projectName: project.name,
-          environmentId: env.environmentId,
-          appName: app.name,
+          projectName: `${project.name} / ${app.name}`,
           sourceLabel
         });
       }
     }
+    if (!linked) {
+      out.push({
+        projectId: project.projectId,
+        projectName: project.name,
+        sourceLabel: "project"
+      });
+    }
   }
-  return out;
+  const byId = /* @__PURE__ */ new Map();
+  for (const row2 of out) {
+    if (!byId.has(row2.projectId)) {
+      byId.set(row2.projectId, row2);
+    }
+  }
+  return [...byId.values()];
 }
 
 // src/commands/link.ts
-var MANUAL_ID = "__manual_application_id__";
-async function linkApplication(applicationId, existing) {
+var MANUAL_ID = "__manual_project_id__";
+async function linkProject(projectId, existing) {
   const client = createTapehostClient();
-  const app = await client.application.one.query({
-    applicationId: applicationId.trim()
-  });
+  const trimmed = projectId.trim();
+  await client.project.one.query({ projectId: trimmed });
   const link = {
-    applicationId: app.applicationId,
-    projectId: app.environment.projectId,
-    environmentId: app.environmentId,
+    projectId: trimmed,
     defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952"
   };
   saveProjectLink(link);
-  p8.outro(`Linked ${app.appName} (${app.applicationId})`);
+  const project = await client.project.one.query({ projectId: trimmed });
+  p8.outro(`Linked ${project.name} (${trimmed})`);
 }
 var linkCommand = defineCommand5({
-  meta: { description: "Link directory to a Tapehost application" },
+  meta: { description: "Link directory to a Tapehost project" },
   args: {
-    applicationId: {
+    projectId: {
       type: "positional",
-      description: "Application ID (skips interactive picker)",
+      description: "Project ID (skips interactive picker)",
       required: false
     }
   },
@@ -1109,14 +1152,14 @@ var linkCommand = defineCommand5({
     const client = createTapehostClient();
     const existing = loadProjectLink();
     p8.intro("Link project");
-    const positionalId = typeof args.applicationId === "string" ? args.applicationId.trim() : "";
+    const positionalId = typeof args.projectId === "string" ? args.projectId.trim() : "";
     if (positionalId) {
-      await linkApplication(positionalId, existing);
+      await linkProject(positionalId, existing);
       return;
     }
-    const apps = await listLinkableApplications(client);
-    if (apps.length === 0) {
-      p8.log.warn("No applications in your organization.");
+    const projects = await listLinkableProjects(client);
+    if (projects.length === 0) {
+      p8.log.warn("No projects in your account.");
       p8.log.info(
         "Create one with `tapehost init` or in the dashboard, then run `tapehost link` again."
       );
@@ -1124,16 +1167,16 @@ var linkCommand = defineCommand5({
       process.exit(1);
     }
     const picked = await p8.select({
-      message: "Application to link",
+      message: "Project to link",
       options: [
-        ...apps.map((app) => ({
-          value: app.applicationId,
-          label: `${app.projectName} / ${app.appName}`,
-          hint: app.sourceLabel
+        ...projects.map((row2) => ({
+          value: row2.projectId,
+          label: row2.projectName,
+          hint: row2.sourceLabel
         })),
         {
           value: MANUAL_ID,
-          label: "Enter application ID manually"
+          label: "Enter project ID manually"
         }
       ]
     });
@@ -1142,32 +1185,30 @@ var linkCommand = defineCommand5({
       process.exit(0);
     }
     if (picked === MANUAL_ID) {
-      const applicationId = await p8.text({
-        message: "Application ID",
-        placeholder: existing?.applicationId,
-        initialValue: existing?.applicationId,
+      const projectId = await p8.text({
+        message: "Project ID",
+        placeholder: existing?.projectId,
+        initialValue: existing?.projectId,
         validate: (v) => v?.trim() ? void 0 : "Required"
       });
-      if (p8.isCancel(applicationId)) {
+      if (p8.isCancel(projectId)) {
         p8.cancel("Cancelled");
         process.exit(0);
       }
-      await linkApplication(String(applicationId), existing);
+      await linkProject(String(projectId), existing);
       return;
     }
-    const match = apps.find((a) => a.applicationId === picked);
+    const match = projects.find((row2) => row2.projectId === picked);
     if (match) {
       const link = {
-        applicationId: match.applicationId,
         projectId: match.projectId,
-        environmentId: match.environmentId,
         defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952"
       };
       saveProjectLink(link);
-      p8.outro(`Linked ${match.appName} (${match.applicationId})`);
+      p8.outro(`Linked ${match.projectName} (${match.projectId})`);
       return;
     }
-    await linkApplication(String(picked), existing);
+    await linkProject(String(picked), existing);
   }
 });
 

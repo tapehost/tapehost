@@ -1,7 +1,7 @@
 import { ChevronsUpDown } from "lucide-react";
 import { useRouter } from "next/router";
 import { resetPostHog } from "@/components/shared/analytics";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAccountAvatar } from "@/components/shared/user-account-avatar";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -18,6 +18,7 @@ import {
 import { getFallbackAvatarInitials } from "@/lib/utils";
 import { api } from "@/utils/api";
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
+import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
 import { useTapehostWalletExit } from "@/src/hooks/use-tapehost-wallet-exit";
 import { ModeToggle } from "../ui/modeToggle";
 import { SidebarMenuButton } from "../ui/sidebar";
@@ -28,6 +29,7 @@ export const UserNav = () => {
 	const router = useRouter();
 	const exitWalletSession = useTapehostWalletExit();
 	const { data } = useProtectedTapehostUser();
+	const { sessionUserImage } = useTapehostSession();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
@@ -45,14 +47,12 @@ export const UserNav = () => {
 					size="lg"
 					className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
 				>
-					<Avatar className="h-8 w-8 rounded-lg">
-						<AvatarImage
-							className="object-cover"
-							src={data?.user?.image || ""}
-							alt={data?.user?.image || ""}
-						/>
-						<AvatarFallback className="rounded-lg">{avatarInitials}</AvatarFallback>
-					</Avatar>
+					<UserAccountAvatar
+						image={data?.user?.image ?? sessionUserImage}
+						initials={avatarInitials}
+						alt={displayName}
+						className="h-8 w-8"
+					/>
 					<div className="grid flex-1 text-left text-sm leading-tight">
 						<span className="truncate font-semibold">{displayName}</span>
 						{secondaryLabel ? (

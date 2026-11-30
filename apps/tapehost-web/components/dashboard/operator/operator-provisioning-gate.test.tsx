@@ -27,8 +27,11 @@ vi.mock("@/lib/auth-client", () => ({
 
 vi.mock("@/src/hooks/use-tapehost-session", () => ({
 	useTapehostSession: () => ({
-		hasSession: true,
+		hasConfirmedSession: true,
+		isAuthenticated: true,
 		isFetched: true,
+		isFetching: false,
+		isPending: false,
 	}),
 }));
 
@@ -93,10 +96,11 @@ describe("OperatorProvisioningGate", () => {
 		});
 	});
 
-	it("renders dashboard while operator wallet query is loading", () => {
+	it("shows provisioning screen while operator wallet query is loading", () => {
 		useQueryMock.mockReturnValue({
 			data: undefined,
 			isPending: true,
+			isError: false,
 		});
 
 		render(
@@ -105,10 +109,10 @@ describe("OperatorProvisioningGate", () => {
 			</OperatorProvisioningGate>,
 		);
 
-		expect(screen.getByText("Dashboard content")).toBeInTheDocument();
+		expect(screen.queryByText("Dashboard content")).not.toBeInTheDocument();
 		expect(
-			screen.queryByText(/Preparing your publishing wallet/i),
-		).not.toBeInTheDocument();
+			screen.getByText(/Preparing your publishing wallet/i),
+		).toBeInTheDocument();
 	});
 
 	it("renders dashboard when wallet already exists", () => {

@@ -17,8 +17,8 @@ export const inspectCommand = defineCommand({
 		const link = requireProjectLink();
 		const deploymentId = String(args.deploymentId);
 		const client = createTapehostClient();
-		const list = await client.deployment.all.query({
-			applicationId: link.applicationId,
+		const list = await client.deployment.allByProject.query({
+			projectId: link.projectId,
 		});
 		const row = list.find(
 			(d) =>

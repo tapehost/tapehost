@@ -36,10 +36,10 @@ export const deployCommand = defineCommand({
 	async run({ args }) {
 		const client = createTapehostClient();
 		const link = await ensureProjectLink(client);
-		const application = await client.application.one.query({
-			applicationId: link.applicationId,
+		const project = await client.project.one.query({
+			projectId: link.projectId,
 		});
-		const useCliSource = application.sourceType === "cli";
+		const useCliSource = project.sourceType === "cli";
 		if (useCliSource && args.prod) {
 			p.cancel("CLI directory deploy is testnet-only for now. Omit --prod.");
 			process.exit(1);
@@ -70,13 +70,13 @@ export const deployCommand = defineCommand({
 			}
 		}
 
-		const before = await client.deployment.all.query({
-			applicationId: link.applicationId,
+		const before = await client.deployment.allByProject.query({
+			projectId: link.projectId,
 		});
 		const previousTopId = before[0]?.deploymentId ?? null;
 
 		const { gasPreflightAck } = await runDeployGasPreflight(client, {
-			applicationId: link.applicationId,
+			projectId: link.projectId,
 			networkProfile,
 		});
 
@@ -89,8 +89,8 @@ export const deployCommand = defineCommand({
 
 		if (useCliSource) {
 			spinner.start("Reserving deployment…");
-			const reserved = await client.application.reserveCliDeploy.mutate({
-				applicationId: link.applicationId,
+			const reserved = await client.project.reserveCliDeploy.mutate({
+				projectId: link.projectId,
 				networkProfile,
 				gasPreflightAck,
 			});
@@ -105,8 +105,8 @@ export const deployCommand = defineCommand({
 				uploadSpinner.start("Uploading source…");
 				await uploadCliSource(deploymentId, zipPath);
 				uploadSpinner.stop("Queueing build…");
-				await client.application.commitCliDeploy.mutate({
-					applicationId: link.applicationId,
+				await client.project.commitCliDeploy.mutate({
+					projectId: link.projectId,
 					deploymentId,
 					gasPreflightAck,
 					networkProfile,
@@ -117,14 +117,14 @@ export const deployCommand = defineCommand({
 		} else {
 			spinner.start("Starting deployment…");
 			if (useRedeploy) {
-				await client.application.redeploy.mutate({
-					applicationId: link.applicationId,
+				await client.project.redeploy.mutate({
+					projectId: link.projectId,
 					networkProfile,
 					gasPreflightAck,
 				});
 			} else {
-				await client.application.deploy.mutate({
-					applicationId: link.applicationId,
+				await client.project.deploy.mutate({
+					projectId: link.projectId,
 					networkProfile,
 					gasPreflightAck,
 				});
@@ -132,7 +132,7 @@ export const deployCommand = defineCommand({
 			spinner.stop("Deployment queued");
 			deploymentId = await findNewestDeploymentAfter(
 				client,
-				link.applicationId,
+				link.projectId,
 				previousTopId,
 			);
 		}
@@ -154,7 +154,7 @@ export const deployCommand = defineCommand({
 				result = await waitForDeploymentById(
 					client,
 					deploymentId,
-					link.applicationId,
+					link.projectId,
 					{
 						showLogs: true,
 						onLogLine: (line) => {
@@ -193,7 +193,7 @@ export const deployCommand = defineCommand({
 		const result = await waitForDeploymentById(
 			client,
 			deploymentId,
-			link.applicationId,
+			link.projectId,
 			{},
 		);
 		waitSpinner.stop(

@@ -132,7 +132,9 @@ export async function confirmCliDevice(
 	const created = await createApiKey(userId, {
 		name: `CLI ${new Date().toISOString().slice(0, 10)}`,
 		prefix: "thcli",
-		metadata: { organizationId },
+		metadata: {
+			organizationId: organizationId || "",
+		},
 		rateLimitEnabled: false,
 	});
 

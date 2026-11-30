@@ -810,6 +810,13 @@ export const findAllDeploymentsByApplicationId = async (
 	return deploymentsList;
 };
 
+export const findAllDeploymentsByProjectId = async (projectId: string) => {
+	return db.query.deployments.findMany({
+		where: eq(deployments.projectId, projectId),
+		orderBy: desc(deployments.createdAt),
+	});
+};
+
 export const findAllDeploymentsByComposeId = async (composeId: string) => {
 	const deploymentsList = await db.query.deployments.findMany({
 		where: eq(deployments.composeId, composeId),

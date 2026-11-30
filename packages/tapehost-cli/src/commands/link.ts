@@ -5,36 +5,31 @@ import {
 	saveProjectLink,
 	type ProjectLink,
 } from "../lib/config";
-import { listLinkableApplications } from "../lib/list-linkable-apps";
+import { listLinkableProjects } from "../lib/list-linkable-apps";
 import { createTapehostClient } from "../lib/trpc";
 
-const MANUAL_ID = "__manual_application_id__";
+const MANUAL_ID = "__manual_project_id__";
 
-async function linkApplication(
-	applicationId: string,
-	existing: ProjectLink | null,
-) {
+async function linkProject(projectId: string, existing: ProjectLink | null) {
 	const client = createTapehostClient();
-	const app = await client.application.one.query({
-		applicationId: applicationId.trim(),
-	});
+	const trimmed = projectId.trim();
+	await client.project.one.query({ projectId: trimmed });
 
 	const link: ProjectLink = {
-		applicationId: app.applicationId,
-		projectId: app.environment.projectId,
-		environmentId: app.environmentId,
+		projectId: trimmed,
 		defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
 	};
 	saveProjectLink(link);
-	p.outro(`Linked ${app.appName} (${app.applicationId})`);
+	const project = await client.project.one.query({ projectId: trimmed });
+	p.outro(`Linked ${project.name} (${trimmed})`);
 }
 
 export const linkCommand = defineCommand({
-	meta: { description: "Link directory to a Tapehost application" },
+	meta: { description: "Link directory to a Tapehost project" },
 	args: {
-		applicationId: {
+		projectId: {
 			type: "positional",
-			description: "Application ID (skips interactive picker)",
+			description: "Project ID (skips interactive picker)",
 			required: false,
 		},
 	},
@@ -44,15 +39,15 @@ export const linkCommand = defineCommand({
 		p.intro("Link project");
 
 		const positionalId =
-			typeof args.applicationId === "string" ? args.applicationId.trim() : "";
+			typeof args.projectId === "string" ? args.projectId.trim() : "";
 		if (positionalId) {
-			await linkApplication(positionalId, existing);
+			await linkProject(positionalId, existing);
 			return;
 		}
 
-		const apps = await listLinkableApplications(client);
-		if (apps.length === 0) {
-			p.log.warn("No applications in your organization.");
+		const projects = await listLinkableProjects(client);
+		if (projects.length === 0) {
+			p.log.warn("No projects in your account.");
 			p.log.info(
 				"Create one with `tapehost init` or in the dashboard, then run `tapehost link` again.",
 			);
@@ -61,16 +56,16 @@ export const linkCommand = defineCommand({
 		}
 
 		const picked = await p.select({
-			message: "Application to link",
+			message: "Project to link",
 			options: [
-				...apps.map((app) => ({
-					value: app.applicationId,
-					label: `${app.projectName} / ${app.appName}`,
-					hint: app.sourceLabel,
+				...projects.map((row) => ({
+					value: row.projectId,
+					label: row.projectName,
+					hint: row.sourceLabel,
 				})),
 				{
 					value: MANUAL_ID,
-					label: "Enter application ID manually",
+					label: "Enter project ID manually",
 				},
 			],
 		});
@@ -80,33 +75,31 @@ export const linkCommand = defineCommand({
 		}
 
 		if (picked === MANUAL_ID) {
-			const applicationId = await p.text({
-				message: "Application ID",
-				placeholder: existing?.applicationId,
-				initialValue: existing?.applicationId,
+			const projectId = await p.text({
+				message: "Project ID",
+				placeholder: existing?.projectId,
+				initialValue: existing?.projectId,
 				validate: (v) => (v?.trim() ? undefined : "Required"),
 			});
-			if (p.isCancel(applicationId)) {
+			if (p.isCancel(projectId)) {
 				p.cancel("Cancelled");
 				process.exit(0);
 			}
-			await linkApplication(String(applicationId), existing);
+			await linkProject(String(projectId), existing);
 			return;
 		}
 
-		const match = apps.find((a) => a.applicationId === picked);
+		const match = projects.find((row) => row.projectId === picked);
 		if (match) {
 			const link: ProjectLink = {
-				applicationId: match.applicationId,
 				projectId: match.projectId,
-				environmentId: match.environmentId,
 				defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
 			};
 			saveProjectLink(link);
-			p.outro(`Linked ${match.appName} (${match.applicationId})`);
+			p.outro(`Linked ${match.projectName} (${match.projectId})`);
 			return;
 		}
 
-		await linkApplication(String(picked), existing);
+		await linkProject(String(picked), existing);
 	},
 });

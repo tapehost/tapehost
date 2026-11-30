@@ -12,7 +12,7 @@ import { db } from "../../db";
 import * as schema from "../../db/schema";
 import { operatorSigningReceipts } from "../../db/schema/operator-signing-receipt";
 import { operatorWallets } from "../../db/schema/operator-wallet";
-import { resolveCustomerUserIdForApplication } from "./customer-resolution";
+import { resolveCustomerUserIdForDeployUnit } from "./customer-resolution";
 import {
 	OperatorWalletNotFoundError,
 	OperatorWalletUnsupportedChainError,
@@ -118,7 +118,7 @@ export class OperatorWalletSigningService {
 			applicationId: request.applicationId,
 		});
 
-		const trustedCustomerUserId = await resolveCustomerUserIdForApplication(
+		const trustedCustomerUserId = await resolveCustomerUserIdForDeployUnit(
 			request.applicationId,
 			this.database,
 		);

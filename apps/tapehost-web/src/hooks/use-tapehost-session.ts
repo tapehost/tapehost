@@ -12,6 +12,8 @@ export type TapehostSessionCache = {
 		Awaited<ReturnType<typeof authClient.getSession>>["data"]
 	>["session"];
 	primaryWalletAddress: string | null;
+	/** From getSession user — used before `user.get` hydrates profile image. */
+	image: string | null;
 };
 
 const TAPEHOST_SESSION_STORAGE_KEY = "tapehost-session-v1";
@@ -36,7 +38,15 @@ function readPersistedTapehostSession(): TapehostSessionCache | undefined {
 		if (!raw) {
 			return undefined;
 		}
-		return JSON.parse(raw) as TapehostSessionCache;
+		const parsed = JSON.parse(raw) as Partial<TapehostSessionCache>;
+		if (!parsed.session) {
+			return undefined;
+		}
+		return {
+			session: parsed.session,
+			primaryWalletAddress: parsed.primaryWalletAddress ?? null,
+			image: parsed.image ?? null,
+		};
 	} catch {
 		return undefined;
 	}
@@ -53,25 +63,43 @@ function persistTapehostSession(data: TapehostSessionCache | null): void {
 	}
 }
 
+export class TapehostSessionFetchError extends Error {
+	constructor(
+		readonly reason: "timeout" | "network",
+		message?: string,
+	) {
+		super(message ?? reason);
+		this.name = "TapehostSessionFetchError";
+	}
+}
+
 export const fetchTapehostSession = async (): Promise<TapehostSessionCache | null> => {
 	const result = await withSessionFetchTimeout(authClient.getSession());
 	if (result === "timeout") {
-		persistTapehostSession(null);
-		return null;
+		throw new TapehostSessionFetchError(
+			"timeout",
+			"Session check timed out — try again.",
+		);
 	}
 	const { data, error } = result;
 	if (error) {
-		persistTapehostSession(null);
-		return null;
+		throw new TapehostSessionFetchError(
+			"network",
+			error.message ?? "Session check failed",
+		);
 	}
 	if (!data?.session) {
 		persistTapehostSession(null);
 		return null;
 	}
-	const user = data.user as { primaryWalletAddress?: string | null } | undefined;
+	const user = data.user as {
+		primaryWalletAddress?: string | null;
+		image?: string | null;
+	} | undefined;
 	const sessionCache = {
 		session: data.session,
 		primaryWalletAddress: user?.primaryWalletAddress?.trim() || null,
+		image: user?.image?.trim() || null,
 	};
 	persistTapehostSession(sessionCache);
 	return sessionCache;
@@ -92,22 +120,40 @@ export const useTapehostSession = () => {
 		staleTime: 30_000,
 		refetchOnWindowFocus: true,
 		refetchOnMount: "always",
+		placeholderData: (previousData) => previousData,
 	});
 
+	const persisted = readPersistedTapehostSession() ?? null;
 	const sessionKnown = query.isFetched || query.isError;
-	const resolvedData = sessionKnown
-		? (query.data ?? null)
-		: (readPersistedTapehostSession() ?? null);
-	const confirmedSession = sessionKnown ? (query.data ?? null) : null;
+	const serverDeniedSession = sessionKnown && query.data === null;
+
+	const resolvedSession =
+		query.data ?? (serverDeniedSession ? null : persisted);
+
+	const hasConfirmedSession = Boolean(query.data?.session);
+
+	/** Signed-in for layout, gates, and wallet sync (includes cache while getSession reconciles). */
+	const hasSession = Boolean(
+		query.data?.session ??
+			(!serverDeniedSession && resolvedSession?.session),
+	);
+
+	/** Route guards: trust server denial; otherwise session + cache during fetch/errors. */
+	const isAuthenticated = Boolean(
+		query.data?.session ??
+			(!serverDeniedSession &&
+				(query.isFetching || query.isPending || !sessionKnown) &&
+				resolvedSession?.session),
+	);
 
 	return {
 		...query,
 		sessionKnown,
-		hasSession: Boolean(sessionKnown ? query.data?.session : resolvedData?.session),
-		/** Session from the server only — use for redirects, not cached sessionStorage. */
-		hasConfirmedSession: Boolean(confirmedSession?.session),
-		sessionWalletAddress: (sessionKnown ? query.data : resolvedData)
-			?.primaryWalletAddress ?? null,
+		hasSession,
+		hasConfirmedSession,
+		isAuthenticated,
+		sessionWalletAddress: resolvedSession?.primaryWalletAddress ?? null,
+		sessionUserImage: resolvedSession?.image ?? null,
 	};
 };
 

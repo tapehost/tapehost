@@ -9,9 +9,7 @@ export type GlobalCredentials = {
 };
 
 export type ProjectLink = {
-	applicationId: string;
 	projectId: string;
-	environmentId: string;
 	defaultNetwork?: "operator-testnet-1952" | "operator-mainnet-fork";
 };
 
@@ -63,16 +61,27 @@ export function clearGlobalCredentials() {
 	}
 }
 
-export function loadProjectLink(cwd = process.cwd()): ProjectLink | null {
+type ProjectLinkFile = ProjectLink & { applicationId?: string };
+
+export function readProjectLinkFile(
+	cwd = process.cwd(),
+): ProjectLinkFile | null {
 	const filePath = projectLinkPath(cwd);
 	if (!fs.existsSync(filePath)) {
 		return null;
 	}
-	const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as ProjectLink;
-	if (!raw.applicationId?.trim() || !raw.projectId?.trim()) {
+	return JSON.parse(fs.readFileSync(filePath, "utf8")) as ProjectLinkFile;
+}
+
+export function loadProjectLink(cwd = process.cwd()): ProjectLink | null {
+	const raw = readProjectLinkFile(cwd);
+	if (!raw?.projectId?.trim()) {
 		return null;
 	}
-	return raw;
+	return {
+		projectId: raw.projectId.trim(),
+		defaultNetwork: raw.defaultNetwork,
+	};
 }
 
 export function saveProjectLink(link: ProjectLink, cwd = process.cwd()) {

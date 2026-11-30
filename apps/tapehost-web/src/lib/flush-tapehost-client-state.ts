@@ -8,8 +8,11 @@ type TrpcUtils = ReturnType<typeof api.useUtils>;
 export const flushTapehostClientState = async (
 	queryClient: QueryClient,
 	utils: TrpcUtils,
+	options?: { clearSession?: boolean },
 ) => {
-	clearTapehostSessionCache(queryClient);
+	if (options?.clearSession) {
+		clearTapehostSessionCache(queryClient);
+	}
 	await queryClient.cancelQueries();
 
 	utils.user.get.reset();
@@ -21,8 +24,10 @@ export const flushTapehostClientState = async (
 	utils.project.homeStats.reset();
 	utils.deployment.allCentralized.reset();
 
-	await queryClient.invalidateQueries({
-		queryKey: TAPEHOST_SESSION_QUERY_KEY,
-	});
+	if (options?.clearSession) {
+		await queryClient.invalidateQueries({
+			queryKey: TAPEHOST_SESSION_QUERY_KEY,
+		});
+	}
 	await utils.invalidate();
 };

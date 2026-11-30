@@ -8,8 +8,8 @@ export const deploymentsCommand = defineCommand({
 	async run() {
 		const link = requireProjectLink();
 		const client = createTapehostClient();
-		const list = await client.deployment.all.query({
-			applicationId: link.applicationId,
+		const list = await client.deployment.allByProject.query({
+			projectId: link.projectId,
 		});
 		if (list.length === 0) {
 			p.outro("No deployments yet.");

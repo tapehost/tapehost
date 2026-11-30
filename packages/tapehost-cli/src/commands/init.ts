@@ -112,22 +112,13 @@ export const initCommand = defineCommand({
 		const created = await client.project.create.mutate({
 			name: String(projectName).trim(),
 			description: "",
-		});
-
-		const projectId = created.project.projectId;
-		const environmentId = created.environment.environmentId;
-		const appSlug = slugify(String(projectName));
-
-		const app = await client.application.create.mutate({
-			name: String(projectName).trim(),
-			appName: appSlug,
-			description: "",
-			environmentId,
 			tapeoutServiceKind: "deweb_frontend",
 		});
 
-		await client.application.saveGithubProvider.mutate({
-			applicationId: app.applicationId,
+		const projectId = created.project.projectId;
+
+		await client.project.saveGithub.mutate({
+			projectId,
 			githubId: String(githubId),
 			owner: owner!,
 			repository: name!,
@@ -139,9 +130,7 @@ export const initCommand = defineCommand({
 		});
 
 		saveProjectLink({
-			applicationId: app.applicationId,
 			projectId,
-			environmentId,
 			defaultNetwork: "operator-testnet-1952",
 		});
 
@@ -149,7 +138,7 @@ export const initCommand = defineCommand({
 		const web = resolveWebUrl();
 		p.log.success(`Dashboard: ${web}/project/${projectId}?tab=deployments`);
 		p.outro(
-			`Linked ${app.appName}. Run \`tapehost deploy\` to publish from GitHub.`,
+			`Linked ${String(projectName).trim()}. Run \`tapehost deploy\` to publish from GitHub.`,
 		);
 	},
 });

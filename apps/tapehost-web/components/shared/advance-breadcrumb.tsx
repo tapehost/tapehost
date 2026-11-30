@@ -187,13 +187,13 @@ const getTargetEnvironmentId = (
 ) => {
 	if (selectedEnvironmentId) return selectedEnvironmentId;
 
-	const productionEnvironment = project.environments.find(
+	const productionEnvironment = project.environments?.find(
 		(environment) => environment.name === "production",
 	);
 
 	return (
 		productionEnvironment?.environmentId ??
-		project.environments[0]?.environmentId
+		project.environments?.[0]?.environmentId
 	);
 };
 
@@ -469,7 +469,8 @@ export const ProjectBreadcrumbNav = () => {
 									<CommandGroup>
 										<ScrollArea className="h-[300px]">
 											{filteredProjects.map((project) => {
-												const totalServices = project.environments.reduce(
+												const environments = project.environments ?? [];
+												const totalServices = environments.reduce(
 													(total, env) => total + countEnvironmentServices(env),
 													0,
 												);
@@ -482,7 +483,11 @@ export const ProjectBreadcrumbNav = () => {
 														<CommandItem
 															value={project.projectId}
 															onSelect={() => {
-																if (project.environments.length > 1) {
+																if (serverless) {
+																	handleProjectSelect(project.projectId);
+																	return;
+																}
+																if (environments.length > 1) {
 																	setExpandedProjectId(
 																		isExpanded ? null : project.projectId,
 																	);
@@ -501,12 +506,9 @@ export const ProjectBreadcrumbNav = () => {
 																		{project.name}
 																	</span>
 																	<span className="text-muted-foreground">
-																		{project.environments.length} env
-																		{project.environments.length !== 1
-																			? "s"
-																			: ""}{" "}
-																		· {totalServices} service
-																		{totalServices !== 1 ? "s" : ""}
+																		{serverless
+																			? "Project"
+																			: `${environments.length} env${environments.length !== 1 ? "s" : ""} · ${totalServices} service${totalServices !== 1 ? "s" : ""}`}
 																	</span>
 																</div>
 															</div>
@@ -514,7 +516,7 @@ export const ProjectBreadcrumbNav = () => {
 																{isSelected && (
 																	<Check className="size-4 text-primary" />
 																)}
-																{project.environments.length > 1 && (
+																{!serverless && environments.length > 1 && (
 																	<ChevronRight
 																		className={`size-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`}
 																	/>
@@ -523,9 +525,9 @@ export const ProjectBreadcrumbNav = () => {
 														</CommandItem>
 
 														{/* Expanded environments */}
-														{isExpanded && (
+														{!serverless && isExpanded && (
 															<div className="ml-11 border-l pl-3 py-1 space-y-1">
-																{project.environments.map((env) => {
+																{environments.map((env) => {
 																	const envServices =
 																		countEnvironmentServices(env);
 																	const isEnvSelected =

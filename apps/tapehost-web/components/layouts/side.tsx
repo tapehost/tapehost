@@ -30,6 +30,8 @@ import {
 	type LucideIcon,
 	Package,
 	Palette,
+	PenBoxIcon,
+	Plus,
 	ScrollText,
 	Server,
 	Shield,
@@ -108,13 +110,20 @@ import {
 	SidebarTrigger,
 	useSidebar,
 } from "@/components/ui/sidebar";
+import { UserAccountAvatar } from "@/components/shared/user-account-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TimeBadge } from "@/components/ui/time-badge";
+import { acceptOrganizationInvitation } from "@/lib/invitation/accept-organization-invitation";
 import { authClient } from "@/lib/auth-client";
 import { openTapeViewerShell } from "@/lib/tape-viewer-shell";
-import { cn } from "@/lib/utils";
+import {
+	getUserDisplayName,
+} from "@/lib/user-identity";
+import { cn, getFallbackAvatarInitials } from "@/lib/utils";
 import type { AppRouter } from "@/server/api/root";
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
+import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
+import { useWalletTapehostSync } from "@/src/providers/wallet-tapehost-sync-provider";
 import { api } from "@/utils/api";
 import { UpdateServerButton } from "./update-server";
 import { UserNav } from "./user-nav";
@@ -766,32 +775,48 @@ function LogoWrapper() {
 
 function SidebarLogo() {
 	const { state } = useSidebar();
+	const { canFetchUserData } = useWalletTapehostSync();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: user } = useProtectedTapehostUser();
-	const { data: session } = api.user.session.useQuery();
+	const {
+		data: user,
+		isPending: profilePending,
+	} = useProtectedTapehostUser();
+	const { sessionUserImage } = useTapehostSession();
+	const { data: session } = api.user.session.useQuery(undefined, {
+		enabled: canFetchUserData,
+	});
 	const {
 		data: organizations,
 		refetch,
-		isLoading,
-	} = api.organization.all.useQuery();
+		isPending: organizationsPending,
+	} = api.organization.all.useQuery(undefined, { enabled: canFetchUserData });
 	const { mutateAsync: deleteOrganization, isPending: isRemoving } =
 		api.organization.delete.useMutation();
 	const { mutateAsync: setDefaultOrganization, isPending: isSettingDefault } =
 		api.organization.setDefault.useMutation();
 	const { isMobile } = useSidebar();
 	const isCollapsed = state === "collapsed" && !isMobile;
-	const { data: activeOrganization } = api.organization.active.useQuery();
+	const { data: activeOrganization } = api.organization.active.useQuery(
+		undefined,
+		{ enabled: canFetchUserData },
+	);
 	const { data: haveValidLicense } =
-		api.licenseKey.haveValidLicenseKey.useQuery();
+		api.licenseKey.haveValidLicenseKey.useQuery(undefined, {
+			enabled: canFetchUserData,
+		});
 
 	const { data: invitations, refetch: refetchInvitations } =
-		api.user.getInvitations.useQuery();
+		api.user.getInvitations.useQuery(undefined, { enabled: canFetchUserData });
 
 	const [_activeTeam, setActiveTeam] = useState<
 		typeof activeOrganization | null
 	>(null);
 	const [organizationSelectorOpen, setOrganizationSelectorOpen] =
 		useState(false);
+	const [editingOrganizationId, setEditingOrganizationId] = useState<
+		string | null
+	>(null);
+	const [createOrganizationOpen, setCreateOrganizationOpen] = useState(false);
 
 	useEffect(() => {
 		if (activeOrganization) {
@@ -799,14 +824,17 @@ function SidebarLogo() {
 		}
 	}, [activeOrganization]);
 
+	const profile = user?.user;
+	const accountAvatarImage = profile?.image ?? sessionUserImage;
+	const accountDisplayName = getUserDisplayName(profile);
+	const accountAvatarInitials = getFallbackAvatarInitials(accountDisplayName);
+	const showAccountInOrgSelector = !activeOrganization;
+	const accountHeaderLoading =
+		canFetchUserData && showAccountInOrgSelector && profilePending;
+
 	return (
 		<>
-			{isLoading ? (
-				<div className="flex min-h-[5vh] flex-col gap-2 px-2 pt-4">
-					<Skeleton className="h-10 w-full rounded-md" />
-				</div>
-			) : (
-				<SidebarMenu
+			<SidebarMenu
 					className={cn(
 						"flex gap-2",
 						isCollapsed ? "flex-col" : "flex-row justify-between items-center",
@@ -833,20 +861,33 @@ function SidebarLogo() {
 											isCollapsed && "justify-center",
 										)}
 									>
-										<div
-											className={cn(
-												"flex size-6 shrink-0 items-center justify-center rounded-sm border",
-											)}
-										>
-											<OrganizationLogo
-												name={activeOrganization?.name ?? "Organization"}
-												logoUrl={activeOrganization?.logo}
+										{showAccountInOrgSelector ? (
+											<UserAccountAvatar
+												image={accountAvatarImage}
+												initials={accountAvatarInitials}
+												alt={accountDisplayName}
 												className={cn(
-													"transition-all",
-													isCollapsed ? "size-4" : "size-5",
+													"shrink-0",
+													isCollapsed ? "size-6" : "size-8",
 												)}
+												fallbackClassName="text-xs"
 											/>
-										</div>
+										) : (
+											<div
+												className={cn(
+													"flex size-6 shrink-0 items-center justify-center rounded-sm border",
+												)}
+											>
+												<OrganizationLogo
+													name={activeOrganization?.name ?? "Organization"}
+													logoUrl={activeOrganization?.logo}
+													className={cn(
+														"transition-all",
+														isCollapsed ? "size-4" : "size-5",
+													)}
+												/>
+											</div>
+										)}
 										<div
 											className={cn(
 												"flex flex-col items-start min-w-0 flex-1",
@@ -854,13 +895,19 @@ function SidebarLogo() {
 											)}
 										>
 											<div className="flex items-center gap-1.5 min-w-0 w-full">
-												<TruncateTooltip
-													text={
-														activeOrganization?.name ?? "Select Organization"
-													}
-													className="text-sm font-medium"
-												/>
-												{haveValidLicense && (
+												{accountHeaderLoading ? (
+													<Skeleton className="h-4 w-28" />
+												) : (
+													<TruncateTooltip
+														text={
+															showAccountInOrgSelector
+																? accountDisplayName
+																: (activeOrganization?.name ?? "Organization")
+														}
+														className="text-sm font-medium"
+													/>
+												)}
+												{!showAccountInOrgSelector && haveValidLicense && (
 													<Badge variant="blue" className="shrink-0">
 														Enterprise
 													</Badge>
@@ -973,7 +1020,19 @@ function SidebarLogo() {
 															</Button>
 															{org.ownerId === session?.user?.id && (
 																<>
-																	<AddOrganization organizationId={org.id} />
+																	<Button
+																		variant="ghost"
+																		size="icon"
+																		type="button"
+																		className="group hover:bg-blue-500/10"
+																		title="Edit organization"
+																		onClick={(e) => {
+																			e.stopPropagation();
+																			setEditingOrganizationId(org.id);
+																		}}
+																	>
+																		<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+																	</Button>
 																	<DialogAction
 																		title="Delete Organization"
 																		description="Are you sure you want to delete this organization?"
@@ -1017,7 +1076,21 @@ function SidebarLogo() {
 										user?.role === "admin" ||
 										isCloud) && (
 										<div className="border-t p-1">
-											<AddOrganization />
+											<button
+												type="button"
+												className="flex w-full items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+												onClick={() => {
+													setOrganizationSelectorOpen(false);
+													setCreateOrganizationOpen(true);
+												}}
+											>
+												<div className="flex size-6 items-center justify-center rounded-md border bg-background">
+													<Plus className="size-4" />
+												</div>
+												<div className="font-medium text-muted-foreground">
+													Create organization
+												</div>
+											</button>
 										</div>
 									)}
 								</Command>
@@ -1075,19 +1148,24 @@ function SidebarLogo() {
 													description="Are you sure you want to accept this invitation?"
 													type="default"
 													onClick={async () => {
-														const { error } =
-															await authClient.organization.acceptInvitation({
-																invitationId: invitation.id,
-															});
-
-														if (error) {
-															toast.error(
-																error.message || "Error accepting invitation",
+														try {
+															await acceptOrganizationInvitation(
+																invitation.id,
+																invitation.organizationId,
 															);
-														} else {
-															toast.success("Invitation accepted successfully");
+															const orgLabel =
+																invitation.organization?.name ??
+																"the organization";
+															toast.success(`You joined ${orgLabel}`);
 															await refetchInvitations();
 															await refetch();
+															window.location.reload();
+														} catch (error) {
+															toast.error(
+																error instanceof Error
+																	? error.message
+																	: "Error accepting invitation",
+															);
 														}
 													}}
 												>
@@ -1107,7 +1185,26 @@ function SidebarLogo() {
 						</DropdownMenu>
 					</SidebarMenuItem>
 				</SidebarMenu>
-			)}
+			{editingOrganizationId ? (
+				<AddOrganization
+					key={editingOrganizationId}
+					organizationId={editingOrganizationId}
+					open
+					hideTrigger
+					onOpenChange={(nextOpen) => {
+						if (!nextOpen) {
+							setEditingOrganizationId(null);
+						}
+					}}
+				/>
+			) : null}
+			{createOrganizationOpen ? (
+				<AddOrganization
+					open={createOrganizationOpen}
+					hideTrigger
+					onOpenChange={setCreateOrganizationOpen}
+				/>
+			) : null}
 		</>
 	);
 }
@@ -1142,8 +1239,11 @@ export default function Page({ children }: Props) {
 	}, []);
 
 	const pathname = usePathname();
+	const { canFetchUserData } = useWalletTapehostSync();
 	const { data: auth } = useProtectedTapehostUser();
-	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
+		enabled: canFetchUserData,
+	});
 	const { data: tapehostVersion } = api.settings.getTapehostVersion.useQuery();
 	const { data: whitelabeling } = api.whitelabeling.get.useQuery(undefined, {
 		staleTime: 5 * 60 * 1000,

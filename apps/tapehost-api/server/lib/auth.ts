@@ -484,43 +484,20 @@ const createBetterAuth = () =>
 							return;
 						}
 
-						if (IS_CLOUD || !isAdminPresent) {
-							const createdOrganization = await db.transaction(async (tx) => {
-								const organization = await tx
-									.insert(schema.organization)
-									.values({
-										name: "My Organization",
-										ownerId: user.id,
-										createdAt: new Date(),
-									})
-									.returning()
-									.then((res) => res[0]);
-
-								await tx.insert(schema.member).values({
-									userId: user.id,
-									organizationId: organization?.id || "",
-									role: "owner",
-									createdAt: new Date(),
-									isDefault: true, // Mark first organization as default
-								});
-
-								return organization;
+						if (IS_CLOUD) {
+							void captureEvent({
+								distinctId: user.id,
+								event: "user_signed_up",
+								sessionId: getPostHogSessionId(context?.request?.headers),
+								properties: {
+									method: context?.path,
+									$set: { email: user.email, name: user.name },
+									$set_once: { signed_up_at: new Date().toISOString() },
+								},
 							});
+						}
 
-							if (IS_CLOUD) {
-								void captureEvent({
-									distinctId: user.id,
-									event: "user_signed_up",
-									organizationId: createdOrganization?.id,
-									sessionId: getPostHogSessionId(context?.request?.headers),
-									properties: {
-										method: context?.path,
-										$set: { email: user.email, name: user.name },
-										$set_once: { signed_up_at: new Date().toISOString() },
-									},
-								});
-							}
-						} else if (isSSORequest) {
+						if (isSSORequest) {
 							const providerId = context?.params?.providerId;
 							if (!providerId) {
 								throw new APIError("BAD_REQUEST", {
@@ -566,8 +543,9 @@ const createBetterAuth = () =>
 							}
 							await recordSessionActivity(session);
 						}
-						// Find the default organization for this user
-						// Priority: 1) isDefault=true, 2) most recently created
+						if (IS_SERVERLESS) {
+							return { data: { ...session } };
+						}
 						const member = await db.query.member.findFirst({
 							where: eq(schema.member.userId, session.userId),
 							orderBy: [
@@ -848,12 +826,46 @@ const resolveRequest = async (request: IncomingMessage) => {
 				JSON.parse(apiKeyRecord.metadata || "{}") as {
 					organizationId?: string;
 				}
-			).organizationId;
+			).organizationId?.trim() ?? "";
+
+			const userFromDb = apiKeyRecord.user as typeof apiKeyRecord.user & {
+				firstName: string;
+				lastName: string;
+			};
 
 			if (!organizationId) {
+				if (!IS_SERVERLESS) {
+					return {
+						session: null,
+						user: null,
+					};
+				}
+				if (userFromDb.deactivatedAt) {
+					return {
+						session: null,
+						user: null,
+					};
+				}
 				return {
-					session: null,
-					user: null,
+					session: {
+						userId: apiKeyRecord.user.id,
+						activeOrganizationId: "",
+					},
+					user: {
+						id: userFromDb.id,
+						name: userFromDb.firstName,
+						email: userFromDb.email,
+						primaryWalletAddress: userFromDb.primaryWalletAddress,
+						emailVerified: userFromDb.emailVerified,
+						image: userFromDb.image,
+						createdAt: userFromDb.createdAt,
+						updatedAt: userFromDb.updatedAt,
+						twoFactorEnabled: userFromDb.twoFactorEnabled,
+						role: "owner",
+						ownerId: apiKeyRecord.user.id,
+						enableEnterpriseFeatures: userFromDb.enableEnterpriseFeatures,
+						isValidEnterpriseLicense: userFromDb.isValidEnterpriseLicense,
+					},
 				};
 			}
 
@@ -873,12 +885,6 @@ const resolveRequest = async (request: IncomingMessage) => {
 					user: null,
 				};
 			}
-
-			// When accessing from DB, use actual column names
-			const userFromDb = apiKeyRecord.user as typeof apiKeyRecord.user & {
-				firstName: string;
-				lastName: string;
-			};
 
 			const mockSession = {
 				session: {
@@ -927,47 +933,66 @@ const resolveRequest = async (request: IncomingMessage) => {
 	}
 
 	if (session?.user) {
-		const member = await db.query.member.findFirst({
-			where: and(
-				eq(schema.member.userId, session.user.id),
-				...(session.session.activeOrganizationId
-					? [
-							eq(
-								schema.member.organizationId,
-								session.session.activeOrganizationId || "",
-							),
-						]
-					: []),
-			),
-			orderBy: [desc(schema.member.isDefault), desc(schema.member.createdAt)],
-			with: {
-				organization: true,
-				user: true,
-			},
-		});
-
-		if (member?.user.deactivatedAt) {
-			return {
-				session: null,
-				user: null,
-			};
-		}
-
-		session.user.role = member?.role || "member";
-		(
-			session.user as typeof session.user & {
-				primaryWalletAddress?: string | null;
+		const activeOrgId = session.session.activeOrganizationId?.trim();
+		if (IS_SERVERLESS && !activeOrgId) {
+			const userRow = await db.query.user.findFirst({
+				where: eq(schema.user.id, session.user.id),
+			});
+			if (userRow?.deactivatedAt) {
+				return { session: null, user: null };
 			}
-		).primaryWalletAddress = member?.user.primaryWalletAddress ?? null;
-		session.user.enableEnterpriseFeatures =
-			member?.user.enableEnterpriseFeatures || false;
-		session.user.isValidEnterpriseLicense =
-			member?.user.isValidEnterpriseLicense || false;
-		session.session.activeOrganizationId = member?.organization.id || "";
-		if (member) {
-			session.user.ownerId = member.organization.ownerId;
-		} else {
+			session.user.role = "owner";
+			(
+				session.user as typeof session.user & {
+					primaryWalletAddress?: string | null;
+				}
+			).primaryWalletAddress = userRow?.primaryWalletAddress ?? null;
+			session.user.enableEnterpriseFeatures =
+				userRow?.enableEnterpriseFeatures || false;
+			session.user.isValidEnterpriseLicense =
+				userRow?.isValidEnterpriseLicense || false;
+			session.session.activeOrganizationId = "";
 			session.user.ownerId = session.user.id;
+		} else {
+			const member = await db.query.member.findFirst({
+				where: and(
+					eq(schema.member.userId, session.user.id),
+					...(activeOrgId
+						? [eq(schema.member.organizationId, activeOrgId)]
+						: []),
+				),
+				orderBy: [desc(schema.member.isDefault), desc(schema.member.createdAt)],
+				with: {
+					organization: true,
+					user: true,
+				},
+			});
+
+			if (member?.user.deactivatedAt) {
+				return {
+					session: null,
+					user: null,
+				};
+			}
+
+			session.user.role = member?.role || "member";
+			(
+				session.user as typeof session.user & {
+					primaryWalletAddress?: string | null;
+				}
+			).primaryWalletAddress = member?.user.primaryWalletAddress ?? null;
+			session.user.enableEnterpriseFeatures =
+				member?.user.enableEnterpriseFeatures || false;
+			session.user.isValidEnterpriseLicense =
+				member?.user.isValidEnterpriseLicense || false;
+			session.session.activeOrganizationId = activeOrgId
+				? member?.organization.id || activeOrgId
+				: "";
+			if (member) {
+				session.user.ownerId = member.organization.ownerId;
+			} else {
+				session.user.ownerId = session.user.id;
+			}
 		}
 	}
 

@@ -47,6 +47,7 @@ import { removeRollbackById } from "./rollbacks";
 import { findScheduleById } from "./schedule";
 import { findServerById, type Server } from "./server";
 import { findVolumeBackupById } from "./volume-backups";
+import { findProjectById } from "./project";
 
 export type ServicePath = { href: string | null; label: string };
 
@@ -209,16 +210,17 @@ export const createDeployment = async (
 
 /** Serverless: visible deployment row before the Postgres worker claims the job. */
 export const createQueuedDeployment = async (input: {
+	projectId?: string;
 	applicationId?: string;
 	composeId?: string;
 	title: string;
 	description?: string;
 	targetNetworkProfile?: string;
 }) => {
-	if (!input.applicationId && !input.composeId) {
+	if (!input.projectId && !input.applicationId && !input.composeId) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
-			message: "applicationId or composeId required",
+			message: "projectId, applicationId, or composeId required",
 		});
 	}
 
@@ -229,12 +231,22 @@ export const createQueuedDeployment = async (input: {
 		});
 	}
 
-	const application = await findApplicationById(input.applicationId!);
-	await removeLastTenDeployments(
-		input.applicationId!,
-		"application",
-		application.serverId,
-	);
+	const appName = input.projectId
+		? (await findProjectById(input.projectId)).appName
+		: (await findApplicationById(input.applicationId!)).appName;
+
+	if (input.projectId) {
+		await removeLastTenDeployments(input.projectId, "project");
+	}
+
+	if (input.applicationId) {
+		const application = await findApplicationById(input.applicationId);
+		await removeLastTenDeployments(
+			input.applicationId,
+			"application",
+			application.serverId,
+		);
+	}
 
 	const deploymentId = nanoid();
 	const useDbLogs = IS_SERVERLESS;
@@ -242,9 +254,9 @@ export const createQueuedDeployment = async (input: {
 	if (!useDbLogs) {
 		const { LOGS_PATH } = paths(false);
 		const formattedDateTime = format(new Date(), "yyyy-MM-dd:HH:mm:ss");
-		const fileName = `${application.appName}-${formattedDateTime}.log`;
-		logFilePath = path.join(LOGS_PATH, application.appName, fileName);
-		await fsPromises.mkdir(path.join(LOGS_PATH, application.appName), {
+		const fileName = `${appName}-${formattedDateTime}.log`;
+		logFilePath = path.join(LOGS_PATH, appName, fileName);
+		await fsPromises.mkdir(path.join(LOGS_PATH, appName), {
 			recursive: true,
 		});
 		await fsPromises.writeFile(
@@ -257,7 +269,8 @@ export const createQueuedDeployment = async (input: {
 		.insert(deployments)
 		.values({
 			deploymentId,
-			applicationId: input.applicationId!,
+			...(input.projectId ? { projectId: input.projectId } : {}),
+			...(input.applicationId ? { applicationId: input.applicationId } : {}),
 			title: input.title || "Deployment",
 			status: "queued",
 			logPath: logFilePath,
@@ -742,6 +755,7 @@ export const removeDeploymentsByApplicationId = async (
 const getDeploymentsByType = async (
 	id: string,
 	type:
+		| "project"
 		| "application"
 		| "compose"
 		| "server"
@@ -751,7 +765,10 @@ const getDeploymentsByType = async (
 		| "volumeBackup",
 ) => {
 	const deploymentList = await db.query.deployments.findMany({
-		where: eq(deployments[`${type}Id`], id),
+		where:
+			type === "project"
+				? eq(deployments.projectId, id)
+				: eq(deployments[`${type}Id`], id),
 		orderBy: desc(deployments.createdAt),
 		with: {
 			rollback: { columns: { fullContext: false } },
@@ -775,6 +792,7 @@ export const removeDeployments = async (application: Application) => {
 const removeLastTenDeployments = async (
 	id: string,
 	type:
+		| "project"
 		| "application"
 		| "compose"
 		| "server"
