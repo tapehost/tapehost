@@ -2,7 +2,28 @@
 
 Command-line client for Tapehost static DeWEB deploys. The CLI talks to **tapehost-api** only—it does not run builds or hold operator keys.
 
-## Install (monorepo)
+## Install
+
+### Users (production)
+
+**npm** (Node.js **22+**):
+
+```bash
+npm install -g @tapehost/cli
+tapehost login
+```
+
+**curl** (same npm global install under the hood):
+
+```bash
+curl -fsSL https://tapehost.com/cli/install.sh | bash
+```
+
+Pin a version: `bash -s -- --version 0.1.0` or set `TAPEHOST_CLI_VERSION`.
+
+After login, credentials live in `~/.config/tapehost/credentials.json` with production `apiUrl` / `webUrl` from the API.
+
+### Monorepo contributors
 
 ```bash
 pnpm install
@@ -10,9 +31,18 @@ pnpm cli:build   # once, or after CLI changes
 pnpm tapehost --help
 ```
 
-From the repo root, use **`pnpm tapehost <command>`** (e.g. `pnpm tapehost login`, `pnpm tapehost deploy`).
+From the repo root, use **`pnpm tapehost <command>`** (e.g. `pnpm tapehost login`, `pnpm tapehost deploy`). This path is unchanged when developing Tapehost itself.
 
-Published npm package (`@tapehost/cli`) is optional later.
+### Publish CLI (maintainers)
+
+```bash
+pnpm cli:build
+pnpm cli:publish    # or: cd packages/tapehost-cli && npm publish --access public
+```
+
+Bump `version` in `packages/tapehost-cli/package.json` before publishing. After editing `scripts/install-cli.sh`, run **`pnpm cli:sync-installer`** so `https://tapehost.com/cli/install.sh` matches (deploy **tapehost-web**).
+
+**403 on publish:** enable npm **2FA (authorization and writes)**, `npm login`, and ensure your user can publish to the `@tapehost` scope. See `packages/tapehost-cli/README.md`.
 
 ## Authentication
 
@@ -37,10 +67,10 @@ run: pnpm tapehost deploy
 
 ## Configuration
 
-| Location | Purpose |
-|----------|---------|
-| `~/.config/tapehost/credentials.json` | `apiUrl`, `webUrl`, `apiKey` |
-| `.tapehost/project.json` (repo root) | `applicationId`, `projectId`, `environmentId` |
+| Location                              | Purpose                                       |
+| ------------------------------------- | --------------------------------------------- |
+| `~/.config/tapehost/credentials.json` | `apiUrl`, `webUrl`, `apiKey`                  |
+| `.tapehost/project.json` (repo root)  | `applicationId`, `projectId`, `environmentId` |
 
 Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`.
 
@@ -50,28 +80,28 @@ Optional file in the project root (same rules as `.gitignore` lines). Always exc
 
 ### API (CLI upload)
 
-| Env | Purpose |
-|-----|---------|
-| `TAPEHOST_CLI_SOURCE_DIR` | Where staged deploy zips are stored (default: `$TMP/tapehost-cli-sources`) |
-| `TAPEHOST_CLI_SOURCE_MAX_MB` | Max upload size (default `200`) |
+| Env                          | Purpose                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| `TAPEHOST_CLI_SOURCE_DIR`    | Where staged deploy zips are stored (default: `$TMP/tapehost-cli-sources`) |
+| `TAPEHOST_CLI_SOURCE_MAX_MB` | Max upload size (default `200`)                                            |
 
 Requires `zip` on your PATH for `tapehost deploy` packaging.
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `tapehost deploy` | **Primary flow:** auto-create project if needed, zip cwd, upload, build, publish (no Git, no dashboard) |
-| `tapehost init` | Create serverless project + GitHub link (optional; Git-first setup) |
-| `tapehost link` | Pick an existing app (CLI or GitHub) |
-| `tapehost` (no subcommand) | Same as `tapehost deploy` |
-| `tapehost login` / `logout` / `whoami` | Auth (`whoami` = Tapehost account; not the publishing wallet) |
-| `tapehost operator` | Publishing (operator) wallet address + OKB balances per network |
-| `tapehost operator --json` | Machine-readable wallet + balance snapshots |
-| `tapehost deploy --logs` | Stream build logs in the terminal |
-| `tapehost deploy --prod` | GitHub-linked apps only (mainnet fork) |
-| `tapehost deployments` | List recent deployments |
-| `tapehost inspect <id>` | Deployment details + tape URL when done |
+| Command                                | Description                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `tapehost deploy`                      | **Primary flow:** auto-create project if needed, zip cwd, upload, build, publish (no Git, no dashboard) |
+| `tapehost init`                        | Create serverless project + GitHub link (optional; Git-first setup)                                     |
+| `tapehost link`                        | Pick an existing app (CLI or GitHub)                                                                    |
+| `tapehost` (no subcommand)             | Same as `tapehost deploy`                                                                               |
+| `tapehost login` / `logout` / `whoami` | Auth (`whoami` = Tapehost account; not the publishing wallet)                                           |
+| `tapehost operator`                    | Publishing (operator) wallet address + OKB balances per network                                         |
+| `tapehost operator --json`             | Machine-readable wallet + balance snapshots                                                             |
+| `tapehost deploy --logs`               | Stream build logs in the terminal                                                                       |
+| `tapehost deploy --prod`               | GitHub-linked apps only (mainnet fork)                                                                  |
+| `tapehost deployments`                 | List recent deployments                                                                                 |
+| `tapehost inspect <id>`                | Deployment details + tape URL when done                                                                 |
 
 ## Deploy semantics
 

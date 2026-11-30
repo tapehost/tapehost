@@ -1,26 +1,31 @@
 {
 	"name": "@tapehost/cli",
 	"version": "0.1.0",
-	"private": true,
+	"description": "Tapehost CLI — deploy static apps to TapeOut DeWEB",
 	"type": "module",
 	"bin": {
 		"tapehost": "./dist/index.js"
 	},
+	"files": ["dist", "README.md"],
 	"scripts": {
 		"build": "tsup",
 		"dev": "tsup --watch",
 		"typecheck": "vitest run",
-		"test": "vitest run"
+		"test": "vitest run",
+		"prepublishOnly": "npm run build"
+	},
+	"publishConfig": {
+		"access": "public"
 	},
 	"dependencies": {
 		"@clack/prompts": "^0.10.0",
-		"@tapehost/cli-types": "workspace:*",
 		"@trpc/client": "11.10.0",
 		"citty": "^0.1.6",
 		"open": "^10.1.0",
 		"superjson": "^2.2.2"
 	},
 	"devDependencies": {
+		"@tapehost/cli-types": "workspace:*",
 		"@trpc/server": "11.10.0",
 		"@types/node": "^22.10.5",
 		"tsup": "^8.3.5",

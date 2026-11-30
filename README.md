@@ -84,8 +84,11 @@ ALLOW_EMPTY_PROTOCOL=1 VERIFY_TARGET=public ./bin/tapeout verify-env
 | [`apps/shared`](apps/shared/) | Shared Go libs + `cmd/tapeout` (Anvil, verify, orchestration) |
 | [`apps/tapehost-api`](apps/tapehost-api/) | TapeOut control plane (Express + tRPC, static → DeWEB deploy) |
 | [`apps/tapehost-web`](apps/tapehost-web/) | Vite dashboard (talks to tapehost-api) |
+| [`apps/tapehost-build`](apps/tapehost-build/) | Build + DeWEB publish worker (Go; not on Vercel API) |
 
 Each app owns its Go code (`deweb-viewer/viewer`, `deweb-deployer/deployer`). [`apps/shared/`](apps/shared/) has cross-cutting libs and [`cmd/tapeout`](apps/shared/cmd/tapeout). Overview: [`apps/README.md`](apps/README.md).
+
+**Packages:** [`packages/tapehost-cli`](packages/tapehost-cli/) — npm [`@tapehost/cli`](https://www.npmjs.com/package/@tapehost/cli) (deploy/login client for tapehost-api).
 
 ### Tapehost stack (dev)
 
@@ -99,6 +102,30 @@ pnpm stack:dev   # API :4000 + web :5173
 
 **Mainnet-fork deploys (local):** `pnpm chain:mainnet-fork` (Anvil **196** + `--optimism`, forks X Layer mainnet). Set `TAPEHOST_ENABLE_MAINNET_FORK=1`, `LOCAL_RPC=http://127.0.0.1:8545`, then choose **Mainnet** in the deploy modal. `pnpm chain` (default **1952**) is for testnet harness proofs only.
 
+### Tapehost CLI (`tapehost`)
+
+Command-line deploys and auth against **tapehost-api** (no local builds; workers run in **tapehost-build**). Commands, prod URLs, and CI auth: [`docs/TAPEHOST_CLI.md`](docs/TAPEHOST_CLI.md).
+
+**Users (npm):**
+
+```bash
+npm install -g @tapehost/cli
+tapehost login
+# or: curl -fsSL https://tapehost.com/cli/install.sh | bash
+```
+
+**Monorepo:**
+
+```bash
+pnpm cli:build
+pnpm tapehost --help
+pnpm tapehost login    # with pnpm stack:dev (API :4000)
+```
+
+Maintainers: `pnpm cli:publish`, `pnpm cli:sync-installer` (copies [`scripts/install-cli.sh`](scripts/install-cli.sh) to the web app for `https://tapehost.com/cli/install.sh`).
+
+The Go **`tapeout`** binary below is separate (chain proofs and local DeWEB); it is not the Tapehost dashboard CLI.
+
 ## Configuration
 
 - [`config/network.json`](config/network.json) — chain metadata, RPCs, faucet, TapeKit area code `2`
@@ -109,7 +136,7 @@ pnpm stack:dev   # API :4000 + web :5173
 
 See [`vendor/README.md`](vendor/README.md). TapeKit and tapeout-forge are **not** downloaded until you approve.
 
-## CLI (`bin/tapeout`)
+## TapeOut CLI (`bin/tapeout`)
 
 Source: [`apps/shared/cmd/tapeout/`](apps/shared/cmd/tapeout/).
 
