@@ -24,9 +24,12 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [supportReference, setSupportReference] = useState<string | null>(null);
 
+	const walletQueryEnabled =
+		walletAuthEnabled && sessionResolved && hasSession;
+
 	const { data: wallet, isPending: walletPending } =
 		api.operatorWallet.get.useQuery(undefined, {
-			enabled: walletAuthEnabled,
+			enabled: walletQueryEnabled,
 			staleTime: Number.POSITIVE_INFINITY,
 			gcTime: 30 * 60_000,
 			refetchOnMount: false,
@@ -75,7 +78,7 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 	}, [walletAuthEnabled, sessionResolved, hasSession, router]);
 
 	useEffect(() => {
-		if (!walletAuthEnabled) {
+		if (!walletQueryEnabled) {
 			return;
 		}
 		if (wallet) {
@@ -89,7 +92,7 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 		}
 		provisionStarted.current = true;
 		void runProvisioning();
-	}, [walletAuthEnabled, wallet, walletPending, runProvisioning]);
+	}, [walletQueryEnabled, wallet, walletPending, runProvisioning]);
 
 	if (!walletAuthEnabled) {
 		return <>{children}</>;
@@ -99,34 +102,21 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 		return <>{children}</>;
 	}
 
-	if (walletPending) {
-		return (
-			<OperatorProvisioningScreen
-				busy
-				errorMessage={null}
-				supportReference={null}
-				onRetry={() => undefined}
-			/>
-		);
-	}
+	const showProvisioningScreen =
+		gateState === "error" ||
+		gateState === "provisioning" ||
+		ensureBusy;
 
-	if (gateState === "error") {
+	if (showProvisioningScreen) {
 		return (
 			<OperatorProvisioningScreen
-				busy={ensureBusy}
-				errorMessage={errorMessage}
-				supportReference={supportReference}
+				busy={gateState === "provisioning" || ensureBusy}
+				errorMessage={gateState === "error" ? errorMessage : null}
+				supportReference={gateState === "error" ? supportReference : null}
 				onRetry={() => void runProvisioning()}
 			/>
 		);
 	}
 
-	return (
-		<OperatorProvisioningScreen
-			busy={gateState === "provisioning" || ensureBusy}
-			errorMessage={null}
-			supportReference={null}
-			onRetry={() => undefined}
-		/>
-	);
+	return <>{children}</>;
 };
