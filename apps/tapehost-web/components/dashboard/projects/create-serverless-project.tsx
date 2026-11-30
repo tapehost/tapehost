@@ -44,6 +44,7 @@ import {
 import { cn } from "@/lib/utils";
 import { slugify } from "@/lib/slug";
 import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
+import { stripGithubInstallQuery } from "@/lib/github-connect-return";
 import { api } from "@/utils/api";
 
 const schema = z.object({
@@ -192,27 +193,17 @@ export const CreateServerlessProject = () => {
 	}, [branches, form]);
 
 	useEffect(() => {
-		if (router.query.github === "installed") {
+		const gh = router.query.github;
+		if (gh === "installed") {
 			toast.success("GitHub connected");
-			const { github: _, ...rest } = router.query;
-			router.replace(
-				{ pathname: router.pathname, query: rest },
-				undefined,
-				{ shallow: true },
-			);
-		}
-		if (router.query.github === "duplicate_installation") {
+			stripGithubInstallQuery(router);
+		} else if (gh === "duplicate_installation") {
 			toast.error(
 				"That GitHub installation is already linked. Sign in as a different GitHub user, or choose another organization on the install screen.",
 			);
-			const { github: _, ...rest } = router.query;
-			router.replace(
-				{ pathname: router.pathname, query: rest },
-				undefined,
-				{ shallow: true },
-			);
+			stripGithubInstallQuery(router);
 		}
-	}, [router]);
+	}, [router.pathname, router.query.github, router]);
 
 	const createProject = api.project.create.useMutation();
 	const createApplication = api.application.create.useMutation();

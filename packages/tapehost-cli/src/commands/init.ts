@@ -66,7 +66,7 @@ export const initCommand = defineCommand({
 		const branches = await client.github.getGithubBranches.query({
 			githubId: String(githubId),
 			owner: owner!,
-			repository: name!,
+			repo: name!,
 		});
 
 		const branchNames =

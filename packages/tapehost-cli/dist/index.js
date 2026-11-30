@@ -925,7 +925,7 @@ ${connect.installUrl}`);
     const branches = await client.github.getGithubBranches.query({
       githubId: String(githubId),
       owner,
-      repository: name
+      repo: name
     });
     const branchNames = branches.length > 0 ? branches.map((b) => typeof b === "string" ? b : b.name) : [defaultBranch];
     const branch = await p6.select({

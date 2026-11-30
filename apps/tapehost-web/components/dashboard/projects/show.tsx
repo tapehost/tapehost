@@ -59,7 +59,6 @@ import { useWalletTapehostSync } from "@/src/providers/wallet-tapehost-sync-prov
 import { useWalletFirstCutoverState } from "@/src/hooks/use-wallet-first-cutover";
 import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
 import { SignedOutDashboard } from "./signed-out-dashboard";
-import { ExportProject } from "../project/export-import/export-project";
 import { ImportProject } from "../project/export-import/import-project";
 import { HandleProject } from "./handle-project";
 import { ProjectEnvironment } from "./project-environment";
@@ -440,19 +439,6 @@ export const ShowProjects = () => {
 																						projectId={project.projectId}
 																					/>
 																				</div>
-																				<div
-																					onClick={(e) => e.stopPropagation()}
-																				>
-																					{canTransfer && (
-																						<ExportProject
-																							projectId={project.projectId}
-																							environments={
-																								project.environments
-																							}
-																						/>
-																					)}
-																				</div>
-
 																				<div
 																					onClick={(e) => e.stopPropagation()}
 																				>

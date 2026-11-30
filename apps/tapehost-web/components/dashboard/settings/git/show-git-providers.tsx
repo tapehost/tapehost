@@ -34,6 +34,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { stripGithubInstallQuery } from "@/lib/github-connect-return";
 import { api } from "@/utils/api";
 import { DEFAULT_GITHUB_URL } from "@/utils/github-utils";
 import { AddBitbucketProvider } from "./bitbucket/add-bitbucket-provider";
@@ -54,14 +55,9 @@ export const ShowGitProviders = () => {
 			toast.error(
 				"That GitHub installation is already linked. Sign in as a different GitHub user, or choose another organization on the install screen.",
 			);
-			const { github: _, ...rest } = router.query;
-			void router.replace(
-				{ pathname: router.pathname, query: rest },
-				undefined,
-				{ shallow: true },
-			);
+			stripGithubInstallQuery(router);
 		}
-	}, [router]);
+	}, [router.pathname, router.query.github, router]);
 	const syncInstallation = api.github.syncPlatformInstallation.useMutation({
 		onSuccess: () => {
 			toast.success("GitHub installation linked to Tapehost");

@@ -216,7 +216,11 @@ export const CliConnectGithubConfiguration = ({
 		}
 	};
 
-	if (providersLoading || platformGithubLoading) {
+	const waitingForGithubLinkState =
+		(needsGithubInstall || needsResumeInstall) &&
+		(providersLoading || platformGithubLoading);
+
+	if (waitingForGithubLinkState) {
 		return (
 			<div className="text-muted-foreground flex items-center gap-2 text-sm">
 				<Loader2 className="size-4 animate-spin" />
@@ -321,12 +325,6 @@ export const CliConnectGithubConfiguration = ({
 											) : null}
 										</SelectContent>
 									</Select>
-									<FormDescription>
-										+ Add account opens GitHub’s sign-in page so you can link a
-										different user or organization. On the install screen, pick
-										another account or org—not only &ldquo;Configure&rdquo; on
-										the installation you already use.
-									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							)}

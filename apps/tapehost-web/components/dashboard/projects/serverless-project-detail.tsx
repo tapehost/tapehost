@@ -2,7 +2,7 @@ import { Loader2, PlusIcon } from "lucide-react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
 import { ShowEnvironment } from "@/components/dashboard/application/environment/show";
@@ -28,6 +28,7 @@ import {
 	githubCommitUrl,
 	truncateCommitMessage,
 } from "@/lib/deployment-commit";
+import { stripGithubInstallQuery } from "@/lib/github-connect-return";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
 
@@ -52,11 +53,19 @@ export const ServerlessProjectDetail = () => {
 		typeof router.query.projectId === "string" ? router.query.projectId : "";
 	const tabFromUrl = parseTab(router.query.tab);
 
+	const githubInstallQueryHandled = useRef(false);
+
 	useEffect(() => {
 		const gh = router.query.github;
 		if (typeof gh !== "string") {
+			githubInstallQueryHandled.current = false;
 			return;
 		}
+		if (githubInstallQueryHandled.current) {
+			return;
+		}
+		githubInstallQueryHandled.current = true;
+
 		if (gh === "installed") {
 			toast.success("GitHub connected");
 			void utils.github.githubProviders.invalidate();
@@ -66,22 +75,16 @@ export const ServerlessProjectDetail = () => {
 				"That GitHub installation is already linked. Sign in as a different GitHub user, or choose another organization on the install screen.",
 			);
 		}
-		if (gh === "installed" || gh === "duplicate_installation") {
-			const { github: _, ...rest } = router.query;
-			void router.replace(
-				{ pathname: router.pathname, query: rest },
-				undefined,
-				{ shallow: true },
-			);
-		}
-	}, [router, utils]);
+		stripGithubInstallQuery(router);
+	}, [router, router.pathname, router.query.github, utils]);
 
 	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const { data: project, isPending: projectLoading } = api.project.one.useQuery(
 		{ projectId },
 		{ enabled: !!projectId },
 	);
-	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: permissions, isPending: permissionsPending } =
+		api.user.getPermissions.useQuery();
 	const tab = (() => {
 		if (tabFromUrl !== "deployments" || permissions?.deployment.read) {
 			if (
@@ -348,6 +351,11 @@ export const ServerlessProjectDetail = () => {
 							</div>
 					</CardHeader>
 					<CardContent className="space-y-2 border-t p-0 py-8">
+							{permissionsPending ? (
+								<div className="flex justify-center py-16">
+									<Loader2 className="size-6 animate-spin text-muted-foreground" />
+								</div>
+							) : (
 							<Tabs
 								value={tab}
 								className="w-full"
@@ -397,6 +405,7 @@ export const ServerlessProjectDetail = () => {
 									</TabsContent>
 								)}
 							</Tabs>
+							)}
 					</CardContent>
 				</DashboardPageFrame>
 			)}
