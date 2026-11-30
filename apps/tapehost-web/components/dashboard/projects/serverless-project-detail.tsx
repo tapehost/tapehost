@@ -52,6 +52,30 @@ export const ServerlessProjectDetail = () => {
 		typeof router.query.projectId === "string" ? router.query.projectId : "";
 	const tabFromUrl = parseTab(router.query.tab);
 
+	useEffect(() => {
+		const gh = router.query.github;
+		if (typeof gh !== "string") {
+			return;
+		}
+		if (gh === "installed") {
+			toast.success("GitHub connected");
+			void utils.github.githubProviders.invalidate();
+			void utils.github.platformGithub.invalidate();
+		} else if (gh === "duplicate_installation") {
+			toast.error(
+				"That GitHub installation is already linked. Sign in as a different GitHub user, or choose another organization on the install screen.",
+			);
+		}
+		if (gh === "installed" || gh === "duplicate_installation") {
+			const { github: _, ...rest } = router.query;
+			void router.replace(
+				{ pathname: router.pathname, query: rest },
+				undefined,
+				{ shallow: true },
+			);
+		}
+	}, [router, utils]);
+
 	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const { data: project, isPending: projectLoading } = api.project.one.useQuery(
 		{ projectId },
@@ -124,12 +148,6 @@ export const ServerlessProjectDetail = () => {
 			deployments[0]
 		);
 	}, [deployments]);
-	const deployedSha =
-		latestDoneDeployment?.sourceCommitSha ??
-		latestDoneDeployment?.description?.replace(/^Commit:\s*/i, "")?.split(
-			/\s/,
-		)[0];
-
 	const headerCommit = useMemo(() => {
 		if (latestDoneDeployment) {
 			const fromDeployment = deploymentCommitInfo(latestDoneDeployment);
@@ -286,13 +304,6 @@ export const ServerlessProjectDetail = () => {
 												message={headerCommit.message}
 												commitHref={headerCommitHref}
 											/>
-										) : null}
-										{deployedSha &&
-										githubHead?.sha &&
-										deployedSha !== githubHead.sha ? (
-											<p className="text-xs text-amber-700 dark:text-amber-400">
-												Newer commits on GitHub — redeploy to publish.
-											</p>
 										) : null}
 									</div>
 								) : null}

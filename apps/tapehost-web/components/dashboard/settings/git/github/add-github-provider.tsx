@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { buildGithubSetupState } from "@tapehost/server/utils/github-setup-state";
 import { api } from "@/utils/api";
 import { DEFAULT_GITHUB_URL, resolveGithubBaseUrl } from "@/utils/github-utils";
 
@@ -20,11 +21,14 @@ type AddGithubProviderProps = {
 	direct?: boolean;
 	/** Inline link style when already connected (import screen). */
 	compact?: boolean;
+	/** Relative path to open after GitHub App installation completes. */
+	returnTo?: string;
 };
 
 export const AddGithubProvider = ({
 	direct = false,
 	compact = false,
+	returnTo,
 }: AddGithubProviderProps) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const { data: activeOrganization } = api.organization.active.useQuery();
@@ -97,18 +101,21 @@ export const AddGithubProvider = ({
 	const resumeInstallUrl =
 		platformGithub?.pendingGithubId &&
 		platformGithub.appSlug &&
-		platformGithub.webhookUrlValid
-			? `https://github.com/apps/${platformGithub.appSlug}/installations/new?state=${encodeURIComponent(`gh_setup:${platformGithub.pendingGithubId}`)}`
+		platformGithub.platformConnectAllowed
+			? `https://github.com/apps/${platformGithub.appSlug}/installations/new?state=${encodeURIComponent(buildGithubSetupState(platformGithub.pendingGithubId, returnTo))}`
 			: null;
 
 	const connectDisabled =
-		!platformGithub?.webhookUrlValid || connectPlatform.isPending;
+		!platformGithub?.platformConnectAllowed || connectPlatform.isPending;
 
 	const hasLinkedGithub = (linkedProviders?.length ?? 0) > 0;
 
 	const startPlatformConnect = (additionalInstallation?: boolean) => {
 		connectPlatform.mutate(
-			additionalInstallation ? { additionalInstallation: true } : undefined,
+			{
+				...(additionalInstallation ? { additionalInstallation: true } : {}),
+				...(returnTo ? { returnTo } : {}),
+			},
 			{
 				onSuccess: (data) => {
 					if (data.alreadyConnected) {

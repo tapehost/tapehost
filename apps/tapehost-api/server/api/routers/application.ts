@@ -1553,7 +1553,7 @@ export const applicationRouter = createTRPCRouter({
 			}
 			const deployment = await createQueuedDeployment({
 				applicationId: input.applicationId,
-				title: input.title || "CLI deploy",
+				title: input.title || "tapehost deploy",
 				description: input.description || "Waiting for source upload",
 				targetNetworkProfile: input.networkProfile,
 			});
@@ -1585,7 +1585,7 @@ export const applicationRouter = createTRPCRouter({
 			}
 			const jobData: DeploymentJob = {
 				applicationId: input.applicationId,
-				titleLog: "CLI deploy",
+				titleLog: "tapehost deploy",
 				descriptionLog: "Deployed via tapehost CLI",
 				type: "deploy",
 				applicationType: "application",

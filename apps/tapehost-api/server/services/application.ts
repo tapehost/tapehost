@@ -273,7 +273,7 @@ export const executeServerlessStaticBuildForDeployment = async ({
 			}
 		} else if (application.sourceType === "cli") {
 			await updateDeployment(deploymentId, {
-				title: "CLI deploy",
+				title: "tapehost deploy",
 				description: "Deployed via tapehost CLI",
 			});
 		}

@@ -9,6 +9,15 @@ export const GENERIC_DEPLOYMENT_TITLES = new Set([
 export const isGenericDeploymentTitle = (title: string) =>
 	GENERIC_DEPLOYMENT_TITLES.has(title.trim().toLowerCase());
 
+/** Legacy CLI deployment title → dashboard label. */
+export const normalizeDeploySourceLabel = (title: string) => {
+	const t = title.trim();
+	if (t.toLowerCase() === "cli deploy") {
+		return "tapehost deploy";
+	}
+	return t;
+};
+
 /** Display cap for commit subject/body on deployment UI. */
 export const DEPLOYMENT_COMMIT_MESSAGE_MAX_LENGTH = 72;
 
@@ -68,7 +77,7 @@ export function deploymentCommitInfo(input: {
 	let message =
 		input.sourceCommitMessage?.trim() ||
 		(input.title?.trim() && !isGenericDeploymentTitle(input.title)
-			? input.title.trim()
+			? normalizeDeploySourceLabel(input.title)
 			: null) ||
 		null;
 

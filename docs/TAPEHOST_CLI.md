@@ -79,7 +79,7 @@ Requires `zip` on your PATH for `tapehost deploy` packaging.
 
 1. First `tapehost deploy` in a folder creates a serverless project + app (`sourceType: cli`) and writes `.tapehost/project.json`.
 2. CLI zips the directory (respecting `.tapehostignore`), uploads via `PUT /api/cli/deploy/:deploymentId/source`, then queues build → DeWEB publish on **tapehost-build**.
-3. **Git is optional:** connect a repository later in the dashboard (Configuration) or via `tapehost init` / `saveGithubProvider`. After Git is linked, `tapehost deploy` uses GitHub until you add a future `--local` flag.
+3. **Git is optional:** open the project **Configuration** tab and **Connect Git repository** (same project—Vercel-style), or use `tapehost init` for a separate Git-first project. After Git is linked, `tapehost deploy` uses GitHub until you add a future `--local` flag. Enable **Auto deploy** in the project header for push-to-deploy.
 
 ### GitHub-linked apps
 

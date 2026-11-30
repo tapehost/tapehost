@@ -3,7 +3,7 @@ import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/stand
 import { ArrowLeft, CheckIcon, ChevronsUpDown, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -84,6 +84,8 @@ const steps = [
 	{ id: "configure", label: "Configure" },
 ] as const;
 
+const NEW_PROJECT_GITHUB_RETURN = "/projects/new";
+
 export const CreateServerlessProject = () => {
 	const router = useRouter();
 	const utils = api.useUtils();
@@ -94,13 +96,31 @@ export const CreateServerlessProject = () => {
 	const { data: platformGithub } = api.github.platformGithub.useQuery();
 	const connectPlatform = api.github.connectPlatformGithub.useMutation();
 
+	const accountDisplayName = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const p of githubProviders ?? []) {
+			const n = p.gitProvider.name;
+			counts.set(n, (counts.get(n) ?? 0) + 1);
+		}
+		return (p: NonNullable<typeof githubProviders>[number]) => {
+			const dup = (counts.get(p.gitProvider.name) ?? 0) > 1;
+			if (dup && p.githubInstallationId) {
+				return `${p.gitProvider.name} (#${p.githubInstallationId})`;
+			}
+			return p.gitProvider.name;
+		};
+	}, [githubProviders]);
+
 	const addGithubAccountDisabled =
-		!platformGithub?.webhookUrlValid || connectPlatform.isPending;
+		!platformGithub?.platformConnectAllowed || connectPlatform.isPending;
 
 	const addGithubAccount = () => {
 		setAccountSelectOpen(false);
 		connectPlatform.mutate(
-			{ additionalInstallation: true },
+			{
+				additionalInstallation: true,
+				returnTo: NEW_PROJECT_GITHUB_RETURN,
+			},
 			{
 				onSuccess: (data) => {
 					if (data.alreadyConnected) {
@@ -174,6 +194,17 @@ export const CreateServerlessProject = () => {
 	useEffect(() => {
 		if (router.query.github === "installed") {
 			toast.success("GitHub connected");
+			const { github: _, ...rest } = router.query;
+			router.replace(
+				{ pathname: router.pathname, query: rest },
+				undefined,
+				{ shallow: true },
+			);
+		}
+		if (router.query.github === "duplicate_installation") {
+			toast.error(
+				"That GitHub installation is already linked. Sign in as a different GitHub user, or choose another organization on the install screen.",
+			);
 			const { github: _, ...rest } = router.query;
 			router.replace(
 				{ pathname: router.pathname, query: rest },
@@ -279,7 +310,7 @@ export const CreateServerlessProject = () => {
 					Install the Tapehost GitHub App to list and import your repositories.
 				</p>
 			</div>
-			<AddGithubProvider direct />
+			<AddGithubProvider direct returnTo={NEW_PROJECT_GITHUB_RETURN} />
 			<Button variant="ghost" asChild className="mt-2">
 				<Link href="/projects">Back to projects</Link>
 			</Button>
@@ -323,7 +354,7 @@ export const CreateServerlessProject = () => {
 											<SelectContent>
 												{githubProviders?.map((p) => (
 													<SelectItem key={p.githubId} value={p.githubId}>
-														{p.gitProvider.name}
+														{accountDisplayName(p)}
 													</SelectItem>
 												))}
 												{platformGithub?.platformAppConfigured ? (
