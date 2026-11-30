@@ -1,13 +1,8 @@
-export type GasPreflightEstimate = {
-	status: string;
-	estimateDigest?: string;
-};
+import type { AppRouter } from "@tapehost/app-router";
+import type { inferRouterOutputs } from "@trpc/server";
 
-export type DeploymentGasPreflightResult = {
-	estimate: GasPreflightEstimate;
-	warnRecommended?: boolean;
-	requiresAcknowledgement?: boolean;
-};
+export type DeploymentGasPreflightResult =
+	inferRouterOutputs<AppRouter>["deploymentGas"]["preflight"];
 
 export type GasPreflightAck = {
 	estimateDigest: string;

@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2, Terminal } from "lucide-react";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -52,6 +52,9 @@ function cliLoginReturnTo(code: string, afterFreshLogin: boolean) {
 	}
 	return `/cli/login?${params.toString()}`;
 }
+
+const cliPanelClass =
+	"w-full max-w-md rounded-2xl border border-border/80 bg-card/95 p-6 shadow-lg ring-1 ring-foreground/5 backdrop-blur-sm sm:p-8";
 
 export default function CliLoginPage() {
 	const router = useRouter();
@@ -140,18 +143,75 @@ export default function CliLoginPage() {
 	if (!code) {
 		return (
 			<OnboardingLayout authNav="login">
-				<p className="text-muted-foreground text-sm">Invalid CLI login link.</p>
+				<div className={cliPanelClass}>
+					<h1 className="text-center text-xl font-semibold">Invalid link</h1>
+					<p className="text-muted-foreground mt-2 text-center text-sm leading-relaxed">
+						This CLI login URL is missing a code. Run{" "}
+						<code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs">
+							tapehost login
+						</code>{" "}
+						again from your terminal.
+					</p>
+				</div>
 			</OnboardingLayout>
 		);
 	}
 
 	if (done) {
+		const linkedName = profile?.user
+			? accountLabel({
+					email: profile.user.email,
+					firstName: profile.user.firstName,
+					lastName: profile.user.lastName,
+					wallet: sessionWalletAddress ?? profile.user.primaryWalletAddress,
+				})
+			: null;
+
 		return (
 			<OnboardingLayout authNav="login">
-				<h1 className="text-xl font-semibold">CLI linked</h1>
-				<p className="text-muted-foreground mt-2 text-sm">
-					You can close this tab and return to your terminal.
-				</p>
+				<div className={cliPanelClass}>
+					<div className="flex flex-col items-center text-center">
+						<div className="mb-5 flex size-14 items-center justify-center rounded-full bg-emerald-500/10 ring-1 ring-emerald-500/25">
+							<CheckCircle2
+								className="size-7 text-emerald-600 dark:text-emerald-400"
+								strokeWidth={2}
+								aria-hidden
+							/>
+						</div>
+						<h1 className="text-xl font-semibold tracking-tight">
+							CLI connected
+						</h1>
+						<p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+							Your terminal is authorized for this organization.
+						</p>
+						{linkedName ? (
+							<p className="text-muted-foreground mt-1 text-xs">
+								Signed in as{" "}
+								<span className="text-foreground font-medium">{linkedName}</span>
+							</p>
+						) : null}
+					</div>
+
+					<div className="mt-8 rounded-xl border border-border/70 bg-muted/30 p-4">
+						<div className="flex items-start gap-3">
+							<div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background shadow-sm ring-1 ring-border/60">
+								<Terminal className="text-muted-foreground size-4" aria-hidden />
+							</div>
+							<div className="min-w-0 text-left">
+								<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+									Next step
+								</p>
+								<p className="mt-1 text-sm leading-relaxed text-foreground">
+									Close this tab and switch back to your terminal.{" "}
+									<code className="rounded-md bg-background/80 px-1.5 py-0.5 font-mono text-xs ring-1 ring-border/60">
+										tapehost
+									</code>{" "}
+									will finish logging in automatically.
+								</p>
+							</div>
+						</div>
+					</div>
+				</div>
 			</OnboardingLayout>
 		);
 	}
@@ -159,10 +219,12 @@ export default function CliLoginPage() {
 	if (!sessionKnown || !hasConfirmedSession) {
 		return (
 			<OnboardingLayout authNav="login">
-				<h1 className="text-xl font-semibold">Link Tapehost CLI</h1>
-				<div className="text-muted-foreground mt-6 flex items-center gap-2 text-sm">
-					<Loader2 className="size-4 animate-spin" />
-					Redirecting to sign in…
+				<div className={cliPanelClass}>
+					<h1 className="text-center text-xl font-semibold">Link Tapehost CLI</h1>
+					<div className="text-muted-foreground mt-8 flex items-center justify-center gap-2 text-sm">
+						<Loader2 className="size-4 animate-spin" />
+						Redirecting to sign in…
+					</div>
 				</div>
 			</OnboardingLayout>
 		);
@@ -171,22 +233,28 @@ export default function CliLoginPage() {
 	if (autoLinkAfterLogin) {
 		return (
 			<OnboardingLayout authNav="login">
-				<h1 className="text-xl font-semibold">Link Tapehost CLI</h1>
-				{error ? (
-					<>
-						<p className="text-destructive mt-4 text-sm">{error}</p>
-						<div className="mt-6">
-							<Button type="button" onClick={() => void linkCli()}>
-								Try again
-							</Button>
+				<div className={cliPanelClass}>
+					<h1 className="text-center text-xl font-semibold">Link Tapehost CLI</h1>
+					{error ? (
+						<>
+							<p className="text-destructive mt-6 text-center text-sm">{error}</p>
+							<div className="mt-6">
+								<Button
+									type="button"
+									className="w-full"
+									onClick={() => void linkCli()}
+								>
+									Try again
+								</Button>
+							</div>
+						</>
+					) : (
+						<div className="text-muted-foreground mt-8 flex items-center justify-center gap-2 text-sm">
+							<Loader2 className="size-4 animate-spin" />
+							Linking CLI to your account…
 						</div>
-					</>
-				) : (
-					<div className="text-muted-foreground mt-6 flex items-center gap-2 text-sm">
-						<Loader2 className="size-4 animate-spin" />
-						Linking CLI to your account…
-					</div>
-				)}
+					)}
+				</div>
 			</OnboardingLayout>
 		);
 	}
@@ -214,11 +282,7 @@ export default function CliLoginPage() {
 
 	return (
 		<OnboardingLayout authNav="login">
-			<div
-				className={cn(
-					"w-full rounded-2xl border border-border/80 bg-card/95 p-6 shadow-lg ring-1 ring-foreground/5 backdrop-blur-sm sm:p-8",
-				)}
-			>
+			<div className={cn(cliPanelClass)}>
 				<h1 className="text-center text-xl font-semibold">Link Tapehost CLI</h1>
 				<p className="text-muted-foreground mt-2 text-center text-sm">
 					Authorize the CLI running on your machine to use your Tapehost account.

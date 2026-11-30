@@ -1,0 +1,91 @@
+import * as p from "@clack/prompts";
+import { defineCommand } from "citty";
+import { resolveApiUrl, resolveWebUrl } from "../lib/config";
+import { formatOkbWei } from "../lib/format-okb-wei";
+import { createTapehostClient, hasAuthCredentials } from "../lib/trpc";
+
+export const operatorCommand = defineCommand({
+	meta: {
+		description:
+			"Show publishing (operator) wallet address and on-chain balances",
+	},
+	args: {
+		json: {
+			type: "boolean",
+			description: "Output JSON",
+			default: false,
+		},
+	},
+	async run({ args }) {
+		if (!hasAuthCredentials()) {
+			p.log.message("Not signed in.");
+			p.log.info(
+				`Run \`tapehost login\` or set TAPEHOST_API_KEY. API: ${resolveApiUrl()}`,
+			);
+			process.exit(1);
+		}
+
+		const client = createTapehostClient();
+		let wallet = await client.operatorWallet.get.query().catch(() => null);
+
+		if (!wallet) {
+			const spinner = p.spinner();
+			spinner.start("Provisioning operator wallet…");
+			try {
+				const ready = await client.operatorWallet.ensureReady.mutate();
+				wallet = ready.wallet;
+				spinner.stop("Operator wallet ready");
+			} catch (error) {
+				spinner.stop("Could not provision operator wallet");
+				p.cancel(
+					error instanceof Error
+						? error.message
+						: "Open the dashboard to finish setup",
+				);
+				p.log.info(`${resolveWebUrl()}/operator`);
+				process.exit(1);
+			}
+		}
+
+		const balances = await client.operatorWallet.balances.query();
+
+		if (args.json) {
+			console.log(
+				JSON.stringify(
+					{
+						wallet,
+						balances,
+						fundUrl: `${resolveWebUrl()}/operator`,
+					},
+					null,
+					2,
+				),
+			);
+			return;
+		}
+
+		p.intro("Operator wallet");
+		p.log.info(`Address: ${wallet.operatorAddress}`);
+		p.log.info(`Chain ID: ${wallet.chainId}`);
+		p.log.info(`Status: ${wallet.status}`);
+
+		const snapshots = balances?.snapshots ?? [];
+		if (snapshots.length === 0) {
+			p.log.warn("No balance snapshots (refresh from dashboard if needed).");
+		} else {
+			p.log.step("Balances");
+			for (const snap of snapshots) {
+				const bal =
+					snap.status === "ok" && snap.balanceWei != null
+						? `${formatOkbWei(snap.balanceWei)} ${snap.nativeSymbol}`
+						: "Unavailable";
+				const low =
+					snap.isLowBalance === true ? " (low)" : "";
+				p.log.message(`  ${snap.networkName}: ${bal}${low}`);
+			}
+		}
+
+		p.log.info(`Fund: ${resolveWebUrl()}/operator`);
+		p.outro("");
+	},
+});

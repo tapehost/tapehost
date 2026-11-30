@@ -2,11 +2,7 @@ import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
 import { projectDeploymentsUrl } from "../lib/dashboard-url";
 import { absoluteTapeHref } from "../lib/tape-access-url";
-import {
-	gasPreflightAckFromResult,
-	shouldBlockDeployWithoutAck,
-	type DeploymentGasPreflightResult,
-} from "../lib/gas-preflight";
+import { runDeployGasPreflight } from "../lib/deploy-gas-preflight";
 import {
 	findNewestDeploymentAfter,
 	waitForDeploymentById,
@@ -79,74 +75,11 @@ export const deployCommand = defineCommand({
 		});
 		const previousTopId = before[0]?.deploymentId ?? null;
 
-		let preflight: DeploymentGasPreflightResult | null = null;
-		try {
-			preflight = await client.deploymentGas.preflight.mutate({
-				applicationId: link.applicationId,
-				networkProfile,
-			});
-		} catch (error) {
-			p.cancel(
-				error instanceof Error ? error.message : "Gas preflight failed",
-			);
-			process.exit(1);
-		}
-
-		if (preflight.estimate.status === "unavailable") {
-			p.cancel("Gas estimate unavailable. Try again later.");
-			process.exit(1);
-		}
-
-		let acknowledgedLowBalance = false;
-		if (shouldBlockDeployWithoutAck(preflight)) {
-			const ok = await p.confirm({
-				message:
-					"Operator wallet balance may be low for this deploy. Continue anyway?",
-			});
-			if (p.isCancel(ok) || !ok) {
-				p.cancel("Cancelled");
-				process.exit(0);
-			}
-			acknowledgedLowBalance = true;
-		}
-
-		// Enqueue re-runs gas preflight; digest includes live gas price — refresh right before deploy.
-		preflight = await client.deploymentGas.preflight.mutate({
+		const { gasPreflightAck } = await runDeployGasPreflight(client, {
 			applicationId: link.applicationId,
 			networkProfile,
-			proceedDespiteLowBalance: acknowledgedLowBalance || undefined,
 		});
 
-		if (preflight.estimate.status === "unavailable") {
-			p.cancel("Gas estimate unavailable. Try again later.");
-			process.exit(1);
-		}
-
-		if (shouldBlockDeployWithoutAck(preflight) && !acknowledgedLowBalance) {
-			const ok = await p.confirm({
-				message:
-					"Operator wallet balance may be low for this deploy. Continue anyway?",
-			});
-			if (p.isCancel(ok) || !ok) {
-				p.cancel("Cancelled");
-				process.exit(0);
-			}
-			acknowledgedLowBalance = true;
-			preflight = await client.deploymentGas.preflight.mutate({
-				applicationId: link.applicationId,
-				networkProfile,
-				proceedDespiteLowBalance: true,
-			});
-			if (preflight.estimate.status === "unavailable") {
-				p.cancel("Gas estimate unavailable. Try again later.");
-				process.exit(1);
-			}
-		}
-
-		const gasPreflightAck = gasPreflightAckFromResult(
-			preflight,
-			acknowledgedLowBalance,
-		);
 		const useRedeploy =
 			!useCliSource && before.some((d) => d.status === "done");
 

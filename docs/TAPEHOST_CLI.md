@@ -65,7 +65,9 @@ Requires `zip` on your PATH for `tapehost deploy` packaging.
 | `tapehost init` | Create serverless project + GitHub link (optional; Git-first setup) |
 | `tapehost link` | Pick an existing app (CLI or GitHub) |
 | `tapehost` (no subcommand) | Same as `tapehost deploy` |
-| `tapehost login` / `logout` / `whoami` | Auth |
+| `tapehost login` / `logout` / `whoami` | Auth (`whoami` = Tapehost account; not the publishing wallet) |
+| `tapehost operator` | Publishing (operator) wallet address + OKB balances per network |
+| `tapehost operator --json` | Machine-readable wallet + balance snapshots |
 | `tapehost deploy --logs` | Stream build logs in the terminal |
 | `tapehost deploy --prod` | GitHub-linked apps only (mainnet fork) |
 | `tapehost deployments` | List recent deployments |
@@ -85,7 +87,8 @@ Requires `zip` on your PATH for `tapehost deploy` packaging.
 - Use `tapehost init` or `tapehost link` to bind a repo first.
 
 - Default network: `operator-testnet-1952`. `--prod` uses `operator-mainnet-fork` when enabled on the API (GitHub apps).
-- Gas preflight matches the dashboard (`deploymentGas.preflight` + ack on deploy).
+- **Gas preflight:** every `tapehost deploy` prints estimated gas, minimum total, recommended operator balance, current balance, and expected transactions (same data as the dashboard modal). If balance is low, the CLI warns with dashboard-aligned copy and links to `tapehost operator` and `{webUrl}/operator` before you confirm.
+- Fund the **operator wallet** (on-chain OKB for publish txs), not your login wallet—use `tapehost operator` or the dashboard **Operator** page.
 
 **Local dev:** use `TAPEHOST_DEPLOYMENT_EXECUTE_ON_API=1` on tapehost-api so the inline worker can read staged zips. Remote build-service zip handoff is a follow-up.
 

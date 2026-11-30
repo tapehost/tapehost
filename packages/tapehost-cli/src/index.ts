@@ -6,6 +6,7 @@ import { inspectCommand } from "./commands/inspect";
 import { linkCommand } from "./commands/link";
 import { loginCommand } from "./commands/login";
 import { logoutCommand } from "./commands/logout";
+import { operatorCommand } from "./commands/operator";
 import { whoamiCommand } from "./commands/whoami";
 
 const subCommandNames = [
@@ -13,6 +14,7 @@ const subCommandNames = [
 	"login",
 	"logout",
 	"whoami",
+	"operator",
 	"link",
 	"deploy",
 	"deployments",
@@ -30,6 +32,7 @@ const main = defineCommand({
 		login: loginCommand,
 		logout: logoutCommand,
 		whoami: whoamiCommand,
+		operator: operatorCommand,
 		link: linkCommand,
 		deploy: deployCommand,
 		deployments: deploymentsCommand,
