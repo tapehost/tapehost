@@ -235,10 +235,15 @@ export const executeServerlessStaticBuildForDeployment = async ({
 			targetNetworkProfile: resolvedNetworkProfile,
 		});
 	}
+	const { appendDeploymentLogLine } = await import(
+		"../queues/deployment-logs.js"
+	);
 	const appendLog = async (msg: string) => {
-		if (!deployment.logPath) return;
-		await fs.mkdir(path.dirname(deployment.logPath), { recursive: true });
-		await fs.appendFile(deployment.logPath, `${msg}\n`, "utf8");
+		await appendDeploymentLogLine(
+			deploymentId,
+			deployment.logPath,
+			msg,
+		);
 	};
 	const assertNotCancelled = async () => {
 		const current = await findDeploymentById(deploymentId);
@@ -256,7 +261,7 @@ export const executeServerlessStaticBuildForDeployment = async ({
 		const plan = await buildServerlessBuildPlan(job, deploymentId, appendLog);
 		const spec = plan.spec;
 		const sourceDir = plan.sourceDirPath;
-		if (application.sourceType !== "docker") {
+		if (application.sourceType === "github") {
 			const commitInfo = await getGitCommitInfoFromDir(sourceDir);
 			if (commitInfo) {
 				await updateDeployment(deploymentId, {
@@ -266,8 +271,17 @@ export const executeServerlessStaticBuildForDeployment = async ({
 					description: `Commit: ${commitInfo.hash}`,
 				});
 			}
+		} else if (application.sourceType === "cli") {
+			await updateDeployment(deploymentId, {
+				title: "tapehost deploy",
+				description: "Deployed via tapehost CLI",
+			});
 		}
 		const buildResult = await runServerlessStaticBuild(spec, appendLog);
+		if (application.sourceType === "cli") {
+			const { removeStagedCliZip } = await import("./cli-source-staging.js");
+			await removeStagedCliZip(deploymentId);
+		}
 		await assertNotCancelled();
 		const { resolveCustomerUserIdForApplication } = await import(
 			"@tapehost/server/lib/operator-wallet/customer-resolution"

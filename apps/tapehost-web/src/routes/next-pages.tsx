@@ -54,6 +54,7 @@ const Page_dashboard_settings_license = createLazyPage(
 	() => import("../../pages-next/dashboard/settings/license"),
 );
 const Page_login = createLazyPage(() => import("../../pages-next/login"));
+const Page_cli_login = createLazyPage(() => import("../../pages-next/cli/login"));
 const Page_dashboard_settings_logs_and_metrics = createLazyPage(
 	() => import("../../pages-next/dashboard/settings/logs-and-metrics"),
 );
@@ -262,6 +263,7 @@ export const NextPagesRoutes = () => (
 			element={<NextPage Page={Page_dashboard_settings_license} />}
 		/>
 		<Route path="/login" element={<NextPage Page={Page_login} />} />
+		<Route path="/cli/login" element={<NextPage Page={Page_cli_login} />} />
 		<Route
 			path="/logs-and-metrics"
 			element={<NextPage Page={Page_dashboard_settings_logs_and_metrics} />}

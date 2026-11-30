@@ -41,3 +41,21 @@ export const isGithubWebhookOriginAllowed = (origin: string): boolean => {
 		return false;
 	}
 };
+
+const isPrivateGithubOrigin = (origin: string): boolean => {
+	try {
+		const { hostname } = new URL(origin);
+		return PRIVATE_HOSTS.has(hostname) || isPrivateV4(hostname);
+	} catch {
+		return false;
+	}
+};
+
+/** Local dashboard origin: install/link repos works; GitHub cannot deliver webhooks. */
+export const isLocalDevGithubPlatformInstallAllowed = (origin: string): boolean =>
+	process.env.NODE_ENV !== "production" && isPrivateGithubOrigin(origin);
+
+/** Platform App install / connect (prod needs public URL; dev allows localhost). */
+export const isGithubPlatformConnectAllowed = (origin: string): boolean =>
+	isGithubWebhookOriginAllowed(origin) ||
+	isLocalDevGithubPlatformInstallAllowed(origin);

@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { api } from "@/utils/api";
 import { useStaticDeployWithGasPreflight } from "@/components/dashboard/application/deployments/use-static-deploy-with-gas-preflight";
+import { CliConnectGithubConfiguration } from "@/components/dashboard/projects/cli-connect-github-configuration";
 
 const schema = z.object({
 	branch: z
@@ -146,7 +147,23 @@ export const ServerlessProjectConfiguration = ({
 		}
 	};
 
-	if (application?.sourceType !== "github") {
+	if (!application) {
+		return (
+			<p className="text-muted-foreground text-sm">Loading project…</p>
+		);
+	}
+
+	if (application.sourceType === "cli") {
+		return (
+			<CliConnectGithubConfiguration
+				applicationId={applicationId}
+				initialBuildPath={application.buildPath}
+				onConnected={() => void refetch()}
+			/>
+		);
+	}
+
+	if (application.sourceType !== "github") {
 		return (
 			<p className="text-sm text-muted-foreground">
 				Build configuration is available for GitHub-linked projects.

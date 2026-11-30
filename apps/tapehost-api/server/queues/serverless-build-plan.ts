@@ -32,7 +32,11 @@ export const buildServerlessBuildPlan = async (
 	}
 	const deployment = await findDeploymentById(deploymentId);
 	await appendLog("Starting static build → DeWEB publish");
-	const sourceDirPath = await prepareServerlessStaticSource(application, appendLog);
+	const sourceDirPath = await prepareServerlessStaticSource(
+		application,
+		deploymentId,
+		appendLog,
+	);
 	const spec = buildServerlessStaticSpec(
 		application,
 		deployment.deploymentId,

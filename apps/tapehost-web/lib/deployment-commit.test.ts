@@ -54,4 +54,13 @@ describe("deploymentCommitInfo", () => {
 			}),
 		)?.toMatchObject({ shortSha: "abcdef0", message: null });
 	});
+
+	it("maps legacy CLI deploy title for the project header", () => {
+		expect(
+			deploymentCommitInfo({
+				title: "CLI deploy",
+				description: "Deployed via tapehost CLI",
+			}),
+		)?.toMatchObject({ message: "tapehost deploy" });
+	});
 });

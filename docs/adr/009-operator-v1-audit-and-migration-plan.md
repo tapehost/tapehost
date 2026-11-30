@@ -24,7 +24,7 @@ Today Tapehost runs **two parallel publishing models**: (1) **legacy shared test
 | Symbol | Where used | Role |
 |--------|------------|------|
 | `TESTNET_PRIVATE_KEY` | Root `.env.example`, `apps/shared/env/env.go`, CLI/tapeout | Shared publisher fallback |
-| `TAPEHOST_TESTNET_PRIVATE_KEY` | `tapehost-platform`, `publish_site_http.go` | Platform/worker shared publisher |
+| `TAPEHOST_TESTNET_PRIVATE_KEY` | `publish_site_http.go` (historical Go platform removed) | Shared publisher fallback in tools |
 | `testnet-wallet.txt` | `apps/deweb-deployer/`, `apps/shared/env` | File fallback for shared key |
 | `TAPEHOST_DEWEB_NETWORK_PROFILE` / default | `publish-deweb.ts` | Defaults to `public-testnet-1952` |
 | `TAPEHOST_OPERATOR_PUBLISH_ENABLED` | API, Go HTTP publish, `resolve-publish-plan.ts` | Opt-in operator mode (default **off**) |
@@ -41,7 +41,7 @@ Today Tapehost runs **two parallel publishing models**: (1) **legacy shared test
 | HTTP publish | `apps/deweb-deployer/deployer/publish_site_http.go` | Resolves PK from env when operator flag off |
 | CLI publish | `apps/deweb-deployer/deployer/publish_site_cli.go` | PK from spec/env (**no** operator gate) |
 | Static deploy (API) | `apps/tapehost-api/server/utils/tapehost-build/deploy-static.ts` | Merges operator plan only if flag on; else legacy via `invokeDewebPublish` |
-| **tapehost-platform worker** | `apps/tapehost-platform/internal/publishworker/orchestrator.go` | **Always** `public-testnet-1952` + `TAPEHOST_TESTNET_PRIVATE_KEY` — **no operator integration** |
+| ~~tapehost-platform worker~~ | *removed from monorepo* | Was `public-testnet-1952` + shared key — **superseded by tapehost-api worker** |
 | Harness addresses | `apps/testnet-contracts/config/addresses.testnet.json` | Processor, opener, registry on 1952 |
 
 ### 1.3 Fallbacks when operator “missing”
@@ -275,7 +275,7 @@ This document.
 
 - Default flag: operator on, legacy off for **new** applications.
 - Block `public-testnet-1952` + shared key at HTTP layer (already when operator flag on).
-- Update **tapehost-platform** publish worker or retire platform in favor of tapehost-api worker.
+- ~~Update tapehost-platform publish worker~~ **Done:** platform removed; tapehost-api worker only.
 
 ### Phase 3 — Site migration batch
 
@@ -300,7 +300,7 @@ This document.
 | Insufficient OKB on operator | Failed deploy mid-upload | Pre-publish balance check (partial in Go) |
 | ADR 002 vs V1 #8 conflict | Rework signing guards | Operator-as-holder model |
 | NFT transfer test flake (ADR 008) | Wrong migration assumptions | Re-run Stage 0 on 1952 fork |
-| tapehost-platform legacy worker | Split brain | Single worker code path or deprecate |
+| ~~tapehost-platform legacy worker~~ | Split brain | **Removed** — tapehost-build worker only |
 | No gas ledger | Support disputes | ADR 003 implementation before GA |
 
 **Recovery:** `TAPEHOST_LEGACY_PUBLISH_ALLOWED=1` + delegation disabled + restore shared key **only** in controlled incident (documented break-glass, not product path).
@@ -348,7 +348,7 @@ This document.
 | Criterion | Accept when |
 |-----------|-------------|
 | `TAPEHOST_TESTNET_PRIVATE_KEY` absent from prod worker env | Config scan |
-| tapehost-platform publish worker updated or disabled | Architecture sign-off |
+| Legacy Go platform removed from monorepo | Architecture sign-off |
 | Delegation UI removed | No `TapekitOperatorDelegation` in web |
 | ADR 008 re-run | CONDITIONAL GO for testnet |
 
@@ -382,7 +382,7 @@ This document.
 ## Appendix B — Files to touch (implementation reference; **no changes in Stage 9**)
 
 - Publish: `testnet_harness.go`, `operator_*.go`, `publish.go`, `publish-deweb.ts`, `deploy-static.ts`, `resolve-publish-plan.ts`
-- Workers: `tapehost-build/cmd/deployment-worker`, `tapehost-platform/internal/publishworker`
+- Workers: `tapehost-build/cmd/deployment-worker`, `tapehost-build/cmd/build-service`
 - Auth: `packages/server/src/lib/auth.ts`, `wallet-auth/plugin.ts`, `pages-next/login|register`
 - UX: `show-operator-hub.tsx`, remove `tapekit-operator-delegation.tsx` from product surface
 - Signing: `signing-service.ts`, `publishing-guard.ts`

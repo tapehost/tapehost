@@ -1,9 +1,6 @@
 import { existsSync, promises as fsPromises } from "node:fs";
 import { nanoid } from "nanoid";
-import {
-	allowLocalBuildExecutionOnApi,
-	IS_SERVERLESS,
-} from "@tapehost/server/runtime/serverless";
+import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
 import path from "node:path";
 import { paths } from "@tapehost/server/constants";
 import { db } from "@tapehost/server/db";
@@ -240,7 +237,7 @@ export const createQueuedDeployment = async (input: {
 	);
 
 	const deploymentId = nanoid();
-	const useDbLogs = IS_SERVERLESS && !allowLocalBuildExecutionOnApi();
+	const useDbLogs = IS_SERVERLESS;
 	let logFilePath = `db://${deploymentId}`;
 	if (!useDbLogs) {
 		const { LOGS_PATH } = paths(false);

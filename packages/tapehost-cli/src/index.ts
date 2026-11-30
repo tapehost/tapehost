@@ -1,0 +1,52 @@
+import { defineCommand, runCommand, runMain } from "citty";
+import { deployCommand } from "./commands/deploy";
+import { deploymentsCommand } from "./commands/deployments";
+import { initCommand } from "./commands/init";
+import { inspectCommand } from "./commands/inspect";
+import { linkCommand } from "./commands/link";
+import { loginCommand } from "./commands/login";
+import { logoutCommand } from "./commands/logout";
+import { operatorCommand } from "./commands/operator";
+import { whoamiCommand } from "./commands/whoami";
+
+const subCommandNames = [
+	"init",
+	"login",
+	"logout",
+	"whoami",
+	"operator",
+	"link",
+	"deploy",
+	"deployments",
+	"inspect",
+] as const;
+
+const main = defineCommand({
+	meta: {
+		name: "tapehost",
+		description:
+			"Tapehost CLI — deploy static apps to TapeOut DeWEB (tapehost)",
+	},
+	subCommands: {
+		init: initCommand,
+		login: loginCommand,
+		logout: logoutCommand,
+		whoami: whoamiCommand,
+		operator: operatorCommand,
+		link: linkCommand,
+		deploy: deployCommand,
+		deployments: deploymentsCommand,
+		inspect: inspectCommand,
+	},
+	run(context) {
+		// citty runs parent `run` after every subcommand; only default to deploy
+		// when the user did not invoke an explicit subcommand (e.g. bare `tapehost`).
+		const first = context.rawArgs.find((arg) => !arg.startsWith("-"));
+		if (first && subCommandNames.includes(first as (typeof subCommandNames)[number])) {
+			return;
+		}
+		return runCommand(deployCommand, { rawArgs: context.rawArgs });
+	},
+});
+
+runMain(main);

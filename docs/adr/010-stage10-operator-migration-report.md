@@ -21,7 +21,6 @@ Tapehost’s default publish path is **operator-testnet-1952**: each customer’
 | tRPC | Removed `operatorWallet.provision` and `operatorDelegation` router |
 | DB | `0214_deweb_site_migration` + admin `dewebSiteMigration.*` |
 | Migration service | Idempotent rows, locks, reconcile holder, tx hash append |
-| tapehost-platform | Legacy publish disabled; operator profile directed to tapehost-api worker |
 
 ## Migrated vs unmigrated (runtime rules)
 
@@ -41,7 +40,6 @@ Run `dewebSiteMigration.backfill` (admin) then `reconcile` per application to re
 | `TESTNET_PRIVATE_KEY` / `TAPEHOST_TESTNET_PRIVATE_KEY` | Migration tool env only | Vault; remove from worker/API runtime post-migration |
 | `operator_container_delegation` table | DB (historical) | No product writes; schema kept for audit |
 | `operator-delegation.ts` router file | Dead code | Safe to delete in follow-up |
-| tapehost-platform publish worker | Legacy-only path when migration tool set | Prefer tapehost-api worker for all customer deploys |
 | On-chain NFT transfer + editor verification bot | Not automated in API | Run via isolated tool per ADR 009 §4.3 |
 
 ## Tests

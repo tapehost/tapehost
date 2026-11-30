@@ -1,0 +1,1 @@
+ALTER TYPE "public"."sourceType" ADD VALUE IF NOT EXISTS 'cli';

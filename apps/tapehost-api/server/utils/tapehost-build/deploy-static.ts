@@ -6,6 +6,10 @@ import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
 import type { ApplicationNested } from "@tapehost/server/utils/builders";
 import { cloneGithubRepository } from "@tapehost/server/utils/providers/github";
 import { execAsyncStream } from "@tapehost/server/utils/process/execAsync";
+import {
+	stagedCliZipExists,
+	stagedCliZipPath,
+} from "../../services/cli-source-staging";
 import { invokeTapehostBuild } from "./invoke";
 import { invokeDewebPublish } from "./publish-deweb";
 import type {
@@ -35,8 +39,18 @@ const usesRemoteTapehostBuildWorker = () =>
 
 export const prepareServerlessStaticSource = async (
 	application: ApplicationNested,
+	deploymentId: string,
 	log: (msg: string) => Promise<void>,
 ): Promise<string> => {
+	if (application.sourceType === "cli") {
+		const zipPath = stagedCliZipPath(deploymentId);
+		if (!(await stagedCliZipExists(deploymentId))) {
+			throw new Error("CLI source upload missing for this deployment");
+		}
+		await log(`Using CLI upload ${zipPath}`);
+		return zipPath;
+	}
+
 	const outputPath = IS_SERVERLESS
 		? path.join(
 				os.tmpdir(),
@@ -76,7 +90,7 @@ export const prepareServerlessStaticSource = async (
 export const buildServerlessStaticSpec = (
 	application: ApplicationNested,
 	deploymentId: string,
-	sourceDirPath: string,
+	sourcePath: string,
 	networkProfile?: string,
 ): TapehostBuildJobSpec => {
 	const { workspaceRoot, artifactRoot } = dataRoots();
@@ -84,10 +98,13 @@ export const buildServerlessStaticSpec = (
 		application.buildPath && application.buildPath !== "/"
 			? application.buildPath.replace(/^\//, "")
 			: "";
+	const isCliZip = application.sourceType === "cli";
 	return {
 		deploymentId,
 		projectId: application.environment.projectId,
-		sourceDirPath,
+		...(isCliZip
+			? { sourceZipPath: sourcePath }
+			: { sourceDirPath: sourcePath }),
 		rootDirectory: rootDir || undefined,
 		outputDirectory: application.publishDirectory?.replace(/^\//, "") || undefined,
 		networkProfile:

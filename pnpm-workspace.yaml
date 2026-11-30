@@ -3,3 +3,5 @@ packages:
   - "apps/tapehost-web"
   - "packages/server"
   - "packages/trpc-openapi"
+  - "packages/tapehost-cli"
+  - "packages/tapehost-cli-types"

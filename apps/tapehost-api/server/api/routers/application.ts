@@ -94,6 +94,10 @@ import {
 } from "@/server/queues/queueSetup";
 import { cancelDeployment, deploy } from "@/server/utils/deploy";
 import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
+import { ensureCliProject } from "@/server/services/ensure-cli-project";
+import { stagedCliZipExists } from "@/server/services/cli-source-staging";
+import { createQueuedDeployment } from "@/server/services/deployment";
+import { enqueuePostgresDeploymentJob } from "@/server/queues/postgres-deployment-queue";
 
 const tapeoutServiceKindSchema = z.enum(["deweb_frontend", "tapeout_circuits"]);
 
@@ -1496,5 +1500,109 @@ export const applicationRouter = createTRPCRouter({
 				input.search,
 				application.serverId,
 			);
+		}),
+
+	ensureCliProject: protectedProcedure
+		.input(
+			z.object({
+				name: z.string().min(1).max(128),
+				buildPath: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			return ensureCliProject(ctx, input);
+		}),
+
+	reserveCliDeploy: protectedProcedure
+		.input(
+			apiDeployApplication.extend({
+				applicationId: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				deployment: ["create"],
+			});
+			const application = await findApplicationById(input.applicationId);
+			if (application.sourceType !== "cli") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "reserveCliDeploy requires a CLI-sourced application",
+				});
+			}
+			if (IS_SERVERLESS && application.buildType === "static") {
+				const { validateDeploymentGasEnqueue } = await import(
+					"@tapehost/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+				);
+				try {
+					await validateDeploymentGasEnqueue({
+						applicationId: input.applicationId,
+						customerUserId: ctx.user.id,
+						gasPreflightAck: input.gasPreflightAck,
+						networkProfile: input.networkProfile,
+					});
+				} catch (error) {
+					throw new TRPCError({
+						code: "PRECONDITION_FAILED",
+						message:
+							error instanceof Error
+								? error.message
+								: "deployment gas preflight failed",
+					});
+				}
+			}
+			const deployment = await createQueuedDeployment({
+				applicationId: input.applicationId,
+				title: input.title || "tapehost deploy",
+				description: input.description || "Waiting for source upload",
+				targetNetworkProfile: input.networkProfile,
+			});
+			return { deploymentId: deployment.deploymentId };
+		}),
+
+	commitCliDeploy: protectedProcedure
+		.input(
+			apiDeployApplication.extend({
+				deploymentId: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				deployment: ["create"],
+			});
+			const application = await findApplicationById(input.applicationId);
+			if (application.sourceType !== "cli") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "commitCliDeploy requires a CLI-sourced application",
+				});
+			}
+			if (!(await stagedCliZipExists(input.deploymentId))) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "Upload CLI source before starting the deployment",
+				});
+			}
+			const jobData: DeploymentJob = {
+				applicationId: input.applicationId,
+				titleLog: "tapehost deploy",
+				descriptionLog: "Deployed via tapehost CLI",
+				type: "deploy",
+				applicationType: "application",
+				server: !!application.serverId,
+				serverId: application.serverId ?? undefined,
+				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
+			};
+			await enqueuePostgresDeploymentJob(jobData, {
+				deploymentId: input.deploymentId,
+			});
+			await audit(ctx, {
+				action: "deploy",
+				resourceType: "application",
+				resourceId: application.applicationId,
+				resourceName: application.appName,
+			});
+			return { deploymentId: input.deploymentId };
 		}),
 });

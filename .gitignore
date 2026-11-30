@@ -17,7 +17,7 @@ supabase/.branches/
 supabase/.temp/
 node_modules/
 .tapehost-data/
-apps/tapehost-platform/web/dist/
-apps/tapehost-platform/web/tsconfig.tsbuildinfo
+.tapehost/
+.savvie-data/
 .docker
 .tapehost-build-data/

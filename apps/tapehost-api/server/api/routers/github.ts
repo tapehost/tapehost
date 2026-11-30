@@ -10,6 +10,10 @@ import {
 	updateGithub,
 	updateGitProvider,
 } from "@tapehost/server";
+import {
+	buildGithubSetupState,
+	isSafeGithubSetupReturnPath,
+} from "@tapehost/server/utils/github-setup-state";
 import { db } from "@tapehost/server/db";
 import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
 import { createAppAuth } from "@octokit/auth-app";
@@ -36,6 +40,7 @@ import {
 } from "@/server/utils/platform-github";
 import {
 	getPublicAppUrl,
+	isGithubPlatformConnectAllowed,
 	isGithubWebhookOriginAllowed,
 } from "@/server/utils/public-app-url";
 
@@ -45,21 +50,30 @@ export const githubRouter = createTRPCRouter({
 		const webhookUrlValid = publicUrl
 			? isGithubWebhookOriginAllowed(publicUrl)
 			: false;
+		const platformConnectAllowed = publicUrl
+			? isGithubPlatformConnectAllowed(publicUrl)
+			: false;
 		let hint: string | null = null;
 		if (!publicUrl) {
 			hint =
 				"Set TAPEHOST_PUBLIC_URL to the HTTPS URL GitHub can reach (your production host or an ngrok URL). Do not open Tapehost via 0.0.0.0.";
+		} else if (!webhookUrlValid && platformConnectAllowed) {
+			hint =
+				"GitHub cannot send webhooks to localhost. Install and link repos here; use ngrok on TAPEHOST_PUBLIC_URL for push/PR auto-deploy.";
 		} else if (!webhookUrlValid) {
 			hint =
 				"TAPEHOST_PUBLIC_URL must be publicly reachable on the Internet (not localhost, 127.0.0.1, or 0.0.0.0). Use ngrok for local dev.";
 		}
-		return { publicUrl, webhookUrlValid, hint };
+		return { publicUrl, webhookUrlValid, platformConnectAllowed, hint };
 	}),
 	platformGithub: protectedProcedure.query(async ({ ctx }) => {
 		const cfg = getPlatformGithubConfig();
 		const publicUrl = getPublicAppUrl();
 		const webhookUrlValid = publicUrl
 			? isGithubWebhookOriginAllowed(publicUrl)
+			: false;
+		const platformConnectAllowed = publicUrl
+			? isGithubPlatformConnectAllowed(publicUrl)
 			: false;
 
 		let pendingGithubId: string | null = null;
@@ -69,16 +83,15 @@ export const githubRouter = createTRPCRouter({
 				where: eq(github.githubAppId, cfg.githubAppId),
 				with: { gitProvider: true },
 			});
-			const orgProvider = rows.find(
+			const orgRows = rows.filter(
 				(row) =>
 					row.gitProvider.organizationId === ctx.session.activeOrganizationId,
 			);
-			if (orgProvider && !orgProvider.githubInstallationId) {
-				pendingGithubId = orgProvider.githubId;
+			const pending = orgRows.find((row) => !row.githubInstallationId);
+			if (pending) {
+				pendingGithubId = pending.githubId;
 			}
-			if (orgProvider && haveGithubRequirements(orgProvider)) {
-				connected = true;
-			}
+			connected = orgRows.some((row) => haveGithubRequirements(row));
 		}
 
 		return {
@@ -86,6 +99,7 @@ export const githubRouter = createTRPCRouter({
 			serverless: IS_SERVERLESS,
 			publicUrl,
 			webhookUrlValid,
+			platformConnectAllowed,
 			appSlug: cfg?.appSlug ?? null,
 			pendingGithubId,
 			connected,
@@ -96,6 +110,13 @@ export const githubRouter = createTRPCRouter({
 			z
 				.object({
 					additionalInstallation: z.boolean().optional(),
+					returnTo: z
+						.string()
+						.max(512)
+						.optional()
+						.refine((v) => !v || isSafeGithubSetupReturnPath(v), {
+							message: "Invalid return path",
+						}),
 				})
 				.optional(),
 		)
@@ -109,12 +130,23 @@ export const githubRouter = createTRPCRouter({
 				});
 			}
 
+			const setupState = (githubId: string) =>
+				buildGithubSetupState(githubId, input?.returnTo);
+			const platformInstallUrl = (
+				githubId: string,
+				viaAccountPicker?: boolean,
+			) =>
+				githubAppInstallUrl(cfg.appSlug, setupState(githubId), {
+					viaAccountPicker,
+				});
+
 			const publicUrl = getPublicAppUrl();
-			if (!publicUrl || !isGithubWebhookOriginAllowed(publicUrl)) {
+			if (!publicUrl || !isGithubPlatformConnectAllowed(publicUrl)) {
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",
-					message:
-						"TAPEHOST_PUBLIC_URL must be a public HTTPS URL before connecting GitHub.",
+					message: !publicUrl
+						? "Set TAPEHOST_PUBLIC_URL (e.g. http://localhost:5173 for local dev)."
+						: "TAPEHOST_PUBLIC_URL must be a public HTTPS URL before connecting GitHub.",
 				});
 			}
 
@@ -165,19 +197,13 @@ export const githubRouter = createTRPCRouter({
 					return {
 						alreadyConnected: false as const,
 						githubId: created.githubId,
-						installUrl: githubAppInstallUrl(
-							cfg.appSlug,
-							`gh_setup:${created.githubId}`,
-						),
+						installUrl: platformInstallUrl(created.githubId, true),
 					};
 				}
 				return {
 					alreadyConnected: false as const,
 					githubId: orgProvider.githubId,
-					installUrl: githubAppInstallUrl(
-						cfg.appSlug,
-						`gh_setup:${orgProvider.githubId}`,
-					),
+					installUrl: platformInstallUrl(orgProvider.githubId),
 				};
 			}
 
@@ -213,10 +239,7 @@ export const githubRouter = createTRPCRouter({
 			return {
 				alreadyConnected: false as const,
 				githubId: created.githubId,
-				installUrl: githubAppInstallUrl(
-					cfg.appSlug,
-					`gh_setup:${created.githubId}`,
-				),
+				installUrl: platformInstallUrl(created.githubId),
 			};
 		}),
 	syncPlatformInstallation: withPermission("gitProviders", "create").mutation(
@@ -363,6 +386,7 @@ export const githubRouter = createTRPCRouter({
 			filtered.push({
 				githubId: provider.githubId,
 				githubUrl: provider.githubUrl,
+				githubInstallationId: provider.githubInstallationId,
 				gitProvider: {
 					...provider.gitProvider,
 					name: displayName,

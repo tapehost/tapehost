@@ -2,7 +2,7 @@ import { Loader2, PlusIcon } from "lucide-react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
 import { ShowEnvironment } from "@/components/dashboard/application/environment/show";
@@ -28,6 +28,7 @@ import {
 	githubCommitUrl,
 	truncateCommitMessage,
 } from "@/lib/deployment-commit";
+import { stripGithubInstallQuery } from "@/lib/github-connect-return";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
 
@@ -52,12 +53,38 @@ export const ServerlessProjectDetail = () => {
 		typeof router.query.projectId === "string" ? router.query.projectId : "";
 	const tabFromUrl = parseTab(router.query.tab);
 
+	const githubInstallQueryHandled = useRef(false);
+
+	useEffect(() => {
+		const gh = router.query.github;
+		if (typeof gh !== "string") {
+			githubInstallQueryHandled.current = false;
+			return;
+		}
+		if (githubInstallQueryHandled.current) {
+			return;
+		}
+		githubInstallQueryHandled.current = true;
+
+		if (gh === "installed") {
+			toast.success("GitHub connected");
+			void utils.github.githubProviders.invalidate();
+			void utils.github.platformGithub.invalidate();
+		} else if (gh === "duplicate_installation") {
+			toast.error(
+				"That GitHub installation is already linked. Sign in as a different GitHub user, or choose another organization on the install screen.",
+			);
+		}
+		stripGithubInstallQuery(router);
+	}, [router, router.pathname, router.query.github, utils]);
+
 	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const { data: project, isPending: projectLoading } = api.project.one.useQuery(
 		{ projectId },
 		{ enabled: !!projectId },
 	);
-	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: permissions, isPending: permissionsPending } =
+		api.user.getPermissions.useQuery();
 	const tab = (() => {
 		if (tabFromUrl !== "deployments" || permissions?.deployment.read) {
 			if (
@@ -124,12 +151,6 @@ export const ServerlessProjectDetail = () => {
 			deployments[0]
 		);
 	}, [deployments]);
-	const deployedSha =
-		latestDoneDeployment?.sourceCommitSha ??
-		latestDoneDeployment?.description?.replace(/^Commit:\s*/i, "")?.split(
-			/\s/,
-		)[0];
-
 	const headerCommit = useMemo(() => {
 		if (latestDoneDeployment) {
 			const fromDeployment = deploymentCommitInfo(latestDoneDeployment);
@@ -244,7 +265,29 @@ export const ServerlessProjectDetail = () => {
 								{project.description ? (
 									<CardDescription>{project.description}</CardDescription>
 								) : null}
-								{application?.owner && application.repository ? (
+								{application?.sourceType === "cli" &&
+								!application?.owner &&
+								!application?.repository ? (
+									<div className="flex flex-col gap-2 text-sm text-muted-foreground">
+										<span className="font-medium text-foreground">
+											Source: <code className="text-xs">tapehost deploy</code>
+										</span>
+										{permissions?.service.create ? (
+											<Button
+												asChild
+												variant="outline"
+												size="sm"
+												className="w-fit"
+											>
+												<Link
+													href={`/project/${projectId}?tab=configuration`}
+												>
+													Connect Git repository
+												</Link>
+											</Button>
+										) : null}
+									</div>
+								) : application?.owner && application.repository ? (
 									<div className="flex flex-col gap-2 text-sm text-muted-foreground">
 										<a
 											href={
@@ -264,13 +307,6 @@ export const ServerlessProjectDetail = () => {
 												message={headerCommit.message}
 												commitHref={headerCommitHref}
 											/>
-										) : null}
-										{deployedSha &&
-										githubHead?.sha &&
-										deployedSha !== githubHead.sha ? (
-											<p className="text-xs text-amber-700 dark:text-amber-400">
-												Newer commits on GitHub — redeploy to publish.
-											</p>
 										) : null}
 									</div>
 								) : null}
@@ -315,6 +351,11 @@ export const ServerlessProjectDetail = () => {
 							</div>
 					</CardHeader>
 					<CardContent className="space-y-2 border-t p-0 py-8">
+							{permissionsPending ? (
+								<div className="flex justify-center py-16">
+									<Loader2 className="size-6 animate-spin text-muted-foreground" />
+								</div>
+							) : (
 							<Tabs
 								value={tab}
 								className="w-full"
@@ -364,6 +405,7 @@ export const ServerlessProjectDetail = () => {
 									</TabsContent>
 								)}
 							</Tabs>
+							)}
 					</CardContent>
 				</DashboardPageFrame>
 			)}

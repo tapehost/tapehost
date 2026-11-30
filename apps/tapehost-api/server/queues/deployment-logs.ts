@@ -1,10 +1,32 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { db } from "@tapehost/server/db";
 import { deploymentLog, deployments } from "@tapehost/server/db/schema";
-import { allowLocalBuildExecutionOnApi, IS_SERVERLESS } from "../runtime/serverless";
+import { IS_SERVERLESS } from "../runtime/serverless";
 
-export const useDbDeploymentLogs = () =>
-	IS_SERVERLESS && !allowLocalBuildExecutionOnApi();
+/** Serverless always stores build output in deployment_log (dashboard + CLI poll). */
+export const useDbDeploymentLogs = () => IS_SERVERLESS;
+
+export const usesDbDeploymentLogPath = (logPath: string | null | undefined) =>
+	Boolean(logPath?.startsWith("db://")) || useDbDeploymentLogs();
+
+/** Append one build log line (DB in serverless, file otherwise). */
+export const appendDeploymentLogLine = async (
+	deploymentId: string,
+	logPath: string | null | undefined,
+	msg: string,
+) => {
+	if (usesDbDeploymentLogPath(logPath)) {
+		await appendDeploymentLogChunks(deploymentId, [msg]);
+		return;
+	}
+	if (!logPath?.trim()) {
+		return;
+	}
+	await fs.mkdir(path.dirname(logPath), { recursive: true });
+	await fs.appendFile(logPath, `${msg}\n`, "utf8");
+};
 
 export const appendDeploymentLogChunks = async (
 	deploymentId: string,
