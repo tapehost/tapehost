@@ -139,6 +139,14 @@ export const projectRouter = createTRPCRouter({
 	one: protectedProcedure
 		.input(apiFindOneProject)
 		.query(async ({ input, ctx }) => {
+			if (IS_SERVERLESS) {
+				const project = await findProjectById(input.projectId);
+				assertUserCanAccessProject(
+					project,
+					ctx.session.activeOrganizationId,
+				);
+				return project;
+			}
 			if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
 				const { accessedServices, accessedProjects } = await findMemberByUserId(
 					ctx.user.id,
@@ -243,6 +251,10 @@ export const projectRouter = createTRPCRouter({
 			return project;
 		}),
 	all: protectedProcedure.query(async ({ ctx }) => {
+		if (IS_SERVERLESS) {
+			return listProjectsForAccount(ctx.session.activeOrganizationId);
+		}
+
 		if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
 			const { accessedProjects, accessedEnvironments, accessedServices } =
 				await findMemberByUserId(ctx.user.id, ctx.session.activeOrganizationId);
@@ -361,10 +373,6 @@ export const projectRouter = createTRPCRouter({
 				},
 				orderBy: desc(projects.createdAt),
 			});
-		}
-
-		if (IS_SERVERLESS) {
-			return listProjectsForAccount(ctx.session.activeOrganizationId);
 		}
 
 		return await db.query.projects.findMany({
@@ -811,7 +819,11 @@ export const projectRouter = createTRPCRouter({
 				);
 			}
 
-			if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+			if (
+				!IS_SERVERLESS &&
+				ctx.user.role !== "owner" &&
+				ctx.user.role !== "admin"
+			) {
 				const { accessedProjects } = await findMemberByUserId(
 					ctx.user.id,
 					ctx.session.activeOrganizationId,
@@ -887,7 +899,11 @@ export const projectRouter = createTRPCRouter({
 					ctx.session.activeOrganizationId,
 				);
 
-				if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+				if (
+					!IS_SERVERLESS &&
+					ctx.user.role !== "owner" &&
+					ctx.user.role !== "admin"
+				) {
 					const { accessedProjects } = await findMemberByUserId(
 						ctx.user.id,
 						ctx.session.activeOrganizationId,

@@ -62,6 +62,11 @@ import {
 	TAPEHOST_WALLET_AUTH_ENABLED,
 } from "../constants/wallet-auth";
 import { tapehostWalletAuthPlugin } from "./wallet-auth/plugin";
+import {
+	notifyOwnerInvitationAccepted,
+	notifyOwnerInvitationDeclined,
+} from "@tapehost/server/lib/organization-owner-notify";
+import { onOrganizationMemberCreated } from "./organization-member-joined";
 
 const withLocalDevOrigins = (origins: string[]) => {
 	const merged = [...origins];
@@ -376,6 +381,18 @@ const createBetterAuth = () =>
 			},
 		},
 		databaseHooks: {
+			member: {
+				create: {
+					after: async (createdMember) => {
+						void onOrganizationMemberCreated({
+							id: createdMember.id,
+							userId: createdMember.userId,
+							organizationId: createdMember.organizationId,
+							role: createdMember.role,
+						});
+					},
+				},
+			},
 			user: {
 				create: {
 					before: async (_user, context) => {
@@ -767,6 +784,25 @@ const createBetterAuth = () =>
 					enabled: true,
 					maximumRolesPerOrganization: 10,
 				},
+				organizationHooks: {
+					afterAcceptInvitation: async ({ member, user, organization }) => {
+						void notifyOwnerInvitationAccepted({
+							organizationId: organization.id,
+							memberUserId: user.id,
+							memberRole: member.role,
+						});
+					},
+					afterRejectInvitation: async ({ invitation, user, organization }) => {
+						void notifyOwnerInvitationDeclined({
+							organizationId: organization.id,
+							invitationEmail: invitation.email,
+							declinedByUser: {
+								name: user.name,
+								email: user.email,
+							},
+						});
+					},
+				},
 			}),
 			admin(
 				IS_CLOUD
@@ -816,6 +852,36 @@ export const validateRequest = (request: IncomingMessage) => {
 		validatedRequests.set(request, result);
 	}
 	return result;
+};
+
+const pickActiveMembership = async (
+	userId: string,
+	preferredOrganizationId?: string,
+) => {
+	if (preferredOrganizationId) {
+		const preferred = await db.query.member.findFirst({
+			where: and(
+				eq(schema.member.userId, userId),
+				eq(schema.member.organizationId, preferredOrganizationId),
+			),
+			with: {
+				organization: true,
+				user: true,
+			},
+		});
+		if (preferred && !preferred.user.deactivatedAt) {
+			return preferred;
+		}
+	}
+
+	return await db.query.member.findFirst({
+		where: eq(schema.member.userId, userId),
+		orderBy: [desc(schema.member.isDefault), desc(schema.member.createdAt)],
+		with: {
+			organization: true,
+			user: true,
+		},
+	});
 };
 
 const resolveRequest = async (request: IncomingMessage) => {
@@ -946,30 +1012,24 @@ const resolveRequest = async (request: IncomingMessage) => {
 	}
 
 	if (session?.user) {
-		const activeOrgId = session.session.activeOrganizationId?.trim();
-		if (!activeOrgId) {
-			return {
-				session: null,
-				user: null,
-			};
-		}
-
-		const member = await db.query.member.findFirst({
-			where: and(
-				eq(schema.member.userId, session.user.id),
-				eq(schema.member.organizationId, activeOrgId),
-			),
-			with: {
-				organization: true,
-				user: true,
-			},
-		});
+		const preferredOrgId = session.session.activeOrganizationId?.trim();
+		const member = await pickActiveMembership(
+			session.user.id,
+			preferredOrgId || undefined,
+		);
 
 		if (!member || member.user.deactivatedAt) {
 			return {
 				session: null,
 				user: null,
 			};
+		}
+
+		if (preferredOrgId !== member.organizationId) {
+			await db
+				.update(schema.session)
+				.set({ activeOrganizationId: member.organizationId })
+				.where(eq(schema.session.id, session.session.id));
 		}
 
 		session.user.role = member.role;

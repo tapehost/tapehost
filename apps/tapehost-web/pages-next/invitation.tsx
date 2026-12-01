@@ -28,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { pushToDataLayer } from "@/lib/analytics";
 import { acceptOrganizationInvitation } from "@/lib/invitation/accept-organization-invitation";
+import { rejectOrganizationInvitation } from "@/lib/invitation/reject-organization-invitation";
 import { savePendingInvitationToken } from "@/lib/invitation/pending-invitation-token";
 import { authClient } from "@/lib/auth-client";
 import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
@@ -121,6 +122,7 @@ const Invitation = () => {
 	);
 
 	const [acceptBusy, setAcceptBusy] = useState(false);
+	const [rejectBusy, setRejectBusy] = useState(false);
 
 	useEffect(() => {
 		if (!token || !invite || invite.isExpired || invite.status !== "pending") {
@@ -173,6 +175,24 @@ const Invitation = () => {
 			toast.error(message);
 		} finally {
 			setAcceptBusy(false);
+		}
+	};
+
+	const completeReject = async () => {
+		if (!token) return;
+		setRejectBusy(true);
+		try {
+			await rejectOrganizationInvitation(token);
+			toast.success("Invitation declined");
+			await router.replace("/home");
+		} catch (rejectError) {
+			const message =
+				rejectError instanceof Error
+					? rejectError.message
+					: "Could not decline invitation";
+			toast.error(message);
+		} finally {
+			setRejectBusy(false);
 		}
 	};
 
@@ -325,13 +345,25 @@ const Invitation = () => {
 												<span className="font-medium">{invite.role}</span>.
 											</span>
 										</AlertBlock>
-										<Button
-											className="w-full"
-											isLoading={acceptBusy}
-											onClick={() => void completeAccept()}
-										>
-											Accept invitation
-										</Button>
+										<div className="flex w-full flex-col gap-2 sm:flex-row">
+											<Button
+												className="w-full sm:flex-1"
+												isLoading={acceptBusy}
+												disabled={rejectBusy}
+												onClick={() => void completeAccept()}
+											>
+												Accept invitation
+											</Button>
+											<Button
+												className="w-full sm:flex-1"
+												variant="outline"
+												isLoading={rejectBusy}
+												disabled={acceptBusy}
+												onClick={() => void completeReject()}
+											>
+												Decline
+											</Button>
+										</div>
 									</>
 								) : (
 									<>

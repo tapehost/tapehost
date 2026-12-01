@@ -7,6 +7,33 @@ import { member } from "../../db/schema/account";
 import { projects } from "../../db/schema/project";
 import { OperatorWalletSigningError } from "./signing-errors";
 
+/** Active org custodial customer (organization owner). */
+export async function resolveCustomerUserIdForOrganization(
+	organizationId: string,
+	database: typeof db = db,
+): Promise<string> {
+	const org = await database.query.organization.findFirst({
+		where: eq(organization.id, organizationId),
+		columns: { ownerId: true },
+	});
+	if (org?.ownerId?.trim()) {
+		return org.ownerId;
+	}
+	const orgOwnerMember = await database.query.member.findFirst({
+		where: and(
+			eq(member.organizationId, organizationId),
+			eq(member.role, "owner"),
+		),
+		columns: { userId: true },
+	});
+	if (orgOwnerMember?.userId?.trim()) {
+		return orgOwnerMember.userId;
+	}
+	throw new OperatorWalletSigningError(
+		"unknown organization for operator signing",
+	);
+}
+
 /** Personal / org project deploy unit — operator wallet is tied to project owner. */
 export async function resolveCustomerUserIdForProject(
 	projectId: string,

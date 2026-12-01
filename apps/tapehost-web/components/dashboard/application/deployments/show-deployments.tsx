@@ -134,6 +134,7 @@ export const ShowDeployments = ({
 	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canRedeploy = permissions?.deployment.create ?? false;
+	const canCancelDeployment = permissions?.deployment.cancel ?? false;
 
 	const { mutateAsync: rollback, isPending: isRollingBack } =
 		api.rollback.rollback.useMutation();
@@ -362,7 +363,9 @@ export const ShowDeployments = ({
 										)
 									: null;
 							const canDelete =
-								deployment.status === "done" || deployment.status === "error";
+								canCancelDeployment &&
+								(deployment.status === "done" ||
+									deployment.status === "error");
 							const networkProfile = resolveDeploymentNetworkProfile(
 								deployment,
 							);
@@ -434,10 +437,11 @@ export const ShowDeployments = ({
 											</div>
 
 											<div className="flex w-full shrink-0 flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end">
-											{((deployment.pid && deployment.status === "running") ||
-												(isServerless &&
-													(deployment.status === "running" ||
-														deployment.status === "queued"))) && (
+											{canCancelDeployment &&
+												((deployment.pid && deployment.status === "running") ||
+													(isServerless &&
+														(deployment.status === "running" ||
+															deployment.status === "queued"))) && (
 												<DialogAction
 													title="Kill Process"
 													description="Are you sure you want to stop this deployment?"

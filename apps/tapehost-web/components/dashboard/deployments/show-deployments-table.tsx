@@ -93,6 +93,19 @@ function getServiceInfo(d: DeploymentRow, isServerless: boolean) {
 			href: `/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}?tab=deployments`,
 		};
 	}
+	if (d.project?.projectId) {
+		return {
+			type: "Project" as const,
+			name: d.project.name,
+			icon: null,
+			projectId: d.project.projectId,
+			environmentId: "",
+			projectName: d.project.name,
+			environmentName: "",
+			serviceId: d.project.projectId,
+			href: `/project/${d.project.projectId}?tab=deployments`,
+		};
+	}
 	return null;
 }
 

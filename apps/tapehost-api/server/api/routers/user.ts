@@ -688,6 +688,13 @@ export const userRouter = createTRPCRouter({
 		});
 	}),
 
+	getTeamNotifications: protectedProcedure.query(async ({ ctx }) => {
+		const { listTeamNotificationsForOrgOwner } = await import(
+			"@tapehost/server/lib/organization-owner-notify"
+		);
+		return listTeamNotificationsForOrgOwner(ctx.user.id);
+	}),
+
 	getContainerMetrics: withPermission("monitoring", "read")
 		.input(
 			z.object({

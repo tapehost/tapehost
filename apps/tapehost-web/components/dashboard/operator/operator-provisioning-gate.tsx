@@ -35,6 +35,8 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 	const {
 		data: wallet,
 		isPending: walletPending,
+		isError: walletQueryErrored,
+		error: walletQueryError,
 	} = api.operatorWallet.get.useQuery(undefined, {
 		enabled: walletQueryEnabled,
 		staleTime: Number.POSITIVE_INFINITY,
@@ -99,6 +101,18 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 			provisionStarted.current = false;
 			return;
 		}
+		if (walletQueryErrored) {
+			provisionStarted.current = false;
+			if (
+				walletQueryError instanceof TRPCClientError &&
+				walletQueryError.data?.code === "UNAUTHORIZED"
+			) {
+				void utils.user.session.invalidate().then(() => {
+					window.location.reload();
+				});
+			}
+			return;
+		}
 		if (wallet) {
 			provisionStarted.current = false;
 			return;
@@ -111,7 +125,15 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 		}
 		provisionStarted.current = true;
 		void runProvisioning();
-	}, [walletQueryEnabled, wallet, walletPending, runProvisioning]);
+	}, [
+		walletQueryEnabled,
+		wallet,
+		walletPending,
+		walletQueryErrored,
+		walletQueryError,
+		utils.user.session,
+		runProvisioning,
+	]);
 
 	if (!walletAuthEnabled) {
 		return <>{children}</>;

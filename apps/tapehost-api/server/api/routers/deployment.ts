@@ -176,14 +176,28 @@ export const deploymentRouter = createTRPCRouter({
 	allCentralized: withPermission("deployment", "read").query(
 		async ({ ctx }) => {
 			const orgId = ctx.session.activeOrganizationId;
-			const accessedServices =
-				ctx.user.role !== "owner" && ctx.user.role !== "admin"
-					? (await findMemberByUserId(ctx.user.id, orgId)).accessedServices
-					: null;
-			if (accessedServices !== null && accessedServices.length === 0) {
-				return [];
+			const isPrivileged =
+				ctx.user.role === "owner" || ctx.user.role === "admin";
+			let accessedServices: string[] | null = null;
+			let accessedProjects: string[] | null = null;
+			if (IS_SERVERLESS) {
+				// Org membership grants visibility to all org project deploys.
+			} else if (!isPrivileged) {
+				const member = await findMemberByUserId(ctx.user.id, orgId);
+				accessedServices = member.accessedServices;
+				accessedProjects = member.accessedProjects;
 			}
-			return findAllDeploymentsCentralized(orgId, accessedServices);
+			const { normalizeDewebPublishSnapshot } = await import(
+				"@tapehost/server/lib/deweb-publish/snapshot"
+			);
+			const list = await findAllDeploymentsCentralized(orgId, {
+				accessedServices,
+				accessedProjects,
+			});
+			return list.map((row) => ({
+				...row,
+				dewebPublish: normalizeDewebPublishSnapshot(row.dewebPublish),
+			}));
 		},
 	),
 

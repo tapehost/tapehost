@@ -1,22 +1,14 @@
 import { format } from "date-fns";
-import { Loader2, MoreHorizontal, Users } from "lucide-react";
+import { Loader2, MoreHorizontal, Trash2, UserMinus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
-import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuLabel,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -27,43 +19,38 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { betterAuthErrorMessage } from "@/lib/auth/better-auth-error";
 import { authClient } from "@/lib/auth-client";
 import { api } from "@/utils/api";
-import { AddUserPermissions } from "./add-permissions";
-import { ChangeRole } from "./change-role";
 
 export const ShowUsers = () => {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const { data, isPending, refetch } = api.user.all.useQuery();
 	const { mutateAsync, isPending: isRemoving } = api.user.remove.useMutation();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: hasValidLicense } =
-		api.licenseKey.haveValidLicenseKey.useQuery();
-
+	const { data: auth } = api.user.get.useQuery();
 	const utils = api.useUtils();
 	const { data: session } = api.user.session.useQuery();
+	const { data: activeOrganization } = api.organization.active.useQuery();
 
-	const FREE_ROLES = ["owner", "admin", "member"];
-	const membersWithCustomRoles = data?.filter(
-		(member) => !FREE_ROLES.includes(member.role),
-	);
-	const hasCustomRolesWithoutLicense =
-		!hasValidLicense && (membersWithCustomRoles?.length ?? 0) > 0;
+	const showActionsColumn =
+		auth?.role === "owner" || (!isServerless && auth?.role === "admin");
 
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar  p-2.5 rounded-xl  max-w-5xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md ">
-					<CardHeader className="">
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<Users className="size-6 text-muted-foreground self-center" />
-							Users
-						</CardTitle>
-						<CardDescription>
-							Add your users to your Tapehost account.
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-2 py-8 border-t">
+		<section className="overflow-hidden rounded-xl border bg-background">
+			<header className="flex flex-col gap-1 border-b border-border/60 px-4 py-4 sm:px-5">
+				<h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+					<Users className="size-5 text-muted-foreground" />
+					{isServerless ? "Members" : "Users"}
+				</h2>
+				<p className="text-sm text-muted-foreground">
+					{isServerless
+						? "People in this organization. Actions depend on your role."
+						: "Add your users to your Tapehost account."}
+				</p>
+			</header>
+			<div className="px-4 py-4 sm:px-5 sm:py-5">
 						{isPending ? (
 							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
 								<span>Loading...</span>
@@ -80,30 +67,21 @@ export const ShowUsers = () => {
 									</div>
 								) : (
 									<div className="flex flex-col gap-4  min-h-[25vh]">
-										{hasCustomRolesWithoutLicense && (
-											<AlertBlock type="warning">
-												You have{" "}
-												{membersWithCustomRoles?.length === 1
-													? "1 user"
-													: `${membersWithCustomRoles?.length} users`}{" "}
-												assigned to custom roles. Custom roles will not work
-												without a valid Enterprise license. Please activate your
-												license or change these users to a free role (Admin or
-												Member).
-											</AlertBlock>
-										)}
 										<Table>
 											<TableHeader>
 												<TableRow>
 													<TableHead className="w-[100px]">Email</TableHead>
 													<TableHead className="text-center">Role</TableHead>
-													<TableHead className="text-center">Status</TableHead>
-													<TableHead className="text-center">2FA</TableHead>
+													{!isServerless ? (
+														<TableHead className="text-center">2FA</TableHead>
+													) : null}
 
 													<TableHead className="text-center">
 														Created At
 													</TableHead>
-													<TableHead className="text-right">Actions</TableHead>
+													{showActionsColumn ? (
+														<TableHead className="text-right">Actions</TableHead>
+													) : null}
 												</TableRow>
 											</TableHeader>
 											<TableBody>
@@ -112,25 +90,8 @@ export const ShowUsers = () => {
 														(m) => m.user.id === session?.user?.id,
 													)?.role;
 
-													// Owner never has "Edit Permissions" (they're absolute owner)
-													// Other users can edit permissions if target is not themselves and target is a member/custom role
 													const isStaticAdminOrOwner =
 														member.role === "owner" || member.role === "admin";
-													const canEditPermissions =
-														!isStaticAdminOrOwner &&
-														member.user.id !== session?.user?.id;
-
-													// Can change role based on hierarchy:
-													// - Owner: Can change anyone's role (except themselves and other owners)
-													// - Admin: Can only change member/custom roles (not other admins or owners)
-													// - Owner role is nontransferable
-													const canChangeRole =
-														member.role !== "owner" &&
-														member.user.id !== session?.user?.id &&
-														(currentUserRole === "owner" ||
-															(currentUserRole === "admin" &&
-																member.role !== "admin"));
-
 													const canDeleteMember =
 														permissions?.member.delete ?? false;
 
@@ -147,11 +108,7 @@ export const ShowUsers = () => {
 													const canDelete = canRemove && !isCloud;
 													const canUnlink = canRemove && !!isCloud;
 
-													const hasAnyAction =
-														canEditPermissions ||
-														canChangeRole ||
-														canDelete ||
-														canUnlink;
+													const hasAnyAction = canDelete || canUnlink;
 
 													return (
 														<TableRow key={member.id}>
@@ -174,68 +131,43 @@ export const ShowUsers = () => {
 																	{member.role}
 																</Badge>
 															</TableCell>
-															<TableCell className="text-center">
-																<Badge
-																	variant={
-																		member.user.banned
-																			? "destructive"
-																			: "outline"
-																	}
-																>
-																	{member.user.banned
-																		? "Deactivated"
-																		: "Active"}
-																</Badge>
-															</TableCell>
-															<TableCell className="text-center">
-																{member.user.twoFactorEnabled
-																	? "Enabled"
-																	: "Disabled"}
-															</TableCell>
+															{!isServerless ? (
+																<TableCell className="text-center">
+																	{member.user.twoFactorEnabled
+																		? "Enabled"
+																		: "Disabled"}
+																</TableCell>
+															) : null}
 															<TableCell className="text-center">
 																<span className="text-sm text-muted-foreground">
 																	{format(new Date(member.createdAt), "PPpp")}
 																</span>
 															</TableCell>
 
-															<TableCell className="text-right flex justify-end">
+															{showActionsColumn ? (
+															<TableCell className="text-right">
 																{hasAnyAction ? (
 																	<DropdownMenu>
 																		<DropdownMenuTrigger asChild>
 																			<Button
-																				variant="ghost"
-																				className="h-8 w-8 p-0"
+																				variant="outline"
+																				size="sm"
+																				className="size-8 p-0 data-[state=open]:bg-muted"
 																			>
 																				<span className="sr-only">
-																					Open menu
+																					Member actions
 																				</span>
-																				<MoreHorizontal className="h-4 w-4" />
+																				<MoreHorizontal className="size-4" />
 																			</Button>
 																		</DropdownMenuTrigger>
-																		<DropdownMenuContent align="end">
-																			<DropdownMenuLabel>
-																				Actions
-																			</DropdownMenuLabel>
-
-																			{canChangeRole && (
-																				<ChangeRole
-																					memberId={member.id}
-																					currentRole={member.role}
-																					userEmail={member.user.email}
-																				/>
-																			)}
-
-																			{canEditPermissions && (
-																				<AddUserPermissions
-																					userId={member.user.id}
-																					role={member.role}
-																				/>
-																			)}
-
-																			{canDelete && (
+																		<DropdownMenuContent
+																			align="end"
+																			className="w-52"
+																		>
+																			{canDelete ? (
 																				<DialogAction
-																					title="Delete User"
-																					description="Are you sure you want to delete this user?"
+																					title="Remove member"
+																					description="Permanently delete this user account? This cannot be undone."
 																					type="destructive"
 																					disabled={isRemoving}
 																					onClick={async () => {
@@ -257,18 +189,22 @@ export const ShowUsers = () => {
 																					}}
 																				>
 																					<DropdownMenuItem
-																						className="w-full cursor-pointer text-red-500 hover:text-red-600!"
-																						onSelect={(e) => e.preventDefault()}
+																						variant="destructive"
+																						className="gap-2"
+																						onSelect={(e) =>
+																							e.preventDefault()
+																						}
 																					>
-																						Delete User
+																						<Trash2 className="size-4" />
+																						Delete account
 																					</DropdownMenuItem>
 																				</DialogAction>
-																			)}
+																			) : null}
 
-																			{canUnlink && (
+																			{canUnlink ? (
 																				<DialogAction
-																					title="Unlink User"
-																					description="Are you sure you want to unlink this user?"
+																					title="Remove from organization"
+																					description="Remove this member from the organization? Their account stays active."
 																					type="destructive"
 																					disabled={isRemoving}
 																					onClick={async () => {
@@ -302,45 +238,49 @@ export const ShowUsers = () => {
 																						const { error } =
 																							await authClient.organization.removeMember(
 																								{
-																									memberIdOrEmail: member.id,
+																									memberIdOrEmail:
+																										member.id,
+																									organizationId:
+																										activeOrganization?.id,
 																								},
 																							);
 
 																						if (!error) {
 																							toast.success(
-																								"User unlinked successfully",
+																								"Member removed from organization",
 																							);
 																							refetch();
 																						} else {
 																							toast.error(
-																								"Error unlinking user",
+																								betterAuthErrorMessage(
+																									error,
+																									"Error removing member",
+																								),
 																							);
 																						}
 																					}}
 																				>
 																					<DropdownMenuItem
-																						className="w-full cursor-pointer text-red-500 hover:text-red-600!"
-																						onSelect={(e) => e.preventDefault()}
+																						variant="destructive"
+																						className="gap-2"
+																						onSelect={(e) =>
+																							e.preventDefault()
+																						}
 																					>
-																						Unlink User
+																						<UserMinus className="size-4" />
+																						Remove from org
 																					</DropdownMenuItem>
 																				</DialogAction>
-																			)}
+																			) : null}
 																		</DropdownMenuContent>
 																	</DropdownMenu>
 																) : (
-																	<Button
-																		variant="ghost"
-																		className="h-8 w-8 p-0"
-																		disabled
-																	>
-																		<span className="sr-only">
-																			No actions available
-																		</span>
-																		<MoreHorizontal className="h-4 w-4 text-muted-foreground" />
-																	</Button>
+																	<span className="text-xs text-muted-foreground">
+																		—
+																	</span>
 																)}
 															</TableCell>
+															) : null}
 														</TableRow>
 													);
 												})}
@@ -350,9 +290,7 @@ export const ShowUsers = () => {
 								)}
 							</>
 						)}
-					</CardContent>
-				</div>
-			</Card>
-		</div>
+			</div>
+		</section>
 	);
 };

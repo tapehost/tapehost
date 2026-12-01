@@ -1,0 +1,1 @@
+export { onOrganizationMemberCreated } from "@tapehost/server/lib/organization-member-on-create";

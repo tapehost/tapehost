@@ -18,6 +18,7 @@ import {
 import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
+import { IS_SERVERLESS } from "../runtime/serverless";
 import {
 	ac,
 	adminRole,
@@ -183,7 +184,7 @@ const getLegacyOverrides = (
 	return {
 		project: {
 			create: !!memberRecord.canCreateProjects,
-			delete: !!memberRecord.canDeleteProjects,
+			delete: IS_SERVERLESS ? false : !!memberRecord.canDeleteProjects,
 		},
 		service: {
 			create: !!memberRecord.canCreateServices,
@@ -386,6 +387,10 @@ export const checkProjectAccess = async (
 
 	await checkPermission(ctx, { project: [action] });
 
+	if (IS_SERVERLESS) {
+		return;
+	}
+
 	if (
 		action !== "create" &&
 		projectId &&
@@ -415,6 +420,9 @@ export const checkServicePermissionAndAccess = async (
 	);
 	await assertServiceInOrganization(ctx, serviceId);
 	await checkPermission(ctx, permissions);
+	if (IS_SERVERLESS) {
+		return;
+	}
 	if (memberRecord.role !== "owner" && memberRecord.role !== "admin") {
 		if (!memberRecord.accessedServices.includes(serviceId)) {
 			throw new TRPCError({
