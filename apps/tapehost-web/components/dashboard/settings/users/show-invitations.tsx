@@ -1,7 +1,8 @@
 import copy from "copy-to-clipboard";
 import { format, isPast } from "date-fns";
-import { Loader2, Mail, MoreHorizontal, Users } from "lucide-react";
+import { Mail, MoreHorizontal, Users } from "lucide-react";
 import { toast } from "sonner";
+import { TableBodySkeleton } from "@/components/shared/dashboard-skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,10 +52,7 @@ export const ShowInvitations = () => {
 			</header>
 			<div className="px-4 py-4 sm:px-5 sm:py-5">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<TableBodySkeleton columns={4} minHeightClassName="min-h-[12vh]" />
 						) : (
 							<>
 								{data?.length === 0 ? (

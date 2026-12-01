@@ -5,7 +5,7 @@ import {
 	type LazyExoticComponent,
 	type ReactElement,
 } from "react";
-import { AuthPageSkeleton } from "@/components/shared/auth-page-skeleton";
+import { RouteSuspenseFallback } from "@/components/shared/route-suspense-fallback";
 import type { PageWithLayout } from "./AppProviders";
 
 export type NextPageComponent = ComponentType<Record<string, never>> & PageWithLayout;
@@ -33,11 +33,7 @@ export const createLazyPage = (
 
 export const NextPage = ({ Page }: { Page: LazyExoticComponent<ComponentType> }) => (
 	<Suspense
-		fallback={
-			<div className="flex min-h-svh w-full items-center justify-center bg-background p-6">
-				<AuthPageSkeleton />
-			</div>
-		}
+		fallback={<RouteSuspenseFallback />}
 	>
 		<Page />
 	</Suspense>

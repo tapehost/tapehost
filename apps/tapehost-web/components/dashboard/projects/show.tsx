@@ -4,7 +4,6 @@ import {
 	ArrowUpDown,
 	FolderInput,
 	Github,
-	Loader2,
 	MoreHorizontalIcon,
 	PlusIcon,
 	Search,
@@ -14,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ProjectsGridSkeleton } from "@/components/shared/dashboard-skeletons";
 import { DateTooltip } from "@/components/shared/date-tooltip";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { FocusShortcutInput } from "@/components/shared/focus-shortcut-input";
@@ -231,10 +231,7 @@ export const ShowProjects = () => {
 
 				<div className="flex min-h-[60vh] flex-col gap-4 space-y-2 border-t py-8">
 							{isPending ? (
-								<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[60vh]">
-									<span>Loading...</span>
-									<Loader2 className="animate-spin size-4" />
-								</div>
+								<ProjectsGridSkeleton />
 							) : (
 								<>
 									<div className="flex max-sm:flex-col gap-4 items-center w-full">

@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
-import { AuthPageSkeleton } from "@/components/shared/auth-page-skeleton";
+import { RouteSuspenseFallback } from "@/components/shared/route-suspense-fallback";
 import { DashboardLegacyRedirect } from "./routes/dashboard-legacy-redirect";
 import { NextPagesRoutes } from "./routes/next-pages";
 
@@ -43,11 +43,7 @@ class AppErrorBoundary extends Component<
 export const App = () => (
 	<AppErrorBoundary>
 	<Suspense
-		fallback={
-			<div className="flex min-h-svh items-center justify-center bg-background p-6">
-				<AuthPageSkeleton />
-			</div>
-		}
+		fallback={<RouteSuspenseFallback />}
 	>
 		<Routes>
 			<Route path="/dashboard/*" element={<DashboardLegacyRedirect />} />

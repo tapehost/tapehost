@@ -4,7 +4,6 @@ import { TRPCClientError } from "@trpc/client";
 import { api } from "@/utils/api";
 import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
 import { useWalletAuthEnabled } from "@/src/hooks/use-wallet-auth-enabled";
-import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
 import { OperatorProvisioningScreen } from "./operator-provisioning-screen";
 
 type GateState = "idle" | "provisioning" | "error";
@@ -140,11 +139,11 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 	}
 
 	if (!isAuthenticated) {
-		return <DashboardShellSkeleton />;
+		return null;
 	}
 
 	if (!hasConfirmedSession && (sessionRefetching || sessionPending)) {
-		return <DashboardShellSkeleton />;
+		return <>{children}</>;
 	}
 
 	if (wallet) {

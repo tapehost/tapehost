@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { Loader2, MoreHorizontal, Trash2, UserMinus, Users } from "lucide-react";
 import { toast } from "sonner";
+import { TableBodySkeleton } from "@/components/shared/dashboard-skeletons";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
@@ -52,10 +53,7 @@ export const ShowUsers = () => {
 			</header>
 			<div className="px-4 py-4 sm:px-5 sm:py-5">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<TableBodySkeleton columns={showActionsColumn ? 5 : 4} />
 						) : (
 							<>
 								{data?.length === 0 ? (

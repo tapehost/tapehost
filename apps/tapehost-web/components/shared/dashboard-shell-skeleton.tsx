@@ -35,7 +35,7 @@ export const DashboardShellSkeleton = () => (
 					<Skeleton className="size-9 rounded-full" />
 				</div>
 			</header>
-			<div className="flex flex-1 flex-col p-4 pt-6">
+			<div className="flex flex-1 flex-col gap-6 p-2.5 pt-6 sm:p-6">
 				<PageContentSkeleton />
 			</div>
 		</div>

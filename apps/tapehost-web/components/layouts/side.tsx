@@ -54,7 +54,6 @@ import { TrialBanner } from "@/components/dashboard/billing/trial-banner";
 import { OperatorFundingBannerBar } from "@/components/dashboard/operator/operator-funding-ux";
 import { AddOrganization } from "@/components/dashboard/organization/handle-organization";
 import { ProjectBreadcrumbNav } from "@/components/shared/advance-breadcrumb";
-import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { OrganizationLogo } from "@/components/shared/organization-logo";
 import { TruncateTooltip } from "@/components/shared/truncate-tooltip";
@@ -126,6 +125,7 @@ import { openTapeViewerShell } from "@/lib/tape-viewer-shell";
 import {
 	getUserDisplayName,
 } from "@/lib/user-identity";
+import { readSidebarOpenFromCookie } from "@/lib/sidebar-cookie";
 import { cn, getFallbackAvatarInitials } from "@/lib/utils";
 import type { AppRouter } from "@/server/api/root";
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
@@ -1402,20 +1402,7 @@ function MobileCloser() {
 }
 
 export default function Page({ children }: Props) {
-	const [defaultOpen, setDefaultOpen] = useState<boolean | undefined>(
-		undefined,
-	);
-	const [isLoaded, setIsLoaded] = useState(false);
-
-	useEffect(() => {
-		const cookieValue = document.cookie
-			.split("; ")
-			.find((row) => row.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
-			?.split("=")[1];
-
-		setDefaultOpen(cookieValue === undefined ? true : cookieValue === "true");
-		setIsLoaded(true);
-	}, []);
+	const [defaultOpen, setDefaultOpen] = useState(() => readSidebarOpenFromCookie());
 
 	const pathname = usePathname();
 	const { canFetchUserData } = useWalletTapehostSync();
@@ -1453,10 +1440,6 @@ export default function Page({ children }: Props) {
 	const activeItem =
 		findActiveNavItem(filteredHome, pathname) ??
 		findActiveNavItem(filteredSettings, pathname);
-
-	if (!isLoaded) {
-		return <DashboardShellSkeleton />;
-	}
 
 	return (
 		<SidebarProvider

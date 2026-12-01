@@ -14,6 +14,7 @@ import {
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
 import { useWalletTapehostSync } from "@/src/providers/wallet-tapehost-sync-provider";
 import { api } from "@/utils/api";
+import { OperatorHubSkeleton } from "@/components/shared/dashboard-skeletons";
 import { OperatorAddressQr } from "./operator-address-qr";
 import { OperatorTransferModal } from "./operator-transfer-modal";
 
@@ -64,11 +65,7 @@ export const ShowOperatorHub = () => {
 	};
 
 	if (walletLoading) {
-		return (
-			<div className="flex min-h-[40vh] items-center justify-center">
-				<Loader2 className="size-6 animate-spin text-muted-foreground" />
-			</div>
-		);
+		return <OperatorHubSkeleton />;
 	}
 
 	return (
