@@ -5,7 +5,6 @@ import { useRouter } from "next/router";
 import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
-import { ShowEnvironment } from "@/components/dashboard/application/environment/show";
 import { ServerlessProjectConfiguration } from "@/components/dashboard/projects/serverless-project-configuration";
 import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
 import { UpdateApplication } from "@/components/dashboard/application/update-application";
@@ -32,9 +31,9 @@ import { stripGithubInstallQuery } from "@/lib/github-connect-return";
 import { api } from "@/utils/api";
 import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
 
-type ProjectTab = "deployments" | "configuration" | "variables";
+type ProjectTab = "deployments" | "configuration";
 
-const TAB_VALUES: ProjectTab[] = ["deployments", "configuration", "variables"];
+const TAB_VALUES: ProjectTab[] = ["deployments", "configuration"];
 
 const CLI_DEFAULT_PROJECT_DESCRIPTION =
 	"Static frontend: deploy from CLI, connect Git later in the dashboard.";
@@ -55,7 +54,7 @@ const isHiddenProjectDescription = (description: string | null | undefined) => {
 
 const parseTab = (value: string | string[] | undefined): ProjectTab => {
 	const raw = typeof value === "string" ? value : "deployments";
-	if (raw === "settings" || raw === "domains") {
+	if (raw === "settings" || raw === "domains" || raw === "variables") {
 		return "deployments";
 	}
 	return TAB_VALUES.includes(raw as ProjectTab)
@@ -103,31 +102,16 @@ export const ServerlessProjectDetail = () => {
 	const { data: permissions, isPending: permissionsPending } =
 		api.user.getPermissions.useQuery();
 	const tab = (() => {
-		if (tabFromUrl !== "deployments" || permissions?.deployment.read) {
-			if (
-				tabFromUrl === "configuration" &&
-				!permissions?.service.create
-			) {
-				return permissions?.deployment.read
-					? "deployments"
-					: permissions?.envVars.read
-						? "variables"
-						: "deployments";
-			}
-			if (tabFromUrl === "variables" && !permissions?.envVars.read) {
-				return permissions?.deployment.read
-					? "deployments"
-					: permissions?.service.create
-						? "configuration"
-						: "deployments";
-			}
+		if (tabFromUrl === "configuration" && !permissions?.service.create) {
+			return "deployments";
+		}
+		if (tabFromUrl !== "deployments" && permissions?.deployment.read) {
 			return tabFromUrl;
 		}
-		return permissions?.envVars.read
-			? "variables"
-			: permissions?.service.create
-				? "configuration"
-				: "deployments";
+		if (permissions?.deployment.read) {
+			return "deployments";
+		}
+		return permissions?.service.create ? "configuration" : "deployments";
 	})();
 	const updateApplication = api.application.update.useMutation();
 	const updateProject = api.project.update.useMutation();
@@ -418,9 +402,6 @@ export const ServerlessProjectDetail = () => {
 								{permissions?.service.create && (
 									<TabsTrigger value="configuration">Configuration</TabsTrigger>
 								)}
-								{permissions?.envVars.read && (
-									<TabsTrigger value="variables">Variables</TabsTrigger>
-								)}
 							</TabsList>
 							{permissions?.deployment.read && (
 								<TabsContent value="deployments" className="pt-4">
@@ -445,15 +426,6 @@ export const ServerlessProjectDetail = () => {
 										projectId={projectId}
 										onDeployed={() => setTab("deployments")}
 									/>
-								</TabsContent>
-							)}
-							{permissions?.envVars.read && tab === "variables" && (
-								<TabsContent value="variables" className="pt-4">
-									<p className="text-sm text-muted-foreground">
-										Project env vars: edit on the Configuration tab after Git
-										is connected, or use{" "}
-										<code className="text-xs">project.update</code> via API.
-									</p>
 								</TabsContent>
 							)}
 						</Tabs>
@@ -617,9 +589,6 @@ export const ServerlessProjectDetail = () => {
 											Configuration
 										</TabsTrigger>
 									)}
-									{permissions?.envVars.read && (
-										<TabsTrigger value="variables">Variables</TabsTrigger>
-									)}
 								</TabsList>
 
 								{permissions?.deployment.read && (
@@ -644,11 +613,6 @@ export const ServerlessProjectDetail = () => {
 											projectId={projectId}
 											onDeployed={() => setTab("deployments")}
 										/>
-									</TabsContent>
-								)}
-								{permissions?.envVars.read && (
-									<TabsContent value="variables" className="pt-4">
-										<ShowEnvironment applicationId={applicationId} />
 									</TabsContent>
 								)}
 							</Tabs>
