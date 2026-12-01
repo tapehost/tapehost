@@ -17,8 +17,6 @@ import { toast } from "sonner";
 import { DateTooltip } from "@/components/shared/date-tooltip";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { FocusShortcutInput } from "@/components/shared/focus-shortcut-input";
-import { TagBadge } from "@/components/shared/tag-badge";
-import { TagFilter } from "@/components/shared/tag-filter";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -120,7 +118,6 @@ export const ShowProjects = () => {
 	const canTransfer = auth?.role === "owner" || auth?.role === "admin";
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { mutateAsync } = api.project.remove.useMutation();
-	const { data: availableTags } = api.tag.all.useQuery();
 	const [searchQuery, setSearchQuery] = useState(
 		router.isReady && typeof router.query.q === "string" ? router.query.q : "",
 	);
@@ -133,30 +130,9 @@ export const ShowProjects = () => {
 		return "createdAt-desc";
 	});
 
-	const [selectedTagIds, setSelectedTagIds] = useState<string[]>(() => {
-		if (typeof window !== "undefined") {
-			const saved = localStorage.getItem("projectsTagFilter");
-			return saved ? JSON.parse(saved) : [];
-		}
-		return [];
-	});
-
 	useEffect(() => {
 		localStorage.setItem("projectsSort", sortBy);
 	}, [sortBy]);
-
-	useEffect(() => {
-		localStorage.setItem("projectsTagFilter", JSON.stringify(selectedTagIds));
-	}, [selectedTagIds]);
-
-	useEffect(() => {
-		if (!availableTags) return;
-		const validIds = new Set(availableTags.map((t) => t.tagId));
-		setSelectedTagIds((prev) => {
-			const filtered = prev.filter((id) => validIds.has(id));
-			return filtered.length === prev.length ? prev : filtered;
-		});
-	}, [availableTags]);
 
 	useEffect(() => {
 		if (!router.isReady) return;
@@ -195,15 +171,6 @@ export const ShowProjects = () => {
 					.includes(debouncedSearchQuery.toLowerCase()),
 		);
 
-		// Filter by selected tags (OR logic: show projects with ANY selected tag)
-		if (selectedTagIds.length > 0) {
-			filtered = filtered.filter((project) =>
-				project.projectTags?.some((pt) =>
-					selectedTagIds.includes(pt.tag.tagId),
-				),
-			);
-		}
-
 		// Then sort the filtered results
 		const [field, direction] = sortBy.split("-");
 		return [...filtered].sort((a, b) => {
@@ -226,7 +193,7 @@ export const ShowProjects = () => {
 			}
 			return direction === "asc" ? comparison : -comparison;
 		});
-	}, [data, debouncedSearchQuery, sortBy, selectedTagIds]);
+	}, [data, debouncedSearchQuery, sortBy]);
 
 	if (guestMode) {
 		return <SignedOutDashboard />;
@@ -283,17 +250,6 @@ export const ShowProjects = () => {
 											<Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
 										</div>
 										<div className="flex items-center gap-2">
-											<TagFilter
-												tags={
-													availableTags?.map((tag) => ({
-														id: tag.tagId,
-														name: tag.name,
-														color: tag.color || undefined,
-													})) || []
-												}
-												selectedTags={selectedTagIds}
-												onTagsChange={setSelectedTagIds}
-											/>
 											<div className="flex items-center gap-2 min-w-48 max-sm:w-full">
 												<ArrowUpDown className="size-4 text-muted-foreground" />
 												<Select value={sortBy} onValueChange={setSortBy}>
@@ -509,19 +465,6 @@ export const ShowProjects = () => {
 																		</DropdownMenu>
 																	</div>
 																</div>
-
-																{project.projectTags &&
-																project.projectTags.length > 0 ? (
-																	<div className="flex flex-wrap gap-1.5">
-																		{project.projectTags.map((pt) => (
-																			<TagBadge
-																				key={pt.tag.tagId}
-																				name={pt.tag.name}
-																				color={pt.tag.color}
-																			/>
-																		))}
-																	</div>
-																) : null}
 
 																{hasNoEnvironments ? (
 																	<div className="flex items-center gap-2 rounded-lg bg-yellow-50 p-2 dark:bg-yellow-950">

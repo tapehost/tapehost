@@ -418,7 +418,8 @@ const MENU: Menu = {
 			title: "Tags",
 			url: "/tags",
 			icon: Tags,
-			isEnabled: ({ permissions }) => !!permissions?.tag.read,
+			// MVP: project tags are soft-hidden (API and /tags route remain).
+			isEnabled: () => false,
 		},
 		{
 			isSingle: true,
