@@ -831,6 +831,8 @@ function SidebarLogo() {
 	const showAccountInOrgSelector = !activeOrganization;
 	const accountHeaderLoading =
 		canFetchUserData && showAccountInOrgSelector && profilePending;
+	const organizationCount = organizations?.length ?? 0;
+	const canDeleteOrganization = organizationCount > 1;
 
 	return (
 		<>
@@ -1033,37 +1035,39 @@ function SidebarLogo() {
 																	>
 																		<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
 																	</Button>
-																	<DialogAction
-																		title="Delete Organization"
-																		description="Are you sure you want to delete this organization?"
-																		type="destructive"
-																		onClick={async () => {
-																			await deleteOrganization({
-																				organizationId: org.id,
-																			})
-																				.then(() => {
-																					refetch();
-																					toast.success(
-																						"Organization deleted successfully",
-																					);
+																	{canDeleteOrganization ? (
+																		<DialogAction
+																			title="Delete Organization"
+																			description="Are you sure you want to delete this organization?"
+																			type="destructive"
+																			onClick={async () => {
+																				await deleteOrganization({
+																					organizationId: org.id,
 																				})
-																				.catch((error) => {
-																					toast.error(
-																						error?.message ||
-																							"Error deleting organization",
-																					);
-																				});
-																		}}
-																	>
-																		<Button
-																			variant="ghost"
-																			size="icon"
-																			className="group hover:bg-red-500/10"
-																			isLoading={isRemoving}
+																					.then(() => {
+																						refetch();
+																						toast.success(
+																							"Organization deleted successfully",
+																						);
+																					})
+																					.catch((error) => {
+																						toast.error(
+																							error?.message ||
+																								"Error deleting organization",
+																						);
+																					});
+																			}}
 																		>
-																			<Trash2 className="size-4 text-primary group-hover:text-red-500" />
-																		</Button>
-																	</DialogAction>
+																			<Button
+																				variant="ghost"
+																				size="icon"
+																				className="group hover:bg-red-500/10"
+																				isLoading={isRemoving}
+																			>
+																				<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																			</Button>
+																		</DialogAction>
+																	) : null}
 																</>
 															)}
 														</div>

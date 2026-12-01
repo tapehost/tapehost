@@ -118,7 +118,7 @@ export const ServerlessProjectConfiguration = ({
 
 	const submitting =
 		saveGithub.isPending ||
-		deployApplication.isPending ||
+		deployProject.isPending ||
 		isPreflighting;
 
 	const onSubmit = async (values: FormValues) => {

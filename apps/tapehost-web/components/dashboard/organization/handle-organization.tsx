@@ -15,7 +15,6 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog";
-import { Dropzone } from "@/components/ui/dropzone";
 import {
 	Form,
 	FormControl,
@@ -48,6 +47,7 @@ const createOrganizationSchema = z.object({
 
 const updateOrganizationSchema = z.object({
 	name: z.string().min(1, "Organization name is required"),
+	slug: organizationSlugSchema,
 	logo: z.string().optional(),
 });
 
@@ -466,6 +466,7 @@ function EditOrganization({
 	const [internalOpen, setInternalOpen] = useState(false);
 	const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
 	const [isUploading, setIsUploading] = useState(false);
+	const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 	const uploadCounter = useRef(0);
 	const isControlled = controlledOpen !== undefined;
 	const open = isControlled ? controlledOpen : internalOpen;
@@ -484,6 +485,7 @@ function EditOrganization({
 		resolver: zodResolver(updateOrganizationSchema),
 		defaultValues: {
 			name: "",
+			slug: "",
 			logo: "",
 		},
 	});
@@ -492,11 +494,24 @@ function EditOrganization({
 	const logoWatch = useWatch({ control: form.control, name: "logo" });
 
 	useEffect(() => {
+		if (slugManuallyEdited) return;
+		form.setValue("slug", slugify(nameWatch), { shouldValidate: false });
+	}, [form, nameWatch, slugManuallyEdited]);
+
+	useEffect(() => {
 		if (!organization) return;
 		uploadCounter.current++;
 		setIsUploading(false);
+		const slugFromName = slugify(organization.name);
+		const storedSlug = organization.slug ?? slugFromName;
+		const hasCustomSlug =
+			organization.slug != null &&
+			organization.slug !== "" &&
+			organization.slug !== slugFromName;
+		setSlugManuallyEdited(hasCustomSlug);
 		form.reset({
 			name: organization.name,
+			slug: storedSlug,
 			logo: organization.logo || "",
 		});
 		setUploadedFileName(null);
@@ -582,6 +597,7 @@ function EditOrganization({
 		if (isUploading) return;
 		await updateOrganization({
 			name: values.name,
+			slug: values.slug.trim(),
 			logo: values.logo,
 			organizationId,
 		})
@@ -609,6 +625,7 @@ function EditOrganization({
 				if (!val) {
 					uploadCounter.current++;
 					setIsUploading(false);
+					setSlugManuallyEdited(false);
 					setUploadedFileName(null);
 					form.reset();
 				}
@@ -629,11 +646,12 @@ function EditOrganization({
 				</DialogTrigger>
 			) : null}
 			{open ? (
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[520px]">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[480px]">
 				<DialogHeader className="space-y-2 text-left">
 					<DialogTitle>Update organization</DialogTitle>
 					<DialogDescription>
-						Update the organization name and avatar.
+						Change how this organization appears in the sidebar and on shared
+						projects.
 					</DialogDescription>
 				</DialogHeader>
 				<Form {...form}>
@@ -643,26 +661,13 @@ function EditOrganization({
 					>
 						<FormField
 							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Organization name</FormLabel>
-									<FormControl>
-										<Input placeholder="Organization name" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
 							name="logo"
 							render={() => (
 								<FormItem>
 									<FormLabel>Organization avatar</FormLabel>
 									<FormControl>
-										<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-muted/20 p-6">
-											<div className="flex size-16 items-center justify-center overflow-hidden rounded-full border bg-background">
+										<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-muted/20 p-5">
+											<div className="flex size-20 items-center justify-center overflow-hidden rounded-full border bg-background shadow-sm">
 												{logoValue ? (
 													// biome-ignore lint/performance/noImgElement: logo preview
 													<img
@@ -673,32 +678,107 @@ function EditOrganization({
 												) : (
 													<OrganizationLogo
 														name={previewName}
-														className="size-16 text-base"
+														className="size-20 text-lg"
 													/>
 												)}
 											</div>
-											<Dropzone
-												dropMessage="Drag and drop or click to upload"
-												accept=".jpg,.jpeg,.png,.svg,.webp,image/jpeg,image/png,image/svg+xml,image/webp"
-												onChange={handleFileUpload}
-												classNameWrapper="w-full border-0 bg-transparent p-0 shadow-none"
-												classNameContent="h-auto py-0"
-											/>
+											<p className="text-center text-sm text-muted-foreground">
+												JPG, PNG, WEBP, or SVG up to 2MB
+												{uploadedFileName ? ` · ${uploadedFileName}` : ""}
+											</p>
+											<div className="flex flex-wrap items-center justify-center gap-2">
+												<Button
+													type="button"
+													variant="outline"
+													size="sm"
+													asChild
+												>
+													<label className="cursor-pointer">
+														Choose file…
+														<input
+															type="file"
+															className="sr-only"
+															accept=".jpg,.jpeg,.png,.svg,.webp,image/jpeg,image/png,image/svg+xml,image/webp"
+															onChange={(event) => {
+																void handleFileUpload(event.target.files);
+																event.target.value = "";
+															}}
+														/>
+													</label>
+												</Button>
+												{logoValue ? (
+													<Button
+														type="button"
+														variant="ghost"
+														size="sm"
+														onClick={() => {
+															form.setValue("logo", "");
+															setUploadedFileName(null);
+														}}
+													>
+														Remove
+													</Button>
+												) : null}
+											</div>
 										</div>
 									</FormControl>
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
-						<DialogFooter className="gap-2 sm:justify-between">
+						<FormField
+							control={form.control}
+							name="name"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Organization name</FormLabel>
+									<FormControl>
+										<Input placeholder="Organization name" {...field} />
+									</FormControl>
+									<FormDescription>
+										A human-readable name for your organization.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="slug"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Organization slug</FormLabel>
+									<FormControl>
+										<Input
+											placeholder="organization-slug"
+											{...field}
+											onChange={(event) => {
+												setSlugManuallyEdited(true);
+												field.onChange(event.target.value);
+											}}
+										/>
+									</FormControl>
+									<FormDescription>
+										A unique URL-friendly identifier. Slugs are generated from
+										the organization name but can be edited.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<DialogFooter className="gap-2 sm:justify-end">
 							<Button
 								type="button"
-								variant="ghost"
+								variant="outline"
 								onClick={() => setOpen(false)}
 							>
 								Cancel
 							</Button>
-							<Button type="submit" isLoading={isPending || isUploading}>
+							<Button
+								type="submit"
+								disabled={!organization}
+								isLoading={isPending || isUploading}
+							>
 								Save changes
 							</Button>
 						</DialogFooter>

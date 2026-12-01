@@ -35,7 +35,6 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 	const {
 		data: wallet,
 		isPending: walletPending,
-		isError: walletQueryError,
 	} = api.operatorWallet.get.useQuery(undefined, {
 		enabled: walletQueryEnabled,
 		staleTime: Number.POSITIVE_INFINITY,
@@ -112,13 +111,7 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 		}
 		provisionStarted.current = true;
 		void runProvisioning();
-	}, [
-		walletQueryEnabled,
-		wallet,
-		walletPending,
-		walletQueryError,
-		runProvisioning,
-	]);
+	}, [walletQueryEnabled, wallet, walletPending, runProvisioning]);
 
 	if (!walletAuthEnabled) {
 		return <>{children}</>;
@@ -136,21 +129,37 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 		return <>{children}</>;
 	}
 
-	const busy =
-		gateState === "provisioning" ||
-		ensureBusy ||
-		walletPending ||
-		(gateState === "idle" && !walletQueryError);
+	if (walletPending) {
+		return <>{children}</>;
+	}
 
-	return (
-		<OperatorProvisioningScreen
-			busy={busy}
-			errorMessage={gateState === "error" ? errorMessage : null}
-			supportReference={gateState === "error" ? supportReference : null}
-			onRetry={() => {
-				provisionStarted.current = true;
-				void runProvisioning();
-			}}
-		/>
-	);
+	if (gateState === "error") {
+		return (
+			<OperatorProvisioningScreen
+				busy={false}
+				errorMessage={errorMessage}
+				supportReference={supportReference}
+				onRetry={() => {
+					provisionStarted.current = true;
+					void runProvisioning();
+				}}
+			/>
+		);
+	}
+
+	if (gateState === "provisioning" || ensureBusy) {
+		return (
+			<OperatorProvisioningScreen
+				busy
+				errorMessage={null}
+				supportReference={null}
+				onRetry={() => {
+					provisionStarted.current = true;
+					void runProvisioning();
+				}}
+			/>
+		);
+	}
+
+	return <>{children}</>;
 };

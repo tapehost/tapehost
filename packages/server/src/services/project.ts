@@ -26,14 +26,13 @@ const tapeoutDefaults = (
 		return {
 			buildType: "static" as const,
 			sourceType: "github" as const,
-			description:
-				"Static frontend: build with tapehost-build, publish to TapeOut DeWEB.",
+			description: "",
 		};
 	}
 	return {
 		buildType: "static" as const,
 		sourceType: "github" as const,
-		description: "TapeOut circuit package: build artifacts published on-chain.",
+		description: "",
 	};
 };
 

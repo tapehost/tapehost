@@ -96,7 +96,7 @@ describe("OperatorProvisioningGate", () => {
 		});
 	});
 
-	it("shows provisioning screen while operator wallet query is loading", () => {
+	it("renders dashboard while operator wallet query is loading", () => {
 		useQueryMock.mockReturnValue({
 			data: undefined,
 			isPending: true,
@@ -109,10 +109,10 @@ describe("OperatorProvisioningGate", () => {
 			</OperatorProvisioningGate>,
 		);
 
-		expect(screen.queryByText("Dashboard content")).not.toBeInTheDocument();
+		expect(screen.getByText("Dashboard content")).toBeInTheDocument();
 		expect(
-			screen.getByText(/Preparing your publishing wallet/i),
-		).toBeInTheDocument();
+			screen.queryByText(/Preparing your publishing wallet/i),
+		).not.toBeInTheDocument();
 	});
 
 	it("renders dashboard when wallet already exists", () => {

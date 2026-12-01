@@ -33,6 +33,24 @@ const organizationSlugSchema = z
 		"Use lowercase letters, numbers, and hyphens only",
 	);
 
+async function ensureOrganizationSlugAvailable(
+	slug: string,
+	exceptOrganizationId?: string,
+) {
+	const slugValue = slug.trim();
+	const taken = await db.query.organization.findFirst({
+		where: eq(organization.slug, slugValue),
+		columns: { id: true },
+	});
+	if (taken && taken.id !== exceptOrganizationId) {
+		throw new TRPCError({
+			code: "CONFLICT",
+			message: "Organization slug is already taken",
+		});
+	}
+	return slugValue;
+}
+
 async function resolveOrganizationSlug(
 	requestedSlug: string | undefined,
 	name: string,
@@ -40,17 +58,7 @@ async function resolveOrganizationSlug(
 	const fromInput = requestedSlug?.trim();
 	const candidate = (fromInput || slugify(name) || "").slice(0, 64);
 	const slugValue = candidate || nanoid(10);
-	const taken = await db.query.organization.findFirst({
-		where: eq(organization.slug, slugValue),
-		columns: { id: true },
-	});
-	if (taken) {
-		throw new TRPCError({
-			code: "CONFLICT",
-			message: "Organization slug is already taken",
-		});
-	}
-	return slugValue;
+	return ensureOrganizationSlugAvailable(slugValue);
 }
 
 async function insertOrganizationInvitation(input: {
@@ -262,6 +270,7 @@ export const organizationRouter = createTRPCRouter({
 				organizationId: z.string(),
 				name: z.string().min(1),
 				logo: z.string().optional(),
+				slug: organizationSlugSchema.optional(),
 				defaultRole: z.string().min(1).nullable().optional(),
 			}),
 		)
@@ -338,11 +347,20 @@ export const organizationRouter = createTRPCRouter({
 				}
 			}
 
+			const slug =
+				input.slug === undefined
+					? undefined
+					: await ensureOrganizationSlugAvailable(
+							input.slug,
+							input.organizationId,
+						);
+
 			const result = await db
 				.update(organization)
 				.set({
 					name: input.name,
 					logo: input.logo,
+					...(slug !== undefined && { slug }),
 					...(input.defaultRole !== undefined && {
 						defaultRole: input.defaultRole,
 					}),

@@ -24828,12 +24828,28 @@ Preview deployments are powerful but require trust. Only users with repository w
 });
 
 // server/utils/providers/github.ts
+var github_exports = {};
+__export(github_exports, {
+  DEFAULT_GITHUB_API_URL: () => DEFAULT_GITHUB_API_URL,
+  DEFAULT_GITHUB_URL: () => DEFAULT_GITHUB_URL,
+  authGithub: () => authGithub,
+  checkUserRepositoryPermissions: () => checkUserRepositoryPermissions,
+  cloneGithubRepository: () => cloneGithubRepository,
+  deriveGithubApiUrl: () => deriveGithubApiUrl,
+  getGithubBranchHeadCommit: () => getGithubBranchHeadCommit,
+  getGithubBranches: () => getGithubBranches,
+  getGithubRepositories: () => getGithubRepositories,
+  getGithubToken: () => getGithubToken,
+  haveGithubRequirements: () => haveGithubRequirements,
+  normalizeGithubUrl: () => normalizeGithubUrl,
+  parseGithubBaseUrl: () => parseGithubBaseUrl
+});
 import { join as join7 } from "node:path";
 import { createAppAuth } from "@octokit/auth-app";
 import { TRPCError as TRPCError21 } from "@trpc/server";
 import { Octokit } from "octokit";
 import { quote as quote7 } from "shell-quote";
-var DEFAULT_GITHUB_URL, DEFAULT_GITHUB_API_URL, parseGithubBaseUrl, normalizeGithubUrl, deriveGithubApiUrl, authGithub, getGithubToken, checkUserRepositoryPermissions, haveGithubRequirements, getErrorCloneRequirements, cloneGithubRepository, getGithubRepositories, getGithubBranches;
+var DEFAULT_GITHUB_URL, DEFAULT_GITHUB_API_URL, parseGithubBaseUrl, normalizeGithubUrl, deriveGithubApiUrl, authGithub, getGithubToken, checkUserRepositoryPermissions, haveGithubRequirements, getErrorCloneRequirements, cloneGithubRepository, getGithubRepositories, getGithubBranches, getGithubBranchHeadCommit;
 var init_github6 = __esm({
   "server/utils/providers/github.ts"() {
     "use strict";
@@ -25019,6 +25035,32 @@ var init_github6 = __esm({
         repo: input.repo
       });
       return branches;
+    };
+    getGithubBranchHeadCommit = async (input) => {
+      const githubProvider = await findGithubById(input.githubId);
+      const octokit = new Octokit({
+        authStrategy: createAppAuth,
+        auth: {
+          appId: githubProvider.githubAppId,
+          privateKey: githubProvider.githubPrivateKey,
+          installationId: githubProvider.githubInstallationId
+        },
+        baseUrl: deriveGithubApiUrl(githubProvider.githubUrl)
+      });
+      const { data } = await octokit.rest.repos.getBranch({
+        owner: input.owner,
+        repo: input.repo,
+        branch: input.branch
+      });
+      return {
+        sha: data.commit.sha,
+        shortSha: data.commit.sha.slice(0, 7),
+        message: data.commit.commit.message.split("\n")[0]?.trim() ?? "",
+        committedAt: data.commit.commit.committer?.date ?? null,
+        htmlUrl: data.commit.html_url,
+        repositoryUrl: `https://github.com/${input.owner}/${input.repo}`,
+        branch: input.branch
+      };
     };
   }
 });
@@ -28526,13 +28568,13 @@ var init_project3 = __esm({
         return {
           buildType: "static",
           sourceType: "github",
-          description: "Static frontend: build with tapehost-build, publish to TapeOut DeWEB."
+          description: ""
         };
       }
       return {
         buildType: "static",
         sourceType: "github",
-        description: "TapeOut circuit package: build artifacts published on-chain."
+        description: ""
       };
     };
     createProject = async (input, scope) => {
@@ -46149,7 +46191,7 @@ async function ensureCliProject(ctx, input) {
   const created = await createProject(
     {
       name: projectName,
-      description: "Static frontend: deploy from CLI, connect Git later in the dashboard.",
+      description: "",
       sourceType: "cli",
       buildType: "static"
     },
@@ -47020,6 +47062,24 @@ var init_project5 = __esm({
           return project;
         } catch (error) {
           throw error;
+        }
+      }),
+      githubHeadCommit: protectedProcedure.input(apiFindOneProject).query(async ({ input, ctx }) => {
+        const project = await findProjectById(input.projectId);
+        assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
+        if (!project.owner?.trim() || !project.repository?.trim() || !project.githubId?.trim() || !project.branch?.trim()) {
+          return null;
+        }
+        const { getGithubBranchHeadCommit: getGithubBranchHeadCommit2 } = await Promise.resolve().then(() => (init_github6(), github_exports));
+        try {
+          return await getGithubBranchHeadCommit2({
+            githubId: project.githubId,
+            owner: project.owner,
+            repo: project.repository,
+            branch: project.branch
+          });
+        } catch {
+          return null;
         }
       }),
       saveGithub: protectedProcedure.input(apiSaveProjectGithub).mutation(async ({ input, ctx }) => {
@@ -52795,20 +52855,35 @@ init_schema2();
 init_serverless();
 init_github_installation_display();
 init_github_setup_state();
+init_platform_github();
 init_public_app_url();
 import { and as and63, eq as eq135, ne as ne3 } from "drizzle-orm";
 import { Octokit as Octokit6 } from "octokit";
 async function handler6(req, res) {
   const { code, state, installation_id, githubUrl } = req.query;
-  const [action] = state?.split(":") ?? [];
+  const stateStr = typeof state === "string" ? state : void 0;
+  const parsedSetupState = parseGithubSetupState(stateStr);
+  let action = null;
+  if (stateStr) {
+    const prefix = stateStr.split(":")[0];
+    if (prefix === "gh_init") {
+      action = "gh_init";
+    } else if (prefix === "gh_setup") {
+      action = "gh_setup";
+    }
+  }
+  const installationIdStr = installation_id != null && String(installation_id).trim() !== "" ? String(installation_id) : null;
+  if (!action && installationIdStr) {
+    action = "gh_setup";
+  }
+  if (!action) {
+    return res.status(400).json({ error: "Invalid state" });
+  }
   if (action === "gh_init" && !code) {
     return res.status(400).json({ error: "Missing code parameter" });
   }
-  if (action === "gh_setup" && !installation_id) {
+  if (action === "gh_setup" && !installationIdStr) {
     return res.status(400).json({ error: "Missing installation_id parameter" });
-  }
-  if (action !== "gh_init" && action !== "gh_setup") {
-    return res.status(400).json({ error: "Invalid state" });
   }
   const { user: user5, session: session3 } = await validateRequest(req);
   if (action === "gh_init") {
@@ -52849,11 +52924,38 @@ async function handler6(req, res) {
       user5.id
     );
   } else if (action === "gh_setup") {
-    const parsedState = parseGithubSetupState(state);
-    const githubId = parsedState?.githubId;
-    const setupReturnTo2 = parsedState?.returnTo ?? null;
+    let githubId = parsedSetupState?.githubId ?? null;
+    let setupReturnTo2 = parsedSetupState?.returnTo ?? null;
     if (!githubId) {
-      return res.status(400).json({ error: "Missing github provider id" });
+      if (!user5 || !session3?.activeOrganizationId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      const ctx = {
+        user: { id: user5.id },
+        session: { activeOrganizationId: session3.activeOrganizationId }
+      };
+      if (!await hasPermission(ctx, { gitProviders: ["create"] })) {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+      const cfg = getPlatformGithubConfig();
+      if (!cfg) {
+        return res.status(400).json({
+          error: "Platform GitHub App is not configured"
+        });
+      }
+      const rows = await db.query.github.findMany({
+        where: eq135(github.githubAppId, cfg.githubAppId),
+        with: { gitProvider: true }
+      });
+      const orgProvider = rows.find(
+        (row) => row.gitProvider.organizationId === session3.activeOrganizationId
+      );
+      if (!orgProvider) {
+        return res.status(404).json({
+          error: "GitHub provider not found for this organization"
+        });
+      }
+      githubId = orgProvider.githubId;
     }
     const provider = await db.query.github.findFirst({
       where: eq135(github.githubId, githubId),
@@ -52865,7 +52967,6 @@ async function handler6(req, res) {
     if (session3?.activeOrganizationId && provider.gitProvider.organizationId !== session3.activeOrganizationId) {
       return res.status(403).json({ error: "Forbidden" });
     }
-    const installationIdStr = String(installation_id);
     const duplicateInstallation = await db.query.github.findFirst({
       where: and63(
         eq135(github.githubInstallationId, installationIdStr),
@@ -52893,7 +52994,7 @@ async function handler6(req, res) {
     );
   }
   const base = getPublicAppUrl()?.replace(/\/$/, "") || process.env.BETTER_AUTH_URL?.replace(/\/$/, "") || "";
-  const setupReturnTo = action === "gh_setup" ? parseGithubSetupState(state)?.returnTo ?? null : null;
+  const setupReturnTo = action === "gh_setup" ? parseGithubSetupState(stateStr)?.returnTo ?? null : null;
   const target = githubSetupRedirectTarget({
     basePublicUrl: base,
     serverless: IS_SERVERLESS,

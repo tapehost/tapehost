@@ -921,6 +921,34 @@ export const projectRouter = createTRPCRouter({
 				throw error;
 			}
 		}),
+	githubHeadCommit: protectedProcedure
+		.input(apiFindOneProject)
+		.query(async ({ input, ctx }) => {
+			const project = await findProjectById(input.projectId);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
+			if (
+				!project.owner?.trim() ||
+				!project.repository?.trim() ||
+				!project.githubId?.trim() ||
+				!project.branch?.trim()
+			) {
+				return null;
+			}
+			const { getGithubBranchHeadCommit } = await import(
+				"@/server/utils/providers/github"
+			);
+			try {
+				return await getGithubBranchHeadCommit({
+					githubId: project.githubId,
+					owner: project.owner,
+					repo: project.repository,
+					branch: project.branch,
+				});
+			} catch {
+				return null;
+			}
+		}),
+
 	saveGithub: protectedProcedure
 		.input(apiSaveProjectGithub)
 		.mutation(async ({ input, ctx }) => {

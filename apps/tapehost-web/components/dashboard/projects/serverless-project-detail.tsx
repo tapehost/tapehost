@@ -38,6 +38,20 @@ const TAB_VALUES: ProjectTab[] = ["deployments", "configuration", "variables"];
 
 const CLI_DEFAULT_PROJECT_DESCRIPTION =
 	"Static frontend: deploy from CLI, connect Git later in the dashboard.";
+const GITHUB_DEFAULT_PROJECT_DESCRIPTION =
+	"Static frontend: build with tapehost-build, publish to TapeOut DeWEB.";
+
+const isHiddenProjectDescription = (description: string | null | undefined) => {
+	const text = description?.trim();
+	if (!text) {
+		return true;
+	}
+	return (
+		text === CLI_DEFAULT_PROJECT_DESCRIPTION ||
+		text === GITHUB_DEFAULT_PROJECT_DESCRIPTION ||
+		text === "TapeOut circuit package: build artifacts published on-chain."
+	);
+};
 
 const parseTab = (value: string | string[] | undefined): ProjectTab => {
 	const raw = typeof value === "string" ? value : "deployments";
@@ -144,9 +158,15 @@ export const ServerlessProjectDetail = () => {
 			refetchInterval: false,
 		},
 	);
-	const { data: githubHead } = api.application.githubHeadCommit.useQuery(
-		{ applicationId },
-		{ enabled: !!applicationId && application?.sourceType === "github" },
+	const projectGithubReady = Boolean(
+		project?.owner &&
+			project?.repository &&
+			project?.githubId &&
+			project?.branch,
+	);
+	const { data: projectGithubHead } = api.project.githubHeadCommit.useQuery(
+		{ projectId },
+		{ enabled: !!projectId && projectGithubReady },
 	);
 	const { data: deployments } = api.deployment.all.useQuery(
 		{ applicationId },
@@ -156,73 +176,79 @@ export const ServerlessProjectDetail = () => {
 		{ projectId },
 		{ enabled: !!projectId && isProjectCentric },
 	);
-	const latestDoneDeployment = useMemo(() => {
-		if (!deployments?.length) return null;
+
+	const headerDeploymentList = isProjectCentric
+		? projectDeployments
+		: deployments;
+
+	const headerLatestDeployment = useMemo(() => {
+		if (!headerDeploymentList?.length) {
+			return null;
+		}
 		return (
-			deployments.find((d) => d.status === "done" && d.dewebPublish) ??
-			deployments[0]
+			headerDeploymentList.find(
+				(d) => d.status === "done" && d.dewebPublish,
+			) ??
+			headerDeploymentList.find((d) => deploymentCommitInfo(d)) ??
+			headerDeploymentList[0]
 		);
-	}, [deployments]);
-	const headerCommit = useMemo(() => {
-		if (latestDoneDeployment) {
-			const fromDeployment = deploymentCommitInfo(latestDoneDeployment);
+	}, [headerDeploymentList]);
+
+	const displayHeaderCommit = useMemo(() => {
+		if (headerLatestDeployment) {
+			const fromDeployment = deploymentCommitInfo(headerLatestDeployment);
 			if (fromDeployment) {
 				return fromDeployment;
 			}
 		}
-		if (githubHead?.sha) {
-			const rawMessage = githubHead.message?.trim() || null;
+		if (projectGithubHead?.sha) {
+			const rawMessage = projectGithubHead.message?.trim() || null;
 			return {
-				sha: githubHead.sha,
+				sha: projectGithubHead.sha,
 				shortSha:
-					githubHead.shortSha?.trim() || githubHead.sha.slice(0, 7),
+					projectGithubHead.shortSha?.trim() ||
+					projectGithubHead.sha.slice(0, 7),
 				message: rawMessage ? truncateCommitMessage(rawMessage) : null,
 			};
 		}
 		return null;
-	}, [latestDoneDeployment, githubHead]);
+	}, [headerLatestDeployment, projectGithubHead]);
 
-	const headerCommitHref = useMemo(() => {
-		if (!headerCommit?.sha) {
-			return githubHead?.htmlUrl ?? null;
+	const displayRepoOwner = isProjectCentric
+		? project?.owner
+		: application?.owner;
+	const displayRepoName = isProjectCentric
+		? project?.repository
+		: application?.repository;
+	const displayBranch = isProjectCentric ? project?.branch : application?.branch;
+
+	const displayHeaderCommitHref = useMemo(() => {
+		if (!displayHeaderCommit?.sha) {
+			return projectGithubHead?.htmlUrl ?? null;
 		}
-		if (application?.owner && application?.repository) {
+		if (displayRepoOwner && displayRepoName) {
 			return githubCommitUrl(
-				application.owner,
-				application.repository,
-				headerCommit.sha,
+				displayRepoOwner,
+				displayRepoName,
+				displayHeaderCommit.sha,
 			);
 		}
-		return githubHead?.htmlUrl ?? null;
-	}, [headerCommit, application, githubHead]);
+		return projectGithubHead?.htmlUrl ?? null;
+	}, [
+		displayHeaderCommit,
+		displayRepoOwner,
+		displayRepoName,
+		projectGithubHead,
+	]);
 
-	const projectLatestDeployment = useMemo(() => {
-		if (!projectDeployments?.length) return null;
-		return (
-			projectDeployments.find((d) => d.status === "done" && d.dewebPublish) ??
-			projectDeployments[0]
-		);
-	}, [projectDeployments]);
-
-	const projectHeaderCommit = useMemo(() => {
-		if (!projectLatestDeployment) return null;
-		return deploymentCommitInfo(projectLatestDeployment);
-	}, [projectLatestDeployment]);
-
-	const projectHeaderCommitHref = useMemo(() => {
-		if (!projectHeaderCommit?.sha || !project?.owner || !project?.repository) {
-			return null;
-		}
-		return githubCommitUrl(
-			project.owner,
-			project.repository,
-			projectHeaderCommit.sha,
-		);
-	}, [projectHeaderCommit, project?.owner, project?.repository]);
+	const displayRepoHref =
+		projectGithubHead?.repositoryUrl ??
+		(displayRepoOwner && displayRepoName
+			? `https://github.com/${displayRepoOwner}/${displayRepoName}`
+			: null);
 
 	const showProjectDescription = Boolean(
-		project?.description?.trim() &&
-			project.description.trim() !== CLI_DEFAULT_PROJECT_DESCRIPTION,
+		project?.description && !isHiddenProjectDescription(project.description),
 	);
 
 	useEffect(() => {
@@ -300,22 +326,37 @@ export const ServerlessProjectDetail = () => {
 								</div>
 							) : project.owner && project.repository ? (
 								<div className="flex flex-col gap-2 text-sm text-muted-foreground">
-									<a
-										href={`https://github.com/${project.owner}/${project.repository}`}
-										target="_blank"
-										rel="noreferrer"
-										className="w-fit font-medium text-foreground hover:underline"
-									>
-										{project.owner}/{project.repository}
-										{project.branch ? ` · ${project.branch}` : ""}
-									</a>
-									{projectHeaderCommit ? (
+									{displayRepoHref ? (
+										<a
+											href={displayRepoHref}
+											target="_blank"
+											rel="noreferrer"
+											className="w-fit font-medium text-foreground hover:underline"
+										>
+											{project.owner}/{project.repository}
+											{displayBranch ? ` · ${displayBranch}` : ""}
+										</a>
+									) : (
+										<span className="w-fit font-medium text-foreground">
+											{project.owner}/{project.repository}
+											{displayBranch ? ` · ${displayBranch}` : ""}
+										</span>
+									)}
+									{displayHeaderCommit ? (
 										<DeploymentCommitLine
-											shortSha={projectHeaderCommit.shortSha}
-											message={projectHeaderCommit.message}
-											commitHref={projectHeaderCommitHref}
+											shortSha={displayHeaderCommit.shortSha}
+											message={displayHeaderCommit.message}
+											commitHref={displayHeaderCommitHref}
 										/>
 									) : null}
+								</div>
+							) : displayHeaderCommit ? (
+								<div className="flex flex-col gap-2 text-sm text-muted-foreground">
+									<DeploymentCommitLine
+										shortSha={displayHeaderCommit.shortSha}
+										message={displayHeaderCommit.message}
+										commitHref={displayHeaderCommitHref}
+									/>
 								</div>
 							) : null}
 						</div>
@@ -483,25 +524,37 @@ export const ServerlessProjectDetail = () => {
 									</div>
 								) : application?.owner && application.repository ? (
 									<div className="flex flex-col gap-2 text-sm text-muted-foreground">
-										<a
-											href={
-												githubHead?.repositoryUrl ??
-												`https://github.com/${application.owner}/${application.repository}`
-											}
-											target="_blank"
-											rel="noreferrer"
-											className="w-fit font-medium text-foreground hover:underline"
-										>
-											{application.owner}/{application.repository}
-											{application.branch ? ` · ${application.branch}` : ""}
-										</a>
-										{headerCommit ? (
+										{displayRepoHref ? (
+											<a
+												href={displayRepoHref}
+												target="_blank"
+												rel="noreferrer"
+												className="w-fit font-medium text-foreground hover:underline"
+											>
+												{application.owner}/{application.repository}
+												{displayBranch ? ` · ${displayBranch}` : ""}
+											</a>
+										) : (
+											<span className="w-fit font-medium text-foreground">
+												{application.owner}/{application.repository}
+												{displayBranch ? ` · ${displayBranch}` : ""}
+											</span>
+										)}
+										{displayHeaderCommit ? (
 											<DeploymentCommitLine
-												shortSha={headerCommit.shortSha}
-												message={headerCommit.message}
-												commitHref={headerCommitHref}
+												shortSha={displayHeaderCommit.shortSha}
+												message={displayHeaderCommit.message}
+												commitHref={displayHeaderCommitHref}
 											/>
 										) : null}
+									</div>
+								) : displayHeaderCommit ? (
+									<div className="flex flex-col gap-2 text-sm text-muted-foreground">
+										<DeploymentCommitLine
+											shortSha={displayHeaderCommit.shortSha}
+											message={displayHeaderCommit.message}
+											commitHref={displayHeaderCommitHref}
+										/>
 									</div>
 								) : null}
 							</div>
@@ -588,7 +641,7 @@ export const ServerlessProjectDetail = () => {
 								{permissions?.service.create && (
 									<TabsContent value="configuration" className="pt-4">
 										<ServerlessProjectConfiguration
-											applicationId={applicationId}
+											projectId={projectId}
 											onDeployed={() => setTab("deployments")}
 										/>
 									</TabsContent>
