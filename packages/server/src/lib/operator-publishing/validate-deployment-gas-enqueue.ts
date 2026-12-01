@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "../../db";
 import { applications } from "../../db/schema/application";
+import { projects } from "../../db/schema/project";
 import { OperatorWalletCustomerService } from "../operator-wallet/customer-service";
 import { runDeploymentGasPreflight } from "./deployment-gas-preflight";
 
@@ -10,23 +11,40 @@ export type DeploymentGasPreflightAck = {
 };
 
 export async function validateDeploymentGasEnqueue(input: {
-	applicationId: string;
+	applicationId?: string;
+	projectId?: string;
 	customerUserId: string;
 	gasPreflightAck?: DeploymentGasPreflightAck;
 	networkProfile?: string | null;
 }): Promise<void> {
-	const app = await db.query.applications.findFirst({
-		where: eq(applications.applicationId, input.applicationId),
-		columns: { buildType: true },
-	});
-	if (!app || app.buildType !== "static") {
-		return;
+	const deployUnitId = input.projectId ?? input.applicationId;
+	if (!deployUnitId) {
+		throw new Error("validateDeploymentGasEnqueue requires projectId or applicationId");
+	}
+
+	if (input.projectId) {
+		const project = await db.query.projects.findFirst({
+			where: eq(projects.projectId, input.projectId),
+			columns: { buildType: true },
+		});
+		if (!project || project.buildType !== "static") {
+			return;
+		}
+	} else if (input.applicationId) {
+		const app = await db.query.applications.findFirst({
+			where: eq(applications.applicationId, input.applicationId),
+			columns: { buildType: true },
+		});
+		if (!app || app.buildType !== "static") {
+			return;
+		}
 	}
 
 	const customerService = new OperatorWalletCustomerService();
 	const preflight = await runDeploymentGasPreflight({
-		applicationId: input.applicationId,
-		deploymentId: `enqueue-${input.applicationId}`,
+		applicationId: deployUnitId,
+		projectId: input.projectId,
+		deploymentId: `enqueue-${deployUnitId}`,
 		customerUserId: input.customerUserId,
 		customerService,
 		networkProfile: input.networkProfile,

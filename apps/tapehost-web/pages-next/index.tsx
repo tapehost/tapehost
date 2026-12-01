@@ -5,18 +5,18 @@ import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
 /** App entry: signed-in users → dashboard; signed-out → sign-in. */
 export default function RootRedirect() {
 	const router = useRouter();
-	const { hasConfirmedSession, sessionKnown } = useTapehostSession();
+	const { isAuthenticated, sessionKnown } = useTapehostSession();
 
 	useEffect(() => {
 		if (!sessionKnown) {
 			return;
 		}
-		if (hasConfirmedSession) {
+		if (isAuthenticated) {
 			void router.replace("/home");
 			return;
 		}
 		void router.replace("/login");
-	}, [hasConfirmedSession, sessionKnown, router]);
+	}, [isAuthenticated, sessionKnown, router]);
 
 	return <DashboardShellSkeleton />;
 }

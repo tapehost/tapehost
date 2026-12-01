@@ -17,7 +17,8 @@ import {
 } from "./deployment-network-modal";
 
 type DeployFn = (input: {
-	applicationId: string;
+	applicationId?: string;
+	projectId?: string;
 	title?: string;
 	description?: string;
 	gasPreflightAck?: GasPreflightAck;
@@ -25,7 +26,8 @@ type DeployFn = (input: {
 }) => Promise<unknown>;
 
 type Options = {
-	applicationId: string;
+	applicationId?: string;
+	projectId?: string;
 	enabled: boolean;
 	runDeploy: DeployFn;
 	onSuccess?: () => void | Promise<void>;
@@ -35,11 +37,16 @@ type Options = {
 
 export function useStaticDeployWithGasPreflight({
 	applicationId,
+	projectId,
 	enabled,
 	runDeploy,
 	onSuccess,
 	defaultNetworkProfile,
 }: Options) {
+	const deployUnitId = projectId ?? applicationId;
+	if (!deployUnitId) {
+		throw new Error("useStaticDeployWithGasPreflight requires projectId or applicationId");
+	}
 	const preflightMutation = api.deploymentGas.preflight.useMutation();
 	const { data: networkOptions } = api.deployment.listDeploymentNetworks.useQuery(
 		undefined,
@@ -58,13 +65,13 @@ export function useStaticDeployWithGasPreflight({
 		useState<DeployableNetworkProfile>("operator-testnet-1952");
 
 	useEffect(() => {
-		const stored = readStoredDeployNetwork(applicationId);
+		const stored = readStoredDeployNetwork(deployUnitId);
 		const fallback =
 			defaultNetworkProfile ??
 			stored ??
 			("operator-testnet-1952" as DeployableNetworkProfile);
 		setSelectedNetwork(fallback);
-	}, [applicationId, defaultNetworkProfile]);
+	}, [defaultNetworkProfile, deployUnitId]);
 
 	const runPreflightForNetwork = useCallback(
 		async (networkProfile: DeployableNetworkProfile, opts?: {
@@ -72,10 +79,11 @@ export function useStaticDeployWithGasPreflight({
 			description?: string;
 		}) => {
 			try {
-				const result = await preflightMutation.mutateAsync({
-					applicationId,
-					networkProfile,
-				});
+				const result = await preflightMutation.mutateAsync(
+					projectId
+						? { projectId, networkProfile }
+						: { applicationId: applicationId!, networkProfile },
+				);
 
 				if (result.estimate.status === "unavailable") {
 					toast.error(
@@ -85,7 +93,11 @@ export function useStaticDeployWithGasPreflight({
 				}
 
 				if (!shouldBlockDeployWithoutAck(result)) {
-					await runDeploy({ applicationId, networkProfile, ...opts });
+					await runDeploy(
+						projectId
+							? { projectId, networkProfile, ...opts }
+							: { applicationId: applicationId!, networkProfile, ...opts },
+					);
 					await onSuccess?.();
 					return;
 				}
@@ -100,13 +112,15 @@ export function useStaticDeployWithGasPreflight({
 				);
 			}
 		},
-		[applicationId, onSuccess, preflightMutation, runDeploy],
+		[applicationId, onSuccess, preflightMutation, projectId, runDeploy],
 	);
 
 	const runPreflightAndMaybeDeploy = useCallback(
 		async (opts?: { title?: string; description?: string }) => {
 			if (!enabled) {
-				await runDeploy({ applicationId, ...opts });
+				await runDeploy(
+					projectId ? { projectId, ...opts } : { applicationId: applicationId!, ...opts },
+				);
 				await onSuccess?.();
 				return;
 			}
@@ -116,7 +130,7 @@ export function useStaticDeployWithGasPreflight({
 
 			if (!networkOptions || networkOptions.length <= 1) {
 				const profile = selectedNetwork;
-				writeStoredDeployNetwork(applicationId, profile);
+				writeStoredDeployNetwork(deployUnitId, profile);
 				await runPreflightForNetwork(profile, opts);
 				return;
 			}
@@ -125,7 +139,9 @@ export function useStaticDeployWithGasPreflight({
 		},
 		[
 			applicationId,
+			deployUnitId,
 			enabled,
+			projectId,
 			networkOptions,
 			onSuccess,
 			runDeploy,
@@ -135,14 +151,14 @@ export function useStaticDeployWithGasPreflight({
 	);
 
 	const confirmNetwork = useCallback(async () => {
-		writeStoredDeployNetwork(applicationId, selectedNetwork);
+		writeStoredDeployNetwork(deployUnitId, selectedNetwork);
 		setNetworkModalOpen(false);
 		await runPreflightForNetwork(selectedNetwork, {
 			title: pendingTitle,
 			description: pendingDescription,
 		});
 	}, [
-		applicationId,
+		deployUnitId,
 		pendingDescription,
 		pendingTitle,
 		runPreflightForNetwork,
@@ -155,13 +171,23 @@ export function useStaticDeployWithGasPreflight({
 		}
 		try {
 			const ack = gasPreflightAckFromResult(preflight);
-			await runDeploy({
-				applicationId,
-				title: pendingTitle,
-				description: pendingDescription,
-				gasPreflightAck: ack,
-				networkProfile: selectedNetwork,
-			});
+			await runDeploy(
+				projectId
+					? {
+							projectId,
+							title: pendingTitle,
+							description: pendingDescription,
+							gasPreflightAck: ack,
+							networkProfile: selectedNetwork,
+						}
+					: {
+							applicationId: applicationId!,
+							title: pendingTitle,
+							description: pendingDescription,
+							gasPreflightAck: ack,
+							networkProfile: selectedNetwork,
+						},
+			);
 			setGasModalOpen(false);
 			setPreflight(null);
 			await onSuccess?.();
@@ -174,6 +200,7 @@ export function useStaticDeployWithGasPreflight({
 		applicationId,
 		onSuccess,
 		pendingDescription,
+		projectId,
 		pendingTitle,
 		preflight,
 		runDeploy,

@@ -1,12 +1,13 @@
 import * as p from "@clack/prompts";
 import open from "open";
 import { defineCommand } from "citty";
-import { browserLocalUrl, resolveApiUrl, resolveWebUrl } from "../lib/config";
 import {
-	createDeviceSession,
-	persistDeviceLogin,
-	pollUntilDeviceComplete,
-} from "../lib/device-auth";
+	browserLocalUrl,
+	resolveApiUrl,
+	resolveWebUrl,
+	saveCliSession,
+} from "../lib/config";
+import { createDeviceSession, pollUntilDeviceComplete } from "../lib/device-auth";
 import { createTapehostClient } from "../lib/trpc";
 
 export const loginCommand = defineCommand({
@@ -38,11 +39,25 @@ export const loginCommand = defineCommand({
 			p.cancel("Authorization failed.");
 			process.exit(1);
 		}
-		persistDeviceLogin(result);
-		spinner.stop("Logged in");
-		const client = createTapehostClient();
+
+		const completedApiUrl = result.apiUrl.replace(/\/$/, "");
+		const completedWebUrl = browserLocalUrl(
+			result.webUrl || webUrl,
+		).replace(/\/$/, "");
+		saveCliSession({
+			apiUrl: completedApiUrl,
+			webUrl: completedWebUrl,
+			apiKey: result.apiKey,
+		});
+
+		const client = createTapehostClient({
+			apiUrl: completedApiUrl,
+			apiKey: result.apiKey,
+		});
 		const profile = await client.user.get.query();
-		const email = profile?.user?.email ?? profile?.user?.primaryWalletAddress;
+		spinner.stop("Logged in");
+		const email =
+			profile?.user?.email ?? profile?.user?.primaryWalletAddress;
 		p.outro(email ? `Signed in as ${email}` : "Signed in");
 	},
 });

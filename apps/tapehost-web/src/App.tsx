@@ -1,4 +1,4 @@
-import { Component, type ReactNode, Suspense } from "react";
+import { Component, type ErrorInfo, type ReactNode, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { AuthPageSkeleton } from "@/components/shared/auth-page-skeleton";
 import { DashboardLegacyRedirect } from "./routes/dashboard-legacy-redirect";
@@ -14,10 +14,14 @@ class AppErrorBoundary extends Component<
 		return { error };
 	}
 
+	componentDidCatch(error: Error, info: ErrorInfo) {
+		console.error("App render error:", error, info.componentStack);
+	}
+
 	render() {
 		if (this.state.error) {
 			return (
-				<div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
+				<div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-zinc-950 p-6 text-center text-zinc-100">
 					<p className="text-lg font-medium">Something went wrong loading this page.</p>
 					<p className="max-w-md text-sm text-muted-foreground">
 						{this.state.error.message}

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/router";
 import { TRPCClientError } from "@trpc/client";
-import { authClient } from "@/lib/auth-client";
 import { api } from "@/utils/api";
 import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
 import { useWalletAuthEnabled } from "@/src/hooks/use-wallet-auth-enabled";
+import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
 import { OperatorProvisioningScreen } from "./operator-provisioning-screen";
 
 type GateState = "idle" | "provisioning" | "error";
@@ -16,7 +16,13 @@ type Props = {
 export const OperatorProvisioningGate = ({ children }: Props) => {
 	const router = useRouter();
 	const walletAuthEnabled = useWalletAuthEnabled();
-	const { hasSession, isFetched: sessionResolved } = useTapehostSession();
+	const {
+		isAuthenticated,
+		hasConfirmedSession,
+		isFetched: sessionResolved,
+		isFetching: sessionRefetching,
+		isPending: sessionPending,
+	} = useTapehostSession();
 	const utils = api.useUtils();
 	const provisionStarted = useRef(false);
 
@@ -24,19 +30,21 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [supportReference, setSupportReference] = useState<string | null>(null);
 
-	const walletQueryEnabled =
-		walletAuthEnabled && sessionResolved && hasSession;
+	const walletQueryEnabled = walletAuthEnabled && isAuthenticated;
 
-	const { data: wallet, isPending: walletPending } =
-		api.operatorWallet.get.useQuery(undefined, {
-			enabled: walletQueryEnabled,
-			staleTime: Number.POSITIVE_INFINITY,
-			gcTime: 30 * 60_000,
-			refetchOnMount: false,
-			refetchOnWindowFocus: false,
-			placeholderData: (prev) =>
-				prev ?? utils.operatorWallet.get.getData(undefined),
-		});
+	const {
+		data: wallet,
+		isPending: walletPending,
+		isError: walletQueryErrored,
+		error: walletQueryError,
+	} = api.operatorWallet.get.useQuery(undefined, {
+		enabled: walletQueryEnabled,
+		staleTime: Number.POSITIVE_INFINITY,
+		gcTime: 30 * 60_000,
+		refetchOnMount: true,
+		refetchOnWindowFocus: false,
+		retry: false,
+	});
 
 	const { mutateAsync: ensureReady, isPending: ensureBusy } =
 		api.operatorWallet.ensureReady.useMutation();
@@ -50,6 +58,7 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 			const result = await ensureReady();
 			await utils.operatorWallet.get.setData(undefined, result.wallet);
 			setGateState("idle");
+			provisionStarted.current = false;
 		} catch (err) {
 			setGateState("error");
 			provisionStarted.current = false;
@@ -69,19 +78,43 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 	}, [ensureReady, utils.operatorWallet.get]);
 
 	useEffect(() => {
-		if (!walletAuthEnabled || !sessionResolved) {
+		if (!walletAuthEnabled) {
 			return;
 		}
-		if (!hasSession) {
+		if (sessionRefetching || sessionPending || !sessionResolved) {
+			return;
+		}
+		if (!isAuthenticated) {
 			void router.replace("/login");
 		}
-	}, [walletAuthEnabled, sessionResolved, hasSession, router]);
+	}, [
+		walletAuthEnabled,
+		isAuthenticated,
+		sessionResolved,
+		sessionRefetching,
+		sessionPending,
+		router,
+	]);
 
 	useEffect(() => {
 		if (!walletQueryEnabled) {
+			provisionStarted.current = false;
+			return;
+		}
+		if (walletQueryErrored) {
+			provisionStarted.current = false;
+			if (
+				walletQueryError instanceof TRPCClientError &&
+				walletQueryError.data?.code === "UNAUTHORIZED"
+			) {
+				void utils.user.session.invalidate().then(() => {
+					window.location.reload();
+				});
+			}
 			return;
 		}
 		if (wallet) {
+			provisionStarted.current = false;
 			return;
 		}
 		if (walletPending) {
@@ -92,28 +125,60 @@ export const OperatorProvisioningGate = ({ children }: Props) => {
 		}
 		provisionStarted.current = true;
 		void runProvisioning();
-	}, [walletQueryEnabled, wallet, walletPending, runProvisioning]);
+	}, [
+		walletQueryEnabled,
+		wallet,
+		walletPending,
+		walletQueryErrored,
+		walletQueryError,
+		utils.user.session,
+		runProvisioning,
+	]);
 
 	if (!walletAuthEnabled) {
 		return <>{children}</>;
+	}
+
+	if (!isAuthenticated) {
+		return <DashboardShellSkeleton />;
+	}
+
+	if (!hasConfirmedSession && (sessionRefetching || sessionPending)) {
+		return <DashboardShellSkeleton />;
 	}
 
 	if (wallet) {
 		return <>{children}</>;
 	}
 
-	const showProvisioningScreen =
-		gateState === "error" ||
-		gateState === "provisioning" ||
-		ensureBusy;
+	if (walletPending) {
+		return <>{children}</>;
+	}
 
-	if (showProvisioningScreen) {
+	if (gateState === "error") {
 		return (
 			<OperatorProvisioningScreen
-				busy={gateState === "provisioning" || ensureBusy}
-				errorMessage={gateState === "error" ? errorMessage : null}
-				supportReference={gateState === "error" ? supportReference : null}
-				onRetry={() => void runProvisioning()}
+				busy={false}
+				errorMessage={errorMessage}
+				supportReference={supportReference}
+				onRetry={() => {
+					provisionStarted.current = true;
+					void runProvisioning();
+				}}
+			/>
+		);
+	}
+
+	if (gateState === "provisioning" || ensureBusy) {
+		return (
+			<OperatorProvisioningScreen
+				busy
+				errorMessage={null}
+				supportReference={null}
+				onRetry={() => {
+					provisionStarted.current = true;
+					void runProvisioning();
+				}}
 			/>
 		);
 	}

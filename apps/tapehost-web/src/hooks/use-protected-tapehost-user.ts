@@ -6,5 +6,6 @@ export const useProtectedTapehostUser = () => {
 	const { canFetchUserData } = useWalletTapehostSync();
 	return api.user.get.useQuery(undefined, {
 		enabled: canFetchUserData,
+		placeholderData: (previous) => previous,
 	});
 };

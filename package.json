@@ -11,7 +11,7 @@
 		"db:status": "supabase status",
 		"dev:clean-slate": "node scripts/dev-clean-slate.mjs",
 		"db:push": "pnpm --filter tapehost-api run db:push",
-		"db:migrate": "pnpm --filter tapehost-api run migration:run",
+		"db:migrate": "pnpm --filter tapehost-api run migration:run && pnpm --filter tapehost-api run db:apply-account-project-centric",
 		"db:apply-serverless-queue": "pnpm --filter tapehost-api run db:apply-serverless-queue",
 		"db:apply-deweb-publish": "pnpm --filter tapehost-api exec tsx scripts/apply-0207.ts",
 		"db:apply-deployment-publish-gas": "pnpm --filter tapehost-api run db:apply-deployment-publish-gas",

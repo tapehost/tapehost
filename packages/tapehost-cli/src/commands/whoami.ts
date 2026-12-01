@@ -1,6 +1,6 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { resolveApiUrl } from "../lib/config";
+import { loadCliSession, resolveApiUrl, resolveApiUrlFromEnvOrFile } from "../lib/config";
 import { createTapehostClient, hasAuthCredentials } from "../lib/trpc";
 
 export const whoamiCommand = defineCommand({
@@ -17,8 +17,18 @@ export const whoamiCommand = defineCommand({
 			return;
 		}
 
+		const envOnly =
+			Boolean(process.env.TAPEHOST_API_KEY?.trim()) && !loadCliSession();
+
 		try {
-			const client = createTapehostClient();
+			const session = loadCliSession();
+			const apiUrl = resolveApiUrlFromEnvOrFile(session);
+			const apiKey =
+				process.env.TAPEHOST_API_KEY?.trim() || session?.apiKey;
+			if (!apiKey?.trim()) {
+				throw new Error("Missing TAPEHOST_API_KEY");
+			}
+			const client = createTapehostClient({ apiUrl, apiKey });
 			const profile = await client.user.get.query();
 			if (!profile?.user) {
 				p.log.message("Not signed in.");
@@ -31,14 +41,20 @@ export const whoamiCommand = defineCommand({
 				profile.user.primaryWalletAddress
 					? `Wallet: ${profile.user.primaryWalletAddress}`
 					: null,
+				envOnly ? "Source: CI / environment (TAPEHOST_API_KEY)" : null,
+				`API: ${apiUrl}`,
 			].filter(Boolean);
 			for (const line of lines) {
 				p.log.info(line!);
 			}
 			p.outro("");
-		} catch {
+		} catch (error) {
 			p.log.message("Not signed in.");
-			p.log.info("Credentials are invalid or expired. Run `tapehost login`.");
+			p.log.info(
+				error instanceof Error
+					? error.message
+					: "Credentials are invalid or expired. Run `tapehost login`.",
+			);
 			p.outro("");
 		}
 	},

@@ -47,6 +47,7 @@ import { removeRollbackById } from "./rollbacks";
 import { findScheduleById } from "./schedule";
 import { findServerById, type Server } from "./server";
 import { findVolumeBackupById } from "./volume-backups";
+import { findProjectById } from "./project";
 
 export type ServicePath = { href: string | null; label: string };
 
@@ -209,32 +210,21 @@ export const createDeployment = async (
 
 /** Serverless: visible deployment row before the Postgres worker claims the job. */
 export const createQueuedDeployment = async (input: {
-	applicationId?: string;
-	composeId?: string;
+	projectId: string;
 	title: string;
 	description?: string;
 	targetNetworkProfile?: string;
 }) => {
-	if (!input.applicationId && !input.composeId) {
+	if (!input.projectId?.trim()) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
-			message: "applicationId or composeId required",
+			message: "projectId is required",
 		});
 	}
 
-	if (input.composeId) {
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "Queued compose deployments are not supported in serverless yet",
-		});
-	}
-
-	const application = await findApplicationById(input.applicationId!);
-	await removeLastTenDeployments(
-		input.applicationId!,
-		"application",
-		application.serverId,
-	);
+	const project = await findProjectById(input.projectId);
+	const appName = project.appName;
+	await removeLastTenDeployments(input.projectId, "project");
 
 	const deploymentId = nanoid();
 	const useDbLogs = IS_SERVERLESS;
@@ -242,9 +232,9 @@ export const createQueuedDeployment = async (input: {
 	if (!useDbLogs) {
 		const { LOGS_PATH } = paths(false);
 		const formattedDateTime = format(new Date(), "yyyy-MM-dd:HH:mm:ss");
-		const fileName = `${application.appName}-${formattedDateTime}.log`;
-		logFilePath = path.join(LOGS_PATH, application.appName, fileName);
-		await fsPromises.mkdir(path.join(LOGS_PATH, application.appName), {
+		const fileName = `${appName}-${formattedDateTime}.log`;
+		logFilePath = path.join(LOGS_PATH, appName, fileName);
+		await fsPromises.mkdir(path.join(LOGS_PATH, appName), {
 			recursive: true,
 		});
 		await fsPromises.writeFile(
@@ -257,7 +247,7 @@ export const createQueuedDeployment = async (input: {
 		.insert(deployments)
 		.values({
 			deploymentId,
-			applicationId: input.applicationId!,
+			projectId: input.projectId,
 			title: input.title || "Deployment",
 			status: "queued",
 			logPath: logFilePath,
@@ -742,6 +732,7 @@ export const removeDeploymentsByApplicationId = async (
 const getDeploymentsByType = async (
 	id: string,
 	type:
+		| "project"
 		| "application"
 		| "compose"
 		| "server"
@@ -751,7 +742,10 @@ const getDeploymentsByType = async (
 		| "volumeBackup",
 ) => {
 	const deploymentList = await db.query.deployments.findMany({
-		where: eq(deployments[`${type}Id`], id),
+		where:
+			type === "project"
+				? eq(deployments.projectId, id)
+				: eq(deployments[`${type}Id`], id),
 		orderBy: desc(deployments.createdAt),
 		with: {
 			rollback: { columns: { fullContext: false } },
@@ -775,6 +769,7 @@ export const removeDeployments = async (application: Application) => {
 const removeLastTenDeployments = async (
 	id: string,
 	type:
+		| "project"
 		| "application"
 		| "compose"
 		| "server"
@@ -907,6 +902,9 @@ export const findAllDeploymentsByComposeId = async (composeId: string) => {
 };
 
 const centralizedDeploymentsWith = {
+	project: {
+		columns: { projectId: true, name: true },
+	},
 	application: {
 		columns: { applicationId: true, name: true, appName: true, icon: true },
 		with: {
@@ -954,6 +952,9 @@ async function getApplicationIdsInOrg(
 	orgId: string,
 	accessedServices: string[] | null,
 ): Promise<string[]> {
+	if (accessedServices !== null && accessedServices.length === 0) {
+		return [];
+	}
 	const rows = await db
 		.select({ applicationId: applications.applicationId })
 		.from(applications)
@@ -977,6 +978,9 @@ async function getComposeIdsInOrg(
 	orgId: string,
 	accessedServices: string[] | null,
 ): Promise<string[]> {
+	if (accessedServices !== null && accessedServices.length === 0) {
+		return [];
+	}
 	const rows = await db
 		.select({ composeId: compose.composeId })
 		.from(compose)
@@ -996,30 +1000,67 @@ async function getComposeIdsInOrg(
 	return rows.map((r) => r.composeId);
 }
 
+async function getProjectIdsInOrg(
+	orgId: string,
+	accessedProjects: string[] | null,
+): Promise<string[]> {
+	if (accessedProjects !== null && accessedProjects.length === 0) {
+		return [];
+	}
+	const rows = await db
+		.select({ projectId: projects.projectId })
+		.from(projects)
+		.where(
+			accessedProjects !== null
+				? and(
+						eq(projects.organizationId, orgId),
+						inArray(projects.projectId, accessedProjects),
+					)
+				: eq(projects.organizationId, orgId),
+		);
+	return rows.map((r) => r.projectId);
+}
+
+export type CentralizedDeploymentAccess = {
+	accessedServices: string[] | null;
+	accessedProjects: string[] | null;
+};
+
 /**
- * All deployments for applications and compose in the org.
- * Pass accessedServices for members (only those services), null for owner/admin.
+ * All deployments for projects, applications, and compose in the org.
+ * Pass member access lists for non–owner/admin; null means full org access.
  */
 export const findAllDeploymentsCentralized = async (
 	orgId: string,
-	accessedServices: string[] | null,
+	access: CentralizedDeploymentAccess,
 ) => {
-	if (accessedServices !== null && accessedServices.length === 0) {
-		return [];
+	const { accessedServices, accessedProjects } = access;
+	const memberScoped =
+		accessedServices !== null || accessedProjects !== null;
+	if (memberScoped) {
+		const services = accessedServices ?? [];
+		const projects = accessedProjects ?? [];
+		if (services.length === 0 && projects.length === 0) {
+			return [];
+		}
 	}
 
-	const [appIds, compIds] = await Promise.all([
+	const [appIds, compIds, projectIds] = await Promise.all([
 		getApplicationIdsInOrg(orgId, accessedServices),
 		getComposeIdsInOrg(orgId, accessedServices),
+		getProjectIdsInOrg(orgId, accessedProjects),
 	]);
 
-	if (appIds.length === 0 && compIds.length === 0) {
+	if (appIds.length === 0 && compIds.length === 0 && projectIds.length === 0) {
 		return [];
 	}
 
 	const conditions = [
 		...(appIds.length > 0 ? [inArray(deployments.applicationId, appIds)] : []),
 		...(compIds.length > 0 ? [inArray(deployments.composeId, compIds)] : []),
+		...(projectIds.length > 0
+			? [inArray(deployments.projectId, projectIds)]
+			: []),
 	];
 	const whereClause =
 		conditions.length === 0
@@ -1200,8 +1241,9 @@ export const clearOldDeployments = async (
 };
 
 const deploymentOwnerQuery = {
-	columns: { applicationId: true, composeId: true },
+	columns: { applicationId: true, composeId: true, projectId: true },
 	with: {
+		project: { columns: { projectId: true, organizationId: true } },
 		server: { columns: { organizationId: true } },
 		schedule: {
 			columns: { organizationId: true, applicationId: true, composeId: true },

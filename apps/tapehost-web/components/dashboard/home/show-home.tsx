@@ -13,19 +13,29 @@ import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-use
 import { useWalletTapehostSync } from "@/src/providers/wallet-tapehost-sync-provider";
 import { api } from "@/utils/api";
 
-type DeploymentStatus = "idle" | "running" | "done" | "error";
+type DeploymentStatus =
+	| "idle"
+	| "running"
+	| "done"
+	| "error"
+	| "queued"
+	| "cancelled";
 
 const statusDotClass: Record<string, string> = {
 	done: "bg-emerald-500",
 	running: "bg-amber-500",
+	queued: "bg-sky-500",
 	error: "bg-red-500",
+	cancelled: "bg-muted-foreground/40",
 	idle: "bg-muted-foreground/40",
 };
 
 const statusLabel: Record<string, string> = {
 	done: "Complete",
 	running: "Running",
+	queued: "Queued",
 	error: "Failed",
+	cancelled: "Cancelled",
 	idle: "Idle",
 };
 
@@ -52,6 +62,17 @@ function getServiceInfo(d: any, isServerless: boolean) {
 			projectName: comp.environment.project.name as string,
 			serverName,
 			href: `/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}`,
+		};
+	}
+	const project = d.project;
+	if (project?.projectId) {
+		const projectName = project.name as string;
+		return {
+			name: projectName,
+			environment: "",
+			projectName,
+			serverName,
+			href: `/project/${project.projectId}?tab=deployments`,
 		};
 	}
 	return null;
@@ -218,14 +239,16 @@ export const ShowHome = () => {
 		enabled: canFetchUserData,
 	});
 	const canReadDeployments =
-		canFetchUserData && !!permissions?.deployment.read;
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
-		{
-			enabled: canReadDeployments,
-			refetchInterval: canReadDeployments ? 10000 : false,
-		},
-	);
+		canFetchUserData &&
+		(!!permissions?.deployment.read || isServerless === true);
+	const {
+		data: deployments,
+		isLoading: deploymentsLoading,
+		isError: deploymentsError,
+	} = api.deployment.allCentralized.useQuery(undefined, {
+		enabled: canReadDeployments,
+		refetchInterval: canReadDeployments ? 10000 : false,
+	});
 
 	const firstName = canFetchUserData ? auth?.user?.firstName?.trim() : undefined;
 
@@ -319,7 +342,7 @@ export const ShowHome = () => {
 							value={String(totals.projects)}
 							delta={
 								isServerless
-									? `${totals.applications} ${totals.applications === 1 ? "deployment" : "deployments"}`
+									? `${totals.projects} ${totals.projects === 1 ? "project" : "projects"} in this org`
 									: `${totals.environments} ${totals.environments === 1 ? "environment" : "environments"}`
 							}
 							href="/projects"
@@ -403,6 +426,16 @@ export const ShowHome = () => {
 							<div className="min-h-[400px] flex flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground p-10">
 								<Rocket className="size-8 opacity-40" />
 								<span>You do not have permission to view deployments.</span>
+							</div>
+						) : deploymentsLoading ? (
+							<div className="min-h-[400px] flex flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground p-10">
+								<Rocket className="size-8 opacity-40 animate-pulse" />
+								<span>Loading deployments…</span>
+							</div>
+						) : deploymentsError ? (
+							<div className="min-h-[400px] flex flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground p-10">
+								<Rocket className="size-8 opacity-40" />
+								<span>Could not load deployments.</span>
 							</div>
 						) : recentDeployments.length === 0 ? (
 							<div className="min-h-[400px] flex flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground p-10">

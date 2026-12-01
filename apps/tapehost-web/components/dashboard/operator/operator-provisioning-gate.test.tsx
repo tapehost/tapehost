@@ -27,8 +27,11 @@ vi.mock("@/lib/auth-client", () => ({
 
 vi.mock("@/src/hooks/use-tapehost-session", () => ({
 	useTapehostSession: () => ({
-		hasSession: true,
+		hasConfirmedSession: true,
+		isAuthenticated: true,
 		isFetched: true,
+		isFetching: false,
+		isPending: false,
 	}),
 }));
 
@@ -97,6 +100,7 @@ describe("OperatorProvisioningGate", () => {
 		useQueryMock.mockReturnValue({
 			data: undefined,
 			isPending: true,
+			isError: false,
 		});
 
 		render(

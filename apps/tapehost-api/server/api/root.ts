@@ -1,144 +1,47 @@
 import { createTRPCRouter } from "../api/trpc";
 import { adminRouter } from "./routers/admin";
-import { aiRouter } from "./routers/ai";
-import { applicationRouter } from "./routers/application";
-import { backupRouter } from "./routers/backup";
 import { bitbucketRouter } from "./routers/bitbucket";
-import { certificateRouter } from "./routers/certificate";
 import { cliDeviceRouter } from "./routers/cli-device";
-import { clusterRouter } from "./routers/cluster";
-import { composeRouter } from "./routers/compose";
 import { deploymentRouter } from "./routers/deployment";
-import { destinationRouter } from "./routers/destination";
-import { dnsProviderRouter } from "./routers/dns-provider";
-import { dockerRouter } from "./routers/docker";
-import { dockerDiskUsageRouter } from "./routers/docker-disk-usage";
-import { dockerImageRouter } from "./routers/docker-image";
-import { dockerVolumeRouter } from "./routers/docker-volume";
-import { domainRouter } from "./routers/domain";
-import { environmentRouter } from "./routers/environment";
+import { deploymentGasRouter } from "./routers/deployment-gas";
+import { dewebSiteMigrationRouter } from "./routers/deweb-site-migration";
 import { gitProviderRouter } from "./routers/git-provider";
 import { giteaRouter } from "./routers/gitea";
 import { githubRouter } from "./routers/github";
 import { gitlabRouter } from "./routers/gitlab";
-import { libsqlRouter } from "./routers/libsql";
-import { mariadbRouter } from "./routers/mariadb";
-import { mongoRouter } from "./routers/mongo";
-import { mountRouter } from "./routers/mount";
-import { mysqlRouter } from "./routers/mysql";
-import { networkRouter } from "./routers/network";
 import { notificationRouter } from "./routers/notification";
 import { operatorWalletRouter } from "./routers/operator-wallet";
-import { dewebSiteMigrationRouter } from "./routers/deweb-site-migration";
-import { deploymentGasRouter } from "./routers/deployment-gas";
 import { organizationRouter } from "./routers/organization";
-import { overviewRouter } from "./routers/overview";
-import { patchRouter } from "./routers/patch";
-import { portRouter } from "./routers/port";
-import { postgresRouter } from "./routers/postgres";
-import { previewDeploymentRouter } from "./routers/preview-deployment";
-import { projectRouter } from "./routers/project";
-import { projectExportImportRouter } from "./routers/project-export-import";
-import { auditLogRouter } from "./routers/proprietary/audit-log";
-import { customRoleRouter } from "./routers/proprietary/custom-role";
-import { forwardAuthRouter } from "./routers/proprietary/forward-auth";
 import { licenseKeyRouter } from "./routers/proprietary/license-key";
-import { scimRouter } from "./routers/proprietary/scim";
-import { ssoRouter } from "./routers/proprietary/sso";
 import { whitelabelingRouter } from "./routers/proprietary/whitelabeling";
-import { redirectsRouter } from "./routers/redirects";
-import { redisRouter } from "./routers/redis";
-import { registryRouter } from "./routers/registry";
-import { rollbackRouter } from "./routers/rollbacks";
-import { sandboxRouter } from "./routers/sandbox";
-import { scheduleRouter } from "./routers/schedule";
-import { securityRouter } from "./routers/security";
-import { serverRouter } from "./routers/server";
-import { serverSecurityRouter } from "./routers/server-security";
+import { projectRouter } from "./routers/project";
 import { settingsRouter } from "./routers/settings";
-import { sshRouter } from "./routers/ssh-key";
 import { stripeRouter } from "./routers/stripe";
-import { swarmRouter } from "./routers/swarm";
 import { tagRouter } from "./routers/tag";
-import { telemetryProviderRouter } from "./routers/telemetry-provider";
-import { transferRouter } from "./routers/transfer";
 import { userRouter } from "./routers/user";
-import { vaultProviderRouter } from "./routers/vault-provider";
-import { volumeBackupsRouter } from "./routers/volume-backups";
-/**
- * This is the primary router for your server.
- *
- * All routers added in /api/routers should be manually added here.
- */
 
+/** Serverless org-first control plane API surface. */
 export const appRouter = createTRPCRouter({
 	admin: adminRouter,
-	application: applicationRouter,
-	backup: backupRouter,
 	bitbucket: bitbucketRouter,
-	network: networkRouter,
-	certificates: certificateRouter,
 	cliDevice: cliDeviceRouter,
-	cluster: clusterRouter,
-	compose: composeRouter,
 	deployment: deploymentRouter,
 	deploymentGas: deploymentGasRouter,
-	destination: destinationRouter,
-	dnsProvider: dnsProviderRouter,
-	docker: dockerRouter,
-	dockerDiskUsage: dockerDiskUsageRouter,
-	dockerImage: dockerImageRouter,
-	dockerVolume: dockerVolumeRouter,
-	domain: domainRouter,
-	gitea: giteaRouter,
+	dewebSiteMigration: dewebSiteMigrationRouter,
 	gitProvider: gitProviderRouter,
+	gitea: giteaRouter,
 	github: githubRouter,
 	gitlab: gitlabRouter,
-	libsql: libsqlRouter,
-	telemetryProvider: telemetryProviderRouter,
-	mariadb: mariadbRouter,
-	mongo: mongoRouter,
-	mounts: mountRouter,
-	mysql: mysqlRouter,
+	licenseKey: licenseKeyRouter,
 	notification: notificationRouter,
 	operatorWallet: operatorWalletRouter,
-	dewebSiteMigration: dewebSiteMigrationRouter,
-	port: portRouter,
-	postgres: postgresRouter,
-	previewDeployment: previewDeploymentRouter,
-	project: projectRouter,
-	redirects: redirectsRouter,
-	redis: redisRouter,
-	registry: registryRouter,
-	security: securityRouter,
-	server: serverRouter,
-	serverSecurity: serverSecurityRouter,
-	settings: settingsRouter,
-	sshKey: sshRouter,
-	stripe: stripeRouter,
-	swarm: swarmRouter,
-	user: userRouter,
-	vaultProvider: vaultProviderRouter,
-	ai: aiRouter,
 	organization: organizationRouter,
-	licenseKey: licenseKeyRouter,
-	sso: ssoRouter,
-	scim: scimRouter,
-	forwardAuth: forwardAuthRouter,
-	whitelabeling: whitelabelingRouter,
-	customRole: customRoleRouter,
-	auditLog: auditLogRouter,
-	schedule: scheduleRouter,
-	rollback: rollbackRouter,
-	volumeBackups: volumeBackupsRouter,
-	environment: environmentRouter,
+	project: projectRouter,
+	settings: settingsRouter,
+	stripe: stripeRouter,
 	tag: tagRouter,
-	patch: patchRouter,
-	overview: overviewRouter,
-	transfer: transferRouter,
-	sandbox: sandboxRouter,
-	projectExportImport: projectExportImportRouter,
+	user: userRouter,
+	whitelabeling: whitelabelingRouter,
 });
 
-// export type definition of API
 export type AppRouter = typeof appRouter;

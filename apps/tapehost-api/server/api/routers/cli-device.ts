@@ -7,13 +7,7 @@ export const cliDeviceRouter = createTRPCRouter({
 	confirm: protectedProcedure
 		.input(z.object({ code: z.string().min(4).max(64) }))
 		.mutation(async ({ input, ctx }) => {
-			const organizationId = ctx.session.activeOrganizationId;
-			if (!organizationId) {
-				throw new TRPCError({
-					code: "PRECONDITION_FAILED",
-					message: "No active organization",
-				});
-			}
+			const organizationId = ctx.session.activeOrganizationId?.trim() ?? "";
 			try {
 				await confirmCliDevice(input.code.trim(), ctx.user.id, organizationId);
 				return { ok: true as const };

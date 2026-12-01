@@ -45,10 +45,13 @@ interface Props {
 		| "server"
 		| "backup"
 		| "previewDeployment"
-		| "volumeBackup";
+		| "volumeBackup"
+		| "project";
 	refreshToken?: string;
 	serverId?: string;
 	gitHubRepository?: { owner: string; repository: string } | null;
+	/** Serverless org project with static build (gas preflight + redeploy). */
+	staticBuild?: boolean;
 }
 
 export const formatDuration = (seconds: number) => {
@@ -102,6 +105,7 @@ export const ShowDeployments = ({
 	refreshToken,
 	serverId,
 	gitHubRepository,
+	staticBuild,
 }: Props) => {
 	const [activeLog, setActiveLog] = useState<
 		RouterOutputs["deployment"]["all"][number] | null
@@ -130,27 +134,46 @@ export const ShowDeployments = ({
 	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canRedeploy = permissions?.deployment.create ?? false;
+	const canCancelDeployment = permissions?.deployment.cancel ?? false;
 
 	const { mutateAsync: rollback, isPending: isRollingBack } =
 		api.rollback.rollback.useMutation();
 	const { mutateAsync: retryDeploy, isPending: isRetrying } =
 		api.application.redeploy.useMutation();
+	const { mutateAsync: retryProjectDeploy, isPending: isRetryingProject } =
+		api.project.redeploy.useMutation();
 	const { data: applicationMeta } = api.application.one.useQuery(
 		{ applicationId: id },
 		{ enabled: type === "application" && !!id },
 	);
 	const staticGasPreflightEnabled =
 		isServerless === true &&
-		type === "application" &&
-		applicationMeta?.buildType === "static";
+		((type === "application" && applicationMeta?.buildType === "static") ||
+			(type === "project" && staticBuild === true));
 	const {
 		runPreflightAndMaybeDeploy: runRedeployWithGas,
 		modal: redeployGasModal,
 		isPreflighting: isRedeployPreflighting,
 	} = useStaticDeployWithGasPreflight({
-		applicationId: id,
+		applicationId: type === "application" ? id : undefined,
+		projectId: type === "project" ? id : undefined,
 		enabled: staticGasPreflightEnabled,
-		runDeploy: retryDeploy,
+		runDeploy: (input) =>
+			type === "project"
+				? retryProjectDeploy({
+						projectId: input.projectId!,
+						title: input.title,
+						description: input.description,
+						gasPreflightAck: input.gasPreflightAck,
+						networkProfile: input.networkProfile,
+					})
+				: retryDeploy({
+						applicationId: input.applicationId!,
+						title: input.title,
+						description: input.description,
+						gasPreflightAck: input.gasPreflightAck,
+						networkProfile: input.networkProfile,
+					}),
 		onSuccess: async () => {
 			toast.success("Deployment started");
 		},
@@ -271,7 +294,7 @@ export const ShowDeployments = ({
 						</div>
 					</AlertBlock>
 				)}
-				{refreshToken && (
+				{refreshToken && type !== "project" && (
 					<div className="flex flex-col gap-2 text-sm">
 						<span>
 							If you want to re-deploy this application use this URL in the
@@ -340,7 +363,9 @@ export const ShowDeployments = ({
 										)
 									: null;
 							const canDelete =
-								deployment.status === "done" || deployment.status === "error";
+								canCancelDeployment &&
+								(deployment.status === "done" ||
+									deployment.status === "error");
 							const networkProfile = resolveDeploymentNetworkProfile(
 								deployment,
 							);
@@ -412,10 +437,11 @@ export const ShowDeployments = ({
 											</div>
 
 											<div className="flex w-full shrink-0 flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end">
-											{((deployment.pid && deployment.status === "running") ||
-												(isServerless &&
-													(deployment.status === "running" ||
-														deployment.status === "queued"))) && (
+											{canCancelDeployment &&
+												((deployment.pid && deployment.status === "running") ||
+													(isServerless &&
+														(deployment.status === "running" ||
+															deployment.status === "queued"))) && (
 												<DialogAction
 													title="Kill Process"
 													description="Are you sure you want to stop this deployment?"
@@ -454,7 +480,7 @@ export const ShowDeployments = ({
 											</Button>
 
 											{deployment.status === "error" &&
-												type === "application" &&
+												(type === "application" || type === "project") &&
 												canRedeploy && (
 													<DialogAction
 														title="Redeploy"
@@ -476,7 +502,9 @@ export const ShowDeployments = ({
 															variant="default"
 															size="sm"
 															isLoading={
-																isRetrying || isRedeployPreflighting
+																isRetrying ||
+																isRetryingProject ||
+																isRedeployPreflighting
 															}
 															className="w-full gap-1.5 sm:w-auto"
 														>
@@ -606,9 +634,9 @@ export const ShowDeployments = ({
 				)}
 				<ShowDeployment
 					serverId={activeLog?.buildServerId || serverId}
-					open={Boolean(activeLog && activeLog.logPath !== null)}
+					open={Boolean(activeLog)}
 					onClose={() => setActiveLog(null)}
-					logPath={activeLog?.logPath || ""}
+					logPath={activeLog?.logPath ?? null}
 					errorMessage={activeLog?.errorMessage || ""}
 					deploymentId={activeLog?.deploymentId}
 				/>

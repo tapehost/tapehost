@@ -29,7 +29,9 @@ import { security } from "./security";
 import { server } from "./server";
 import {
 	applicationStatus,
+	buildType,
 	certificateType,
+	sourceType,
 	type EndpointSpecSwarm,
 	EndpointSpecSwarmSchema,
 	type HealthCheckSwarm,
@@ -64,26 +66,6 @@ import {
 
 const buildPath = z.string().refine(isSafeBuildPath, BUILD_PATH_MESSAGE);
 const buildToken = z.string().regex(BUILD_TOKEN_REGEX, BUILD_TOKEN_MESSAGE);
-export const sourceType = pgEnum("sourceType", [
-	"docker",
-	"git",
-	"github",
-	"gitlab",
-	"bitbucket",
-	"gitea",
-	"drop",
-	"cli",
-]);
-
-export const buildType = pgEnum("buildType", [
-	"dockerfile",
-	"heroku_buildpacks",
-	"paketo_buildpacks",
-	"nixpacks",
-	"static",
-	"railpack",
-]);
-
 export const applications = pgTable("application", {
 	applicationId: text("applicationId")
 		.notNull()

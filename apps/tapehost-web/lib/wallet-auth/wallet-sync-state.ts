@@ -53,10 +53,13 @@ export const resolveWalletTapehostSyncState = (input: {
 /** Session cookie is enough to read profile; block only when a different wallet is connected. */
 export const canFetchTapehostUserData = (
 	syncState: WalletTapehostSyncState,
-): boolean => syncState === "aligned" || syncState === "session_only";
+	sessionResolved = true,
+): boolean =>
+	sessionResolved &&
+	(syncState === "aligned" || syncState === "session_only");
 
 /** Flush cached user/org data when the browser wallet could belong to another account. */
+/** Only clear cached profile when a signed-in session conflicts with the connected wallet. */
 export const shouldFlushTapehostClientOnSyncState = (
 	syncState: WalletTapehostSyncState,
-): boolean =>
-	syncState === "wallet_only" || syncState === "mismatch";
+): boolean => syncState === "mismatch";

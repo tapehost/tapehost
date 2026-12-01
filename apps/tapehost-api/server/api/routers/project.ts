@@ -11,11 +11,13 @@ import {
 	createPort,
 	createPostgres,
 	createPreviewDeployment,
-	createProject,
 	createRedirect,
 	createRedis,
 	createSecurity,
+	assertUserCanAccessProject,
+	createProject,
 	deleteProject,
+	listProjectsForAccount,
 	findApplicationById,
 	findComposeById,
 	findEnvironmentById,
@@ -47,7 +49,7 @@ import {
 } from "@tapehost/server/services/permission";
 import { serviceColumns } from "@tapehost/server/services/project";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { TAPEHOST_WALLET_PROFILE_ONBOARDING_STEP } from "@/server/constants/wallet-auth";
@@ -74,6 +76,20 @@ import {
 	redis,
 } from "@/server/db/schema";
 import { getBillingStatus } from "@/server/utils/billing";
+import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
+import { prepareProjectDeploy } from "@tapehost/server/services/project-deploy";
+import { assertServiceCredentialAccess } from "@tapehost/server/services/service-credentials";
+import type { DeploymentJob } from "@/server/queues/queue-types";
+import { enqueuePostgresDeploymentJob } from "@/server/queues/postgres-deployment-queue";
+import { myQueue } from "@/server/queues/queueSetup";
+import { ensureCliProject } from "@/server/services/ensure-cli-project";
+import { stagedCliZipExists } from "@/server/services/cli-source-staging";
+import { createQueuedDeployment } from "@/server/services/deployment";
+import {
+	apiDeployProject,
+	apiRedeployProject,
+	apiSaveProjectGithub,
+} from "@/server/db/schema/project";
 
 export const projectRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -91,13 +107,18 @@ export const projectRouter = createTRPCRouter({
 					});
 				}
 
-				const project = await createProject(
-					input,
-					ctx.session.activeOrganizationId,
-				);
-				await addNewProject(ctx, project.project.projectId);
+				if (!ctx.session.activeOrganizationId?.trim()) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "Select an organization before creating a project",
+					});
+				}
 
-				await addNewEnvironment(ctx, project?.environment?.environmentId || "");
+				const project = await createProject(input, {
+					ownerUserId: ctx.user.id,
+					organizationId: ctx.session.activeOrganizationId,
+				});
+				await addNewProject(ctx, project.project.projectId);
 
 				await audit(ctx, {
 					action: "create",
@@ -118,6 +139,14 @@ export const projectRouter = createTRPCRouter({
 	one: protectedProcedure
 		.input(apiFindOneProject)
 		.query(async ({ input, ctx }) => {
+			if (IS_SERVERLESS) {
+				const project = await findProjectById(input.projectId);
+				assertUserCanAccessProject(
+					project,
+					ctx.session.activeOrganizationId,
+				);
+				return project;
+			}
 			if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
 				const { accessedServices, accessedProjects } = await findMemberByUserId(
 					ctx.user.id,
@@ -218,16 +247,14 @@ export const projectRouter = createTRPCRouter({
 				return project;
 			}
 			const project = await findProjectById(input.projectId);
-
-			if (project.organizationId !== ctx.session.activeOrganizationId) {
-				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this project",
-				});
-			}
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
 			return project;
 		}),
 	all: protectedProcedure.query(async ({ ctx }) => {
+		if (IS_SERVERLESS) {
+			return listProjectsForAccount(ctx.session.activeOrganizationId);
+		}
+
 		if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
 			const { accessedProjects, accessedEnvironments, accessedServices } =
 				await findMemberByUserId(ctx.user.id, ctx.session.activeOrganizationId);
@@ -538,6 +565,25 @@ export const projectRouter = createTRPCRouter({
 	),
 
 	homeStats: protectedProcedure.query(async ({ ctx }) => {
+		if (IS_SERVERLESS) {
+			const rows = await listProjectsForAccount(ctx.session.activeOrganizationId);
+			const status = { running: 0, error: 0, idle: 0 };
+			for (const p of rows) {
+				if (p.deployStatus === "done") status.running++;
+				else if (p.deployStatus === "error") status.error++;
+				else status.idle++;
+			}
+			return {
+				projects: rows.length,
+				environments: 0,
+				applications: rows.length,
+				compose: 0,
+				databases: 0,
+				services: rows.length,
+				status,
+			};
+		}
+
 		const isPrivileged = ctx.user.role === "owner" || ctx.user.role === "admin";
 
 		let accessedProjects: string[] = [];
@@ -680,10 +726,20 @@ export const projectRouter = createTRPCRouter({
 	}),
 
 	onboardingStatus: protectedProcedure.query(async ({ ctx }) => {
+		if (!ctx.session.activeOrganizationId?.trim()) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "No active organization",
+			});
+		}
+		const projectWhere = eq(
+			projects.organizationId,
+			ctx.session.activeOrganizationId,
+		);
 		const projectCountRows = await db
 			.select({ projectCount: sql<number>`count(*)::int` })
 			.from(projects)
-			.where(eq(projects.organizationId, ctx.session.activeOrganizationId));
+			.where(projectWhere);
 		const projectCount = projectCountRows[0]?.projectCount ?? 0;
 
 		const billingStatus = await getBillingStatus(ctx.user.ownerId);
@@ -763,7 +819,11 @@ export const projectRouter = createTRPCRouter({
 				);
 			}
 
-			if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+			if (
+				!IS_SERVERLESS &&
+				ctx.user.role !== "owner" &&
+				ctx.user.role !== "admin"
+			) {
 				const { accessedProjects } = await findMemberByUserId(
 					ctx.user.id,
 					ctx.session.activeOrganizationId,
@@ -811,14 +871,10 @@ export const projectRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const currentProject = await findProjectById(input.projectId);
-				if (
-					currentProject.organizationId !== ctx.session.activeOrganizationId
-				) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to delete this project",
-					});
-				}
+				assertUserCanAccessProject(
+					currentProject,
+					ctx.session.activeOrganizationId,
+				);
 				await checkProjectAccess(ctx, "delete", input.projectId);
 				const deletedProject = await deleteProject(input.projectId);
 
@@ -838,16 +894,16 @@ export const projectRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const currentProject = await findProjectById(input.projectId);
-				if (
-					currentProject.organizationId !== ctx.session.activeOrganizationId
-				) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to update this project",
-					});
-				}
+				assertUserCanAccessProject(
+					currentProject,
+					ctx.session.activeOrganizationId,
+				);
 
-				if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+				if (
+					!IS_SERVERLESS &&
+					ctx.user.role !== "owner" &&
+					ctx.user.role !== "admin"
+				) {
 					const { accessedProjects } = await findMemberByUserId(
 						ctx.user.id,
 						ctx.session.activeOrganizationId,
@@ -881,475 +937,235 @@ export const projectRouter = createTRPCRouter({
 				throw error;
 			}
 		}),
-	duplicate: protectedProcedure
-		.input(
-			z.object({
-				sourceEnvironmentId: z.string(),
-				name: z.string(),
-				description: z.string().optional(),
-				includeServices: z.boolean().default(true),
-				selectedServices: z
-					.array(
-						z.object({
-							id: z.string(),
-							type: z.enum([
-								"application",
-								"compose",
-								"libsql",
-								"mariadb",
-								"mongo",
-								"mysql",
-								"postgres",
-								"redis",
-							]),
-						}),
-					)
-					.optional(),
-				duplicateInSameProject: z.boolean().default(false),
-			}),
-		)
-		.mutation(async ({ ctx, input }) => {
+	githubHeadCommit: protectedProcedure
+		.input(apiFindOneProject)
+		.query(async ({ input, ctx }) => {
+			const project = await findProjectById(input.projectId);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
+			if (
+				!project.owner?.trim() ||
+				!project.repository?.trim() ||
+				!project.githubId?.trim() ||
+				!project.branch?.trim()
+			) {
+				return null;
+			}
+			const { getGithubBranchHeadCommit } = await import(
+				"@/server/utils/providers/github"
+			);
 			try {
-				await checkProjectAccess(ctx, "create");
-
-				if (input.includeServices) {
-					for (const service of input.selectedServices || []) {
-						await checkServicePermissionAndAccess(ctx, service.id, {
-							service: ["read"],
-						});
-					}
-				}
-
-				const sourceEnvironment = input.duplicateInSameProject
-					? await findEnvironmentById(input.sourceEnvironmentId)
-					: null;
-
-				if (
-					input.duplicateInSameProject &&
-					sourceEnvironment?.project.organizationId !==
-						ctx.session.activeOrganizationId
-				) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to access this project",
-					});
-				}
-
-				if (
-					input.duplicateInSameProject &&
-					sourceEnvironment &&
-					ctx.user.role !== "owner" &&
-					ctx.user.role !== "admin"
-				) {
-					const { accessedProjects } = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
-					if (!accessedProjects.includes(sourceEnvironment.project.projectId)) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You don't have access to this project",
-						});
-					}
-				}
-
-				const targetProject = input.duplicateInSameProject
-					? sourceEnvironment
-					: await createProject(
-							{
-								name: input.name,
-								description: input.description,
-								env: sourceEnvironment?.project.env,
-							},
-							ctx.session.activeOrganizationId,
-						).then((value) => value.environment);
-
-				if (input.includeServices) {
-					const servicesToDuplicate = input.selectedServices || [];
-					const restriction = await getDomainRestriction(ctx);
-					const copyLabels = (labels: Record<string, string> | null) =>
-						restriction ? stripTraefikLabels(labels) : labels;
-
-					const duplicateService = async (id: string, type: string) => {
-						switch (type) {
-							case "application": {
-								const {
-									applicationId,
-									domains,
-									security,
-									ports,
-									registry,
-									redirects,
-									previewDeployments,
-									mounts,
-									appName,
-									refreshToken,
-									...application
-								} = await findApplicationById(id);
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								application.labelsSwarm = copyLabels(application.labelsSwarm);
-								// Existing preview deployments are copied even when previews are off.
-								const previewsBlocked =
-									!!restriction &&
-									!!previewViolation(restriction, {
-										active: true,
-										wildcard: application.previewWildcard,
-										https: application.previewHttps,
-										path: application.previewPath,
-									});
-								if (previewsBlocked) {
-									application.isPreviewDeploymentsActive = false;
-								}
-								const newApplication = await createApplication({
-									...application,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${application.name} (copy)`
-										: application.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const domain of domains) {
-									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
-									await createDomain({
-										...rest,
-										applicationId: newApplication.applicationId,
-										domainType: "application",
-									});
-								}
-
-								for (const port of ports) {
-									const { portId, ...rest } = port;
-									await createPort({
-										...rest,
-										applicationId: newApplication.applicationId,
-									});
-								}
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newApplication.applicationId,
-										serviceType: "application",
-									});
-								}
-
-								for (const redirect of redirects) {
-									const { redirectId, ...rest } = redirect;
-									await createRedirect({
-										...rest,
-										applicationId: newApplication.applicationId,
-									});
-								}
-
-								for (const secure of security) {
-									const { securityId, ...rest } = secure;
-									await createSecurity({
-										...rest,
-										applicationId: newApplication.applicationId,
-									});
-								}
-
-								for (const previewDeployment of previewsBlocked
-									? []
-									: previewDeployments) {
-									const { previewDeploymentId, ...rest } = previewDeployment;
-									await createPreviewDeployment({
-										...rest,
-										applicationId: newApplication.applicationId,
-										domainId: undefined,
-									});
-								}
-
-								break;
-							}
-							case "compose": {
-								const {
-									composeId,
-									mounts,
-									domains,
-									appName,
-									refreshToken,
-									...compose
-								} = await findComposeById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								const newCompose = await createCompose({
-									...compose,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${compose.name} (copy)`
-										: compose.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newCompose.composeId,
-										serviceType: "compose",
-									});
-								}
-
-								for (const domain of domains) {
-									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
-									await createDomain({
-										...rest,
-										composeId: newCompose.composeId,
-										domainType: "compose",
-									});
-								}
-
-								break;
-							}
-							case "libsql": {
-								const { libsqlId, mounts, appName, ...libsql } =
-									await findLibsqlById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								libsql.labelsSwarm = copyLabels(libsql.labelsSwarm);
-								const newLibsql = await createLibsql({
-									...libsql,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${libsql.name} (copy)`
-										: libsql.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newLibsql.libsqlId,
-										serviceType: "libsql",
-									});
-								}
-
-								break;
-							}
-							case "mariadb": {
-								const { mariadbId, mounts, backups, appName, ...mariadb } =
-									await findMariadbById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								mariadb.labelsSwarm = copyLabels(mariadb.labelsSwarm);
-								const newMariadb = await createMariadb({
-									...mariadb,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${mariadb.name} (copy)`
-										: mariadb.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newMariadb.mariadbId,
-										serviceType: "mariadb",
-									});
-								}
-
-								for (const backup of backups) {
-									const { backupId, appName: _appName, ...rest } = backup;
-									await createBackup({
-										...rest,
-										mariadbId: newMariadb.mariadbId,
-									});
-								}
-								break;
-							}
-							case "mongo": {
-								const { mongoId, mounts, backups, appName, ...mongo } =
-									await findMongoById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								mongo.labelsSwarm = copyLabels(mongo.labelsSwarm);
-								const newMongo = await createMongo({
-									...mongo,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${mongo.name} (copy)`
-										: mongo.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newMongo.mongoId,
-										serviceType: "mongo",
-									});
-								}
-
-								for (const backup of backups) {
-									const { backupId, appName: _appName, ...rest } = backup;
-									await createBackup({
-										...rest,
-										mongoId: newMongo.mongoId,
-									});
-								}
-								break;
-							}
-							case "mysql": {
-								const { mysqlId, mounts, backups, appName, ...mysql } =
-									await findMySqlById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								mysql.labelsSwarm = copyLabels(mysql.labelsSwarm);
-								const newMysql = await createMysql({
-									...mysql,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${mysql.name} (copy)`
-										: mysql.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newMysql.mysqlId,
-										serviceType: "mysql",
-									});
-								}
-
-								for (const backup of backups) {
-									const { backupId, appName: _appName, ...rest } = backup;
-									await createBackup({
-										...rest,
-										mysqlId: newMysql.mysqlId,
-									});
-								}
-								break;
-							}
-							case "postgres": {
-								const { postgresId, mounts, backups, appName, ...postgres } =
-									await findPostgresById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								postgres.labelsSwarm = copyLabels(postgres.labelsSwarm);
-								const newPostgres = await createPostgres({
-									...postgres,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${postgres.name} (copy)`
-										: postgres.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newPostgres.postgresId,
-										serviceType: "postgres",
-									});
-								}
-
-								for (const backup of backups) {
-									const { backupId, ...rest } = backup;
-									await createBackup({
-										...rest,
-										postgresId: newPostgres.postgresId,
-									});
-								}
-								break;
-							}
-							case "redis": {
-								const { redisId, mounts, appName, ...redis } =
-									await findRedisById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								redis.labelsSwarm = copyLabels(redis.labelsSwarm);
-								const newRedis = await createRedis({
-									...redis,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${redis.name} (copy)`
-										: redis.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newRedis.redisId,
-										serviceType: "redis",
-									});
-								}
-
-								break;
-							}
-						}
-					};
-
-					for (const service of servicesToDuplicate) {
-						await duplicateService(service.id, service.type);
-					}
-				}
-
-				if (!input.duplicateInSameProject) {
-					await addNewProject(ctx, targetProject?.projectId || "");
-				}
-
-				await audit(ctx, {
-					action: "create",
-					resourceType: "project",
-					resourceId: targetProject?.projectId || "",
-					resourceName: input.name,
-					metadata: { duplicatedFrom: input.sourceEnvironmentId },
+				return await getGithubBranchHeadCommit({
+					githubId: project.githubId,
+					owner: project.owner,
+					repo: project.repository,
+					branch: project.branch,
 				});
-				return targetProject;
-			} catch (error) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: `Error duplicating the project: ${error instanceof Error ? error.message : error}`,
-					cause: error,
-				});
+			} catch {
+				return null;
 			}
 		}),
+
+	saveGithub: protectedProcedure
+		.input(apiSaveProjectGithub)
+		.mutation(async ({ input, ctx }) => {
+			const project = await findProjectById(input.projectId);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
+			await assertServiceCredentialAccess(ctx.session, input);
+			await updateProjectById(input.projectId, {
+				repository: input.repository,
+				branch: input.branch,
+				sourceType: "github",
+				owner: input.owner,
+				buildPath: input.buildPath,
+				githubId: input.githubId,
+				enableSubmodules: input.enableSubmodules,
+			});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "project",
+				resourceId: project.projectId,
+				resourceName: project.name,
+			});
+			return findProjectById(input.projectId);
+		}),
+
+	deploy: protectedProcedure
+		.input(apiDeployProject)
+		.mutation(async ({ input, ctx }) => {
+			const { unit } = await prepareProjectDeploy(input, ctx);
+			const { validateDeploymentGasEnqueue } = await import(
+				"@tapehost/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+			);
+			try {
+				await validateDeploymentGasEnqueue({
+					projectId: input.projectId,
+					customerUserId: ctx.user.id,
+					gasPreflightAck: input.gasPreflightAck,
+					networkProfile: input.networkProfile,
+				});
+			} catch (error) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						error instanceof Error
+							? error.message
+							: "deployment gas preflight failed",
+				});
+			}
+			const jobData: DeploymentJob = {
+				projectId: input.projectId,
+				titleLog: input.title || "Manual deployment",
+				descriptionLog: input.description || "",
+				type: "deploy",
+				applicationType: "project",
+				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
+			};
+			await myQueue.add("deployments", jobData, {
+				removeOnComplete: true,
+				removeOnFail: true,
+			});
+			await audit(ctx, {
+				action: "deploy",
+				resourceType: "project",
+				resourceId: unit.projectId,
+				resourceName: unit.appName,
+			});
+			return true;
+		}),
+
+	redeploy: protectedProcedure
+		.input(apiRedeployProject)
+		.mutation(async ({ input, ctx }) => {
+			const { unit } = await prepareProjectDeploy(
+				{ ...input, title: input.title || "Rebuild deployment" },
+				ctx,
+			);
+			const { validateDeploymentGasEnqueue } = await import(
+				"@tapehost/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+			);
+			try {
+				await validateDeploymentGasEnqueue({
+					projectId: input.projectId,
+					customerUserId: ctx.user.id,
+					gasPreflightAck: input.gasPreflightAck,
+					networkProfile: input.networkProfile,
+				});
+			} catch (error) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						error instanceof Error
+							? error.message
+							: "deployment gas preflight failed",
+				});
+			}
+			const jobData: DeploymentJob = {
+				projectId: input.projectId,
+				titleLog: input.title || "Rebuild deployment",
+				descriptionLog: input.description || "",
+				type: "redeploy",
+				applicationType: "project",
+				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
+			};
+			await myQueue.add("deployments", jobData, {
+				removeOnComplete: true,
+				removeOnFail: true,
+			});
+			await audit(ctx, {
+				action: "rebuild",
+				resourceType: "project",
+				resourceId: unit.projectId,
+				resourceName: unit.appName,
+			});
+			return true;
+		}),
+
+	ensureCliProject: protectedProcedure
+		.input(
+			z.object({
+				name: z.string().min(1).max(128),
+				buildPath: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => ensureCliProject(ctx, input)),
+
+	reserveCliDeploy: protectedProcedure
+		.input(apiDeployProject)
+		.mutation(async ({ input, ctx }) => {
+			const project = await findProjectById(input.projectId);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
+			if (project.sourceType !== "cli") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "reserveCliDeploy requires a CLI-sourced project",
+				});
+			}
+			const { validateDeploymentGasEnqueue } = await import(
+				"@tapehost/server/lib/operator-publishing/validate-deployment-gas-enqueue"
+			);
+			try {
+				await validateDeploymentGasEnqueue({
+					projectId: input.projectId,
+					customerUserId: ctx.user.id,
+					gasPreflightAck: input.gasPreflightAck,
+					networkProfile: input.networkProfile,
+				});
+			} catch (error) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						error instanceof Error
+							? error.message
+							: "deployment gas preflight failed",
+				});
+			}
+			const deployment = await createQueuedDeployment({
+				projectId: input.projectId,
+				title: input.title || "tapehost deploy",
+				description: input.description || "Waiting for source upload",
+				targetNetworkProfile: input.networkProfile,
+			});
+			return { deploymentId: deployment.deploymentId };
+		}),
+
+	commitCliDeploy: protectedProcedure
+		.input(
+			apiDeployProject.extend({
+				deploymentId: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const project = await findProjectById(input.projectId);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
+			if (project.sourceType !== "cli") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "commitCliDeploy requires a CLI-sourced project",
+				});
+			}
+			if (!(await stagedCliZipExists(input.deploymentId))) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: "Upload CLI source before starting the deployment",
+				});
+			}
+			const jobData: DeploymentJob = {
+				projectId: input.projectId,
+				titleLog: "tapehost deploy",
+				descriptionLog: "Deployed via tapehost CLI",
+				type: "deploy",
+				applicationType: "project",
+				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
+			};
+			await enqueuePostgresDeploymentJob(jobData, {
+				deploymentId: input.deploymentId,
+			});
+			return true;
+		}),
+
 });
 
 function buildServiceFilter(

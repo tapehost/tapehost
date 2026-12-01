@@ -4,7 +4,11 @@ import {
 	OPERATOR_WALLET_STATUS_ACTIVE,
 } from "../../constants/operator-wallet";
 import { operatorWallets } from "../../db/schema/operator-wallet";
-import { resolveCustomerUserIdForApplication } from "../operator-wallet/customer-resolution";
+import {
+	resolveCustomerUserIdForApplication,
+	resolveCustomerUserIdForProject,
+} from "../operator-wallet/customer-resolution";
+import { findLatestDewebPublishForProjectNetwork } from "../deweb-publish/find-latest-publish";
 import type { DeployableDeWebNetworkProfile } from "../deweb-publish/network";
 import { NETWORK_PROFILE_CHAIN_ID } from "../deweb-publish/network";
 import { normalizeDeploymentNetworkProfile } from "../deweb-publish/deployment-networks";
@@ -28,16 +32,21 @@ export type OperatorPublishPlan = {
 };
 
 export async function resolveOperatorPublishPlan(input: {
-	applicationId: string;
+	applicationId?: string;
+	projectId?: string;
 	deploymentId: string;
 	queueId: string;
 	networkProfile?: DeployableDeWebNetworkProfile | string | null;
 }): Promise<OperatorPublishPlan> {
+	const deployUnitId = input.projectId ?? input.applicationId;
+	if (!deployUnitId) {
+		throw new Error("resolveOperatorPublishPlan requires projectId or applicationId");
+	}
 	const profile = normalizeDeploymentNetworkProfile(input.networkProfile);
 
-	const customerUserId = await resolveCustomerUserIdForApplication(
-		input.applicationId,
-	);
+	const customerUserId = input.projectId
+		? await resolveCustomerUserIdForProject(input.projectId)
+		: await resolveCustomerUserIdForApplication(input.applicationId!);
 	const walletRows = await db
 		.select()
 		.from(operatorWallets)
@@ -55,10 +64,9 @@ export async function resolveOperatorPublishPlan(input: {
 		);
 	}
 
-	const snap = await findLatestDewebPublishForNetwork(
-		input.applicationId,
-		profile,
-	);
+	const snap = input.projectId
+		? await findLatestDewebPublishForProjectNetwork(input.projectId, profile)
+		: await findLatestDewebPublishForNetwork(input.applicationId!, profile);
 	if (snap?.container) {
 		const bindStatus = snap.tapeBinding?.bindingStatus;
 		const bindRetry =
@@ -69,7 +77,7 @@ export async function resolveOperatorPublishPlan(input: {
 			containerPolicy: "reuse-existing",
 			operatorWalletId: wallet.id,
 			operatorAddress: wallet.operatorAddress,
-			applicationId: input.applicationId,
+			applicationId: deployUnitId,
 			queueId: input.queueId,
 			container: snap.container,
 			processor: snap.processor,
@@ -88,7 +96,7 @@ export async function resolveOperatorPublishPlan(input: {
 		containerPolicy: "new-per-deployment",
 		operatorWalletId: wallet.id,
 		operatorAddress: wallet.operatorAddress,
-		applicationId: input.applicationId,
+		applicationId: deployUnitId,
 		queueId: input.queueId,
 		chainId: profileChainId ?? wallet.chainId,
 		idempotencyKey: `${input.queueId}:${input.deploymentId}`,

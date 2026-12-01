@@ -5,7 +5,6 @@ import {
 	saveProjectLink,
 	type ProjectLink,
 } from "./config";
-import { slugify } from "./slug";
 import type { TapehostClient } from "./trpc";
 
 function isStaleProjectLinkError(error: unknown): boolean {
@@ -14,10 +13,9 @@ function isStaleProjectLinkError(error: unknown): boolean {
 	}
 	const msg = error.message.toLowerCase();
 	return (
-		msg.includes("not authorized to access this service") ||
-		msg.includes("not authorized to access this application") ||
-		msg.includes("don't have access to this service") ||
-		msg.includes("service not found")
+		msg.includes("do not have access to this project") ||
+		msg.includes("project not found") ||
+		msg.includes("not authorized")
 	);
 }
 
@@ -25,12 +23,10 @@ export async function ensureProjectLink(
 	client: TapehostClient,
 	cwd = process.cwd(),
 ): Promise<ProjectLink> {
-	const existing = loadProjectLink(cwd);
+	let existing = loadProjectLink(cwd);
 	if (existing) {
 		try {
-			await client.application.one.query({
-				applicationId: existing.applicationId,
-			});
+			await client.project.one.query({ projectId: existing.projectId });
 			return existing;
 		} catch (error) {
 			if (!isStaleProjectLinkError(error)) {
@@ -41,14 +37,12 @@ export async function ensureProjectLink(
 	}
 	const folderName = path.basename(cwd);
 	const name = folderName || "app";
-	const created = await client.application.ensureCliProject.mutate({
+	const created = await client.project.ensureCliProject.mutate({
 		name,
 		buildPath: "/",
 	});
 	const link: ProjectLink = {
-		applicationId: created.applicationId,
 		projectId: created.projectId,
-		environmentId: created.environmentId,
 		defaultNetwork: "operator-testnet-1952",
 	};
 	saveProjectLink(link, cwd);

@@ -6,8 +6,9 @@ import {
 	user,
 } from "@tapehost/server/db/schema";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { IS_CLOUD } from "../constants";
+import { IS_SERVERLESS } from "../runtime/serverless";
 import { getWebServerSettings } from "./web-server-settings";
 
 export const findUserById = async (userId: string) => {
@@ -74,6 +75,12 @@ export const getUserByToken = async (token: string) => {
 			expiresAt: true,
 			role: true,
 			inviterId: true,
+			organizationId: true,
+		},
+		with: {
+			organization: {
+				columns: { id: true, name: true },
+			},
 		},
 	});
 
@@ -88,9 +95,11 @@ export const getUserByToken = async (token: string) => {
 		where: eq(user.email, userResult?.email || ""),
 	});
 
-	const { expiresAt, ...rest } = userResult;
+	const { expiresAt, organization, ...rest } = userResult;
 	return {
 		...rest,
+		organizationId: organization?.id ?? userResult.organizationId,
+		organizationName: organization?.name ?? null,
 		isExpired: userResult.expiresAt < new Date(),
 		userAlreadyExists: !!userAlreadyExists,
 	};
@@ -126,6 +135,13 @@ export const invalidateTrustedOriginsCache = () => {
 
 export const getTrustedOrigins = async () => {
 	const runQuery = async () => {
+		if (IS_SERVERLESS) {
+			const rows = await db
+				.select({ trustedOrigins: user.trustedOrigins })
+				.from(user)
+				.where(isNotNull(user.trustedOrigins));
+			return Array.from(new Set(rows.flatMap((r) => r.trustedOrigins ?? [])));
+		}
 		const rows = await db
 			.select({ trustedOrigins: user.trustedOrigins })
 			.from(member)

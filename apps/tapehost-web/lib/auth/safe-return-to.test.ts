@@ -15,4 +15,10 @@ describe("safeReturnToPath", () => {
 		expect(safeReturnToPath("https://evil.test/phish")).toBe("/home");
 		expect(safeReturnToPath("//evil.test/phish")).toBe("/home");
 	});
+
+	it("allows invitation return path with query", () => {
+		expect(safeReturnToPath("/invitation?token=abc123")).toBe(
+			"/invitation?token=abc123",
+		);
+	});
 });

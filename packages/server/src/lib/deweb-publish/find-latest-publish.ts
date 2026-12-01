@@ -19,6 +19,25 @@ function profileMatchSql(profile: string) {
 	);
 }
 
+export async function findLatestDewebPublishForProjectNetwork(
+	projectId: string,
+	networkProfile?: DeployableDeWebNetworkProfile | string | null,
+): Promise<DewebPublishSnapshot | null> {
+	const profile = normalizeDeploymentNetworkProfile(
+		networkProfile ?? DEFAULT_DEPLOYMENT_NETWORK_PROFILE,
+	);
+	const row = await db.query.deployments.findFirst({
+		where: and(
+			eq(deployments.projectId, projectId),
+			eq(deployments.status, "done"),
+			isNotNull(deployments.dewebPublish),
+			profileMatchSql(profile),
+		),
+		orderBy: desc(deployments.finishedAt),
+	});
+	return normalizeDewebPublishSnapshot(row?.dewebPublish) ?? null;
+}
+
 export async function findLatestDewebPublishForNetwork(
 	applicationId: string,
 	networkProfile?: DeployableDeWebNetworkProfile | string | null,

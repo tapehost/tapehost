@@ -61,13 +61,13 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 interface Props {
-	applicationId: string;
+	projectId: string;
 	initialBuildPath?: string | null;
 	onConnected?: () => void;
 }
 
 export const CliConnectGithubConfiguration = ({
-	applicationId,
+	projectId,
 	initialBuildPath,
 	onConnected,
 }: Props) => {
@@ -75,16 +75,16 @@ export const CliConnectGithubConfiguration = ({
 	const [repoOpen, setRepoOpen] = useState(false);
 	const [accountSelectOpen, setAccountSelectOpen] = useState(false);
 
-	const { data: application } = api.application.one.useQuery(
-		{ applicationId },
-		{ enabled: !!applicationId },
+	const { data: project } = api.project.one.useQuery(
+		{ projectId },
+		{ enabled: !!projectId },
 	);
 	const { data: githubProviders, isPending: providersLoading } =
 		api.github.githubProviders.useQuery();
 	const { data: platformGithub, isPending: platformGithubLoading } =
 		api.github.platformGithub.useQuery();
 	const connectPlatform = api.github.connectPlatformGithub.useMutation();
-	const saveGithub = api.application.saveGithubProvider.useMutation();
+	const saveGithub = api.project.saveGithub.useMutation();
 
 	const accountDisplayName = useMemo(() => {
 		const counts = new Map<string, number>();
@@ -101,15 +101,10 @@ export const CliConnectGithubConfiguration = ({
 		};
 	}, [githubProviders]);
 
-	const githubInstallReturnTo = useMemo(() => {
-		const projectId =
-			application?.environment?.projectId ??
-			application?.environment?.project?.projectId;
-		if (!projectId) {
-			return undefined;
-		}
-		return `/project/${projectId}?tab=configuration`;
-	}, [application]);
+	const githubInstallReturnTo = useMemo(
+		() => (projectId ? `/project/${projectId}?tab=configuration` : undefined),
+		[projectId],
+	);
 
 	const hasLinkedGithub = (githubProviders?.length ?? 0) > 0;
 	const needsGithubInstall =
@@ -196,7 +191,7 @@ export const CliConnectGithubConfiguration = ({
 	const onSubmit = async (values: FormValues) => {
 		try {
 			await saveGithub.mutateAsync({
-				applicationId,
+				projectId,
 				githubId: values.githubId,
 				owner: values.owner,
 				repository: values.repo,
@@ -206,7 +201,7 @@ export const CliConnectGithubConfiguration = ({
 				triggerType: "push",
 				enableSubmodules: false,
 			});
-			await utils.application.one.invalidate({ applicationId });
+			await utils.project.one.invalidate({ projectId });
 			toast.success("GitHub repository connected");
 			onConnected?.();
 		} catch (err) {

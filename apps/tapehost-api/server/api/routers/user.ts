@@ -39,9 +39,11 @@ import {
 import { providerFetch } from "@tapehost/server/services/logs-and-metrics/provider-fetch";
 import {
 	checkPermission,
+	findMemberByUserId,
 	hasPermission,
 	resolvePermissions,
 } from "@tapehost/server/services/permission";
+import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
 import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
@@ -157,7 +159,7 @@ export const userRouter = createTRPCRouter({
 			return memberResult;
 		}),
 	session: publicProcedure.query(async ({ ctx }) => {
-		if (!ctx.user || !ctx.session || !ctx.session.activeOrganizationId) {
+		if (!ctx.user || !ctx.session) {
 			return null;
 		}
 		return {
@@ -165,51 +167,67 @@ export const userRouter = createTRPCRouter({
 				id: ctx.user.id,
 			},
 			session: {
-				activeOrganizationId: ctx.session.activeOrganizationId,
+				activeOrganizationId: ctx.session.activeOrganizationId || "",
 			},
 		};
 	}),
 	get: protectedProcedure.query(async ({ ctx }) => {
-		const memberResult = await db.query.member.findFirst({
-			where: and(
-				eq(member.userId, ctx.user.id),
-				eq(member.organizationId, ctx.session?.activeOrganizationId || ""),
-			),
+		const organizationId = ctx.session?.activeOrganizationId?.trim() ?? "";
+		const userProfileWith = {
+			columns: {
+				id: true,
+				firstName: true,
+				lastName: true,
+				email: true,
+				image: true,
+				primaryWalletAddress: true,
+				onboardingStep: true,
+				allowImpersonation: true,
+				twoFactorEnabled: true,
+				stripeCustomerId: true,
+				stripeSubscriptionId: true,
+				serversQuantity: true,
+				isEnterpriseCloud: true,
+				sendInvoiceNotifications: true,
+			},
 			with: {
-				user: {
+				apiKeys: {
 					columns: {
 						id: true,
-						firstName: true,
-						lastName: true,
-						email: true,
-						image: true,
-						primaryWalletAddress: true,
-						onboardingStep: true,
-						allowImpersonation: true,
-						twoFactorEnabled: true,
-						stripeCustomerId: true,
-						stripeSubscriptionId: true,
-						serversQuantity: true,
-						isEnterpriseCloud: true,
-						sendInvoiceNotifications: true,
-					},
-					with: {
-						apiKeys: {
-							columns: {
-								id: true,
-								name: true,
-								prefix: true,
-								enabled: true,
-								expiresAt: true,
-								createdAt: true,
-							},
-						},
+						name: true,
+						prefix: true,
+						enabled: true,
+						expiresAt: true,
+						createdAt: true,
 					},
 				},
 			},
-		});
+		} as const;
 
-		return memberResult;
+		if (IS_SERVERLESS && !organizationId) {
+			const base = await findMemberByUserId(ctx.user.id, organizationId);
+			const userRow = await db.query.user.findFirst({
+				where: eq(user.id, ctx.user.id),
+				...userProfileWith,
+			});
+			if (!userRow) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "User not found",
+				});
+			}
+			return { ...base, user: userRow };
+		}
+
+		return await db.query.member.findFirst({
+			where: and(
+				eq(member.userId, ctx.user.id),
+				eq(member.organizationId, organizationId),
+			),
+			with: {
+				user: userProfileWith,
+			},
+		});
 	}),
 	getPermissions: protectedProcedure.query(async ({ ctx }) => {
 		return resolvePermissions(ctx);
@@ -668,6 +686,13 @@ export const userRouter = createTRPCRouter({
 				organization: true,
 			},
 		});
+	}),
+
+	getTeamNotifications: protectedProcedure.query(async ({ ctx }) => {
+		const { listTeamNotificationsForOrgOwner } = await import(
+			"@tapehost/server/lib/organization-owner-notify"
+		);
+		return listTeamNotificationsForOrgOwner(ctx.user.id);
 	}),
 
 	getContainerMetrics: withPermission("monitoring", "read")

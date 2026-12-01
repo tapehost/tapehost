@@ -24,14 +24,14 @@ const authBackoffMs = (n: number) => Math.min(1000 * n, 8000);
 
 export async function findNewestDeploymentAfter(
 	client: TapehostClient,
-	applicationId: string,
+	projectId: string,
 	previousTopId: string | null,
 ): Promise<string> {
 	const deadline = Date.now() + 60_000;
 	let authBlips = 0;
 	while (Date.now() < deadline) {
 		try {
-			const list = await client.deployment.all.query({ applicationId });
+			const list = await client.deployment.allByProject.query({ projectId });
 			authBlips = 0;
 			const top = list[0];
 			if (top && top.deploymentId !== previousTopId) {
@@ -53,7 +53,7 @@ export async function findNewestDeploymentAfter(
 export async function waitForDeploymentById(
 	client: TapehostClient,
 	deploymentId: string,
-	applicationId: string,
+	projectId: string,
 	opts: {
 		showLogs?: boolean;
 		onLogLine?: (line: string) => void;
@@ -68,7 +68,7 @@ export async function waitForDeploymentById(
 
 	while (Date.now() - started < timeoutMs) {
 		try {
-			const list = await client.deployment.all.query({ applicationId });
+			const list = await client.deployment.allByProject.query({ projectId });
 			const row = list.find((d) => d.deploymentId === deploymentId);
 			if (!row) {
 				throw new Error("Deployment not found");

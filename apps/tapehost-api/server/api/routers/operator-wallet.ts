@@ -14,6 +14,8 @@ import {
 	OperatorWalletUnsupportedChainError,
 } from "@tapehost/server/lib/operator-wallet/errors";
 import { resolveAuthenticatedOperatorBalanceSnapshot } from "@tapehost/server/lib/operator-wallet/balance-snapshot";
+import { resolveCustomerUserIdForOrganization } from "@tapehost/server/lib/operator-wallet/customer-resolution";
+import { IS_SERVERLESS } from "@/server/runtime/serverless";
 import { operatorWalletSupportReference } from "@tapehost/server/lib/operator-wallet/support-reference";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -74,10 +76,35 @@ function mapOperatorWalletError(err: unknown): never {
 const customerService = new OperatorWalletCustomerService();
 const adminRecoveryService = new OperatorWalletAdminRecoveryService();
 
+async function resolveOperatorCustomerUserId(ctx: {
+	user: { id: string };
+	session: { activeOrganizationId: string };
+}) {
+	if (IS_SERVERLESS && ctx.session.activeOrganizationId) {
+		return resolveCustomerUserIdForOrganization(
+			ctx.session.activeOrganizationId,
+		);
+	}
+	return ctx.user.id;
+}
+
+function assertOperatorWalletMutationAllowed(
+	ctx: { user: { id: string } },
+	customerUserId: string,
+) {
+	if (IS_SERVERLESS && customerUserId !== ctx.user.id) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Only the organization owner can manage the operator wallet",
+		});
+	}
+}
+
 export const operatorWalletRouter = createTRPCRouter({
 	get: protectedProcedure.query(async ({ ctx }) => {
 		try {
-			return await customerService.getForAuthenticatedCustomer(ctx.user.id);
+			const customerUserId = await resolveOperatorCustomerUserId(ctx);
+			return await customerService.getForAuthenticatedCustomer(customerUserId);
 		} catch (err) {
 			mapOperatorWalletError(err);
 		}
@@ -85,12 +112,13 @@ export const operatorWalletRouter = createTRPCRouter({
 
 	ensureReady: protectedProcedure.mutation(async ({ ctx }) => {
 		try {
-			const wallet = await customerService.ensureForAuthenticatedCustomer(
-				ctx.user.id,
-			);
+			const customerUserId = await resolveOperatorCustomerUserId(ctx);
+			assertOperatorWalletMutationAllowed(ctx, customerUserId);
+			const wallet =
+				await customerService.ensureForAuthenticatedCustomer(customerUserId);
 			return {
 				wallet,
-				supportReference: operatorWalletSupportReference(ctx.user.id),
+				supportReference: operatorWalletSupportReference(customerUserId),
 			};
 		} catch (err) {
 			const ref = operatorWalletSupportReference(ctx.user.id);
@@ -118,8 +146,9 @@ export const operatorWalletRouter = createTRPCRouter({
 
 	balance: protectedProcedure.query(async ({ ctx }) => {
 		try {
+			const customerUserId = await resolveOperatorCustomerUserId(ctx);
 			return await resolveAuthenticatedOperatorBalanceSnapshot(
-				ctx.user.id,
+				customerUserId,
 				customerService,
 			);
 		} catch (err) {
@@ -129,9 +158,9 @@ export const operatorWalletRouter = createTRPCRouter({
 
 	balances: protectedProcedure.query(async ({ ctx }) => {
 		try {
-			const wallet = await customerService.getForAuthenticatedCustomer(
-				ctx.user.id,
-			);
+			const customerUserId = await resolveOperatorCustomerUserId(ctx);
+			const wallet =
+				await customerService.getForAuthenticatedCustomer(customerUserId);
 			if (!wallet) {
 				return null;
 			}
@@ -161,7 +190,9 @@ export const operatorWalletRouter = createTRPCRouter({
 
 	disable: protectedProcedure.mutation(async ({ ctx }) => {
 		try {
-			await customerService.disableForAuthenticatedCustomer(ctx.user.id);
+			const customerUserId = await resolveOperatorCustomerUserId(ctx);
+			assertOperatorWalletMutationAllowed(ctx, customerUserId);
+			await customerService.disableForAuthenticatedCustomer(customerUserId);
 		} catch (err) {
 			mapOperatorWalletError(err);
 		}

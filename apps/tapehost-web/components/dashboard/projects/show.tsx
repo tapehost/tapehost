@@ -17,8 +17,6 @@ import { toast } from "sonner";
 import { DateTooltip } from "@/components/shared/date-tooltip";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { FocusShortcutInput } from "@/components/shared/focus-shortcut-input";
-import { TagBadge } from "@/components/shared/tag-badge";
-import { TagFilter } from "@/components/shared/tag-filter";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -64,8 +62,23 @@ import { HandleProject } from "./handle-project";
 import { ProjectEnvironment } from "./project-environment";
 
 type ProjectListItem = inferRouterOutputs<AppRouter>["project"]["all"][number];
-type ProjectApplication =
-	ProjectListItem["environments"][number]["applications"][number];
+type ProjectEnvironmentRow = NonNullable<ProjectListItem["environments"]>[number];
+type ProjectApplication = ProjectEnvironmentRow["applications"][number];
+
+const countServicesInProject = (project: ProjectListItem) =>
+	(project.environments ?? []).reduce((total, env) => {
+		return (
+			total +
+			(env.applications?.length || 0) +
+			(env.libsql?.length || 0) +
+			(env.mariadb?.length || 0) +
+			(env.mongo?.length || 0) +
+			(env.mysql?.length || 0) +
+			(env.postgres?.length || 0) +
+			(env.redis?.length || 0) +
+			(env.compose?.length || 0)
+		);
+	}, 0);
 
 const applicationRepoLink = (
 	app: ProjectApplication | undefined,
@@ -105,7 +118,6 @@ export const ShowProjects = () => {
 	const canTransfer = auth?.role === "owner" || auth?.role === "admin";
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { mutateAsync } = api.project.remove.useMutation();
-	const { data: availableTags } = api.tag.all.useQuery();
 	const [searchQuery, setSearchQuery] = useState(
 		router.isReady && typeof router.query.q === "string" ? router.query.q : "",
 	);
@@ -118,30 +130,9 @@ export const ShowProjects = () => {
 		return "createdAt-desc";
 	});
 
-	const [selectedTagIds, setSelectedTagIds] = useState<string[]>(() => {
-		if (typeof window !== "undefined") {
-			const saved = localStorage.getItem("projectsTagFilter");
-			return saved ? JSON.parse(saved) : [];
-		}
-		return [];
-	});
-
 	useEffect(() => {
 		localStorage.setItem("projectsSort", sortBy);
 	}, [sortBy]);
-
-	useEffect(() => {
-		localStorage.setItem("projectsTagFilter", JSON.stringify(selectedTagIds));
-	}, [selectedTagIds]);
-
-	useEffect(() => {
-		if (!availableTags) return;
-		const validIds = new Set(availableTags.map((t) => t.tagId));
-		setSelectedTagIds((prev) => {
-			const filtered = prev.filter((id) => validIds.has(id));
-			return filtered.length === prev.length ? prev : filtered;
-		});
-	}, [availableTags]);
 
 	useEffect(() => {
 		if (!router.isReady) return;
@@ -180,15 +171,6 @@ export const ShowProjects = () => {
 					.includes(debouncedSearchQuery.toLowerCase()),
 		);
 
-		// Filter by selected tags (OR logic: show projects with ANY selected tag)
-		if (selectedTagIds.length > 0) {
-			filtered = filtered.filter((project) =>
-				project.projectTags?.some((pt) =>
-					selectedTagIds.includes(pt.tag.tagId),
-				),
-			);
-		}
-
 		// Then sort the filtered results
 		const [field, direction] = sortBy.split("-");
 		return [...filtered].sort((a, b) => {
@@ -202,33 +184,8 @@ export const ShowProjects = () => {
 						new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
 					break;
 				case "services": {
-					const aTotalServices = a.environments.reduce((total, env) => {
-						return (
-							total +
-							(env.applications?.length || 0) +
-							(env.libsql?.length || 0) +
-							(env.mariadb?.length || 0) +
-							(env.mongo?.length || 0) +
-							(env.mysql?.length || 0) +
-							(env.postgres?.length || 0) +
-							(env.redis?.length || 0) +
-							(env.compose?.length || 0)
-						);
-					}, 0);
-					const bTotalServices = b.environments.reduce((total, env) => {
-						return (
-							total +
-							(env.applications?.length || 0) +
-							(env.libsql?.length || 0) +
-							(env.mariadb?.length || 0) +
-							(env.mongo?.length || 0) +
-							(env.mysql?.length || 0) +
-							(env.postgres?.length || 0) +
-							(env.redis?.length || 0) +
-							(env.compose?.length || 0)
-						);
-					}, 0);
-					comparison = aTotalServices - bTotalServices;
+					comparison =
+						countServicesInProject(a) - countServicesInProject(b);
 					break;
 				}
 				default:
@@ -236,7 +193,7 @@ export const ShowProjects = () => {
 			}
 			return direction === "asc" ? comparison : -comparison;
 		});
-	}, [data, debouncedSearchQuery, sortBy, selectedTagIds]);
+	}, [data, debouncedSearchQuery, sortBy]);
 
 	if (guestMode) {
 		return <SignedOutDashboard />;
@@ -293,17 +250,6 @@ export const ShowProjects = () => {
 											<Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
 										</div>
 										<div className="flex items-center gap-2">
-											<TagFilter
-												tags={
-													availableTags?.map((tag) => ({
-														id: tag.tagId,
-														name: tag.name,
-														color: tag.color || undefined,
-													})) || []
-												}
-												selectedTags={selectedTagIds}
-												onTagsChange={setSelectedTagIds}
-											/>
 											<div className="flex items-center gap-2 min-w-48 max-sm:w-full">
 												<ArrowUpDown className="size-4 text-muted-foreground" />
 												<Select value={sortBy} onValueChange={setSortBy}>
@@ -342,27 +288,31 @@ export const ShowProjects = () => {
 									)}
 									<div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 										{filteredProjects?.map((project) => {
-											const emptyServices = project?.environments
-												.map(
-													(env) =>
-														env.applications.length === 0 &&
-														env.compose.length === 0 &&
-														env.libsql.length === 0 &&
-														env.mariadb.length === 0 &&
-														env.mongo.length === 0 &&
-														env.mysql.length === 0 &&
-														env.postgres.length === 0 &&
-														env.redis.length === 0,
-												)
-												.every(Boolean);
+											const environments = project.environments ?? [];
+											const emptyServices =
+												environments.length === 0 ||
+												environments
+													.map(
+														(env) =>
+															(env.applications?.length ?? 0) === 0 &&
+															(env.compose?.length ?? 0) === 0 &&
+															(env.libsql?.length ?? 0) === 0 &&
+															(env.mariadb?.length ?? 0) === 0 &&
+															(env.mongo?.length ?? 0) === 0 &&
+															(env.mysql?.length ?? 0) === 0 &&
+															(env.postgres?.length ?? 0) === 0 &&
+															(env.redis?.length ?? 0) === 0,
+													)
+													.every(Boolean);
 											const canDeleteEntireProject =
 												emptyServices || isServerless === true;
 
 											const accessibleEnvironment =
-												project?.environments.find((env) => env.isDefault) ||
-												project?.environments?.[0];
+												environments.find((env) => env.isDefault) ??
+												environments[0];
 
-											const hasNoEnvironments = !accessibleEnvironment;
+											const hasNoEnvironments =
+												!isServerless && !accessibleEnvironment;
 											const primaryApplication =
 												accessibleEnvironment?.applications?.[0];
 											const repoLink = applicationRepoLink(primaryApplication);
@@ -370,11 +320,11 @@ export const ShowProjects = () => {
 												primaryApplication?.sourceType === "cli" &&
 												!primaryApplication?.owner;
 
-											const projectHref = hasNoEnvironments
-												? null
-												: isServerless
-													? `/project/${project.projectId}`
-													: `/project/${project.projectId}/environment/${accessibleEnvironment?.environmentId}`;
+											const projectHref = isServerless
+												? `/project/${project.projectId}`
+												: accessibleEnvironment
+													? `/project/${project.projectId}/environment/${accessibleEnvironment.environmentId}`
+													: null;
 
 											return (
 												<div key={project.projectId} className="min-w-0">
@@ -515,19 +465,6 @@ export const ShowProjects = () => {
 																		</DropdownMenu>
 																	</div>
 																</div>
-
-																{project.projectTags &&
-																project.projectTags.length > 0 ? (
-																	<div className="flex flex-wrap gap-1.5">
-																		{project.projectTags.map((pt) => (
-																			<TagBadge
-																				key={pt.tag.tagId}
-																				name={pt.tag.name}
-																				color={pt.tag.color}
-																			/>
-																		))}
-																	</div>
-																) : null}
 
 																{hasNoEnvironments ? (
 																	<div className="flex items-center gap-2 rounded-lg bg-yellow-50 p-2 dark:bg-yellow-950">

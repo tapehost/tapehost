@@ -21,7 +21,7 @@ curl -fsSL https://tapehost.com/cli/install.sh | bash
 
 Pin a version: `bash -s -- --version 0.1.0` or set `TAPEHOST_CLI_VERSION`.
 
-After login, credentials live in `~/.config/tapehost/credentials.json` with production `apiUrl` / `webUrl` from the API.
+After login, credentials live in `~/.config/tapehost/credentials.json` (version 2: **one account session** with a device API key). **Organization context** for deploy and related commands comes from your **starred default org** in the dashboard (`member.isDefault`), unless you pass `--org <slug>`.
 
 ### Monorepo contributors
 
@@ -51,8 +51,8 @@ Bump `version` in `packages/tapehost-cli/package.json` before publishing. After 
 1. CLI requests a device code from `POST /api/cli/device`.
 2. Browser opens **tapehost-web** at `/cli/login?code=…`.
 3. Sign in (wallet, GitHub, email—same as the dashboard).
-4. After sign-in, the browser links the CLI automatically (org-scoped API key).
-5. CLI polls until it receives the key and saves `~/.config/tapehost/credentials.json`.
+4. After sign-in, the browser links the CLI automatically (account device API key).
+5. CLI polls until it receives the key and saves the session locally.
 
 ### CI (`TAPEHOST_API_KEY`)
 
@@ -62,17 +62,28 @@ Create an API key in **Settings → API** (include your organization). In GitHub
 env:
   TAPEHOST_API_URL: https://tapehost-api.vercel.app
   TAPEHOST_API_KEY: ${{ secrets.TAPEHOST_API_KEY }}
+  # Optional: target a specific org (Dashboard API keys are org-fixed; CLI device keys use default org when omitted):
+  # TAPEHOST_ORG: your-org-slug
 run: pnpm tapehost deploy
 ```
 
 ## Configuration
 
-| Location                              | Purpose                                       |
-| ------------------------------------- | --------------------------------------------- |
-| `~/.config/tapehost/credentials.json` | `apiUrl`, `webUrl`, `apiKey`                  |
-| `.tapehost/project.json` (repo root)  | `applicationId`, `projectId`, `environmentId` |
+| Location                              | Purpose                                                                |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| `~/.config/tapehost/credentials.json` | v2: `session` (`apiUrl`, `webUrl`, `apiKey`) |
+| `.tapehost/project.json` (repo root)  | `projectId`, optional `defaultNetwork`                                 |
 
-Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`.
+Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`, optional `TAPEHOST_ORG` (CLI device login only; sends `X-Tapehost-Org-Slug`).
+
+### Multiple organizations
+
+- **`tapehost login`** — one session per machine (re-login replaces the key).
+- **Default org** — operational commands without `--org` use your **starred** org in the dashboard (same as the web org switcher).
+- **`--org <slug>`** — on `deploy`, `link`, `init`, `deployments`, `inspect`, and `operator` only (not on `login`, `logout`, or `whoami`).
+- Example: `tapehost deploy --org acme-corp`
+
+Legacy credentials (v1 flat file or old per-org profiles) are read automatically; the next `tapehost login` writes the new session format.
 
 ### `.tapehostignore`
 
@@ -95,8 +106,10 @@ Requires `zip` on your PATH for `tapehost deploy` packaging.
 | `tapehost init`                        | Create serverless project + GitHub link (optional; Git-first setup)                                     |
 | `tapehost link`                        | Pick an existing app (CLI or GitHub)                                                                    |
 | `tapehost` (no subcommand)             | Same as `tapehost deploy`                                                                               |
-| `tapehost login` / `logout` / `whoami` | Auth (`whoami` = Tapehost account; not the publishing wallet)                                           |
-| `tapehost operator`                    | Publishing (operator) wallet address + OKB balances per network                                         |
+| `tapehost login` / `logout` / `whoami` | Auth (`whoami` is account-only; not the publishing wallet)                                              |
+| `tapehost orgs list`                   | Organizations you belong to (starred default, slug, role); `tapehost orgs` is the same                  |
+| `tapehost deploy --org <slug>`         | Deploy in that org (membership required; same for `link`, `init`, `deployments`, `inspect`, `operator`) |
+| `tapehost operator`                    | Publishing (operator) wallet address + OKB balances per network (org-scoped)                            |
 | `tapehost operator --json`             | Machine-readable wallet + balance snapshots                                                             |
 | `tapehost deploy --logs`               | Stream build logs in the terminal                                                                       |
 | `tapehost deploy --prod`               | GitHub-linked apps only (mainnet fork)                                                                  |
