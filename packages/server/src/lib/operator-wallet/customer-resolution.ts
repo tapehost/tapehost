@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../../db";
 import { applications } from "../../db/schema/application";
-import { environments } from "../../db/schema/environment";
 import { organization } from "../../db/schema/account";
+import { environments } from "../../db/schema/environment";
+import { member } from "../../db/schema/account";
 import { projects } from "../../db/schema/project";
 import { OperatorWalletSigningError } from "./signing-errors";
 
@@ -13,12 +14,35 @@ export async function resolveCustomerUserIdForProject(
 ): Promise<string> {
 	const row = await database.query.projects.findFirst({
 		where: eq(projects.projectId, projectId),
-		columns: { ownerUserId: true },
+		columns: { ownerUserId: true, organizationId: true },
 	});
-	if (!row?.ownerUserId) {
+	if (!row) {
 		throw new OperatorWalletSigningError("unknown project for operator signing");
 	}
-	return row.ownerUserId;
+	const ownerUserId = row.ownerUserId?.trim();
+	if (ownerUserId) {
+		return ownerUserId;
+	}
+	if (row.organizationId) {
+		const org = await database.query.organization.findFirst({
+			where: eq(organization.id, row.organizationId),
+			columns: { ownerId: true },
+		});
+		if (org?.ownerId?.trim()) {
+			return org.ownerId;
+		}
+		const orgOwnerMember = await database.query.member.findFirst({
+			where: and(
+				eq(member.organizationId, row.organizationId),
+				eq(member.role, "owner"),
+			),
+			columns: { userId: true },
+		});
+		if (orgOwnerMember?.userId?.trim()) {
+			return orgOwnerMember.userId;
+		}
+	}
+	throw new OperatorWalletSigningError("unknown project for operator signing");
 }
 
 /** V1: organization owner is the custodial customer for legacy application deploys. */
@@ -40,7 +64,7 @@ export async function resolveCustomerUserIdForApplication(
 
 	const row = rows[0];
 	const ownerId = row?.orgOwnerId ?? row?.ownerUserId;
-	if (!ownerId) {
+	if (!ownerId?.trim()) {
 		throw new OperatorWalletSigningError("unknown application for operator signing");
 	}
 	return ownerId;
@@ -53,10 +77,10 @@ export async function resolveCustomerUserIdForDeployUnit(
 ): Promise<string> {
 	const project = await database.query.projects.findFirst({
 		where: eq(projects.projectId, deployUnitId),
-		columns: { ownerUserId: true },
+		columns: { projectId: true },
 	});
-	if (project?.ownerUserId) {
-		return project.ownerUserId;
+	if (project) {
+		return resolveCustomerUserIdForProject(deployUnitId, database);
 	}
 	return resolveCustomerUserIdForApplication(deployUnitId, database);
 }

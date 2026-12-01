@@ -207,6 +207,7 @@ export const publishStaticBundleToDeweb = async (
 		);
 		await assertDeploymentGasBeforePublish({
 			applicationId: deployUnitId,
+			projectId: context?.projectId,
 			deploymentId,
 			bundleDir,
 			customerUserId: context.customerUserId,

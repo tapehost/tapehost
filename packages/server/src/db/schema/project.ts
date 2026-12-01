@@ -31,9 +31,11 @@ export const projects = pgTable("project", {
 	ownerUserId: text("ownerUserId")
 		.notNull()
 		.references(() => user.id, { onDelete: "cascade" }),
-	organizationId: text("organizationId").references(() => organization.id, {
-		onDelete: "cascade",
-	}),
+	organizationId: text("organizationId")
+		.notNull()
+		.references(() => organization.id, {
+			onDelete: "cascade",
+		}),
 	env: encryptedText("env").notNull().default(""),
 	appName: text("appName")
 		.notNull()

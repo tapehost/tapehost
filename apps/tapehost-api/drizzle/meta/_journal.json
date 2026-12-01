@@ -1555,6 +1555,34 @@
       "when": 1795213500000,
       "tag": "0221_cli_source_type",
       "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1795213600000,
+      "tag": "0222_account_project_centric",
+      "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1795213700000,
+      "tag": "0223_org_required_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1795213800000,
+      "tag": "0224_deployment_project_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1795213900000,
+      "tag": "0225_backfill_project_owner_user",
+      "breakpoints": true
     }
   ]
 }

@@ -20,7 +20,9 @@ WHERE p."organizationId" = m."organization_id"
 ALTER TABLE "project" ADD COLUMN IF NOT EXISTS "appName" text NOT NULL DEFAULT '';
 ALTER TABLE "project" ADD COLUMN IF NOT EXISTS "refreshToken" text;
 ALTER TABLE "project" ADD COLUMN IF NOT EXISTS "sourceType" "sourceType" DEFAULT 'github' NOT NULL;
-ALTER TABLE "project" ADD COLUMN IF NOT EXISTS "buildType" "buildType" DEFAULT 'static' NOT NULL;
+-- Use a label from 0000 CREATE TYPE buildType: Drizzle runs all pending migrations in one
+-- transaction, so 'static' (added in 0028) cannot be used as DEFAULT in the same run (55P04).
+ALTER TABLE "project" ADD COLUMN IF NOT EXISTS "buildType" "buildType" DEFAULT 'nixpacks' NOT NULL;
 ALTER TABLE "project" ADD COLUMN IF NOT EXISTS "buildPath" text DEFAULT '/';
 ALTER TABLE "project" ADD COLUMN IF NOT EXISTS "owner" text;
 ALTER TABLE "project" ADD COLUMN IF NOT EXISTS "repository" text;

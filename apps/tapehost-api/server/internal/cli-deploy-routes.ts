@@ -2,7 +2,6 @@ import type { Express, Request, Response } from "express";
 import express from "express";
 import { TRPCError } from "@trpc/server";
 import { validateRequest } from "../lib/auth";
-import { findApplicationById } from "../services/application";
 import { findDeploymentById } from "../services/deployment";
 import {
 	assertUserCanAccessProject,
@@ -13,7 +12,6 @@ import {
 	cliSourceMaxBytes,
 	writeStagedCliZip,
 } from "../services/cli-source-staging";
-import { checkServicePermissionAndAccess } from "@tapehost/server/services/permission";
 
 const upload = express.raw({
 	type: "application/zip",
@@ -56,36 +54,21 @@ export function registerCliDeployRoutes(app: Express) {
 					});
 					return;
 				}
-				if (deployment.projectId) {
-					const project = await findProjectById(deployment.projectId);
-					if (project.sourceType !== "cli") {
-						res.status(409).json({
-							message: "This project does not use CLI source uploads",
-						});
-						return;
-					}
-					assertUserCanAccessProject(
-						project,
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
-				} else if (deployment.applicationId) {
-					const application = await findApplicationById(
-						deployment.applicationId,
-					);
-					if (application.sourceType !== "cli") {
-						res.status(409).json({
-							message: "This application does not use CLI source uploads",
-						});
-						return;
-					}
-					await checkServicePermissionAndAccess(ctx, application.applicationId, {
-						deployment: ["create"],
-					});
-				} else {
+				if (!deployment.projectId) {
 					res.status(404).json({ message: "Deployment not found" });
 					return;
 				}
+				const project = await findProjectById(deployment.projectId);
+				if (project.sourceType !== "cli") {
+					res.status(409).json({
+						message: "This project does not use CLI source uploads",
+					});
+					return;
+				}
+				assertUserCanAccessProject(
+					project,
+					ctx.session.activeOrganizationId,
+				);
 				await assertValidCliZipBuffer(body);
 				await writeStagedCliZip(deploymentId, body);
 				res.json({ ok: true, deploymentId, bytes: body.length });

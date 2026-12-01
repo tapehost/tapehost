@@ -59,7 +59,7 @@ export const ShowDeploymentsModal = ({
 			</DialogContent>
 			<ShowDeployment
 				serverId={serverId || ""}
-				open={Boolean(activeLog && activeLog.logPath !== null)}
+				open={Boolean(activeLog)}
 				onClose={() => setActiveLog(null)}
 				logPath={activeLog?.logPath || ""}
 				errorMessage={activeLog?.errorMessage || ""}

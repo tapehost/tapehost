@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@tapehost/server/db";
 import { projects } from "@tapehost/server/db/schema";
 import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
@@ -28,14 +28,20 @@ export async function ensureCliProject(
 		});
 	}
 
+	const organizationId = ctx.session.activeOrganizationId?.trim();
+	if (!organizationId) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "Select an organization before linking a CLI project",
+		});
+	}
+
 	const scope = {
 		ownerUserId: ctx.user.id,
-		organizationId: ctx.session.activeOrganizationId || null,
+		organizationId,
 	};
 
-	const orgFilter = scope.organizationId
-		? eq(projects.organizationId, scope.organizationId)
-		: isNull(projects.organizationId);
+	const orgFilter = eq(projects.organizationId, organizationId);
 
 	const existing = await db.query.projects.findFirst({
 		where: and(
@@ -65,7 +71,7 @@ export async function ensureCliProject(
 		{
 			name: projectName,
 			description:
-				"Static frontend: deploy from CLI, connect Git later in the dashboard.",
+				"",
 			sourceType: "cli",
 			buildType: "static",
 		},

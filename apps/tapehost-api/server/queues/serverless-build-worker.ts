@@ -1,8 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-	executeServerlessProjectStaticBuild,
-	executeServerlessStaticBuildForDeployment,
-} from "../services/application";
+import { executeServerlessProjectStaticBuild } from "../services/application";
 import {
 	claimNextPostgresDeploymentJob,
 	completePostgresDeploymentJob,
@@ -22,26 +19,8 @@ const runOneServerlessJob = async (
 	if (job.type !== "deploy" && job.type !== "redeploy") {
 		throw new Error(`Unsupported job type ${job.type}`);
 	}
-	if (job.applicationType === "project") {
-		await executeServerlessProjectStaticBuild({
-			projectId: job.projectId,
-			deploymentId,
-			queueId,
-			titleLog: job.titleLog,
-			descriptionLog: job.descriptionLog,
-			gasPreflightAck: job.gasPreflightAck,
-			networkProfile: job.networkProfile,
-			job,
-		});
-		return;
-	}
-	if (job.applicationType !== "application") {
-		throw new Error(
-			`Serverless worker supports project or application builds (got ${job.applicationType})`,
-		);
-	}
-	await executeServerlessStaticBuildForDeployment({
-		applicationId: job.applicationId,
+	await executeServerlessProjectStaticBuild({
+		projectId: job.projectId,
 		deploymentId,
 		queueId,
 		titleLog: job.titleLog,

@@ -1116,8 +1116,9 @@ export const clearOldDeployments = async (
 };
 
 const deploymentOwnerQuery = {
-	columns: { applicationId: true, composeId: true },
+	columns: { applicationId: true, composeId: true, projectId: true },
 	with: {
+		project: { columns: { projectId: true, organizationId: true } },
 		server: { columns: { organizationId: true } },
 		schedule: {
 			columns: { organizationId: true, applicationId: true, composeId: true },

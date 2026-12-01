@@ -210,43 +210,21 @@ export const createDeployment = async (
 
 /** Serverless: visible deployment row before the Postgres worker claims the job. */
 export const createQueuedDeployment = async (input: {
-	projectId?: string;
-	applicationId?: string;
-	composeId?: string;
+	projectId: string;
 	title: string;
 	description?: string;
 	targetNetworkProfile?: string;
 }) => {
-	if (!input.projectId && !input.applicationId && !input.composeId) {
+	if (!input.projectId?.trim()) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
-			message: "projectId, applicationId, or composeId required",
+			message: "projectId is required",
 		});
 	}
 
-	if (input.composeId) {
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "Queued compose deployments are not supported in serverless yet",
-		});
-	}
-
-	const appName = input.projectId
-		? (await findProjectById(input.projectId)).appName
-		: (await findApplicationById(input.applicationId!)).appName;
-
-	if (input.projectId) {
-		await removeLastTenDeployments(input.projectId, "project");
-	}
-
-	if (input.applicationId) {
-		const application = await findApplicationById(input.applicationId);
-		await removeLastTenDeployments(
-			input.applicationId,
-			"application",
-			application.serverId,
-		);
-	}
+	const project = await findProjectById(input.projectId);
+	const appName = project.appName;
+	await removeLastTenDeployments(input.projectId, "project");
 
 	const deploymentId = nanoid();
 	const useDbLogs = IS_SERVERLESS;
@@ -269,8 +247,7 @@ export const createQueuedDeployment = async (input: {
 		.insert(deployments)
 		.values({
 			deploymentId,
-			...(input.projectId ? { projectId: input.projectId } : {}),
-			...(input.applicationId ? { applicationId: input.applicationId } : {}),
+			projectId: input.projectId,
 			title: input.title || "Deployment",
 			status: "queued",
 			logPath: logFilePath,
@@ -1218,8 +1195,9 @@ export const clearOldDeployments = async (
 };
 
 const deploymentOwnerQuery = {
-	columns: { applicationId: true, composeId: true },
+	columns: { applicationId: true, composeId: true, projectId: true },
 	with: {
+		project: { columns: { projectId: true, organizationId: true } },
 		server: { columns: { organizationId: true } },
 		schedule: {
 			columns: { organizationId: true, applicationId: true, composeId: true },

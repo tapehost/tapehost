@@ -1080,49 +1080,15 @@ async function listLinkableProjects(client) {
   const projects = await client.project.all.query();
   const out = [];
   for (const project of projects) {
-    const topLevel = project.sourceType;
-    if (topLevel) {
-      out.push({
-        projectId: project.projectId,
-        projectName: project.name,
-        sourceLabel: sourceLabelForProject(
-          project
-        )
-      });
-      continue;
-    }
-    let linked = false;
-    for (const env of project.environments ?? []) {
-      for (const app of env.applications ?? []) {
-        linked = true;
-        let sourceLabel = app.sourceType;
-        if (app.sourceType === "cli") {
-          sourceLabel = "CLI";
-        } else if (app.sourceType === "github" && app.owner && app.repository) {
-          sourceLabel = `${app.owner}/${app.repository}`;
-        }
-        out.push({
-          projectId: project.projectId,
-          projectName: `${project.name} / ${app.name}`,
-          sourceLabel
-        });
-      }
-    }
-    if (!linked) {
-      out.push({
-        projectId: project.projectId,
-        projectName: project.name,
-        sourceLabel: "project"
-      });
-    }
+    out.push({
+      projectId: project.projectId,
+      projectName: project.name,
+      sourceLabel: sourceLabelForProject(
+        project
+      )
+    });
   }
-  const byId = /* @__PURE__ */ new Map();
-  for (const row2 of out) {
-    if (!byId.has(row2.projectId)) {
-      byId.set(row2.projectId, row2);
-    }
-  }
-  return [...byId.values()];
+  return out;
 }
 
 // src/commands/link.ts

@@ -1,5 +1,7 @@
 import type { DeploymentOwner } from "@tapehost/server/services/deployment";
+import { assertUserCanAccessProject } from "@tapehost/server/services/project";
 import {
+	checkPermission,
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 } from "@tapehost/server/services/permission";
@@ -46,6 +48,14 @@ export const assertDeploymentAccess = async (
 		await checkServicePermissionAndAccess(ctx, serviceId, {
 			deployment: [action],
 		});
+		return;
+	}
+	if (deployment.projectId && deployment.project) {
+		assertUserCanAccessProject(
+			deployment.project,
+			ctx.session.activeOrganizationId,
+		);
+		await checkPermission(ctx, { deployment: [action] });
 		return;
 	}
 	const organizationId =

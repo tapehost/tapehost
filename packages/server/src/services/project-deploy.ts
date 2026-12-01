@@ -30,8 +30,7 @@ export const prepareProjectDeploy = async (
 	const project = await findProjectById(input.projectId);
 	assertUserCanAccessProject(
 		project,
-		ctx.user.id,
-		ctx.session.activeOrganizationId,
+		ctx.session.activeOrganizationId ?? "",
 	);
 	const unit = await findProjectDeployUnit(input.projectId);
 	if (unit.buildType !== "static") {

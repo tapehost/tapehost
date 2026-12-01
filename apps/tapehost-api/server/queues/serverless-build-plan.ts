@@ -19,62 +19,27 @@ export const buildServerlessBuildPlan = async (
 	deploymentId: string,
 	appendLog: (msg: string) => Promise<void>,
 ): Promise<ServerlessBuildPlan> => {
-	if (job.applicationType === "project") {
-		const unit = await findProjectDeployUnit(job.projectId);
-		if (unit.buildType !== "static") {
-			throw new Error(
-				`Serverless builds require buildType=static (got ${unit.buildType})`,
-			);
-		}
-		const deployment = await findDeploymentById(deploymentId);
-		await appendLog("Starting static build → DeWEB publish");
-		const sourceDirPath = await prepareServerlessStaticSource(
-			unit,
-			deploymentId,
-			appendLog,
-		);
-		const spec = buildServerlessStaticSpec(
-			unit,
-			deployment.deploymentId,
-			sourceDirPath,
-			job.networkProfile,
-		);
-		return {
-			projectId: job.projectId,
-			deploymentId: deployment.deploymentId,
-			spec,
-			sourceDirPath,
-		};
-	}
-
-	if (job.applicationType !== "application") {
+	const unit = await findProjectDeployUnit(job.projectId);
+	if (unit.buildType !== "static") {
 		throw new Error(
-			`Serverless builds support project or application jobs (got ${job.applicationType})`,
-		);
-	}
-
-	const { findApplicationById } = await import("@tapehost/server/services/application");
-	const application = await findApplicationById(job.applicationId);
-	if (application.buildType !== "static") {
-		throw new Error(
-			`Serverless builds require buildType=static (got ${application.buildType})`,
+			`Serverless builds require buildType=static (got ${unit.buildType})`,
 		);
 	}
 	const deployment = await findDeploymentById(deploymentId);
 	await appendLog("Starting static build → DeWEB publish");
 	const sourceDirPath = await prepareServerlessStaticSource(
-		application,
+		unit,
 		deploymentId,
 		appendLog,
 	);
 	const spec = buildServerlessStaticSpec(
-		application,
+		unit,
 		deployment.deploymentId,
 		sourceDirPath,
-		job.applicationType === "application" ? job.networkProfile : undefined,
+		job.networkProfile,
 	);
 	return {
-		projectId: application.environment.projectId,
+		projectId: job.projectId,
 		deploymentId: deployment.deploymentId,
 		spec,
 		sourceDirPath,

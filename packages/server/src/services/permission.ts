@@ -18,7 +18,6 @@ import {
 import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
-import { IS_SERVERLESS } from "../runtime/serverless";
 import {
 	ac,
 	adminRole,
@@ -769,48 +768,15 @@ export const findMemberByUserIdCached = async (
 	return findMemberByUserId(userId, organizationId);
 };
 
-const personalAccountMember = async (userId: string) => {
-	const userRow = await db.query.user.findFirst({
-		where: eq(user.id, userId),
-	});
-	if (!userRow) {
-		throw new TRPCError({
-			code: "UNAUTHORIZED",
-			message: "Permission denied",
-		});
-	}
-	// Personal serverless sessions have no active org — act as account owner.
-	return {
-		id: `personal:${userId}`,
-		userId,
-		organizationId: "",
-		role: "owner" as const,
-		createdAt: userRow.createdAt,
-		accessedProjects: [] as string[],
-		accessedEnvironments: [] as string[],
-		accessedServices: [] as string[],
-		canCreateProjects: true,
-		canDeleteProjects: true,
-		canCreateServices: true,
-		canDeleteServices: true,
-		canCreateEnvironments: true,
-		canDeleteEnvironments: true,
-		canAccessToTraefikFiles: true,
-		canAccessToDocker: true,
-		canAccessToAPI: true,
-		canAccessToSSHKeys: true,
-		canAccessToGitProviders: true,
-		isDefault: false,
-		user: userRow,
-	};
-};
-
 export const findMemberByUserId = async (
 	userId: string,
 	organizationId: string,
 ) => {
-	if (IS_SERVERLESS && !organizationId?.trim()) {
-		return personalAccountMember(userId);
+	if (!organizationId?.trim()) {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "No active organization",
+		});
 	}
 	const result = await db.query.member.findFirst({
 		where: and(

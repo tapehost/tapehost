@@ -3,7 +3,7 @@ import { runDeploymentGasPreflight } from "@tapehost/server/lib/operator-publish
 import { recordDeploymentGasPreflight } from "@tapehost/server/lib/operator-publishing/deployment-gas-record";
 import { db } from "@tapehost/server/db";
 import { projects } from "@tapehost/server/db/schema";
-import { findApplicationById } from "@/server/services/application";
+import { assertUserCanAccessProject } from "@tapehost/server/services/project";
 import { eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -20,8 +20,7 @@ export const deploymentGasRouter = createTRPCRouter({
 	preflight: protectedProcedure
 		.input(
 			z.object({
-				applicationId: z.string().min(1).optional(),
-				projectId: z.string().min(1).optional(),
+				projectId: z.string().min(1),
 				deploymentId: z.string().min(1).optional(),
 				files: z.array(fileInput).optional(),
 				proceedDespiteLowBalance: z.boolean().optional(),
@@ -31,40 +30,24 @@ export const deploymentGasRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			if (!input.applicationId && !input.projectId) {
+			const project = await db.query.projects.findFirst({
+				where: eq(projects.projectId, input.projectId),
+			});
+			if (!project) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Project not found",
+				});
+			}
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
+			if (project.buildType !== "static") {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
-					message: "applicationId or projectId is required",
+					message: "Gas preflight applies to static DeWEB projects only",
 				});
-			}
-			if (input.projectId) {
-				const project = await db.query.projects.findFirst({
-					where: eq(projects.projectId, input.projectId),
-					columns: { buildType: true },
-				});
-				if (!project) {
-					throw new TRPCError({
-						code: "NOT_FOUND",
-						message: "Project not found",
-					});
-				}
-				if (project.buildType !== "static") {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "Gas preflight applies to static DeWEB projects only",
-					});
-				}
-			} else if (input.applicationId) {
-				const app = await findApplicationById(input.applicationId);
-				if (app.buildType !== "static") {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "Gas preflight applies to static DeWEB applications only",
-					});
-				}
 			}
 
-			const deployUnitId = input.projectId ?? input.applicationId!;
+			const deployUnitId = input.projectId;
 			const deploymentId = input.deploymentId ?? `preflight-${ctx.user.id}`;
 			const preflight = await runDeploymentGasPreflight({
 				applicationId: deployUnitId,

@@ -34,6 +34,7 @@ async function loadFilesFromBundleDir(
 
 export async function assertDeploymentGasBeforePublish(input: {
 	applicationId: string;
+	projectId?: string;
 	deploymentId: string;
 	bundleDir: string;
 	customerUserId: string;
@@ -44,6 +45,7 @@ export async function assertDeploymentGasBeforePublish(input: {
 	const files = await loadFilesFromBundleDir(input.bundleDir);
 	const preflight = await runDeploymentGasPreflight({
 		applicationId: input.applicationId,
+		projectId: input.projectId,
 		deploymentId: input.deploymentId,
 		customerUserId: input.customerUserId,
 		customerService,

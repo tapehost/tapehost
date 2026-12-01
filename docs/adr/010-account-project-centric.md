@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted — hard cut (DB reset). No legacy `environment` / `application` deploy path.
+**Superseded** by [ADR 011](./011-org-first-serverless-only.md) (org-first tenancy).
+
+Originally accepted — hard cut (DB reset). No legacy `environment` / `application` deploy path.
 
 ## Context
 

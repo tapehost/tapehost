@@ -60,11 +60,7 @@ export const deploymentRouter = createTRPCRouter({
 					message: "Project not found",
 				});
 			}
-			assertUserCanAccessProject(
-				project,
-				ctx.user.id,
-				ctx.session.activeOrganizationId,
-			);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
 			const { normalizeDewebPublishSnapshot } = await import(
 				"@tapehost/server/lib/deweb-publish/snapshot"
 			);
@@ -253,6 +249,29 @@ export const deploymentRouter = createTRPCRouter({
 	allByType: protectedProcedure
 		.input(apiFindAllByType)
 		.query(async ({ input, ctx }) => {
+			if (input.type === "project") {
+				const project = await db.query.projects.findFirst({
+					where: eq(projects.projectId, input.id),
+				});
+				if (!project) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Project not found",
+					});
+				}
+				assertUserCanAccessProject(
+					project,
+					ctx.session.activeOrganizationId,
+				);
+				const { normalizeDewebPublishSnapshot } = await import(
+					"@tapehost/server/lib/deweb-publish/snapshot"
+				);
+				const list = await findAllDeploymentsByProjectId(input.id);
+				return list.map((row) => ({
+					...row,
+					dewebPublish: normalizeDewebPublishSnapshot(row.dewebPublish),
+				}));
+			}
 			if (input.type === "schedule") {
 				const schedule = await findScheduleById(input.id);
 				await assertHostScheduleAccess(

@@ -64,8 +64,16 @@ func Enqueue(job JobRequest) error {
 	}
 }
 
+func deployUnitID(job map[string]any) string {
+	if id, _ := job["projectId"].(string); strings.TrimSpace(id) != "" {
+		return id
+	}
+	id, _ := job["applicationId"].(string)
+	return id
+}
+
 func run(buildBase, buildToken string, job JobRequest) {
-	appID, _ := job.Job["applicationId"].(string)
+	appID := deployUnitID(job.Job)
 	logFn := func(msg string) {
 		log.Printf("job %s: %s", job.DeploymentID, msg)
 		postLogs(job.Callback, job.DeploymentID, msg)
@@ -84,7 +92,7 @@ func run(buildBase, buildToken string, job JobRequest) {
 }
 
 func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) error {
-	appID, _ := job.Job["applicationId"].(string)
+	appID := deployUnitID(job.Job)
 	bindOnly := false
 	if job.OperatorPublish != nil {
 		if v, ok := job.OperatorPublish["tapeBindOnly"].(bool); ok && v {

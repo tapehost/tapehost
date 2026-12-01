@@ -107,13 +107,18 @@ export const projectRouter = createTRPCRouter({
 					});
 				}
 
+				if (!ctx.session.activeOrganizationId?.trim()) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "Select an organization before creating a project",
+					});
+				}
+
 				const project = await createProject(input, {
 					ownerUserId: ctx.user.id,
-					organizationId: ctx.session.activeOrganizationId || null,
+					organizationId: ctx.session.activeOrganizationId,
 				});
-				if (ctx.session.activeOrganizationId) {
-					await addNewProject(ctx, project.project.projectId);
-				}
+				await addNewProject(ctx, project.project.projectId);
 
 				await audit(ctx, {
 					action: "create",
@@ -234,11 +239,7 @@ export const projectRouter = createTRPCRouter({
 				return project;
 			}
 			const project = await findProjectById(input.projectId);
-			assertUserCanAccessProject(
-				project,
-				ctx.user.id,
-				ctx.session.activeOrganizationId,
-			);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
 			return project;
 		}),
 	all: protectedProcedure.query(async ({ ctx }) => {
@@ -363,10 +364,7 @@ export const projectRouter = createTRPCRouter({
 		}
 
 		if (IS_SERVERLESS) {
-			return listProjectsForAccount(
-				ctx.user.id,
-				ctx.session.activeOrganizationId || null,
-			);
+			return listProjectsForAccount(ctx.session.activeOrganizationId);
 		}
 
 		return await db.query.projects.findMany({
@@ -559,27 +557,21 @@ export const projectRouter = createTRPCRouter({
 	),
 
 	homeStats: protectedProcedure.query(async ({ ctx }) => {
-		if (IS_SERVERLESS && !ctx.session.activeOrganizationId) {
-			const owned = await db.query.projects.findMany({
-				where: and(
-					eq(projects.ownerUserId, ctx.user.id),
-					isNull(projects.organizationId),
-				),
-				columns: { projectId: true, deployStatus: true },
-			});
+		if (IS_SERVERLESS) {
+			const rows = await listProjectsForAccount(ctx.session.activeOrganizationId);
 			const status = { running: 0, error: 0, idle: 0 };
-			for (const p of owned) {
+			for (const p of rows) {
 				if (p.deployStatus === "done") status.running++;
 				else if (p.deployStatus === "error") status.error++;
 				else status.idle++;
 			}
 			return {
-				projects: owned.length,
+				projects: rows.length,
 				environments: 0,
-				applications: owned.length,
+				applications: rows.length,
 				compose: 0,
 				databases: 0,
-				services: owned.length,
+				services: rows.length,
 				status,
 			};
 		}
@@ -726,9 +718,16 @@ export const projectRouter = createTRPCRouter({
 	}),
 
 	onboardingStatus: protectedProcedure.query(async ({ ctx }) => {
-		const projectWhere = ctx.session.activeOrganizationId
-			? eq(projects.organizationId, ctx.session.activeOrganizationId)
-			: and(eq(projects.ownerUserId, ctx.user.id), isNull(projects.organizationId));
+		if (!ctx.session.activeOrganizationId?.trim()) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "No active organization",
+			});
+		}
+		const projectWhere = eq(
+			projects.organizationId,
+			ctx.session.activeOrganizationId,
+		);
 		const projectCountRows = await db
 			.select({ projectCount: sql<number>`count(*)::int` })
 			.from(projects)
@@ -862,7 +861,6 @@ export const projectRouter = createTRPCRouter({
 				const currentProject = await findProjectById(input.projectId);
 				assertUserCanAccessProject(
 					currentProject,
-					ctx.user.id,
 					ctx.session.activeOrganizationId,
 				);
 				await checkProjectAccess(ctx, "delete", input.projectId);
@@ -886,7 +884,6 @@ export const projectRouter = createTRPCRouter({
 				const currentProject = await findProjectById(input.projectId);
 				assertUserCanAccessProject(
 					currentProject,
-					ctx.user.id,
 					ctx.session.activeOrganizationId,
 				);
 
@@ -928,11 +925,7 @@ export const projectRouter = createTRPCRouter({
 		.input(apiSaveProjectGithub)
 		.mutation(async ({ input, ctx }) => {
 			const project = await findProjectById(input.projectId);
-			assertUserCanAccessProject(
-				project,
-				ctx.user.id,
-				ctx.session.activeOrganizationId,
-			);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
 			await assertServiceCredentialAccess(ctx.session, input);
 			await updateProjectById(input.projectId, {
 				repository: input.repository,
@@ -981,7 +974,6 @@ export const projectRouter = createTRPCRouter({
 				descriptionLog: input.description || "",
 				type: "deploy",
 				applicationType: "project",
-				server: false,
 				gasPreflightAck: input.gasPreflightAck,
 				networkProfile: input.networkProfile,
 			};
@@ -1030,7 +1022,6 @@ export const projectRouter = createTRPCRouter({
 				descriptionLog: input.description || "",
 				type: "redeploy",
 				applicationType: "project",
-				server: false,
 				gasPreflightAck: input.gasPreflightAck,
 				networkProfile: input.networkProfile,
 			};
@@ -1060,11 +1051,7 @@ export const projectRouter = createTRPCRouter({
 		.input(apiDeployProject)
 		.mutation(async ({ input, ctx }) => {
 			const project = await findProjectById(input.projectId);
-			assertUserCanAccessProject(
-				project,
-				ctx.user.id,
-				ctx.session.activeOrganizationId,
-			);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
 			if (project.sourceType !== "cli") {
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",
@@ -1107,11 +1094,7 @@ export const projectRouter = createTRPCRouter({
 		)
 		.mutation(async ({ input, ctx }) => {
 			const project = await findProjectById(input.projectId);
-			assertUserCanAccessProject(
-				project,
-				ctx.user.id,
-				ctx.session.activeOrganizationId,
-			);
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
 			if (project.sourceType !== "cli") {
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",
@@ -1130,7 +1113,6 @@ export const projectRouter = createTRPCRouter({
 				descriptionLog: "Deployed via tapehost CLI",
 				type: "deploy",
 				applicationType: "project",
-				server: false,
 				gasPreflightAck: input.gasPreflightAck,
 				networkProfile: input.networkProfile,
 			};
@@ -1140,475 +1122,6 @@ export const projectRouter = createTRPCRouter({
 			return true;
 		}),
 
-	duplicate: protectedProcedure
-		.input(
-			z.object({
-				sourceEnvironmentId: z.string(),
-				name: z.string(),
-				description: z.string().optional(),
-				includeServices: z.boolean().default(true),
-				selectedServices: z
-					.array(
-						z.object({
-							id: z.string(),
-							type: z.enum([
-								"application",
-								"compose",
-								"libsql",
-								"mariadb",
-								"mongo",
-								"mysql",
-								"postgres",
-								"redis",
-							]),
-						}),
-					)
-					.optional(),
-				duplicateInSameProject: z.boolean().default(false),
-			}),
-		)
-		.mutation(async ({ ctx, input }) => {
-			try {
-				await checkProjectAccess(ctx, "create");
-
-				if (input.includeServices) {
-					for (const service of input.selectedServices || []) {
-						await checkServicePermissionAndAccess(ctx, service.id, {
-							service: ["read"],
-						});
-					}
-				}
-
-				const sourceEnvironment = input.duplicateInSameProject
-					? await findEnvironmentById(input.sourceEnvironmentId)
-					: null;
-
-				if (
-					input.duplicateInSameProject &&
-					sourceEnvironment?.project.organizationId !==
-						ctx.session.activeOrganizationId
-				) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to access this project",
-					});
-				}
-
-				if (
-					input.duplicateInSameProject &&
-					sourceEnvironment &&
-					ctx.user.role !== "owner" &&
-					ctx.user.role !== "admin"
-				) {
-					const { accessedProjects } = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
-					if (!accessedProjects.includes(sourceEnvironment.project.projectId)) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You don't have access to this project",
-						});
-					}
-				}
-
-				const targetProject = input.duplicateInSameProject
-					? sourceEnvironment
-					: await createProject(
-							{
-								name: input.name,
-								description: input.description,
-								env: sourceEnvironment?.project.env,
-							},
-							ctx.session.activeOrganizationId,
-						).then((value) => value.environment);
-
-				if (input.includeServices) {
-					const servicesToDuplicate = input.selectedServices || [];
-					const restriction = await getDomainRestriction(ctx);
-					const copyLabels = (labels: Record<string, string> | null) =>
-						restriction ? stripTraefikLabels(labels) : labels;
-
-					const duplicateService = async (id: string, type: string) => {
-						switch (type) {
-							case "application": {
-								const {
-									applicationId,
-									domains,
-									security,
-									ports,
-									registry,
-									redirects,
-									previewDeployments,
-									mounts,
-									appName,
-									refreshToken,
-									...application
-								} = await findApplicationById(id);
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								application.labelsSwarm = copyLabels(application.labelsSwarm);
-								// Existing preview deployments are copied even when previews are off.
-								const previewsBlocked =
-									!!restriction &&
-									!!previewViolation(restriction, {
-										active: true,
-										wildcard: application.previewWildcard,
-										https: application.previewHttps,
-										path: application.previewPath,
-									});
-								if (previewsBlocked) {
-									application.isPreviewDeploymentsActive = false;
-								}
-								const newApplication = await createApplication({
-									...application,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${application.name} (copy)`
-										: application.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const domain of domains) {
-									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
-									await createDomain({
-										...rest,
-										applicationId: newApplication.applicationId,
-										domainType: "application",
-									});
-								}
-
-								for (const port of ports) {
-									const { portId, ...rest } = port;
-									await createPort({
-										...rest,
-										applicationId: newApplication.applicationId,
-									});
-								}
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newApplication.applicationId,
-										serviceType: "application",
-									});
-								}
-
-								for (const redirect of redirects) {
-									const { redirectId, ...rest } = redirect;
-									await createRedirect({
-										...rest,
-										applicationId: newApplication.applicationId,
-									});
-								}
-
-								for (const secure of security) {
-									const { securityId, ...rest } = secure;
-									await createSecurity({
-										...rest,
-										applicationId: newApplication.applicationId,
-									});
-								}
-
-								for (const previewDeployment of previewsBlocked
-									? []
-									: previewDeployments) {
-									const { previewDeploymentId, ...rest } = previewDeployment;
-									await createPreviewDeployment({
-										...rest,
-										applicationId: newApplication.applicationId,
-										domainId: undefined,
-									});
-								}
-
-								break;
-							}
-							case "compose": {
-								const {
-									composeId,
-									mounts,
-									domains,
-									appName,
-									refreshToken,
-									...compose
-								} = await findComposeById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								const newCompose = await createCompose({
-									...compose,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${compose.name} (copy)`
-										: compose.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newCompose.composeId,
-										serviceType: "compose",
-									});
-								}
-
-								for (const domain of domains) {
-									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
-									await createDomain({
-										...rest,
-										composeId: newCompose.composeId,
-										domainType: "compose",
-									});
-								}
-
-								break;
-							}
-							case "libsql": {
-								const { libsqlId, mounts, appName, ...libsql } =
-									await findLibsqlById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								libsql.labelsSwarm = copyLabels(libsql.labelsSwarm);
-								const newLibsql = await createLibsql({
-									...libsql,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${libsql.name} (copy)`
-										: libsql.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newLibsql.libsqlId,
-										serviceType: "libsql",
-									});
-								}
-
-								break;
-							}
-							case "mariadb": {
-								const { mariadbId, mounts, backups, appName, ...mariadb } =
-									await findMariadbById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								mariadb.labelsSwarm = copyLabels(mariadb.labelsSwarm);
-								const newMariadb = await createMariadb({
-									...mariadb,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${mariadb.name} (copy)`
-										: mariadb.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newMariadb.mariadbId,
-										serviceType: "mariadb",
-									});
-								}
-
-								for (const backup of backups) {
-									const { backupId, appName: _appName, ...rest } = backup;
-									await createBackup({
-										...rest,
-										mariadbId: newMariadb.mariadbId,
-									});
-								}
-								break;
-							}
-							case "mongo": {
-								const { mongoId, mounts, backups, appName, ...mongo } =
-									await findMongoById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								mongo.labelsSwarm = copyLabels(mongo.labelsSwarm);
-								const newMongo = await createMongo({
-									...mongo,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${mongo.name} (copy)`
-										: mongo.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newMongo.mongoId,
-										serviceType: "mongo",
-									});
-								}
-
-								for (const backup of backups) {
-									const { backupId, appName: _appName, ...rest } = backup;
-									await createBackup({
-										...rest,
-										mongoId: newMongo.mongoId,
-									});
-								}
-								break;
-							}
-							case "mysql": {
-								const { mysqlId, mounts, backups, appName, ...mysql } =
-									await findMySqlById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								mysql.labelsSwarm = copyLabels(mysql.labelsSwarm);
-								const newMysql = await createMysql({
-									...mysql,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${mysql.name} (copy)`
-										: mysql.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newMysql.mysqlId,
-										serviceType: "mysql",
-									});
-								}
-
-								for (const backup of backups) {
-									const { backupId, appName: _appName, ...rest } = backup;
-									await createBackup({
-										...rest,
-										mysqlId: newMysql.mysqlId,
-									});
-								}
-								break;
-							}
-							case "postgres": {
-								const { postgresId, mounts, backups, appName, ...postgres } =
-									await findPostgresById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								postgres.labelsSwarm = copyLabels(postgres.labelsSwarm);
-								const newPostgres = await createPostgres({
-									...postgres,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${postgres.name} (copy)`
-										: postgres.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newPostgres.postgresId,
-										serviceType: "postgres",
-									});
-								}
-
-								for (const backup of backups) {
-									const { backupId, ...rest } = backup;
-									await createBackup({
-										...rest,
-										postgresId: newPostgres.postgresId,
-									});
-								}
-								break;
-							}
-							case "redis": {
-								const { redisId, mounts, appName, ...redis } =
-									await findRedisById(id);
-
-								const newAppName = appName.substring(
-									0,
-									appName.lastIndexOf("-"),
-								);
-
-								redis.labelsSwarm = copyLabels(redis.labelsSwarm);
-								const newRedis = await createRedis({
-									...redis,
-									appName: newAppName,
-									name: input.duplicateInSameProject
-										? `${redis.name} (copy)`
-										: redis.name,
-									environmentId: targetProject?.environmentId || "",
-								});
-
-								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
-									await createMount({
-										...rest,
-										serviceId: newRedis.redisId,
-										serviceType: "redis",
-									});
-								}
-
-								break;
-							}
-						}
-					};
-
-					for (const service of servicesToDuplicate) {
-						await duplicateService(service.id, service.type);
-					}
-				}
-
-				if (!input.duplicateInSameProject) {
-					await addNewProject(ctx, targetProject?.projectId || "");
-				}
-
-				await audit(ctx, {
-					action: "create",
-					resourceType: "project",
-					resourceId: targetProject?.projectId || "",
-					resourceName: input.name,
-					metadata: { duplicatedFrom: input.sourceEnvironmentId },
-				});
-				return targetProject;
-			} catch (error) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: `Error duplicating the project: ${error instanceof Error ? error.message : error}`,
-					cause: error,
-				});
-			}
-		}),
 });
 
 function buildServiceFilter(

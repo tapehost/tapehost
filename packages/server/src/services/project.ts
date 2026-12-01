@@ -9,14 +9,14 @@ import {
 import { buildAppName } from "@tapehost/server/db/schema/utils";
 import type { ProjectDeployUnit } from "@tapehost/server/types/deploy-unit";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 export type Project = typeof projects.$inferSelect;
 
 export type ProjectScope = {
 	ownerUserId: string;
-	organizationId?: string | null;
+	organizationId: string;
 };
 
 const tapeoutDefaults = (
@@ -41,6 +41,12 @@ export const createProject = async (
 	input: z.infer<typeof apiCreateProject>,
 	scope: ProjectScope,
 ) => {
+	if (!scope.organizationId?.trim()) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "Select an organization before creating a project",
+		});
+	}
 	const appName = buildAppName("app");
 	const kind = input.tapeoutServiceKind;
 	const defaults = kind ? tapeoutDefaults(kind) : null;
@@ -56,7 +62,7 @@ export const createProject = async (
 				"",
 			env: input.env ?? "",
 			ownerUserId: scope.ownerUserId,
-			organizationId: scope.organizationId ?? null,
+			organizationId: scope.organizationId,
 			appName,
 			sourceType: input.sourceType ?? defaults?.sourceType ?? "github",
 			buildType: input.buildType ?? defaults?.buildType ?? "static",
@@ -153,38 +159,32 @@ export const updateProjectStatus = async (
 };
 
 export const assertUserCanAccessProject = (
-	project: Pick<Project, "ownerUserId" | "organizationId">,
-	userId: string,
-	activeOrganizationId?: string | null,
+	project: Pick<Project, "organizationId">,
+	activeOrganizationId: string,
 ) => {
-	if (project.ownerUserId === userId) {
-		return;
+	if (!activeOrganizationId?.trim()) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "No active organization",
+		});
 	}
-	if (
-		project.organizationId &&
-		activeOrganizationId &&
-		project.organizationId === activeOrganizationId
-	) {
-		return;
+	if (project.organizationId !== activeOrganizationId) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "You do not have access to this project",
+		});
 	}
-	throw new TRPCError({
-		code: "FORBIDDEN",
-		message: "You do not have access to this project",
-	});
 };
 
-export const listProjectsForAccount = async (
-	userId: string,
-	activeOrganizationId?: string | null,
-) => {
-	if (activeOrganizationId) {
-		return db.query.projects.findMany({
-			where: eq(projects.organizationId, activeOrganizationId),
-			orderBy: [desc(projects.createdAt)],
+export const listProjectsForAccount = async (activeOrganizationId: string) => {
+	if (!activeOrganizationId?.trim()) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "No active organization",
 		});
 	}
 	return db.query.projects.findMany({
-		where: and(eq(projects.ownerUserId, userId), isNull(projects.organizationId)),
+		where: eq(projects.organizationId, activeOrganizationId),
 		orderBy: [desc(projects.createdAt)],
 	});
 };

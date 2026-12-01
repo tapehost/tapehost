@@ -90,9 +90,11 @@ export const deployments = pgTable("deployment", {
 	status: deploymentStatus("status").default("running"),
 	logPath: text("logPath").notNull(),
 	pid: text("pid"),
-	projectId: text("projectId").references(() => projects.projectId, {
-		onDelete: "cascade",
-	}),
+	projectId: text("projectId")
+		.notNull()
+		.references(() => projects.projectId, {
+			onDelete: "cascade",
+		}),
 	applicationId: text("applicationId").references(
 		() => applications.applicationId,
 		{ onDelete: "cascade" },
@@ -298,5 +300,6 @@ export const apiFindAllByType = z.object({
 		"previewDeployment",
 		"backup",
 		"volumeBackup",
+		"project",
 	]),
 });
