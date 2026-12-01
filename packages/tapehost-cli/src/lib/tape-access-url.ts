@@ -10,7 +10,10 @@ function resolveTapeLinkBase(): string {
 }
 
 /** Turn `/testnet/foo.tape` into a full URL for terminal + browser open. */
-export function absoluteTapeHref(href: string | null | undefined): string | null {
+export function absoluteTapeHref(
+	href: string | null | undefined,
+	webUrl?: string,
+): string | null {
 	if (!href?.trim()) {
 		return null;
 	}
@@ -18,7 +21,7 @@ export function absoluteTapeHref(href: string | null | undefined): string | null
 	if (/^https?:\/\//i.test(path)) {
 		return path;
 	}
-	const base = resolveTapeLinkBase();
+	const base = webUrl?.replace(/\/$/, "") || resolveTapeLinkBase();
 	if (path.startsWith("/")) {
 		return `${base}${path}`;
 	}

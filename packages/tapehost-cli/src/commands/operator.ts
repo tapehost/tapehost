@@ -1,8 +1,13 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { resolveApiUrl, resolveWebUrl } from "../lib/config";
+import { resolveApiUrl } from "../lib/config";
 import { formatOkbWei } from "../lib/format-okb-wei";
-import { createTapehostClient, hasAuthCredentials } from "../lib/trpc";
+import {
+	ORG_ARGS,
+	resolveOrgSlugFromArgs,
+	resolveTapehostContext,
+} from "../lib/org-context";
+import { hasAuthCredentials } from "../lib/trpc";
 
 export const operatorCommand = defineCommand({
 	meta: {
@@ -10,6 +15,7 @@ export const operatorCommand = defineCommand({
 			"Show publishing (operator) wallet address and on-chain balances",
 	},
 	args: {
+		...ORG_ARGS,
 		json: {
 			type: "boolean",
 			description: "Output JSON",
@@ -25,10 +31,16 @@ export const operatorCommand = defineCommand({
 			process.exit(1);
 		}
 
-		const client = createTapehostClient();
+		const { client, webUrl } = await resolveTapehostContext({
+			orgSlug: resolveOrgSlugFromArgs(args),
+		});
+		const member = await client.user.get.query().catch(() => null);
+		const role = member?.role ?? "member";
+		const canProvision = role === "owner" || role === "admin";
+
 		let wallet = await client.operatorWallet.get.query().catch(() => null);
 
-		if (!wallet) {
+		if (!wallet && canProvision) {
 			const spinner = p.spinner();
 			spinner.start("Provisioning operator wallet…");
 			try {
@@ -42,12 +54,19 @@ export const operatorCommand = defineCommand({
 						? error.message
 						: "Open the dashboard to finish setup",
 				);
-				p.log.info(`${resolveWebUrl()}/operator`);
+				p.log.info(`${webUrl}/operator`);
 				process.exit(1);
 			}
+		} else if (!wallet && !canProvision) {
+			p.cancel(
+				"Operator wallet is not set up. Ask your organization owner to fund or provision it in the dashboard.",
+			);
+			p.log.info(`${webUrl}/operator`);
+			process.exit(1);
 		}
 
 		const balances = await client.operatorWallet.balances.query();
+		const fundUrl = `${webUrl}/operator`;
 
 		if (args.json) {
 			console.log(
@@ -55,7 +74,7 @@ export const operatorCommand = defineCommand({
 					{
 						wallet,
 						balances,
-						fundUrl: `${resolveWebUrl()}/operator`,
+						fundUrl,
 					},
 					null,
 					2,
@@ -65,9 +84,9 @@ export const operatorCommand = defineCommand({
 		}
 
 		p.intro("Operator wallet");
-		p.log.info(`Address: ${wallet.operatorAddress}`);
-		p.log.info(`Chain ID: ${wallet.chainId}`);
-		p.log.info(`Status: ${wallet.status}`);
+		p.log.info(`Address: ${wallet!.operatorAddress}`);
+		p.log.info(`Chain ID: ${wallet!.chainId}`);
+		p.log.info(`Status: ${wallet!.status}`);
 
 		const snapshots = balances?.snapshots ?? [];
 		if (snapshots.length === 0) {
@@ -79,13 +98,12 @@ export const operatorCommand = defineCommand({
 					snap.status === "ok" && snap.balanceWei != null
 						? `${formatOkbWei(snap.balanceWei)} ${snap.nativeSymbol}`
 						: "Unavailable";
-				const low =
-					snap.isLowBalance === true ? " (low)" : "";
+				const low = snap.isLowBalance === true ? " (low)" : "";
 				p.log.message(`  ${snap.networkName}: ${bal}${low}`);
 			}
 		}
 
-		p.log.info(`Fund: ${resolveWebUrl()}/operator`);
+		p.log.info(`Fund: ${fundUrl}`);
 		p.outro("");
 	},
 });

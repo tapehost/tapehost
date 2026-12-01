@@ -1,11 +1,11 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { clearGlobalCredentials } from "../lib/config";
+import { clearAllCredentials } from "../lib/config";
 
 export const logoutCommand = defineCommand({
 	meta: { description: "Clear local credentials" },
 	run() {
-		clearGlobalCredentials();
+		clearAllCredentials();
 		p.outro("Logged out");
 	},
 });

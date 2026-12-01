@@ -1,13 +1,24 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
+import {
+	assertLinkedProjectInOrg,
+	ORG_ARGS,
+	resolveOrgSlugFromArgs,
+	resolveTapehostContext,
+} from "../lib/org-context";
 import { requireProjectLink } from "../lib/require-project-link";
-import { createTapehostClient } from "../lib/trpc";
 
 export const deploymentsCommand = defineCommand({
 	meta: { description: "List deployments for the linked application" },
-	async run() {
+	args: {
+		...ORG_ARGS,
+	},
+	async run({ args }) {
+		const { client, orgSlug } = await resolveTapehostContext({
+			orgSlug: resolveOrgSlugFromArgs(args),
+		});
 		const link = requireProjectLink();
-		const client = createTapehostClient();
+		await assertLinkedProjectInOrg(client, link.projectId, orgSlug);
 		const list = await client.deployment.allByProject.query({
 			projectId: link.projectId,
 		});

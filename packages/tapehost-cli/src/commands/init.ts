@@ -3,16 +3,24 @@ import open from "open";
 import { defineCommand } from "citty";
 import { saveProjectLink } from "../lib/config";
 import { slugify } from "../lib/slug";
-import { resolveWebUrl } from "../lib/config";
-import { createTapehostClient } from "../lib/trpc";
+import {
+	ORG_ARGS,
+	resolveOrgSlugFromArgs,
+	resolveTapehostContext,
+} from "../lib/org-context";
 
 export const initCommand = defineCommand({
 	meta: { description: "Create a serverless DeWEB project and link this directory" },
-	async run() {
+	args: {
+		...ORG_ARGS,
+	},
+	async run({ args }) {
 		p.log.info(
 			"Tip: run `tapehost deploy` from your app folder to publish without Git first.",
 		);
-		const client = createTapehostClient();
+		const { client, webUrl } = await resolveTapehostContext({
+			orgSlug: resolveOrgSlugFromArgs(args),
+		});
 		const providers = await client.github.githubProviders.query();
 		if (providers.length === 0) {
 			p.log.warn("No GitHub account connected.");
@@ -135,8 +143,7 @@ export const initCommand = defineCommand({
 		});
 
 		spinner.stop("Project created");
-		const web = resolveWebUrl();
-		p.log.success(`Dashboard: ${web}/project/${projectId}?tab=deployments`);
+		p.log.success(`Dashboard: ${webUrl}/project/${projectId}?tab=deployments`);
 		p.outro(
 			`Linked ${String(projectName).trim()}. Run \`tapehost deploy\` to publish from GitHub.`,
 		);

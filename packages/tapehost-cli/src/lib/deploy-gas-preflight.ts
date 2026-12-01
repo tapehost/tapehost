@@ -24,9 +24,10 @@ export async function runDeployGasPreflight(
 	input: {
 		projectId: string;
 		networkProfile: NetworkProfile;
+		webUrl?: string;
 	},
 ): Promise<DeployGasPreflightOutcome> {
-	const operatorFundUrl = `${resolveWebUrl()}/operator`;
+	const operatorFundUrl = `${input.webUrl?.replace(/\/$/, "") || resolveWebUrl()}/operator`;
 
 	let preflight: DeploymentGasPreflightResult;
 	try {

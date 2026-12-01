@@ -6,12 +6,20 @@ import {
 	type ProjectLink,
 } from "../lib/config";
 import { listLinkableProjects } from "../lib/list-linkable-apps";
-import { createTapehostClient } from "../lib/trpc";
+import {
+	ORG_ARGS,
+	resolveOrgSlugFromArgs,
+	resolveTapehostContext,
+} from "../lib/org-context";
+import type { TapehostClient } from "../lib/trpc";
 
 const MANUAL_ID = "__manual_project_id__";
 
-async function linkProject(projectId: string, existing: ProjectLink | null) {
-	const client = createTapehostClient();
+async function linkProject(
+	client: TapehostClient,
+	projectId: string,
+	existing: ProjectLink | null,
+) {
 	const trimmed = projectId.trim();
 	await client.project.one.query({ projectId: trimmed });
 
@@ -27,6 +35,7 @@ async function linkProject(projectId: string, existing: ProjectLink | null) {
 export const linkCommand = defineCommand({
 	meta: { description: "Link directory to a Tapehost project" },
 	args: {
+		...ORG_ARGS,
 		projectId: {
 			type: "positional",
 			description: "Project ID (skips interactive picker)",
@@ -34,20 +43,22 @@ export const linkCommand = defineCommand({
 		},
 	},
 	async run({ args }) {
-		const client = createTapehostClient();
+		const { client } = await resolveTapehostContext({
+			orgSlug: resolveOrgSlugFromArgs(args),
+		});
 		const existing = loadProjectLink();
 		p.intro("Link project");
 
 		const positionalId =
 			typeof args.projectId === "string" ? args.projectId.trim() : "";
 		if (positionalId) {
-			await linkProject(positionalId, existing);
+			await linkProject(client, positionalId, existing);
 			return;
 		}
 
 		const projects = await listLinkableProjects(client);
 		if (projects.length === 0) {
-			p.log.warn("No projects in your account.");
+			p.log.warn("No projects in this organization.");
 			p.log.info(
 				"Create one with `tapehost init` or in the dashboard, then run `tapehost link` again.",
 			);
@@ -85,7 +96,7 @@ export const linkCommand = defineCommand({
 				p.cancel("Cancelled");
 				process.exit(0);
 			}
-			await linkProject(String(projectId), existing);
+			await linkProject(client, String(projectId), existing);
 			return;
 		}
 
@@ -100,6 +111,6 @@ export const linkCommand = defineCommand({
 			return;
 		}
 
-		await linkProject(String(picked), existing);
+		await linkProject(client, String(picked), existing);
 	},
 });

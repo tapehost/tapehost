@@ -1,12 +1,18 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
+import {
+	assertLinkedProjectInOrg,
+	ORG_ARGS,
+	resolveOrgSlugFromArgs,
+	resolveTapehostContext,
+} from "../lib/org-context";
 import { requireProjectLink } from "../lib/require-project-link";
 import { absoluteTapeHref } from "../lib/tape-access-url";
-import { createTapehostClient } from "../lib/trpc";
 
 export const inspectCommand = defineCommand({
 	meta: { description: "Inspect a deployment" },
 	args: {
+		...ORG_ARGS,
 		deploymentId: {
 			type: "positional",
 			description: "Deployment ID",
@@ -14,9 +20,12 @@ export const inspectCommand = defineCommand({
 		},
 	},
 	async run({ args }) {
+		const { client, orgSlug, webUrl } = await resolveTapehostContext({
+			orgSlug: resolveOrgSlugFromArgs(args),
+		});
 		const link = requireProjectLink();
+		await assertLinkedProjectInOrg(client, link.projectId, orgSlug);
 		const deploymentId = String(args.deploymentId);
-		const client = createTapehostClient();
 		const list = await client.deployment.allByProject.query({
 			projectId: link.projectId,
 		});
@@ -38,8 +47,8 @@ export const inspectCommand = defineCommand({
 			const access = await client.deployment.tapeAccess.query({
 				deploymentId: row.deploymentId,
 			});
-			const tapeLink = absoluteTapeHref(access?.tapeUrl);
-			const viewerLink = absoluteTapeHref(access?.containerViewerUrl);
+			const tapeLink = absoluteTapeHref(access?.tapeUrl, webUrl);
+			const viewerLink = absoluteTapeHref(access?.containerViewerUrl, webUrl);
 			if (tapeLink) p.log.success(`Tape URL: ${tapeLink}`);
 			if (viewerLink) {
 				p.log.info(`Viewer: ${viewerLink}`);
