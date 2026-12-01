@@ -12,7 +12,10 @@ import {
 	OperatorWalletNotFoundError,
 	OperatorWalletProvisionError,
 	OperatorWalletUnsupportedChainError,
+	OperatorWalletTransferError,
 } from "@tapehost/server/lib/operator-wallet/errors";
+import { transferOperatorFunds } from "@tapehost/server/lib/operator-wallet/transfer-funds";
+import { DEPLOYABLE_DEWEB_NETWORK_PROFILES } from "@tapehost/server/lib/deweb-publish/network";
 import { resolveAuthenticatedOperatorBalanceSnapshot } from "@tapehost/server/lib/operator-wallet/balance-snapshot";
 import { resolveCustomerUserIdForOrganization } from "@tapehost/server/lib/operator-wallet/customer-resolution";
 import { IS_SERVERLESS } from "@/server/runtime/serverless";
@@ -62,6 +65,15 @@ function mapOperatorWalletError(err: unknown): never {
 		throw new TRPCError({
 			code: "INTERNAL_SERVER_ERROR",
 			message: "operator wallet encryption is not configured",
+		});
+	}
+	if (
+		err instanceof OperatorWalletTransferError ||
+		(err instanceof Error && err.name === "OperatorWalletTransferError")
+	) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: err.message,
 		});
 	}
 	if (err instanceof OperatorWalletLifecycleError) {
@@ -155,6 +167,42 @@ export const operatorWalletRouter = createTRPCRouter({
 			mapOperatorWalletError(err);
 		}
 	}),
+
+	transfer: protectedProcedure
+		.input(
+			z.object({
+				to: z.string().trim().min(1),
+				amountWei: z
+					.string()
+					.trim()
+					.regex(/^\d+$/, "amount must be a wei integer"),
+				networkProfile: z.enum(DEPLOYABLE_DEWEB_NETWORK_PROFILES).optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			try {
+				const customerUserId = await resolveOperatorCustomerUserId(ctx);
+				assertOperatorWalletMutationAllowed(ctx, customerUserId);
+				const wallet =
+					await customerService.getForAuthenticatedCustomer(customerUserId);
+				if (!wallet) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "no active operator wallet",
+					});
+				}
+				return await transferOperatorFunds({
+					customerUserId,
+					actorUserId: ctx.user.id,
+					wallet,
+					to: input.to,
+					amountWei: BigInt(input.amountWei),
+					networkProfile: input.networkProfile,
+				});
+			} catch (err) {
+				mapOperatorWalletError(err);
+			}
+		}),
 
 	balances: protectedProcedure.query(async ({ ctx }) => {
 		try {
