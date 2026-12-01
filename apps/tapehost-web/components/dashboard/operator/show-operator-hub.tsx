@@ -1,18 +1,11 @@
 import copy from "copy-to-clipboard";
-import { formatDistanceToNow } from "date-fns";
-import { ArrowUpRight, Copy, Loader2, RefreshCw, Shield, Wallet } from "lucide-react";
+import { ArrowUpRight, Copy, Loader2, RefreshCw, Shield } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ExplorerAddress } from "@/components/wallet/explorer-address";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatOkbBalanceWei } from "@/lib/operator-wallet/balance-display";
 import {
 	canManageOrgOperatorWallet,
@@ -86,24 +79,13 @@ export const ShowOperatorHub = () => {
 					Operator
 				</h1>
 				<p className="text-sm text-muted-foreground">
-					Your publishing wallet is created automatically at sign-in. Send OKB to
-					fund deployments on {balance?.networkName ?? "your publishing network"}.
+					Send OKB to fund deployments on{" "}
+					{balance?.networkName ?? "your publishing network"}.
 				</p>
 			</div>
 
 			<Card>
-				<CardHeader>
-					<CardTitle className="flex items-center gap-2 text-lg">
-						<Wallet className="size-5" />
-						Operator wallet
-					</CardTitle>
-					<CardDescription>
-						{balance
-							? `${balance.networkName} (chain ID ${balance.chainId}) · gas: ${balance.nativeSymbol}`
-							: "Loading network…"}
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="space-y-4">
+				<CardContent className="space-y-4 pt-6">
 					{!wallet ? (
 						<Alert>
 							<AlertTitle>Operator unavailable</AlertTitle>
@@ -159,14 +141,6 @@ export const ShowOperatorHub = () => {
 													{snap.networkProfile === "operator-mainnet-fork" ? (
 														<p className="text-xs text-muted-foreground mt-1">
 															Fund on your local Anvil fork (same address).
-														</p>
-													) : null}
-													{snap.checkedAt ? (
-														<p className="text-xs text-muted-foreground mt-1">
-															Last checked{" "}
-															{formatDistanceToNow(new Date(snap.checkedAt), {
-																addSuffix: true,
-															})}
 														</p>
 													) : null}
 												</div>

@@ -12,6 +12,7 @@ import {
 	ChevronRight,
 	ChevronsUpDown,
 	CircleHelp,
+	ExternalLink,
 	ClipboardList,
 	Clock,
 	CreditCard,
@@ -708,12 +709,16 @@ function SidebarNavItems({
 							{isSingle && item.openTapeViewer ? (
 								<SidebarMenuButton
 									type="button"
-									tooltip={item.title}
+									tooltip={`${item.title} (opens in new tab)`}
 									className="flex w-full items-center gap-2"
 									onClick={() => openTapeViewerShell()}
 								>
 									{item.icon && <item.icon />}
-									<span>{item.title}</span>
+									<span className="flex-1 text-left">{item.title}</span>
+									<ExternalLink
+										className="size-3.5 shrink-0 opacity-60"
+										aria-hidden
+									/>
 								</SidebarMenuButton>
 							) : isSingle ? (
 								<SidebarMenuButton
