@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { defaultApiUrl, defaultWebUrl } from "./defaults";
+import {
+  defaultApiUrl,
+  defaultWebUrl,
+  isLocalApiUrl,
+  isMonorepoDevCli,
+} from "./defaults";
 
 export type CliSession = {
   apiUrl: string;
@@ -205,6 +210,36 @@ export function resolveApiUrlFromEnvOrFile(
 
 export function resolveApiUrl(): string {
   return resolveApiUrlFromEnvOrFile(loadCliSession());
+}
+
+/** Device login when not in monorepo dev: ignore a stale local session host. */
+export function resolveLoginApiUrl(): string {
+  const fromEnv = process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "");
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const session = loadCliSession();
+  const sessionApi = session?.apiUrl?.trim().replace(/\/$/, "") ?? "";
+  if (sessionApi && isLocalApiUrl(sessionApi) && !isMonorepoDevCli()) {
+    return defaultApiUrl();
+  }
+  return resolveApiUrlFromEnvOrFile(session);
+}
+
+export function resolveLoginWebUrl(apiUrl: string): string {
+  const fromEnv = process.env.TAPEHOST_WEB_URL?.trim()?.replace(/\/$/, "");
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const session = loadCliSession();
+  const sessionApi = session?.apiUrl?.trim() ?? "";
+  if (
+    session?.webUrl?.trim() &&
+    !(isLocalApiUrl(sessionApi) && !isMonorepoDevCli())
+  ) {
+    return session.webUrl.trim().replace(/\/$/, "");
+  }
+  return defaultWebUrl(apiUrl);
 }
 
 export function resolveWebUrlFromEnvOrFile(

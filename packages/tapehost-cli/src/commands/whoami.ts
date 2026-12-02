@@ -3,6 +3,7 @@ import { defineCommand } from "citty";
 import { loadCliSession, resolveApiUrlFromEnvOrFile } from "../lib/config";
 import { shortAddress, userFullName } from "../lib/cli-labels";
 import { NotSignedInError, reportNotSignedIn } from "../lib/cli-auth";
+import { handleRequestError } from "../lib/cli-request-error";
 import { createTapehostClient, hasAuthCredentials } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
 
@@ -16,9 +17,9 @@ export const whoamiCommand = defineCommand({
 			return;
 		}
 
+		const session = loadCliSession();
+		const apiUrl = resolveApiUrlFromEnvOrFile(session);
 		try {
-			const session = loadCliSession();
-			const apiUrl = resolveApiUrlFromEnvOrFile(session);
 			const apiKey =
 				process.env.TAPEHOST_API_KEY?.trim() || session?.apiKey;
 			if (!apiKey?.trim()) {
@@ -47,6 +48,9 @@ export const whoamiCommand = defineCommand({
 		} catch (error) {
 			if (error instanceof NotSignedInError) {
 				reportNotSignedIn();
+				return;
+			}
+			if (handleRequestError(error, apiUrl)) {
 				return;
 			}
 			p.log.message("Not signed in.");

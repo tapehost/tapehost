@@ -1,7 +1,10 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { absoluteTapeHref } from "../lib/tape-access-url";
 import { runDeployGasPreflight } from "../lib/deploy-gas-preflight";
+import {
+  printDeploymentDashboard,
+  printDeploymentTapeLinks,
+} from "../lib/deployment-links";
 import {
   findNewestDeploymentAfter,
   waitForDeploymentById,
@@ -196,6 +199,8 @@ export const deployCommand = defineCommand({
     }
 
     p.log.success("Deployment queued");
+    printDeploymentDashboard(link.projectId, webUrl);
+    await printDeploymentTapeLinks(client, deploymentId, webUrl);
     if (!args.logs) {
       p.log.message("Tip: `tapehost deploy --logs` streams build output.");
     }
@@ -280,22 +285,14 @@ async function finishDeploy(
   status: string,
   webUrl: string,
 ) {
-  let outro = deploymentStatusLabel(status);
-  if (status === "done") {
-    try {
-      const access = await client.deployment.tapeAccess.query({ deploymentId });
-      const tapeLink = absoluteTapeHref(access?.tapeUrl, webUrl);
-      const viewerLink = absoluteTapeHref(access?.containerViewerUrl, webUrl);
-      if (tapeLink) {
-        p.log.success(tapeLink);
-        outro = "Live on Tape";
-      } else if (viewerLink) {
-        p.log.success(viewerLink);
-        outro = "Live on Tape";
-      }
-    } catch {
-      // optional
-    }
-  }
+  const hasTape = await printDeploymentTapeLinks(
+    client,
+    deploymentId,
+    webUrl,
+  );
+  const outro =
+    status === "done" && hasTape
+      ? "Live on Tape"
+      : deploymentStatusLabel(status);
   p.outro(outro);
 }

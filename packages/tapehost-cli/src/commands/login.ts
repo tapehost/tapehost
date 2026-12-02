@@ -3,21 +3,30 @@ import open from "open";
 import { defineCommand } from "citty";
 import {
 	browserLocalUrl,
-	resolveApiUrl,
-	resolveWebUrl,
+	resolveLoginApiUrl,
+	resolveLoginWebUrl,
 	saveCliSession,
 } from "../lib/config";
 import { createDeviceSession, pollUntilDeviceComplete } from "../lib/device-auth";
+import { handleRequestError } from "../lib/cli-request-error";
 import { userFullName } from "../lib/cli-labels";
 import { createTapehostClient } from "../lib/trpc";
 
 export const loginCommand = defineCommand({
 	meta: { description: "Sign in via browser" },
 	async run() {
-		const apiUrl = resolveApiUrl();
-		const webUrl = resolveWebUrl();
+		const apiUrl = resolveLoginApiUrl();
+		const webUrl = resolveLoginWebUrl(apiUrl);
 		p.intro("Tapehost login");
-		const device = await createDeviceSession(apiUrl);
+		let device;
+		try {
+			device = await createDeviceSession(apiUrl);
+		} catch (error) {
+			if (handleRequestError(error, apiUrl)) {
+				return;
+			}
+			throw error;
+		}
 		const authUrl = browserLocalUrl(
 			device.pollUrl.startsWith("http")
 				? device.pollUrl

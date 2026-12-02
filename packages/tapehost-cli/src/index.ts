@@ -1,4 +1,6 @@
 import { defineCommand, runCommand, runMain } from "citty";
+import { handleNotSignedIn } from "./lib/cli-auth";
+import { handleRequestError } from "./lib/cli-request-error";
 import { deployCommand } from "./commands/deploy";
 import { deploymentsCommand } from "./commands/deployments";
 import { initCommand } from "./commands/init";
@@ -52,4 +54,28 @@ const main = defineCommand({
 	},
 });
 
-runMain(main);
+void (async () => {
+	const rawArgs = process.argv.slice(2);
+	if (
+		rawArgs.includes("--help") ||
+		rawArgs.includes("-h") ||
+		(rawArgs.length === 1 && rawArgs[0] === "--version")
+	) {
+		await runMain(main);
+		return;
+	}
+	try {
+		await runCommand(main, { rawArgs });
+	} catch (error) {
+		if (handleNotSignedIn(error)) {
+			process.exit(1);
+			return;
+		}
+		if (handleRequestError(error)) {
+			process.exit(1);
+			return;
+		}
+		console.error(error instanceof Error ? error.message : error);
+		process.exit(1);
+	}
+})();
