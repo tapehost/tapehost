@@ -4,6 +4,7 @@ import { printCliUsage } from "./lib/cli-help";
 import {
 	handleProjectAccessError,
 	handleRequestError,
+	handleUnauthorizedError,
 } from "./lib/cli-request-error";
 import { deployCommand } from "./commands/deploy";
 import { deploymentsCommand } from "./commands/deployments";
@@ -74,6 +75,10 @@ void (async () => {
 			return;
 		}
 		if (handleProjectAccessError(error)) {
+			process.exit(1);
+			return;
+		}
+		if (handleUnauthorizedError(error)) {
 			process.exit(1);
 			return;
 		}

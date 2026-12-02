@@ -324,6 +324,37 @@ function reportUnreachableApi(apiUrl = resolveApiUrl()) {
   }
   p2.outro("");
 }
+function isGenericUnauthorized(error) {
+  if (!(error instanceof TRPCClientError)) {
+    return false;
+  }
+  const code = error.data?.code;
+  if (code === "UNAUTHORIZED") {
+    const message = error.message?.trim() ?? "";
+    return !message || message === "UNAUTHORIZED";
+  }
+  return false;
+}
+function handleUnauthorizedError(error, cwd = process.cwd()) {
+  if (!isGenericUnauthorized(error)) {
+    return false;
+  }
+  const linkedOrg = loadProjectLink(cwd)?.orgSlug?.trim();
+  p2.log.message("API request was not authorized.");
+  if (linkedOrg) {
+    p2.log.info(
+      `A stale org in .tapehost/project.json (\u201C${linkedOrg}\u201D) may be overriding the API default. Remove or fix it, pass \`--org <slug>\` from \`tapehost orgs list\`, or run account commands like \`tapehost operator\` from a directory without .tapehost/.`
+    );
+  } else if (process.env.TAPEHOST_ORG?.trim()) {
+    p2.log.info(
+      `TAPEHOST_ORG is set to \u201C${process.env.TAPEHOST_ORG.trim()}\u201D. Unset it or use a slug from \`tapehost orgs list\`.`
+    );
+  } else {
+    p2.log.info("Run `tapehost login` to refresh credentials.");
+  }
+  p2.outro("");
+  return true;
+}
 function handleRequestError(error, apiUrl) {
   if (!isUnreachableApiError(error)) {
     return false;
@@ -779,11 +810,11 @@ function createTapehostClient(options) {
 var ORG_ARGS = {
   org: {
     type: "string",
-    description: "Organization slug (override; default is org in .tapehost/project.json, else starred org)",
+    description: "Organization slug override. Project commands default to .tapehost/project.json then starred org; account commands (e.g. operator) ignore the link file unless this is set",
     required: false
   }
 };
-function resolveOrgSlugFromArgs(args, cwd = process.cwd()) {
+function resolveOrgSlugFromArgs(args, cwd = process.cwd(), options = {}) {
   const fromArg = typeof args.org === "string" ? args.org.trim() : "";
   if (fromArg) {
     return fromArg;
@@ -792,8 +823,17 @@ function resolveOrgSlugFromArgs(args, cwd = process.cwd()) {
   if (fromEnv) {
     return fromEnv;
   }
+  if (options.useProjectLink === false) {
+    return void 0;
+  }
   const fromLink = loadProjectLink(cwd)?.orgSlug?.trim();
   return fromLink || void 0;
+}
+function resolveOrgSlugForProjectCommands(args, cwd = process.cwd()) {
+  return resolveOrgSlugFromArgs(args, cwd);
+}
+function resolveOrgSlugForAccountCommands(args, cwd = process.cwd()) {
+  return resolveOrgSlugFromArgs(args, cwd, { useProjectLink: false });
 }
 function orgSlugKey(org) {
   return org.slug?.trim() || org.id;
@@ -836,15 +876,30 @@ function resolveSession() {
 async function resolveTapehostContext(input) {
   const session = resolveSession();
   const requestedSlug = input.orgSlug?.trim();
+  const baseClient = createTapehostClient({
+    apiUrl: session.apiUrl,
+    apiKey: session.apiKey
+  });
+  let orgSlug2;
+  let organizationId;
+  if (requestedSlug) {
+    const organizations = await baseClient.organization.all.query();
+    const match = organizations.find((org) => slugMatches(requestedSlug, org));
+    if (!match) {
+      throw new Error(
+        `You are not a member of organization "${requestedSlug}", or it does not exist. Run \`tapehost orgs list\`, then retry with \`--org <slug>\`.`
+      );
+    }
+    orgSlug2 = orgSlugKey(match);
+    organizationId = match.id;
+  } else {
+    ({ orgSlug: orgSlug2, organizationId } = await resolveActiveOrg(baseClient, void 0));
+  }
   const client = createTapehostClient({
     apiUrl: session.apiUrl,
     apiKey: session.apiKey,
-    orgSlug: requestedSlug
+    orgSlug: orgSlug2
   });
-  const { orgSlug: orgSlug2, organizationId } = await resolveActiveOrg(
-    client,
-    requestedSlug
-  );
   return {
     client,
     apiUrl: session.apiUrl,
@@ -1130,7 +1185,7 @@ var deployCommand = defineCommand({
         before
       } = await (async () => {
         const ctx = await resolveTapehostContext({
-          orgSlug: resolveOrgSlugFromArgs(args)
+          orgSlug: resolveOrgSlugForProjectCommands(args)
         });
         const resolvedLink = await ensureProjectLink(ctx.client, {
           orgSlug: ctx.orgSlug
@@ -1167,6 +1222,9 @@ var deployCommand = defineCommand({
       if (handleProjectAccessError(error)) {
         return;
       }
+      if (handleUnauthorizedError(error)) {
+        return;
+      }
       p7.cancel(error instanceof Error ? error.message : "Prepare failed");
       process.exit(1);
     }
@@ -1191,7 +1249,7 @@ var deployCommand = defineCommand({
           await uploadCliSource(id, zipPath, {
             apiUrl,
             apiKey,
-            orgSlug: resolveOrgSlugFromArgs(args)
+            orgSlug: resolveOrgSlugForProjectCommands(args)
           });
           await client.project.commitCliDeploy.mutate({
             projectId: link.projectId,
@@ -1375,7 +1433,7 @@ var deploymentsCommand = defineCommand2({
     try {
       const loaded = await withSpinner("Loading deployments\u2026", async () => {
         const ctx = await resolveTapehostContext({
-          orgSlug: resolveOrgSlugFromArgs(args)
+          orgSlug: resolveOrgSlugForProjectCommands(args)
         });
         const link = requireProjectLink();
         await assertLinkedProjectInOrg(
@@ -1431,6 +1489,9 @@ var deploymentsCommand = defineCommand2({
       if (handleProjectAccessError(error)) {
         return;
       }
+      if (handleUnauthorizedError(error)) {
+        return;
+      }
       throw error;
     }
   }
@@ -1454,10 +1515,13 @@ var initCommand = defineCommand3({
     let orgSlug2;
     try {
       ({ client, webUrl, orgSlug: orgSlug2 } = await resolveTapehostContext({
-        orgSlug: resolveOrgSlugFromArgs(args)
+        orgSlug: resolveOrgSlugForProjectCommands(args)
       }));
     } catch (error) {
       if (handleNotSignedIn(error)) {
+        return;
+      }
+      if (handleUnauthorizedError(error)) {
         return;
       }
       throw error;
@@ -1595,7 +1659,7 @@ var inspectCommand = defineCommand4({
       try {
         return await withSpinner("Loading deployment\u2026", async () => {
           const { client: c, orgSlug: orgSlug2, webUrl: w } = await resolveTapehostContext({
-            orgSlug: resolveOrgSlugFromArgs(args)
+            orgSlug: resolveOrgSlugForProjectCommands(args)
           });
           const link = requireProjectLink();
           await assertLinkedProjectInOrg(c, link.projectId, orgSlug2);
@@ -1615,6 +1679,9 @@ var inspectCommand = defineCommand4({
           return { handled: true };
         }
         if (handleProjectAccessError(error)) {
+          return { handled: true };
+        }
+        if (handleUnauthorizedError(error)) {
           return { handled: true };
         }
         throw error;
@@ -1728,7 +1795,7 @@ var linkCommand = defineCommand5({
         ({ client, orgSlug: orgSlug2 } = await withSpinner(
           "Connecting\u2026",
           () => resolveTapehostContext({
-            orgSlug: resolveOrgSlugFromArgs(args)
+            orgSlug: resolveOrgSlugForProjectCommands(args)
           })
         ));
         await linkProject(client, positionalId, existing, orgSlug2);
@@ -1741,6 +1808,9 @@ var linkCommand = defineCommand5({
       if (handleProjectAccessError(error)) {
         return;
       }
+      if (handleUnauthorizedError(error)) {
+        return;
+      }
       throw error;
     }
     let projects;
@@ -1749,7 +1819,7 @@ var linkCommand = defineCommand5({
         "Loading projects\u2026",
         async () => {
           const ctx = await resolveTapehostContext({
-            orgSlug: resolveOrgSlugFromArgs(args)
+            orgSlug: resolveOrgSlugForProjectCommands(args)
           });
           const rows = await listLinkableProjects(ctx.client);
           return {
@@ -1764,6 +1834,9 @@ var linkCommand = defineCommand5({
         return;
       }
       if (handleProjectAccessError(error)) {
+        return;
+      }
+      if (handleUnauthorizedError(error)) {
         return;
       }
       throw error;
@@ -1966,7 +2039,7 @@ var operatorCommand = defineCommand8({
     }
     const load = async () => {
       const ctx = await resolveTapehostContext({
-        orgSlug: resolveOrgSlugFromArgs(args)
+        orgSlug: resolveOrgSlugForAccountCommands(args)
       });
       const loadedMember = await ctx.client.user.get.query().catch(() => null);
       const loadedWallet = await ctx.client.operatorWallet.get.query().catch(() => null);
@@ -1998,6 +2071,9 @@ var operatorCommand = defineCommand8({
         process.exit(1);
       }
       if (handleNotSignedIn(error)) {
+        return;
+      }
+      if (handleUnauthorizedError(error)) {
         return;
       }
       throw error;
@@ -2284,7 +2360,7 @@ var main = defineCommand12({
   meta: {
     name: "tapehost",
     description: "Tapehost CLI \u2014 deploy static apps to TapeOut DeWEB",
-    version: "0.2.1"
+    version: "0.2.2"
   },
   subCommands: {
     init: initCommand,
@@ -2306,7 +2382,7 @@ void (async () => {
     return;
   }
   if (rawArgs.length === 1 && isVersionArg(rawArgs[0])) {
-    console.log("0.2.1");
+    console.log("0.2.2");
     return;
   }
   if (rawArgs.includes("--help") || rawArgs.includes("-h") || rawArgs.includes("--version") || rawArgs.includes("-v") || rawArgs.includes("-V")) {
@@ -2325,6 +2401,10 @@ void (async () => {
       return;
     }
     if (handleProjectAccessError(error)) {
+      process.exit(1);
+      return;
+    }
+    if (handleUnauthorizedError(error)) {
       process.exit(1);
       return;
     }

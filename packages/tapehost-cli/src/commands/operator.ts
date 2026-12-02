@@ -3,9 +3,10 @@ import { defineCommand } from "citty";
 import { formatOkbWei } from "../lib/format-okb-wei";
 import {
 	ORG_ARGS,
-	resolveOrgSlugFromArgs,
+	resolveOrgSlugForAccountCommands,
 	resolveTapehostContext,
 } from "../lib/org-context";
+import { handleUnauthorizedError } from "../lib/cli-request-error";
 import { handleNotSignedIn, reportNotSignedIn } from "../lib/cli-auth";
 import { hasAuthCredentials } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
@@ -43,7 +44,7 @@ export const operatorCommand = defineCommand({
 
 		const load = async () => {
 			const ctx = await resolveTapehostContext({
-				orgSlug: resolveOrgSlugFromArgs(args),
+				orgSlug: resolveOrgSlugForAccountCommands(args),
 			});
 			const loadedMember = await ctx.client.user.get
 				.query()
@@ -85,6 +86,9 @@ export const operatorCommand = defineCommand({
 				process.exit(1);
 			}
 			if (handleNotSignedIn(error)) {
+				return;
+			}
+			if (handleUnauthorizedError(error)) {
 				return;
 			}
 			throw error;

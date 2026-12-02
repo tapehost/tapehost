@@ -81,18 +81,34 @@ run: pnpm tapehost deploy
 | Location                              | Purpose                                                                |
 | ------------------------------------- | ---------------------------------------------------------------------- |
 | `~/.config/tapehost/credentials.json` | v2: `session` (`apiUrl`, `webUrl`, `apiKey`) |
-| `.tapehost/project.json` (repo root)  | `projectId`, optional `defaultNetwork`                                 |
+| `.tapehost/project.json` (repo root)  | `projectId`, optional `orgSlug`, `defaultNetwork` (local only; do not commit) |
 
-Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`, optional `TAPEHOST_ORG` (CLI device login only; sends `X-Tapehost-Org-Slug`). Monorepo dev only: `TAPEHOST_CLI_DEV=1` (set automatically by root `pnpm tapehost`).
+Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`, optional `TAPEHOST_ORG` (org slug; sends `X-Tapehost-Org-Slug`). Monorepo dev only: `TAPEHOST_CLI_DEV=1` (set automatically by root `pnpm tapehost`).
 
 Published CLI defaults (when env and credentials are absent): API `https://api.testnet.tapehost.com`, web `https://testnet.tapehost.com`.
 
 ### Multiple organizations
 
 - **`tapehost login`** — one session per machine (re-login replaces the key).
-- **Default org** — operational commands without `--org` use your **starred** org in the dashboard (same as the web org switcher).
-- **`--org <slug>`** — on `deploy`, `link`, `init`, `deployments`, `inspect`, and `operator` only (not on `login`, `logout`, or `whoami`).
+- **Default org** — without `--org`, the API uses your **starred** default org (same as the web org switcher).
+- **`--org <slug>`** — on `deploy`, `link`, `init`, `deployments`, `inspect`, and `operator` (not on `login`, `logout`, or `whoami`).
 - Example: `tapehost deploy --org acme-corp`
+
+**Project vs account commands**
+
+| Kind | Commands | Org when `--org` / `TAPEHOST_ORG` unset |
+| ---- | -------- | --------------------------------------- |
+| Project | `deploy`, `link`, `init`, `deployments`, `inspect` | `orgSlug` in `.tapehost/project.json`, else default org |
+| Account | `operator` | Default org only (ignores `.tapehost/project.json`) |
+
+A dev link file in the monorepo (localhost org slug) can make **project** commands fail or target the wrong org when you run the **published** CLI against testnet. Refresh with `tapehost link --org <slug>` from `tapehost orgs list`, or remove `.tapehost/` when switching environments.
+
+**Troubleshooting bare `UNAUTHORIZED` after `tapehost login`**
+
+1. `cat .tapehost/project.json` — stale `orgSlug`?
+2. `echo $TAPEHOST_ORG` — unset or wrong value?
+3. `tapehost orgs list` — use a listed slug: `tapehost link --org <slug>` or `tapehost operator --org <slug>`.
+4. Run account commands from a directory without `.tapehost/`, or upgrade to a current `@tapehost/cli` release.
 
 Legacy credentials (v1 flat file or old per-org profiles) are read automatically; the next `tapehost login` writes the new session format.
 

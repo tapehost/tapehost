@@ -5,10 +5,11 @@ import { saveProjectLink } from "../lib/config";
 import { slugify } from "../lib/slug";
 import {
 	ORG_ARGS,
-	resolveOrgSlugFromArgs,
+	resolveOrgSlugForProjectCommands,
 	resolveTapehostContext,
 } from "../lib/org-context";
 import { handleNotSignedIn } from "../lib/cli-auth";
+import { handleUnauthorizedError } from "../lib/cli-request-error";
 
 export const initCommand = defineCommand({
 	meta: {
@@ -26,10 +27,13 @@ export const initCommand = defineCommand({
 		let orgSlug: string;
 		try {
 			({ client, webUrl, orgSlug } = await resolveTapehostContext({
-				orgSlug: resolveOrgSlugFromArgs(args),
+				orgSlug: resolveOrgSlugForProjectCommands(args),
 			}));
 		} catch (error) {
 			if (handleNotSignedIn(error)) {
+				return;
+			}
+			if (handleUnauthorizedError(error)) {
 				return;
 			}
 			throw error;

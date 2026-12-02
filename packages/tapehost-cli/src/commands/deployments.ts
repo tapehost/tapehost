@@ -3,7 +3,7 @@ import { defineCommand } from "citty";
 import {
 	assertLinkedProjectInOrg,
 	ORG_ARGS,
-	resolveOrgSlugFromArgs,
+	resolveOrgSlugForProjectCommands,
 	resolveTapehostContext,
 } from "../lib/org-context";
 import { requireProjectLink } from "../lib/require-project-link";
@@ -15,7 +15,10 @@ import {
 	shortDeploymentId,
 } from "../lib/cli-labels";
 import { handleNotSignedIn } from "../lib/cli-auth";
-import { handleProjectAccessError } from "../lib/cli-request-error";
+import {
+	handleProjectAccessError,
+	handleUnauthorizedError,
+} from "../lib/cli-request-error";
 import { resolveDeploymentSiteUrl } from "../lib/deployment-links";
 import type { TapehostClient } from "../lib/trpc";
 
@@ -87,7 +90,7 @@ export const deploymentsCommand = defineCommand({
 		try {
 			const loaded = await withSpinner("Loading deployments…", async () => {
 				const ctx = await resolveTapehostContext({
-					orgSlug: resolveOrgSlugFromArgs(args),
+					orgSlug: resolveOrgSlugForProjectCommands(args),
 				});
 				const link = requireProjectLink();
 				await assertLinkedProjectInOrg(
@@ -149,6 +152,9 @@ export const deploymentsCommand = defineCommand({
 				return;
 			}
 			if (handleProjectAccessError(error)) {
+				return;
+			}
+			if (handleUnauthorizedError(error)) {
 				return;
 			}
 			throw error;
