@@ -8,6 +8,7 @@ import {
 } from "../lib/org-context";
 import { requireProjectLink } from "../lib/require-project-link";
 import { absoluteTapeHref } from "../lib/tape-access-url";
+import { withSpinner } from "../lib/with-spinner";
 
 export const inspectCommand = defineCommand({
 	meta: { description: "Inspect a deployment" },
@@ -20,19 +21,28 @@ export const inspectCommand = defineCommand({
 		},
 	},
 	async run({ args }) {
-		const { client, orgSlug, webUrl } = await resolveTapehostContext({
-			orgSlug: resolveOrgSlugFromArgs(args),
-		});
-		const link = requireProjectLink();
-		await assertLinkedProjectInOrg(client, link.projectId, orgSlug);
 		const deploymentId = String(args.deploymentId);
-		const list = await client.deployment.allByProject.query({
-			projectId: link.projectId,
-		});
-		const row = list.find(
-			(d) =>
-				d.deploymentId === deploymentId ||
-				d.deploymentId.startsWith(deploymentId),
+		const { row, client, webUrl } = await withSpinner(
+			"Loading deployment…",
+			async () => {
+				const { client: c, orgSlug, webUrl: w } = await resolveTapehostContext({
+					orgSlug: resolveOrgSlugFromArgs(args),
+				});
+				const link = requireProjectLink();
+				await assertLinkedProjectInOrg(c, link.projectId, orgSlug);
+				const list = await c.deployment.allByProject.query({
+					projectId: link.projectId,
+				});
+				const found = list.find(
+					(d) =>
+						d.deploymentId === deploymentId ||
+						d.deploymentId.startsWith(deploymentId),
+				);
+				if (!found) {
+					return { row: null, client: c, webUrl: w };
+				}
+				return { row: found, client: c, webUrl: w };
+			},
 		);
 		if (!row) {
 			p.cancel("Deployment not found for linked application.");
@@ -44,9 +54,11 @@ export const inspectCommand = defineCommand({
 		if (row.createdAt) p.log.info(`Created: ${row.createdAt}`);
 		if (row.networkProfile) p.log.info(`Network: ${row.networkProfile}`);
 		if (row.status === "done") {
-			const access = await client.deployment.tapeAccess.query({
-				deploymentId: row.deploymentId,
-			});
+			const access = await withSpinner("Fetching tape URL…", () =>
+				client.deployment.tapeAccess.query({
+					deploymentId: row.deploymentId,
+				}),
+			);
 			const tapeLink = absoluteTapeHref(access?.tapeUrl, webUrl);
 			const viewerLink = absoluteTapeHref(access?.containerViewerUrl, webUrl);
 			if (tapeLink) p.log.success(`Tape URL: ${tapeLink}`);

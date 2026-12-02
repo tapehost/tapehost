@@ -19,6 +19,7 @@ import { zipProjectDirectory } from "../lib/project-zip";
 import { uploadCliSource } from "../lib/upload-cli-source";
 import { createStderrStatus } from "../lib/stderr-status";
 import type { TapehostClient } from "../lib/trpc";
+import { withSpinner } from "../lib/with-spinner";
 
 type NetworkProfile = "operator-testnet-1952" | "operator-mainnet-fork";
 
@@ -40,32 +41,80 @@ export const deployCommand = defineCommand({
     },
   },
   async run({ args }) {
-    const ctx = await resolveTapehostContext({
-      orgSlug: resolveOrgSlugFromArgs(args),
-    });
-    const { client, webUrl, orgSlug, apiUrl, apiKey } = ctx;
-    const link = await ensureProjectLink(client);
-    await assertLinkedProjectInOrg(client, link.projectId, orgSlug);
-    const project = await client.project.one.query({
-      projectId: link.projectId,
-    });
+    p.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
+
+    let client: TapehostClient;
+    let webUrl: string;
+    let orgSlug: string;
+    let apiUrl: string;
+    let apiKey: string;
+    let link: Awaited<ReturnType<typeof ensureProjectLink>>;
+    let project: Awaited<ReturnType<TapehostClient["project"]["one"]["query"]>>;
+    let networkProfile: NetworkProfile;
+    let previousTopId: string | null;
+    let before: Awaited<
+      ReturnType<TapehostClient["deployment"]["allByProject"]["query"]>
+    >;
+
+    try {
+      ({
+        client,
+        webUrl,
+        orgSlug,
+        apiUrl,
+        apiKey,
+        link,
+        project,
+        networkProfile,
+        previousTopId,
+        before,
+      } = await withSpinner("Preparing deploy…", async () => {
+        const ctx = await resolveTapehostContext({
+          orgSlug: resolveOrgSlugFromArgs(args),
+        });
+        const resolvedLink = await ensureProjectLink(ctx.client);
+        await assertLinkedProjectInOrg(
+          ctx.client,
+          resolvedLink.projectId,
+          ctx.orgSlug,
+        );
+        const resolvedProject = await ctx.client.project.one.query({
+          projectId: resolvedLink.projectId,
+        });
+        const networks =
+          await ctx.client.deployment.listDeploymentNetworks.query();
+        const profile: NetworkProfile = args.prod
+          ? "operator-mainnet-fork"
+          : "operator-testnet-1952";
+        const allowed = networks.some((n) => n.networkProfile === profile);
+        if (!allowed) {
+          throw new Error(
+            args.prod
+              ? "Mainnet deploy is not enabled on this host."
+              : "Testnet deploy is not available.",
+          );
+        }
+        const deploymentHistory =
+          await ctx.client.deployment.allByProject.query({
+            projectId: resolvedLink.projectId,
+          });
+        return {
+          ...ctx,
+          link: resolvedLink,
+          project: resolvedProject,
+          networkProfile: profile,
+          previousTopId: deploymentHistory[0]?.deploymentId ?? null,
+          before: deploymentHistory,
+        };
+      }));
+    } catch (error) {
+      p.cancel(error instanceof Error ? error.message : "Prepare failed");
+      process.exit(1);
+    }
+
     const useCliSource = project.sourceType === "cli";
     if (useCliSource && args.prod) {
       p.cancel("CLI directory deploy is testnet-only for now. Omit --prod.");
-      process.exit(1);
-    }
-    const networks = await client.deployment.listDeploymentNetworks.query();
-    const networkProfile: NetworkProfile = args.prod
-      ? "operator-mainnet-fork"
-      : "operator-testnet-1952";
-
-    const allowed = networks.some((n) => n.networkProfile === networkProfile);
-    if (!allowed) {
-      p.cancel(
-        args.prod
-          ? "Mainnet deploy is not enabled on this host."
-          : "Testnet deploy is not available.",
-      );
       process.exit(1);
     }
 
@@ -80,11 +129,6 @@ export const deployCommand = defineCommand({
       }
     }
 
-    const before = await client.deployment.allByProject.query({
-      projectId: link.projectId,
-    });
-    const previousTopId = before[0]?.deploymentId ?? null;
-
     const { gasPreflightAck } = await runDeployGasPreflight(client, {
       projectId: link.projectId,
       networkProfile,
@@ -94,7 +138,6 @@ export const deployCommand = defineCommand({
     const useRedeploy =
       !useCliSource && before.some((d) => d.status === "done");
 
-    p.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
     const spinner = p.spinner();
     let deploymentId: string;
 
@@ -145,10 +188,8 @@ export const deployCommand = defineCommand({
         });
       }
       spinner.stop("Deployment queued");
-      deploymentId = await findNewestDeploymentAfter(
-        client,
-        link.projectId,
-        previousTopId,
+      deploymentId = await withSpinner("Waiting for deployment ID…", () =>
+        findNewestDeploymentAfter(client, link.projectId, previousTopId),
       );
     }
 
@@ -253,7 +294,9 @@ async function finishDeploy(
   p.log.info(`Status: ${status}`);
   if (status === "done") {
     try {
-      const access = await client.deployment.tapeAccess.query({ deploymentId });
+      const access = await withSpinner("Fetching tape URL…", () =>
+        client.deployment.tapeAccess.query({ deploymentId }),
+      );
       const tapeLink = absoluteTapeHref(access?.tapeUrl, webUrl);
       const viewerLink = absoluteTapeHref(access?.containerViewerUrl, webUrl);
       if (tapeLink) {

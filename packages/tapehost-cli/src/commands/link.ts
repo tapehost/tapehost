@@ -12,6 +12,7 @@ import {
 	resolveTapehostContext,
 } from "../lib/org-context";
 import type { TapehostClient } from "../lib/trpc";
+import { withSpinner } from "../lib/with-spinner";
 
 const MANUAL_ID = "__manual_project_id__";
 
@@ -21,14 +22,15 @@ async function linkProject(
 	existing: ProjectLink | null,
 ) {
 	const trimmed = projectId.trim();
-	await client.project.one.query({ projectId: trimmed });
+	const project = await withSpinner("Linking project…", () =>
+		client.project.one.query({ projectId: trimmed }),
+	);
 
 	const link: ProjectLink = {
 		projectId: trimmed,
 		defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
 	};
 	saveProjectLink(link);
-	const project = await client.project.one.query({ projectId: trimmed });
 	p.outro(`Linked ${project.name} (${trimmed})`);
 }
 
@@ -43,20 +45,31 @@ export const linkCommand = defineCommand({
 		},
 	},
 	async run({ args }) {
-		const { client } = await resolveTapehostContext({
-			orgSlug: resolveOrgSlugFromArgs(args),
-		});
 		const existing = loadProjectLink();
 		p.intro("Link project");
 
 		const positionalId =
 			typeof args.projectId === "string" ? args.projectId.trim() : "";
 		if (positionalId) {
+			const { client } = await withSpinner("Connecting…", () =>
+				resolveTapehostContext({
+					orgSlug: resolveOrgSlugFromArgs(args),
+				}),
+			);
 			await linkProject(client, positionalId, existing);
 			return;
 		}
 
-		const projects = await listLinkableProjects(client);
+		const { client, projects } = await withSpinner(
+			"Loading projects…",
+			async () => {
+				const ctx = await resolveTapehostContext({
+					orgSlug: resolveOrgSlugFromArgs(args),
+				});
+				const rows = await listLinkableProjects(ctx.client);
+				return { client: ctx.client, projects: rows };
+			},
+		);
 		if (projects.length === 0) {
 			p.log.warn("No projects in this organization.");
 			p.log.info(

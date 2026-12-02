@@ -8,6 +8,7 @@ import {
 	resolveTapehostContext,
 } from "../lib/org-context";
 import { hasAuthCredentials } from "../lib/trpc";
+import { withSpinner } from "../lib/with-spinner";
 
 export const operatorCommand = defineCommand({
 	meta: {
@@ -31,14 +32,28 @@ export const operatorCommand = defineCommand({
 			process.exit(1);
 		}
 
-		const { client, webUrl } = await resolveTapehostContext({
-			orgSlug: resolveOrgSlugFromArgs(args),
-		});
-		const member = await client.user.get.query().catch(() => null);
+		const jsonOut = Boolean(args.json);
+		const { client, webUrl } = await withSpinner(
+			"Connecting…",
+			() =>
+				resolveTapehostContext({
+					orgSlug: resolveOrgSlugFromArgs(args),
+				}),
+			{ enabled: !jsonOut },
+		);
+		const member = await withSpinner(
+			"Loading account…",
+			() => client.user.get.query().catch(() => null),
+			{ enabled: !jsonOut },
+		);
 		const role = member?.role ?? "member";
 		const canProvision = role === "owner" || role === "admin";
 
-		let wallet = await client.operatorWallet.get.query().catch(() => null);
+		let wallet = await withSpinner(
+			"Loading operator wallet…",
+			() => client.operatorWallet.get.query().catch(() => null),
+			{ enabled: !jsonOut },
+		);
 
 		if (!wallet && canProvision) {
 			const spinner = p.spinner();
@@ -65,7 +80,11 @@ export const operatorCommand = defineCommand({
 			process.exit(1);
 		}
 
-		const balances = await client.operatorWallet.balances.query();
+		const balances = await withSpinner(
+			"Loading balances…",
+			() => client.operatorWallet.balances.query(),
+			{ enabled: !jsonOut },
+		);
 		const fundUrl = `${webUrl}/operator`;
 
 		if (args.json) {

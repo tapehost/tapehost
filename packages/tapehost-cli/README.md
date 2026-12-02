@@ -14,7 +14,7 @@ tapehost login
 **curl installer (runs npm global install)**
 
 ```bash
-curl -fsSL https://tapehost.com/cli/install.sh | bash
+curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash
 ```
 
 Requires **Node.js 22+**.
@@ -29,6 +29,8 @@ pnpm cli:publish   # build + npm publish (--access public)
 ```
 
 Bump `version` in this `package.json` before publishing. When the bash installer changes, edit `scripts/install-cli.sh` and run `pnpm cli:sync-installer` (copies to `apps/tapehost-web/public/cli/install.sh` for production hosting).
+
+**Publish build defaults** (optional): `TAPEHOST_CLI_DEFAULT_API_URL` and `TAPEHOST_CLI_DEFAULT_WEB_URL` at `pnpm cli:build` time override the baked testnet URLs in the npm bundle. Root `pnpm tapehost` uses `TAPEHOST_CLI_DEV=1` for localhost API/web.
 
 ### npm registry (first time)
 

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { defaultApiUrl, defaultWebUrl } from "./defaults";
 
 export type CliSession = {
   apiUrl: string;
@@ -198,7 +199,7 @@ export function resolveApiUrlFromEnvOrFile(
   return (
     process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "") ||
     fallback?.apiUrl ||
-    "http://localhost:4000"
+    defaultApiUrl()
   );
 }
 
@@ -223,11 +224,4 @@ export function resolveWebUrl(): string {
 /** Safari often fails on 127.0.0.1; use localhost for browser-opened URLs. */
 export function browserLocalUrl(url: string): string {
   return url.replace(/:\/\/127\.0\.0\.1(?=[:/]|$)/g, "://localhost");
-}
-
-function defaultWebUrl(apiUrl: string): string {
-  if (apiUrl.includes("127.0.0.1") || apiUrl.includes("localhost")) {
-    return "http://localhost:5173";
-  }
-  return "https://tapehost.com";
 }

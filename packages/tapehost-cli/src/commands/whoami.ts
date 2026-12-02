@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
 import { loadCliSession, resolveApiUrl, resolveApiUrlFromEnvOrFile } from "../lib/config";
 import { createTapehostClient, hasAuthCredentials } from "../lib/trpc";
+import { withSpinner } from "../lib/with-spinner";
 
 export const whoamiCommand = defineCommand({
 	meta: { description: "Show authenticated account" },
@@ -29,7 +30,9 @@ export const whoamiCommand = defineCommand({
 				throw new Error("Missing TAPEHOST_API_KEY");
 			}
 			const client = createTapehostClient({ apiUrl, apiKey });
-			const profile = await client.user.get.query();
+			const profile = await withSpinner("Fetching account…", () =>
+				client.user.get.query(),
+			);
 			if (!profile?.user) {
 				p.log.message("Not signed in.");
 				p.log.info("Run `tapehost login`.");

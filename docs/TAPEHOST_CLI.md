@@ -16,7 +16,7 @@ tapehost login
 **curl** (same npm global install under the hood):
 
 ```bash
-curl -fsSL https://tapehost.com/cli/install.sh | bash
+curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash
 ```
 
 Pin a version: `bash -s -- --version 0.1.0` or set `TAPEHOST_CLI_VERSION`.
@@ -31,7 +31,7 @@ pnpm cli:build   # once, or after CLI changes
 pnpm tapehost --help
 ```
 
-From the repo root, use **`pnpm tapehost <command>`** (e.g. `pnpm tapehost login`, `pnpm tapehost deploy`). This path is unchanged when developing Tapehost itself.
+From the repo root, use **`pnpm tapehost <command>`** (e.g. `pnpm tapehost login`, `pnpm tapehost deploy`). Root `pnpm tapehost` sets **`TAPEHOST_CLI_DEV=1`** so the CLI targets local API/web (`http://localhost:4000` / `http://localhost:5173`) instead of testnet defaults baked into the published package. Running `node packages/tapehost-cli/dist/index.js` directly without that env uses testnet URLs unless you set `TAPEHOST_API_URL` / `TAPEHOST_WEB_URL`.
 
 ### Publish CLI (maintainers)
 
@@ -40,7 +40,15 @@ pnpm cli:build
 pnpm cli:publish    # or: cd packages/tapehost-cli && npm publish --access public
 ```
 
-Bump `version` in `packages/tapehost-cli/package.json` before publishing. After editing `scripts/install-cli.sh`, run **`pnpm cli:sync-installer`** so `https://tapehost.com/cli/install.sh` matches (deploy **tapehost-web**).
+Bump `version` in `packages/tapehost-cli/package.json` before publishing. After editing `scripts/install-cli.sh`, run **`pnpm cli:sync-installer`** so `https://testnet.tapehost.com/cli/install.sh` matches (deploy **tapehost-web**).
+
+Optional build-time defaults when publishing a non-testnet bundle:
+
+```bash
+TAPEHOST_CLI_DEFAULT_API_URL=https://api.example.com \
+TAPEHOST_CLI_DEFAULT_WEB_URL=https://app.example.com \
+pnpm cli:build
+```
 
 **403 on publish:** enable npm **2FA (authorization and writes)**, `npm login`, and ensure your user can publish to the `@tapehost` scope. See `packages/tapehost-cli/README.md`.
 
@@ -60,7 +68,8 @@ Create an API key in **Settings → API** (include your organization). In GitHub
 
 ```yaml
 env:
-  TAPEHOST_API_URL: https://tapehost-api.vercel.app
+  TAPEHOST_API_URL: https://api.testnet.tapehost.com
+  TAPEHOST_WEB_URL: https://testnet.tapehost.com
   TAPEHOST_API_KEY: ${{ secrets.TAPEHOST_API_KEY }}
   # Optional: target a specific org (Dashboard API keys are org-fixed; CLI device keys use default org when omitted):
   # TAPEHOST_ORG: your-org-slug
@@ -74,7 +83,9 @@ run: pnpm tapehost deploy
 | `~/.config/tapehost/credentials.json` | v2: `session` (`apiUrl`, `webUrl`, `apiKey`) |
 | `.tapehost/project.json` (repo root)  | `projectId`, optional `defaultNetwork`                                 |
 
-Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`, optional `TAPEHOST_ORG` (CLI device login only; sends `X-Tapehost-Org-Slug`).
+Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`, optional `TAPEHOST_ORG` (CLI device login only; sends `X-Tapehost-Org-Slug`). Monorepo dev only: `TAPEHOST_CLI_DEV=1` (set automatically by root `pnpm tapehost`).
+
+Published CLI defaults (when env and credentials are absent): API `https://api.testnet.tapehost.com`, web `https://testnet.tapehost.com`.
 
 ### Multiple organizations
 

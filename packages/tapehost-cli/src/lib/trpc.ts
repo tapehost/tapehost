@@ -5,6 +5,7 @@ import {
   loadCliSession,
   resolveCredentialsFromEnv,
 } from "./config";
+import { defaultApiUrl } from "./defaults";
 
 export const TAPEHOST_ORG_SLUG_HEADER = "x-tapehost-org-slug";
 
@@ -40,7 +41,7 @@ export function createTapehostClient(options?: TapehostClientOptions) {
     options?.apiUrl ||
     process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "") ||
     loadCliSession()?.apiUrl ||
-    "http://localhost:4000"
+    defaultApiUrl()
   ).replace(/\/$/, "");
   const apiKey =
     options?.apiKey ||

@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
 import { loadCliSession, resolveApiUrl, resolveApiUrlFromEnvOrFile } from "../../lib/config";
 import { createTapehostClient, hasAuthCredentials } from "../../lib/trpc";
+import { withSpinner } from "../../lib/with-spinner";
 
 function orgSlug(org: { id: string; slug: string | null | undefined }) {
 	return org.slug?.trim() || org.id;
@@ -47,10 +48,18 @@ export const orgsListCommand = defineCommand({
 		const client = createTapehostClient({ apiUrl, apiKey });
 
 		try {
-			const [organizations, active] = await Promise.all([
-				client.organization.all.query(),
-				client.organization.active.query(),
-			]);
+			if (!args.json) {
+				p.intro("Organizations");
+			}
+			const [organizations, active] = await withSpinner(
+				"Loading organizations…",
+				() =>
+					Promise.all([
+						client.organization.all.query(),
+						client.organization.active.query(),
+					]),
+				{ enabled: !args.json },
+			);
 
 			const rows = organizations
 				.map((org) => {
@@ -86,8 +95,6 @@ export const orgsListCommand = defineCommand({
 				);
 				return;
 			}
-
-			p.intro("Organizations");
 
 			if (rows.length === 0) {
 				p.log.message("No organizations. Create or join one in the dashboard.");

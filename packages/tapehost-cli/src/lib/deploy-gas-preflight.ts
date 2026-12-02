@@ -11,6 +11,7 @@ import {
 	printDeploymentGasPreflight,
 } from "./print-gas-preflight";
 import type { TapehostClient } from "./trpc";
+import { withSpinner } from "./with-spinner";
 
 type NetworkProfile = "operator-testnet-1952" | "operator-mainnet-fork";
 
@@ -31,10 +32,12 @@ export async function runDeployGasPreflight(
 
 	let preflight: DeploymentGasPreflightResult;
 	try {
-		preflight = await client.deploymentGas.preflight.mutate({
-			projectId: input.projectId,
-			networkProfile: input.networkProfile,
-		});
+		preflight = await withSpinner("Estimating gas costs…", () =>
+			client.deploymentGas.preflight.mutate({
+				projectId: input.projectId,
+				networkProfile: input.networkProfile,
+			}),
+		);
 	} catch (error) {
 		p.cancel(
 			error instanceof Error ? error.message : "Gas preflight failed",
@@ -61,11 +64,13 @@ export async function runDeployGasPreflight(
 		acknowledgedLowBalance = true;
 	}
 
-	preflight = await client.deploymentGas.preflight.mutate({
-		projectId: input.projectId,
-		networkProfile: input.networkProfile,
-		proceedDespiteLowBalance: acknowledgedLowBalance || undefined,
-	});
+	preflight = await withSpinner("Refreshing gas estimate…", () =>
+		client.deploymentGas.preflight.mutate({
+			projectId: input.projectId,
+			networkProfile: input.networkProfile,
+			proceedDespiteLowBalance: acknowledgedLowBalance || undefined,
+		}),
+	);
 
 	printDeploymentGasPreflight(preflight);
 
@@ -83,11 +88,13 @@ export async function runDeployGasPreflight(
 			process.exit(0);
 		}
 		acknowledgedLowBalance = true;
-		preflight = await client.deploymentGas.preflight.mutate({
-			projectId: input.projectId,
-			networkProfile: input.networkProfile,
-			proceedDespiteLowBalance: true,
-		});
+		preflight = await withSpinner("Refreshing gas estimate…", () =>
+			client.deploymentGas.preflight.mutate({
+				projectId: input.projectId,
+				networkProfile: input.networkProfile,
+				proceedDespiteLowBalance: true,
+			}),
+		);
 		printDeploymentGasPreflight(preflight);
 		if (preflight.estimate.status === "unavailable") {
 			p.cancel("Gas estimate unavailable. Try again later.");
