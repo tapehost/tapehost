@@ -14,7 +14,7 @@ import { OnboardingLayout } from "@/components/layouts/onboarding-layout";
 import { AcceptInvitationWallet } from "@/components/proprietary/auth/accept-invitation-wallet";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { AuthPageSkeleton } from "@/components/shared/auth-page-skeleton";
-import { Logo } from "@/components/shared/logo";
+import { Logo, authLogoClassName } from "@/components/shared/logo";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import {
@@ -231,7 +231,7 @@ const Invitation = () => {
 	const logo = (
 		<Link href="/" className="flex flex-row items-center gap-2">
 			<Logo
-				className="size-12"
+				className={authLogoClassName}
 				logoUrl={
 					whitelabeling?.loginLogoUrl ||
 					whitelabeling?.logoUrl ||
