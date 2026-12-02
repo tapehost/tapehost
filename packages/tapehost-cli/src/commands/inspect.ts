@@ -19,7 +19,7 @@ import {
 } from "../lib/cli-labels";
 
 export const inspectCommand = defineCommand({
-	meta: { description: "Inspect a deployment" },
+	meta: { name: "inspect", description: "Inspect a deployment" },
 	args: {
 		...ORG_ARGS,
 		deploymentId: {

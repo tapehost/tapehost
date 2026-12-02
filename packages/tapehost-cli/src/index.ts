@@ -1,5 +1,6 @@
 import { defineCommand, runCommand, runMain } from "citty";
 import { handleNotSignedIn } from "./lib/cli-auth";
+import { printCliUsage } from "./lib/cli-help";
 import {
 	handleProjectAccessError,
 	handleRequestError,
@@ -15,24 +16,10 @@ import { operatorCommand } from "./commands/operator";
 import { orgsCommand } from "./commands/orgs";
 import { whoamiCommand } from "./commands/whoami";
 
-const subCommandNames = [
-	"init",
-	"login",
-	"logout",
-	"whoami",
-	"orgs",
-	"operator",
-	"link",
-	"deploy",
-	"deployments",
-	"inspect",
-] as const;
-
 const main = defineCommand({
 	meta: {
 		name: "tapehost",
-		description:
-			"Tapehost CLI — deploy static apps to TapeOut DeWEB (tapehost)",
+		description: "Tapehost CLI — deploy static apps to TapeOut DeWEB",
 	},
 	subCommands: {
 		init: initCommand,
@@ -46,25 +33,20 @@ const main = defineCommand({
 		deployments: deploymentsCommand,
 		inspect: inspectCommand,
 	},
-	run(context) {
-		// citty runs parent `run` after every subcommand; only default to deploy
-		// when the user did not invoke an explicit subcommand (e.g. bare `tapehost`).
-		const first = context.rawArgs.find((arg) => !arg.startsWith("-"));
-		if (first && subCommandNames.includes(first as (typeof subCommandNames)[number])) {
-			return;
-		}
-		return runCommand(deployCommand, { rawArgs: context.rawArgs });
-	},
 });
 
 void (async () => {
 	const rawArgs = process.argv.slice(2);
+	if (rawArgs.length === 0) {
+		await printCliUsage(main);
+		return;
+	}
 	if (
 		rawArgs.includes("--help") ||
 		rawArgs.includes("-h") ||
 		(rawArgs.length === 1 && rawArgs[0] === "--version")
 	) {
-		await runMain(main);
+		await runMain(main, { rawArgs, showUsage: printCliUsage });
 		return;
 	}
 	try {

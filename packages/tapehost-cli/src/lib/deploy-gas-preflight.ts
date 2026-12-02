@@ -12,8 +12,6 @@ import {
 } from "./print-gas-preflight";
 import type { TapehostClient } from "./trpc";
 
-type NetworkProfile = "operator-testnet-1952" | "operator-mainnet-fork";
-
 export type DeployGasPreflightOutcome = {
 	preflight: DeploymentGasPreflightResult;
 	gasPreflightAck: GasPreflightAck;
@@ -23,7 +21,7 @@ export async function runDeployGasPreflight(
 	client: TapehostClient,
 	input: {
 		projectId: string;
-		networkProfile: NetworkProfile;
+		networkProfile: "operator-testnet-1952";
 		webUrl?: string;
 	},
 ): Promise<DeployGasPreflightOutcome> {

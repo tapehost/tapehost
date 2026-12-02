@@ -12,6 +12,7 @@ import { withSpinner } from "../lib/with-spinner";
 
 export const operatorCommand = defineCommand({
 	meta: {
+		name: "operator",
 		description:
 			"Show publishing (operator) wallet address and on-chain balances",
 	},

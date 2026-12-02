@@ -135,7 +135,8 @@ export const ShowOperatorHub = () => {
 															"—"
 														)}
 													</p>
-													{snap.networkProfile === "operator-mainnet-fork" ? (
+													{snap.networkProfile === "operator-mainnet-fork" &&
+													(balances?.snapshots?.length ?? 0) > 1 ? (
 														<p className="text-xs text-muted-foreground mt-1">
 															Fund on your local Anvil fork (same address).
 														</p>

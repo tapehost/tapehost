@@ -13,7 +13,7 @@ import { userFullName } from "../lib/cli-labels";
 import { createTapehostClient } from "../lib/trpc";
 
 export const loginCommand = defineCommand({
-	meta: { description: "Sign in via browser" },
+	meta: { name: "login", description: "Sign in via browser" },
 	async run() {
 		const apiUrl = resolveLoginApiUrl();
 		const webUrl = resolveLoginWebUrl(apiUrl);

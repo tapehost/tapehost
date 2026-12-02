@@ -75,7 +75,10 @@ async function siteUrlsForDone(
 }
 
 export const deploymentsCommand = defineCommand({
-	meta: { description: "List deployments for the linked application" },
+	meta: {
+		name: "deployments",
+		description: "List deployments for the linked application",
+	},
 	args: {
 		...ORG_ARGS,
 	},

@@ -27,10 +27,26 @@ const DEPLOYMENT_NETWORK_OPTIONS: DeploymentNetworkOption[] = [
 	},
 ];
 
+export const MAINNET_DEPLOY_UNAVAILABLE_MESSAGE =
+	"Mainnet deployment is temporarily unavailable.";
+
 export function isMainnetForkEnabled(
 	env: NodeJS.ProcessEnv = process.env,
 ): boolean {
 	return env.TAPEHOST_ENABLE_MAINNET_FORK?.trim() === "1";
+}
+
+/** Rejects explicit mainnet-fork deploy/preflight when the feature flag is off. */
+export function assertMainnetForkDeployRequestedAllowed(
+	networkProfile: string | undefined | null,
+	env: NodeJS.ProcessEnv = process.env,
+): void {
+	if (
+		networkProfile?.trim() === "operator-mainnet-fork" &&
+		!isMainnetForkEnabled(env)
+	) {
+		throw new Error(MAINNET_DEPLOY_UNAVAILABLE_MESSAGE);
+	}
 }
 
 export function listDeploymentNetworks(

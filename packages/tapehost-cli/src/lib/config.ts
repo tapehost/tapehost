@@ -28,9 +28,11 @@ type LegacyCredentialsFileV2 = {
   profiles: Record<string, CliSession>;
 };
 
+const PROJECT_LINK_DEFAULT_NETWORK = "operator-testnet-1952" as const;
+
 export type ProjectLink = {
   projectId: string;
-  defaultNetwork?: "operator-testnet-1952" | "operator-mainnet-fork";
+  defaultNetwork?: typeof PROJECT_LINK_DEFAULT_NETWORK;
   /** Org slug when linked; used when --org / TAPEHOST_ORG are unset. */
   orgSlug?: string;
 };
@@ -168,6 +170,21 @@ export function readProjectLinkFile(
   return JSON.parse(fs.readFileSync(filePath, "utf8")) as ProjectLinkFile;
 }
 
+function normalizeProjectLinkDefaultNetwork(
+  value: string | undefined,
+): typeof PROJECT_LINK_DEFAULT_NETWORK | undefined {
+  const raw = value?.trim();
+  if (!raw || raw === "operator-mainnet-fork") {
+    return raw === "operator-mainnet-fork"
+      ? PROJECT_LINK_DEFAULT_NETWORK
+      : undefined;
+  }
+  if (raw === PROJECT_LINK_DEFAULT_NETWORK) {
+    return PROJECT_LINK_DEFAULT_NETWORK;
+  }
+  return undefined;
+}
+
 export function loadProjectLink(cwd = process.cwd()): ProjectLink | null {
   const raw = readProjectLinkFile(cwd);
   if (!raw?.projectId?.trim()) {
@@ -176,7 +193,7 @@ export function loadProjectLink(cwd = process.cwd()): ProjectLink | null {
   const orgSlug = raw.orgSlug?.trim();
   return {
     projectId: raw.projectId.trim(),
-    defaultNetwork: raw.defaultNetwork,
+    defaultNetwork: normalizeProjectLinkDefaultNetwork(raw.defaultNetwork),
     ...(orgSlug ? { orgSlug } : {}),
   };
 }
@@ -184,7 +201,15 @@ export function loadProjectLink(cwd = process.cwd()): ProjectLink | null {
 export function saveProjectLink(link: ProjectLink, cwd = process.cwd()) {
   const dir = path.dirname(projectLinkPath(cwd));
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(projectLinkPath(cwd), `${JSON.stringify(link, null, 2)}\n`);
+  const defaultNetwork = normalizeProjectLinkDefaultNetwork(link.defaultNetwork);
+  const payload = {
+    ...link,
+    ...(defaultNetwork ? { defaultNetwork } : {}),
+  };
+  if (!defaultNetwork) {
+    delete (payload as { defaultNetwork?: string }).defaultNetwork;
+  }
+  fs.writeFileSync(projectLinkPath(cwd), `${JSON.stringify(payload, null, 2)}\n`);
 }
 
 export function clearProjectLink(cwd = process.cwd()) {

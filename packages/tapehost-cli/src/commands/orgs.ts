@@ -2,7 +2,7 @@ import { defineCommand, runCommand } from "citty";
 import { orgsListCommand } from "./orgs/list";
 
 export const orgsCommand = defineCommand({
-	meta: { description: "Organization membership" },
+	meta: { name: "orgs", description: "Organization membership" },
 	subCommands: {
 		list: orgsListCommand,
 	},

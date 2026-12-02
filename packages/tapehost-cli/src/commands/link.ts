@@ -42,7 +42,7 @@ async function linkProject(
 }
 
 export const linkCommand = defineCommand({
-	meta: { description: "Link directory to a Tapehost project" },
+	meta: { name: "link", description: "Link directory to a Tapehost project" },
 	args: {
 		...ORG_ARGS,
 		projectId: {

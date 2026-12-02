@@ -33,7 +33,10 @@ function printOrgBlock(row: {
 }
 
 export const orgsListCommand = defineCommand({
-	meta: { description: "List organizations you belong to" },
+	meta: {
+		name: "list",
+		description: "List organizations you belong to",
+	},
 	args: {
 		json: {
 			type: "boolean",

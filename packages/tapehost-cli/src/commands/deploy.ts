@@ -28,19 +28,15 @@ import {
   deploymentStatusLabel,
 } from "../lib/cli-labels";
 
-type NetworkProfile = "operator-testnet-1952" | "operator-mainnet-fork";
+const DEPLOY_NETWORK_PROFILE = "operator-testnet-1952" as const;
 
 export const deployCommand = defineCommand({
   meta: {
+    name: "deploy",
     description: "Deploy this directory (CLI upload or linked GitHub project)",
   },
   args: {
     ...ORG_ARGS,
-    prod: {
-      type: "boolean",
-      description: "Deploy to mainnet profile",
-      default: false,
-    },
     logs: {
       type: "boolean",
       description: "Stream build logs in the terminal",
@@ -48,7 +44,7 @@ export const deployCommand = defineCommand({
     },
   },
   async run({ args }) {
-    p.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
+    p.intro("Deploy");
 
     let client: TapehostClient;
     let webUrl: string;
@@ -57,7 +53,6 @@ export const deployCommand = defineCommand({
     let apiKey: string;
     let link: Awaited<ReturnType<typeof ensureProjectLink>>;
     let project: Awaited<ReturnType<TapehostClient["project"]["one"]["query"]>>;
-    let networkProfile: NetworkProfile;
     let previousTopId: string | null;
     let before: Awaited<
       ReturnType<TapehostClient["deployment"]["allByProject"]["query"]>
@@ -72,7 +67,6 @@ export const deployCommand = defineCommand({
         apiKey,
         link,
         project,
-        networkProfile,
         previousTopId,
         before,
       } = await (async () => {
@@ -92,16 +86,13 @@ export const deployCommand = defineCommand({
         });
         const networks =
           await ctx.client.deployment.listDeploymentNetworks.query();
-        const profile: NetworkProfile = args.prod
-          ? "operator-mainnet-fork"
-          : "operator-testnet-1952";
-        const allowed = networks.some((n) => n.networkProfile === profile);
-        if (!allowed) {
-          throw new Error(
-            args.prod
-              ? "Mainnet deploy is not enabled on this host."
-              : "Testnet deploy is not available.",
-          );
+        if (
+          !networks.some(
+            (n: { networkProfile: string }) =>
+              n.networkProfile === DEPLOY_NETWORK_PROFILE,
+          )
+        ) {
+          throw new Error("Testnet deploy is not available on this host.");
         }
         const deploymentHistory =
           await ctx.client.deployment.allByProject.query({
@@ -111,7 +102,6 @@ export const deployCommand = defineCommand({
           ...ctx,
           link: resolvedLink,
           project: resolvedProject,
-          networkProfile: profile,
           previousTopId: deploymentHistory[0]?.deploymentId ?? null,
           before: deploymentHistory,
         };
@@ -128,25 +118,10 @@ export const deployCommand = defineCommand({
     }
 
     const useCliSource = project.sourceType === "cli";
-    if (useCliSource && args.prod) {
-      p.cancel("CLI directory deploy is testnet-only for now. Omit --prod.");
-      process.exit(1);
-    }
-
-    if (args.prod) {
-      const ok = await p.confirm({
-        message:
-          "Deploy to mainnet? This can incur real OKB gas fees on X Layer.",
-      });
-      if (p.isCancel(ok) || !ok) {
-        p.cancel("Cancelled");
-        process.exit(0);
-      }
-    }
 
     const { gasPreflightAck } = await runDeployGasPreflight(client, {
       projectId: link.projectId,
-      networkProfile,
+      networkProfile: DEPLOY_NETWORK_PROFILE,
       webUrl,
     });
 
@@ -159,7 +134,7 @@ export const deployCommand = defineCommand({
       deploymentId = await withSpinner("Uploading and queueing…", async () => {
         const reserved = await client.project.reserveCliDeploy.mutate({
           projectId: link.projectId,
-          networkProfile,
+          networkProfile: DEPLOY_NETWORK_PROFILE,
           gasPreflightAck,
         });
         const id = reserved.deploymentId;
@@ -174,7 +149,7 @@ export const deployCommand = defineCommand({
             projectId: link.projectId,
             deploymentId: id,
             gasPreflightAck,
-            networkProfile,
+            networkProfile: DEPLOY_NETWORK_PROFILE,
           });
         } finally {
           fs.unlink(zipPath, () => undefined);
@@ -186,13 +161,13 @@ export const deployCommand = defineCommand({
         if (useRedeploy) {
           await client.project.redeploy.mutate({
             projectId: link.projectId,
-            networkProfile,
+            networkProfile: DEPLOY_NETWORK_PROFILE,
             gasPreflightAck,
           });
         } else {
           await client.project.deploy.mutate({
             projectId: link.projectId,
-            networkProfile,
+            networkProfile: DEPLOY_NETWORK_PROFILE,
             gasPreflightAck,
           });
         }
@@ -244,7 +219,6 @@ export const deployCommand = defineCommand({
         client,
         link.projectId,
         deploymentId,
-        networkProfile,
         result.status,
         webUrl,
       );
@@ -272,7 +246,6 @@ export const deployCommand = defineCommand({
       client,
       link.projectId,
       deploymentId,
-      networkProfile,
       result.status,
       webUrl,
     );
@@ -287,7 +260,6 @@ async function finishDeploy(
   client: TapehostClient,
   _projectId: string,
   deploymentId: string,
-  _networkProfile: NetworkProfile,
   status: string,
   webUrl: string,
 ) {

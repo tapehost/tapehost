@@ -8,7 +8,7 @@ import { createTapehostClient, hasAuthCredentials } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
 
 export const whoamiCommand = defineCommand({
-	meta: { description: "Show authenticated account" },
+	meta: { name: "whoami", description: "Show authenticated account" },
 	async run() {
 		p.intro("Account");
 

@@ -11,7 +11,10 @@ import {
 import { handleNotSignedIn } from "../lib/cli-auth";
 
 export const initCommand = defineCommand({
-	meta: { description: "Create a serverless DeWEB project and link this directory" },
+	meta: {
+		name: "init",
+		description: "Create a serverless DeWEB project and link this directory",
+	},
 	args: {
 		...ORG_ARGS,
 	},

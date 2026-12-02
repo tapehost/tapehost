@@ -100,7 +100,9 @@ pnpm db:migrate
 pnpm stack:dev   # API :4000 (waits for /health) then web :5173
 ```
 
-**Mainnet-fork deploys (local):** `pnpm chain:mainnet-fork` (Anvil **196** + `--optimism`, forks X Layer mainnet). Set `TAPEHOST_ENABLE_MAINNET_FORK=1`, `LOCAL_RPC=http://127.0.0.1:8545`, then choose **Mainnet** in the deploy modal. `pnpm chain` (default **1952**) is for testnet harness proofs only.
+**Deploy network:** production and local dev default to **X Layer testnet** only (`operator-testnet-1952`). `pnpm chain` (default **1952**) is for the testnet harness.
+
+**Advanced — re-enable mainnet fork (eng):** `pnpm chain:mainnet-fork` (Anvil **196** + `--optimism`). Set `TAPEHOST_ENABLE_MAINNET_FORK=1` and `LOCAL_RPC=http://127.0.0.1:8545` in `apps/tapehost-api/.env`, restart the API, then the dashboard deploy picker includes **Mainnet (local fork)** again. See `.env.example` for fork RPC vars.
 
 ### Tapehost CLI (`tapehost`)
 

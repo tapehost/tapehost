@@ -27,6 +27,19 @@ function handleNotSignedIn(error) {
   return true;
 }
 
+// src/lib/cli-help.ts
+import { renderUsage } from "citty";
+import { colors } from "consola/utils";
+function colorizeHelpBackticks(text3) {
+  return text3.replace(/`([^`]+)`/g, (_match, inner) => colors.cyan(inner));
+}
+async function printCliUsage(cmd, parent) {
+  const text3 = colorizeHelpBackticks(await renderUsage(cmd, parent));
+  process.stdout.write(`${text3}
+
+`);
+}
+
 // src/lib/cli-request-error.ts
 import * as p2 from "@clack/prompts";
 import { TRPCClientError } from "@trpc/client";
@@ -73,6 +86,7 @@ function defaultWebUrl(apiUrl) {
 }
 
 // src/lib/config.ts
+var PROJECT_LINK_DEFAULT_NETWORK = "operator-testnet-1952";
 var globalConfigDir = () => path.join(os.homedir(), ".config", "tapehost");
 var globalCredentialsPath = () => path.join(globalConfigDir(), "credentials.json");
 var projectLinkPath = (cwd = process.cwd()) => path.join(cwd, ".tapehost", "project.json");
@@ -174,6 +188,16 @@ function readProjectLinkFile(cwd = process.cwd()) {
   }
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
+function normalizeProjectLinkDefaultNetwork(value) {
+  const raw = value?.trim();
+  if (!raw || raw === "operator-mainnet-fork") {
+    return raw === "operator-mainnet-fork" ? PROJECT_LINK_DEFAULT_NETWORK : void 0;
+  }
+  if (raw === PROJECT_LINK_DEFAULT_NETWORK) {
+    return PROJECT_LINK_DEFAULT_NETWORK;
+  }
+  return void 0;
+}
 function loadProjectLink(cwd = process.cwd()) {
   const raw = readProjectLinkFile(cwd);
   if (!raw?.projectId?.trim()) {
@@ -182,14 +206,22 @@ function loadProjectLink(cwd = process.cwd()) {
   const orgSlug2 = raw.orgSlug?.trim();
   return {
     projectId: raw.projectId.trim(),
-    defaultNetwork: raw.defaultNetwork,
+    defaultNetwork: normalizeProjectLinkDefaultNetwork(raw.defaultNetwork),
     ...orgSlug2 ? { orgSlug: orgSlug2 } : {}
   };
 }
 function saveProjectLink(link, cwd = process.cwd()) {
   const dir = path.dirname(projectLinkPath(cwd));
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(projectLinkPath(cwd), `${JSON.stringify(link, null, 2)}
+  const defaultNetwork = normalizeProjectLinkDefaultNetwork(link.defaultNetwork);
+  const payload = {
+    ...link,
+    ...defaultNetwork ? { defaultNetwork } : {}
+  };
+  if (!defaultNetwork) {
+    delete payload.defaultNetwork;
+  }
+  fs.writeFileSync(projectLinkPath(cwd), `${JSON.stringify(payload, null, 2)}
 `);
 }
 function clearProjectLink(cwd = process.cwd()) {
@@ -1060,17 +1092,14 @@ function formatDeploymentWhen(createdAt, now = /* @__PURE__ */ new Date()) {
 }
 
 // src/commands/deploy.ts
+var DEPLOY_NETWORK_PROFILE = "operator-testnet-1952";
 var deployCommand = defineCommand({
   meta: {
+    name: "deploy",
     description: "Deploy this directory (CLI upload or linked GitHub project)"
   },
   args: {
     ...ORG_ARGS,
-    prod: {
-      type: "boolean",
-      description: "Deploy to mainnet profile",
-      default: false
-    },
     logs: {
       type: "boolean",
       description: "Stream build logs in the terminal",
@@ -1078,7 +1107,7 @@ var deployCommand = defineCommand({
     }
   },
   async run({ args }) {
-    p7.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
+    p7.intro("Deploy");
     let client;
     let webUrl;
     let orgSlug2;
@@ -1086,7 +1115,6 @@ var deployCommand = defineCommand({
     let apiKey;
     let link;
     let project;
-    let networkProfile;
     let previousTopId;
     let before;
     try {
@@ -1098,7 +1126,6 @@ var deployCommand = defineCommand({
         apiKey,
         link,
         project,
-        networkProfile,
         previousTopId,
         before
       } = await (async () => {
@@ -1117,12 +1144,10 @@ var deployCommand = defineCommand({
           projectId: resolvedLink.projectId
         });
         const networks = await ctx.client.deployment.listDeploymentNetworks.query();
-        const profile = args.prod ? "operator-mainnet-fork" : "operator-testnet-1952";
-        const allowed = networks.some((n) => n.networkProfile === profile);
-        if (!allowed) {
-          throw new Error(
-            args.prod ? "Mainnet deploy is not enabled on this host." : "Testnet deploy is not available."
-          );
+        if (!networks.some(
+          (n) => n.networkProfile === DEPLOY_NETWORK_PROFILE
+        )) {
+          throw new Error("Testnet deploy is not available on this host.");
         }
         const deploymentHistory = await ctx.client.deployment.allByProject.query({
           projectId: resolvedLink.projectId
@@ -1131,7 +1156,6 @@ var deployCommand = defineCommand({
           ...ctx,
           link: resolvedLink,
           project: resolvedProject,
-          networkProfile: profile,
           previousTopId: deploymentHistory[0]?.deploymentId ?? null,
           before: deploymentHistory
         };
@@ -1147,22 +1171,9 @@ var deployCommand = defineCommand({
       process.exit(1);
     }
     const useCliSource = project.sourceType === "cli";
-    if (useCliSource && args.prod) {
-      p7.cancel("CLI directory deploy is testnet-only for now. Omit --prod.");
-      process.exit(1);
-    }
-    if (args.prod) {
-      const ok = await p7.confirm({
-        message: "Deploy to mainnet? This can incur real OKB gas fees on X Layer."
-      });
-      if (p7.isCancel(ok) || !ok) {
-        p7.cancel("Cancelled");
-        process.exit(0);
-      }
-    }
     const { gasPreflightAck } = await runDeployGasPreflight(client, {
       projectId: link.projectId,
-      networkProfile,
+      networkProfile: DEPLOY_NETWORK_PROFILE,
       webUrl
     });
     const useRedeploy = !useCliSource && before.some((d) => d.status === "done");
@@ -1171,7 +1182,7 @@ var deployCommand = defineCommand({
       deploymentId = await withSpinner("Uploading and queueing\u2026", async () => {
         const reserved = await client.project.reserveCliDeploy.mutate({
           projectId: link.projectId,
-          networkProfile,
+          networkProfile: DEPLOY_NETWORK_PROFILE,
           gasPreflightAck
         });
         const id = reserved.deploymentId;
@@ -1186,7 +1197,7 @@ var deployCommand = defineCommand({
             projectId: link.projectId,
             deploymentId: id,
             gasPreflightAck,
-            networkProfile
+            networkProfile: DEPLOY_NETWORK_PROFILE
           });
         } finally {
           fs4.unlink(zipPath, () => void 0);
@@ -1198,13 +1209,13 @@ var deployCommand = defineCommand({
         if (useRedeploy) {
           await client.project.redeploy.mutate({
             projectId: link.projectId,
-            networkProfile,
+            networkProfile: DEPLOY_NETWORK_PROFILE,
             gasPreflightAck
           });
         } else {
           await client.project.deploy.mutate({
             projectId: link.projectId,
-            networkProfile,
+            networkProfile: DEPLOY_NETWORK_PROFILE,
             gasPreflightAck
           });
         }
@@ -1255,7 +1266,6 @@ var deployCommand = defineCommand({
         client,
         link.projectId,
         deploymentId,
-        networkProfile,
         result2.status,
         webUrl
       );
@@ -1280,7 +1290,6 @@ var deployCommand = defineCommand({
       client,
       link.projectId,
       deploymentId,
-      networkProfile,
       result.status,
       webUrl
     );
@@ -1290,7 +1299,7 @@ var deployCommand = defineCommand({
     }
   }
 });
-async function finishDeploy(client, _projectId, deploymentId, _networkProfile, status, webUrl) {
+async function finishDeploy(client, _projectId, deploymentId, status, webUrl) {
   const hasTape = await printDeploymentTapeLinks(
     client,
     deploymentId,
@@ -1354,7 +1363,10 @@ async function siteUrlsForDone(client, webUrl, rows) {
   return map;
 }
 var deploymentsCommand = defineCommand2({
-  meta: { description: "List deployments for the linked application" },
+  meta: {
+    name: "deployments",
+    description: "List deployments for the linked application"
+  },
   args: {
     ...ORG_ARGS
   },
@@ -1429,7 +1441,10 @@ import * as p10 from "@clack/prompts";
 import open from "open";
 import { defineCommand as defineCommand3 } from "citty";
 var initCommand = defineCommand3({
-  meta: { description: "Create a serverless DeWEB project and link this directory" },
+  meta: {
+    name: "init",
+    description: "Create a serverless DeWEB project and link this directory"
+  },
   args: {
     ...ORG_ARGS
   },
@@ -1565,7 +1580,7 @@ ${connect.installUrl}`);
 import * as p11 from "@clack/prompts";
 import { defineCommand as defineCommand4 } from "citty";
 var inspectCommand = defineCommand4({
-  meta: { description: "Inspect a deployment" },
+  meta: { name: "inspect", description: "Inspect a deployment" },
   args: {
     ...ORG_ARGS,
     deploymentId: {
@@ -1693,7 +1708,7 @@ async function linkProject(client, projectId, existing, orgSlug2) {
   linkOutro(project.name);
 }
 var linkCommand = defineCommand5({
-  meta: { description: "Link directory to a Tapehost project" },
+  meta: { name: "link", description: "Link directory to a Tapehost project" },
   args: {
     ...ORG_ARGS,
     projectId: {
@@ -1846,7 +1861,7 @@ async function pollUntilDeviceComplete(code, apiUrl = resolveApiUrl()) {
 
 // src/commands/login.ts
 var loginCommand = defineCommand6({
-  meta: { description: "Sign in via browser" },
+  meta: { name: "login", description: "Sign in via browser" },
   async run() {
     const apiUrl = resolveLoginApiUrl();
     const webUrl = resolveLoginWebUrl(apiUrl);
@@ -1912,7 +1927,7 @@ var loginCommand = defineCommand6({
 import * as p14 from "@clack/prompts";
 import { defineCommand as defineCommand7 } from "citty";
 var logoutCommand = defineCommand7({
-  meta: { description: "Clear local credentials" },
+  meta: { name: "logout", description: "Clear local credentials" },
   run() {
     clearAllCredentials();
     p14.outro("Logged out");
@@ -1924,6 +1939,7 @@ import * as p15 from "@clack/prompts";
 import { defineCommand as defineCommand8 } from "citty";
 var operatorCommand = defineCommand8({
   meta: {
+    name: "operator",
     description: "Show publishing (operator) wallet address and on-chain balances"
   },
   args: {
@@ -2068,7 +2084,10 @@ function printOrgBlock(row2) {
   }
 }
 var orgsListCommand = defineCommand9({
-  meta: { description: "List organizations you belong to" },
+  meta: {
+    name: "list",
+    description: "List organizations you belong to"
+  },
   args: {
     json: {
       type: "boolean",
@@ -2188,7 +2207,7 @@ var orgsListCommand = defineCommand9({
 
 // src/commands/orgs.ts
 var orgsCommand = defineCommand10({
-  meta: { description: "Organization membership" },
+  meta: { name: "orgs", description: "Organization membership" },
   subCommands: {
     list: orgsListCommand
   },
@@ -2205,7 +2224,7 @@ var orgsCommand = defineCommand10({
 import * as p17 from "@clack/prompts";
 import { defineCommand as defineCommand11 } from "citty";
 var whoamiCommand = defineCommand11({
-  meta: { description: "Show authenticated account" },
+  meta: { name: "whoami", description: "Show authenticated account" },
   async run() {
     p17.intro("Account");
     if (!hasAuthCredentials()) {
@@ -2258,22 +2277,10 @@ var whoamiCommand = defineCommand11({
 });
 
 // src/index.ts
-var subCommandNames = [
-  "init",
-  "login",
-  "logout",
-  "whoami",
-  "orgs",
-  "operator",
-  "link",
-  "deploy",
-  "deployments",
-  "inspect"
-];
 var main = defineCommand12({
   meta: {
     name: "tapehost",
-    description: "Tapehost CLI \u2014 deploy static apps to TapeOut DeWEB (tapehost)"
+    description: "Tapehost CLI \u2014 deploy static apps to TapeOut DeWEB"
   },
   subCommands: {
     init: initCommand,
@@ -2286,19 +2293,16 @@ var main = defineCommand12({
     deploy: deployCommand,
     deployments: deploymentsCommand,
     inspect: inspectCommand
-  },
-  run(context) {
-    const first = context.rawArgs.find((arg) => !arg.startsWith("-"));
-    if (first && subCommandNames.includes(first)) {
-      return;
-    }
-    return runCommand2(deployCommand, { rawArgs: context.rawArgs });
   }
 });
 void (async () => {
   const rawArgs = process.argv.slice(2);
+  if (rawArgs.length === 0) {
+    await printCliUsage(main);
+    return;
+  }
   if (rawArgs.includes("--help") || rawArgs.includes("-h") || rawArgs.length === 1 && rawArgs[0] === "--version") {
-    await runMain(main);
+    await runMain(main, { rawArgs, showUsage: printCliUsage });
     return;
   }
   try {
