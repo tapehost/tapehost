@@ -1,11 +1,112 @@
 import copy from "copy-to-clipboard";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LandingNav, landingNav } from "@/components/marketing/landing-nav";
+import { MarketingSectionBackdrop } from "@/components/marketing/marketing-section-backdrop";
 import MagicBento from "@/components/marketing/magic-bento";
 import "@/styles/marketing.css";
 
+const HeroMark3D = lazy(() =>
+	import("@/components/marketing/hero-mark-3d").then((module) => ({
+		default: module.HeroMark3D,
+	})),
+);
+
 const installCommand = "curl -fsSL https://tapehost.cloud/install.sh | sh";
+
+const TAPEHOST_MARK_PATHS = [
+	"M31.6822 29H98.8822L82.2822 94H13.8822L31.6822 29Z",
+	"M160.882 29H226.118L210.082 94H145.082L160.882 29Z",
+	"M82.3822 95H143.882L115.582 211H52.8822L82.3822 95Z",
+] as const;
+
+function HeroMarkClassic() {
+	return (
+		<svg className="th-mark th-mark-classic" viewBox="0 0 240 240" aria-hidden>
+			{TAPEHOST_MARK_PATHS.map((d) => (
+				<path key={d} d={d} />
+			))}
+		</svg>
+	);
+}
+
+const footerMarqueeRepeats = 6;
+
+function FooterMarqueeMark() {
+	return (
+		<span className="th-footer-marquee-mark">
+			<svg className="th-footer-marquee-logo" viewBox="0 0 240 240" aria-hidden>
+				{TAPEHOST_MARK_PATHS.map((d) => (
+					<path key={d} d={d} />
+				))}
+			</svg>
+		</span>
+	);
+}
+
+function FooterMarqueeUnit() {
+	return (
+		<span className="th-footer-marquee-unit">
+			<span className="th-footer-marquee-word">tapehost</span>
+			<FooterMarqueeMark />
+		</span>
+	);
+}
+
+function FooterMarqueeRow({ duplicate }: { duplicate?: boolean }) {
+	return (
+		<div
+			className="th-footer-marquee-row"
+			{...(duplicate ? { "aria-hidden": true } : {})}
+		>
+			{Array.from({ length: footerMarqueeRepeats }, (_, index) => (
+				<FooterMarqueeUnit key={index} />
+			))}
+		</div>
+	);
+}
+
+function FooterMarquee() {
+	return (
+		<div className="th-footer-marquee" aria-hidden>
+			<div className="th-footer-marquee-track">
+				<FooterMarqueeRow />
+				<FooterMarqueeRow duplicate />
+			</div>
+		</div>
+	);
+}
+
+function HeroMarkHero() {
+	const [cloth, setCloth] = useState(true);
+	const toggle = () => setCloth((value) => !value);
+
+	return (
+		<div
+			className="th-mark-3d th-mark-toggle"
+			role="button"
+			tabIndex={0}
+			onClick={toggle}
+			onKeyDown={(event) => {
+				if (event.key === "Enter" || event.key === " ") {
+					event.preventDefault();
+					toggle();
+				}
+			}}
+			aria-label={
+				cloth ? "Show classic Tapehost mark" : "Show cloth Tapehost mark"
+			}
+		>
+			{cloth ? (
+				<Suspense fallback={<HeroMarkClassic />}>
+					<HeroMark3D className="th-mark-3d-host" />
+				</Suspense>
+			) : (
+				<HeroMarkClassic />
+			)}
+		</div>
+	);
+}
 
 const bentoItems = [
 	{
@@ -42,7 +143,7 @@ const bentoItems = [
 	{
 		title: "Connected on TapeOut",
 		description:
-			"Tapehost links your repo to X Layer, OKX, and TapeOut so publish and read use the same stack.",
+			"Tapehost links your repo to GitHub, X Layer, and TapeOut so publish and read use the same stack.",
 		label: "Stack",
 		visual: "integration" as const,
 	},
@@ -126,22 +227,7 @@ export function TapehostLanding() {
 								</Link>
 							</div>
 						</div>
-						<svg className="th-mark" viewBox="0 0 240 240" aria-hidden>
-							<path d="M31.6822 29H98.8822L82.2822 94H13.8822L31.6822 29Z" />
-							<path d="M160.882 29H226.118L210.082 94H145.082L160.882 29Z" />
-							<path d="M82.3822 95H143.882L115.582 211H52.8822L82.3822 95Z" />
-						</svg>
-					</div>
-					<div className="th-wrap">
-						<figure className="th-reel">
-							<video
-								src="/marketing/hero-geometry.mp4"
-								autoPlay
-								muted
-								loop
-								playsInline
-							/>
-						</figure>
+						<HeroMarkHero />
 					</div>
 				</section>
 
@@ -167,11 +253,15 @@ export function TapehostLanding() {
 					</div>
 				</section>
 
-				<section className="th-section" id="how">
+				<section className="th-section th-has-backdrop" id="how">
+					<MarketingSectionBackdrop
+						kind="image"
+						src="/marketing/motion-track.jpg"
+					/>
 					<div className="th-wrap">
 						<div className="th-reveal">
 							<p className="th-kicker">How it works</p>
-							<h2>From a repository to a live site</h2>
+							<h2>From repo to live site</h2>
 						</div>
 						<ol className="th-steps">
 							{steps.map((step) => (
@@ -272,9 +362,7 @@ export function TapehostLanding() {
 						<a href="https://tapehost.cloud">Privacy</a>
 					</div>
 				</div>
-				<p className="th-word" aria-hidden>
-					tapehost
-				</p>
+				<FooterMarquee />
 			</footer>
 		</div>
 	);

@@ -303,13 +303,66 @@
 
 .th-hero {
 	position: relative;
-	padding: 5.5rem 0 0;
-	overflow: hidden;
+	padding: 5.5rem 0 4rem;
+	overflow-x: clip;
+	overflow-y: visible;
 	background-image:
 		linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
 		linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
 	background-size: 5rem 5rem;
 	background-position: center top;
+}
+
+.th-section.th-has-backdrop {
+	position: relative;
+	overflow: hidden;
+}
+
+.th-has-backdrop > .th-wrap {
+	position: relative;
+	z-index: 1;
+}
+
+.th-backdrop {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.th-backdrop-media {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: 100%;
+	object-fit: cover;
+	opacity: 0.42;
+	filter: grayscale(0.35) contrast(1.08) brightness(0.72);
+	transform: scale(1.03);
+}
+
+.th-backdrop::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background:
+		linear-gradient(
+			105deg,
+			rgba(7, 8, 12, 0.92) 0%,
+			rgba(7, 8, 12, 0.5) 42%,
+			rgba(7, 8, 12, 0.78) 100%
+		),
+		linear-gradient(to top, rgba(7, 8, 12, 0.65), transparent 35%);
+}
+
+.th-section.th-has-backdrop .th-backdrop-media {
+	opacity: 0.36;
+	object-position: center 35%;
 }
 
 .th-hero::after {
@@ -327,6 +380,7 @@
 	display: grid;
 	gap: 2.5rem;
 	align-items: center;
+	overflow: visible;
 }
 
 .th-hero-copy {
@@ -334,9 +388,52 @@
 }
 
 .th-mark {
-	width: min(100%, 22rem);
+	width: min(100%, 30rem);
 	height: auto;
 	justify-self: center;
+}
+
+.th-mark-3d {
+	position: relative;
+	width: min(100%, 30rem);
+	min-width: 16rem;
+	min-height: 16rem;
+	aspect-ratio: 1;
+	height: auto;
+	justify-self: center;
+	overflow: visible;
+	padding: 0;
+	box-sizing: border-box;
+}
+
+.th-mark-3d .th-mark-canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.th-mark-toggle {
+	cursor: pointer;
+}
+
+.th-mark-toggle:focus-visible {
+	outline: 2px solid rgba(255, 255, 255, 0.45);
+	outline-offset: 4px;
+}
+
+.th-mark-3d-host,
+.th-mark-canvas-host {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	min-height: inherit;
+}
+
+.th-mark-toggle .th-mark-classic {
+	display: block;
+	width: 100%;
+	height: 100%;
 }
 
 .th-mark path {
@@ -352,35 +449,6 @@
 
 .th-mark path:nth-child(3) {
 	animation-delay: -4.6s;
-}
-
-.th-reel {
-	position: relative;
-	z-index: 1;
-	height: 22rem;
-	margin: 3rem 0 0;
-	overflow: hidden;
-	border: 1px solid var(--th-line);
-	border-radius: 1.25rem;
-	background: #000;
-}
-
-.th-reel video {
-	display: block;
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	filter: grayscale(1) contrast(1.2) brightness(0.62);
-}
-
-.th-reel::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	background:
-		linear-gradient(to top, rgba(7, 8, 12, 0.72), transparent 32%),
-		radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.45));
-	pointer-events: none;
 }
 
 .th-hero h1,
@@ -680,15 +748,76 @@
 	text-decoration: none;
 }
 
-.th-word {
-	margin: 1.75rem 0 0;
+.th-footer-marquee {
+	margin-top: 1.75rem;
+	width: 100%;
+	overflow: hidden;
+	user-select: none;
+}
+
+.th-footer-marquee-track {
+	display: flex;
+	width: max-content;
+	animation: th-footer-marquee 90s linear infinite;
+}
+
+.th-footer-marquee-row {
+	display: flex;
+	align-items: center;
+	gap: clamp(1.5rem, 5vw, 3.5rem);
+	padding-right: clamp(1.5rem, 5vw, 3.5rem);
+}
+
+.th-footer-marquee-unit {
+	display: inline-flex;
+	align-items: center;
+	gap: clamp(1.5rem, 5vw, 3.5rem);
+	flex-shrink: 0;
+}
+
+.th-footer-marquee-word {
 	font-weight: 600;
 	font-size: clamp(4.5rem, 17vw, 13rem);
-	line-height: 0.8;
+	line-height: 0.9;
 	letter-spacing: -0.07em;
 	color: transparent;
 	-webkit-text-stroke: 1px rgba(255, 255, 255, 0.28);
-	user-select: none;
+	white-space: nowrap;
+}
+
+.th-footer-marquee-mark {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: clamp(2.75rem, 9vw, 5rem);
+	height: clamp(2.75rem, 9vw, 5rem);
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	border-radius: 50%;
+	box-sizing: border-box;
+}
+
+.th-footer-marquee-logo {
+	display: block;
+	width: 58%;
+	height: 58%;
+}
+
+.th-footer-marquee-logo path {
+	fill: none;
+	stroke: rgba(255, 255, 255, 0.28);
+	stroke-width: 7;
+	stroke-linejoin: round;
+}
+
+@keyframes th-footer-marquee {
+	from {
+		transform: translateX(-50%);
+	}
+
+	to {
+		transform: translateX(0);
+	}
 }
 
 .th-reveal {
@@ -732,17 +861,19 @@
 	}
 
 	.th-hero-grid {
-		grid-template-columns: 1.15fr 0.85fr;
-		min-height: 34rem;
+		grid-template-columns: 1fr 1fr;
+		min-height: 38rem;
 	}
 
 	.th-mark {
-		width: min(100%, 28rem);
+		width: min(100%, 42rem);
 		justify-self: end;
 	}
 
-	.th-reel {
-		height: 32rem;
+	.th-mark-3d {
+		width: min(100%, 42rem);
+		min-height: 22rem;
+		justify-self: end;
 	}
 
 	.th-split {

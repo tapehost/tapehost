@@ -670,7 +670,7 @@ const AutomationVisual = () => (
 
 const BRAND_HUB = [
   { src: '/marketing/xlayer.svg', x: '17%', y: '24%' },
-  { src: '/marketing/okx.svg', x: '83%', y: '24%', light: true },
+  { src: '/marketing/github.svg', x: '83%', y: '24%', light: true },
   { src: '/marketing/tapeout.svg', x: '17%', y: '78%' },
   { src: '/marketing/chrome.svg', x: '83%', y: '78%', light: true }
 ];
