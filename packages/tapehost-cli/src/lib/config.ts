@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { defaultApiUrl, defaultWebUrl } from "./defaults";
+import {
+  defaultApiUrl,
+  defaultWebUrl,
+  isLocalApiUrl,
+  isMonorepoDevCli,
+} from "./defaults";
 
 export type CliSession = {
   apiUrl: string;
@@ -23,9 +28,13 @@ type LegacyCredentialsFileV2 = {
   profiles: Record<string, CliSession>;
 };
 
+const PROJECT_LINK_DEFAULT_NETWORK = "operator-testnet-1952" as const;
+
 export type ProjectLink = {
   projectId: string;
-  defaultNetwork?: "operator-testnet-1952" | "operator-mainnet-fork";
+  defaultNetwork?: typeof PROJECT_LINK_DEFAULT_NETWORK;
+  /** Org slug when linked; used when --org / TAPEHOST_ORG are unset. */
+  orgSlug?: string;
 };
 
 const globalConfigDir = () => path.join(os.homedir(), ".config", "tapehost");
@@ -161,21 +170,46 @@ export function readProjectLinkFile(
   return JSON.parse(fs.readFileSync(filePath, "utf8")) as ProjectLinkFile;
 }
 
+function normalizeProjectLinkDefaultNetwork(
+  value: string | undefined,
+): typeof PROJECT_LINK_DEFAULT_NETWORK | undefined {
+  const raw = value?.trim();
+  if (!raw || raw === "operator-mainnet-fork") {
+    return raw === "operator-mainnet-fork"
+      ? PROJECT_LINK_DEFAULT_NETWORK
+      : undefined;
+  }
+  if (raw === PROJECT_LINK_DEFAULT_NETWORK) {
+    return PROJECT_LINK_DEFAULT_NETWORK;
+  }
+  return undefined;
+}
+
 export function loadProjectLink(cwd = process.cwd()): ProjectLink | null {
   const raw = readProjectLinkFile(cwd);
   if (!raw?.projectId?.trim()) {
     return null;
   }
+  const orgSlug = raw.orgSlug?.trim();
   return {
     projectId: raw.projectId.trim(),
-    defaultNetwork: raw.defaultNetwork,
+    defaultNetwork: normalizeProjectLinkDefaultNetwork(raw.defaultNetwork),
+    ...(orgSlug ? { orgSlug } : {}),
   };
 }
 
 export function saveProjectLink(link: ProjectLink, cwd = process.cwd()) {
   const dir = path.dirname(projectLinkPath(cwd));
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(projectLinkPath(cwd), `${JSON.stringify(link, null, 2)}\n`);
+  const defaultNetwork = normalizeProjectLinkDefaultNetwork(link.defaultNetwork);
+  const payload = {
+    ...link,
+    ...(defaultNetwork ? { defaultNetwork } : {}),
+  };
+  if (!defaultNetwork) {
+    delete (payload as { defaultNetwork?: string }).defaultNetwork;
+  }
+  fs.writeFileSync(projectLinkPath(cwd), `${JSON.stringify(payload, null, 2)}\n`);
 }
 
 export function clearProjectLink(cwd = process.cwd()) {
@@ -205,6 +239,36 @@ export function resolveApiUrlFromEnvOrFile(
 
 export function resolveApiUrl(): string {
   return resolveApiUrlFromEnvOrFile(loadCliSession());
+}
+
+/** Device login when not in monorepo dev: ignore a stale local session host. */
+export function resolveLoginApiUrl(): string {
+  const fromEnv = process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "");
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const session = loadCliSession();
+  const sessionApi = session?.apiUrl?.trim().replace(/\/$/, "") ?? "";
+  if (sessionApi && isLocalApiUrl(sessionApi) && !isMonorepoDevCli()) {
+    return defaultApiUrl();
+  }
+  return resolveApiUrlFromEnvOrFile(session);
+}
+
+export function resolveLoginWebUrl(apiUrl: string): string {
+  const fromEnv = process.env.TAPEHOST_WEB_URL?.trim()?.replace(/\/$/, "");
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const session = loadCliSession();
+  const sessionApi = session?.apiUrl?.trim() ?? "";
+  if (
+    session?.webUrl?.trim() &&
+    !(isLocalApiUrl(sessionApi) && !isMonorepoDevCli())
+  ) {
+    return session.webUrl.trim().replace(/\/$/, "");
+  }
+  return defaultWebUrl(apiUrl);
 }
 
 export function resolveWebUrlFromEnvOrFile(

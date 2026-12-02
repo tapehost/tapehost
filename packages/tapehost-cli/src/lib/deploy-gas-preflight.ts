@@ -11,9 +11,6 @@ import {
 	printDeploymentGasPreflight,
 } from "./print-gas-preflight";
 import type { TapehostClient } from "./trpc";
-import { withSpinner } from "./with-spinner";
-
-type NetworkProfile = "operator-testnet-1952" | "operator-mainnet-fork";
 
 export type DeployGasPreflightOutcome = {
 	preflight: DeploymentGasPreflightResult;
@@ -24,7 +21,7 @@ export async function runDeployGasPreflight(
 	client: TapehostClient,
 	input: {
 		projectId: string;
-		networkProfile: NetworkProfile;
+		networkProfile: "operator-testnet-1952";
 		webUrl?: string;
 	},
 ): Promise<DeployGasPreflightOutcome> {
@@ -32,12 +29,10 @@ export async function runDeployGasPreflight(
 
 	let preflight: DeploymentGasPreflightResult;
 	try {
-		preflight = await withSpinner("Estimating gas costs…", () =>
-			client.deploymentGas.preflight.mutate({
-				projectId: input.projectId,
-				networkProfile: input.networkProfile,
-			}),
-		);
+		preflight = await client.deploymentGas.preflight.mutate({
+			projectId: input.projectId,
+			networkProfile: input.networkProfile,
+		});
 	} catch (error) {
 		p.cancel(
 			error instanceof Error ? error.message : "Gas preflight failed",
@@ -62,40 +57,11 @@ export async function runDeployGasPreflight(
 			process.exit(0);
 		}
 		acknowledgedLowBalance = true;
-	}
-
-	preflight = await withSpinner("Refreshing gas estimate…", () =>
-		client.deploymentGas.preflight.mutate({
+		preflight = await client.deploymentGas.preflight.mutate({
 			projectId: input.projectId,
 			networkProfile: input.networkProfile,
-			proceedDespiteLowBalance: acknowledgedLowBalance || undefined,
-		}),
-	);
-
-	printDeploymentGasPreflight(preflight);
-
-	if (preflight.estimate.status === "unavailable") {
-		p.cancel("Gas estimate unavailable. Try again later.");
-		process.exit(1);
-	}
-
-	if (shouldBlockDeployWithoutAck(preflight) && !acknowledgedLowBalance) {
-		const ok = await p.confirm({
-			message: lowBalanceConfirmMessage(operatorFundUrl),
+			proceedDespiteLowBalance: true,
 		});
-		if (p.isCancel(ok) || !ok) {
-			p.cancel("Cancelled");
-			process.exit(0);
-		}
-		acknowledgedLowBalance = true;
-		preflight = await withSpinner("Refreshing gas estimate…", () =>
-			client.deploymentGas.preflight.mutate({
-				projectId: input.projectId,
-				networkProfile: input.networkProfile,
-				proceedDespiteLowBalance: true,
-			}),
-		);
-		printDeploymentGasPreflight(preflight);
 		if (preflight.estimate.status === "unavailable") {
 			p.cancel("Gas estimate unavailable. Try again later.");
 			process.exit(1);

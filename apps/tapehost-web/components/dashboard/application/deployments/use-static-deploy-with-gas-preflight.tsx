@@ -65,13 +65,19 @@ export function useStaticDeployWithGasPreflight({
 		useState<DeployableNetworkProfile>("operator-testnet-1952");
 
 	useEffect(() => {
+		const allowed = new Set(
+			(networkOptions ?? []).map((opt) => opt.networkProfile),
+		);
 		const stored = readStoredDeployNetwork(deployUnitId);
-		const fallback =
-			defaultNetworkProfile ??
-			stored ??
-			("operator-testnet-1952" as DeployableNetworkProfile);
-		setSelectedNetwork(fallback);
-	}, [defaultNetworkProfile, deployUnitId]);
+		const preferred =
+			defaultNetworkProfile ?? stored ?? ("operator-testnet-1952" as DeployableNetworkProfile);
+		if (allowed.size > 0 && !allowed.has(preferred)) {
+			const sole = networkOptions![0]!.networkProfile as DeployableNetworkProfile;
+			setSelectedNetwork(sole);
+			return;
+		}
+		setSelectedNetwork(preferred);
+	}, [defaultNetworkProfile, deployUnitId, networkOptions]);
 
 	const runPreflightForNetwork = useCallback(
 		async (networkProfile: DeployableNetworkProfile, opts?: {

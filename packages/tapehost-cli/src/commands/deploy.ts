@@ -1,8 +1,10 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { projectDeploymentsUrl } from "../lib/dashboard-url";
-import { absoluteTapeHref } from "../lib/tape-access-url";
 import { runDeployGasPreflight } from "../lib/deploy-gas-preflight";
+import {
+  printDeploymentDashboard,
+  printDeploymentTapeLinks,
+} from "../lib/deployment-links";
 import {
   findNewestDeploymentAfter,
   waitForDeploymentById,
@@ -18,22 +20,23 @@ import {
 import { zipProjectDirectory } from "../lib/project-zip";
 import { uploadCliSource } from "../lib/upload-cli-source";
 import { createStderrStatus } from "../lib/stderr-status";
+import { handleNotSignedIn } from "../lib/cli-auth";
+import { handleProjectAccessError } from "../lib/cli-request-error";
 import type { TapehostClient } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
+import {
+  deploymentStatusLabel,
+} from "../lib/cli-labels";
 
-type NetworkProfile = "operator-testnet-1952" | "operator-mainnet-fork";
+const DEPLOY_NETWORK_PROFILE = "operator-testnet-1952" as const;
 
 export const deployCommand = defineCommand({
   meta: {
+    name: "deploy",
     description: "Deploy this directory (CLI upload or linked GitHub project)",
   },
   args: {
     ...ORG_ARGS,
-    prod: {
-      type: "boolean",
-      description: "Deploy to mainnet profile",
-      default: false,
-    },
     logs: {
       type: "boolean",
       description: "Stream build logs in the terminal",
@@ -41,7 +44,7 @@ export const deployCommand = defineCommand({
     },
   },
   async run({ args }) {
-    p.intro(args.prod ? "Deploy (mainnet)" : "Deploy (testnet)");
+    p.intro("Deploy");
 
     let client: TapehostClient;
     let webUrl: string;
@@ -50,7 +53,6 @@ export const deployCommand = defineCommand({
     let apiKey: string;
     let link: Awaited<ReturnType<typeof ensureProjectLink>>;
     let project: Awaited<ReturnType<TapehostClient["project"]["one"]["query"]>>;
-    let networkProfile: NetworkProfile;
     let previousTopId: string | null;
     let before: Awaited<
       ReturnType<TapehostClient["deployment"]["allByProject"]["query"]>
@@ -65,14 +67,15 @@ export const deployCommand = defineCommand({
         apiKey,
         link,
         project,
-        networkProfile,
         previousTopId,
         before,
-      } = await withSpinner("Preparing deploy…", async () => {
+      } = await (async () => {
         const ctx = await resolveTapehostContext({
           orgSlug: resolveOrgSlugFromArgs(args),
         });
-        const resolvedLink = await ensureProjectLink(ctx.client);
+        const resolvedLink = await ensureProjectLink(ctx.client, {
+          orgSlug: ctx.orgSlug,
+        });
         await assertLinkedProjectInOrg(
           ctx.client,
           resolvedLink.projectId,
@@ -83,16 +86,13 @@ export const deployCommand = defineCommand({
         });
         const networks =
           await ctx.client.deployment.listDeploymentNetworks.query();
-        const profile: NetworkProfile = args.prod
-          ? "operator-mainnet-fork"
-          : "operator-testnet-1952";
-        const allowed = networks.some((n) => n.networkProfile === profile);
-        if (!allowed) {
-          throw new Error(
-            args.prod
-              ? "Mainnet deploy is not enabled on this host."
-              : "Testnet deploy is not available.",
-          );
+        if (
+          !networks.some(
+            (n: { networkProfile: string }) =>
+              n.networkProfile === DEPLOY_NETWORK_PROFILE,
+          )
+        ) {
+          throw new Error("Testnet deploy is not available on this host.");
         }
         const deploymentHistory =
           await ctx.client.deployment.allByProject.query({
@@ -102,105 +102,88 @@ export const deployCommand = defineCommand({
           ...ctx,
           link: resolvedLink,
           project: resolvedProject,
-          networkProfile: profile,
           previousTopId: deploymentHistory[0]?.deploymentId ?? null,
           before: deploymentHistory,
         };
-      }));
+      })());
     } catch (error) {
+      if (handleNotSignedIn(error)) {
+        return;
+      }
+      if (handleProjectAccessError(error)) {
+        return;
+      }
       p.cancel(error instanceof Error ? error.message : "Prepare failed");
       process.exit(1);
     }
 
     const useCliSource = project.sourceType === "cli";
-    if (useCliSource && args.prod) {
-      p.cancel("CLI directory deploy is testnet-only for now. Omit --prod.");
-      process.exit(1);
-    }
-
-    if (args.prod) {
-      const ok = await p.confirm({
-        message:
-          "Deploy to mainnet? This can incur real OKB gas fees on X Layer.",
-      });
-      if (p.isCancel(ok) || !ok) {
-        p.cancel("Cancelled");
-        process.exit(0);
-      }
-    }
 
     const { gasPreflightAck } = await runDeployGasPreflight(client, {
       projectId: link.projectId,
-      networkProfile,
+      networkProfile: DEPLOY_NETWORK_PROFILE,
       webUrl,
     });
 
     const useRedeploy =
       !useCliSource && before.some((d) => d.status === "done");
 
-    const spinner = p.spinner();
     let deploymentId: string;
 
     if (useCliSource) {
-      spinner.start("Reserving deployment…");
-      const reserved = await client.project.reserveCliDeploy.mutate({
-        projectId: link.projectId,
-        networkProfile,
-        gasPreflightAck,
+      deploymentId = await withSpinner("Uploading and queueing…", async () => {
+        const reserved = await client.project.reserveCliDeploy.mutate({
+          projectId: link.projectId,
+          networkProfile: DEPLOY_NETWORK_PROFILE,
+          gasPreflightAck,
+        });
+        const id = reserved.deploymentId;
+        const zipPath = await zipProjectDirectory();
+        try {
+          await uploadCliSource(id, zipPath, {
+            apiUrl,
+            apiKey,
+            orgSlug: resolveOrgSlugFromArgs(args),
+          });
+          await client.project.commitCliDeploy.mutate({
+            projectId: link.projectId,
+            deploymentId: id,
+            gasPreflightAck,
+            networkProfile: DEPLOY_NETWORK_PROFILE,
+          });
+        } finally {
+          fs.unlink(zipPath, () => undefined);
+        }
+        return id;
       });
-      deploymentId = reserved.deploymentId;
-      spinner.stop("Packing source…");
-      const packSpinner = p.spinner();
-      packSpinner.start("Creating zip…");
-      const zipPath = await zipProjectDirectory();
-      try {
-        packSpinner.stop("Uploading…");
-        const uploadSpinner = p.spinner();
-        uploadSpinner.start("Uploading source…");
-        await uploadCliSource(deploymentId, zipPath, {
-          apiUrl,
-          apiKey,
-          orgSlug: resolveOrgSlugFromArgs(args),
-        });
-        uploadSpinner.stop("Queueing build…");
-        await client.project.commitCliDeploy.mutate({
-          projectId: link.projectId,
-          deploymentId,
-          gasPreflightAck,
-          networkProfile,
-        });
-      } finally {
-        fs.unlink(zipPath, () => undefined);
-      }
     } else {
-      spinner.start("Starting deployment…");
-      if (useRedeploy) {
-        await client.project.redeploy.mutate({
-          projectId: link.projectId,
-          networkProfile,
-          gasPreflightAck,
-        });
-      } else {
-        await client.project.deploy.mutate({
-          projectId: link.projectId,
-          networkProfile,
-          gasPreflightAck,
-        });
-      }
-      spinner.stop("Deployment queued");
-      deploymentId = await withSpinner("Waiting for deployment ID…", () =>
-        findNewestDeploymentAfter(client, link.projectId, previousTopId),
-      );
+      deploymentId = await withSpinner("Starting deployment…", async () => {
+        if (useRedeploy) {
+          await client.project.redeploy.mutate({
+            projectId: link.projectId,
+            networkProfile: DEPLOY_NETWORK_PROFILE,
+            gasPreflightAck,
+          });
+        } else {
+          await client.project.deploy.mutate({
+            projectId: link.projectId,
+            networkProfile: DEPLOY_NETWORK_PROFILE,
+            gasPreflightAck,
+          });
+        }
+        return findNewestDeploymentAfter(
+          client,
+          link.projectId,
+          previousTopId,
+        );
+      });
     }
 
     p.log.success("Deployment queued");
-    const dash = projectDeploymentsUrl(link.projectId, webUrl);
-    p.log.info(`Dashboard: ${dash}`);
-    p.log.info(`Deployment: ${deploymentId}`);
+    printDeploymentDashboard(link.projectId, webUrl);
+    await printDeploymentTapeLinks(client, deploymentId, webUrl);
     if (!args.logs) {
-      p.log.message(
-        "Live logs: open the dashboard, or use `tapehost deploy --logs`.",
-      );
+      p.log.message("Tip: `tapehost deploy --logs` streams build output.");
     }
 
     if (args.logs) {
@@ -230,16 +213,14 @@ export const deployCommand = defineCommand({
       if (result.status === "done") {
         p.log.success("Deployment complete");
       } else {
-        p.log.warn(`Deployment ${result.status}`);
+        p.log.warn(deploymentStatusLabel(result.status));
       }
       finishDeploy(
         client,
         link.projectId,
         deploymentId,
-        networkProfile,
         result.status,
         webUrl,
-        { skipIds: true },
       );
       if (result.status === "error") {
         p.cancel(result.errorMessage || "Deployment failed");
@@ -259,16 +240,14 @@ export const deployCommand = defineCommand({
     waitSpinner.stop(
       result.status === "done"
         ? "Deployment complete"
-        : `Deployment ${result.status}`,
+        : deploymentStatusLabel(result.status),
     );
     await finishDeploy(
       client,
       link.projectId,
       deploymentId,
-      networkProfile,
       result.status,
       webUrl,
-      { skipIds: true },
     );
     if (result.status === "error") {
       p.cancel(result.errorMessage || "Deployment failed");
@@ -279,34 +258,19 @@ export const deployCommand = defineCommand({
 
 async function finishDeploy(
   client: TapehostClient,
-  projectId: string,
+  _projectId: string,
   deploymentId: string,
-  networkProfile: NetworkProfile,
   status: string,
   webUrl: string,
-  opts?: { skipIds?: boolean },
 ) {
-  if (!opts?.skipIds) {
-    p.log.info(`Dashboard: ${projectDeploymentsUrl(projectId, webUrl)}`);
-    p.log.info(`Deployment: ${deploymentId}`);
-  }
-  p.log.info(`Network: ${networkProfile}`);
-  p.log.info(`Status: ${status}`);
-  if (status === "done") {
-    try {
-      const access = await withSpinner("Fetching tape URL…", () =>
-        client.deployment.tapeAccess.query({ deploymentId }),
-      );
-      const tapeLink = absoluteTapeHref(access?.tapeUrl, webUrl);
-      const viewerLink = absoluteTapeHref(access?.containerViewerUrl, webUrl);
-      if (tapeLink) {
-        p.log.success(`Tape URL: ${tapeLink}`);
-      } else if (viewerLink) {
-        p.log.success(`Viewer: ${viewerLink}`);
-      }
-    } catch {
-      // optional
-    }
-  }
-  p.outro("");
+  const hasTape = await printDeploymentTapeLinks(
+    client,
+    deploymentId,
+    webUrl,
+  );
+  const outro =
+    status === "done" && hasTape
+      ? "Live on Tape"
+      : deploymentStatusLabel(status);
+  p.outro(outro);
 }

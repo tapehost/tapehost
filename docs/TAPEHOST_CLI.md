@@ -116,14 +116,13 @@ Requires `zip` on your PATH for `tapehost deploy` packaging.
 | `tapehost deploy`                      | **Primary flow:** auto-create project if needed, zip cwd, upload, build, publish (no Git, no dashboard) |
 | `tapehost init`                        | Create serverless project + GitHub link (optional; Git-first setup)                                     |
 | `tapehost link`                        | Pick an existing app (CLI or GitHub)                                                                    |
-| `tapehost` (no subcommand)             | Same as `tapehost deploy`                                                                               |
+| `tapehost` (no subcommand)             | Show command list and usage (`tapehost --help`)                                                         |
 | `tapehost login` / `logout` / `whoami` | Auth (`whoami` is account-only; not the publishing wallet)                                              |
 | `tapehost orgs list`                   | Organizations you belong to (starred default, slug, role); `tapehost orgs` is the same                  |
 | `tapehost deploy --org <slug>`         | Deploy in that org (membership required; same for `link`, `init`, `deployments`, `inspect`, `operator`) |
-| `tapehost operator`                    | Publishing (operator) wallet address + OKB balances per network (org-scoped)                            |
+| `tapehost operator`                    | Publishing (operator) wallet address + OKB balance on X Layer testnet (org-scoped)                      |
 | `tapehost operator --json`             | Machine-readable wallet + balance snapshots                                                             |
 | `tapehost deploy --logs`               | Stream build logs in the terminal                                                                       |
-| `tapehost deploy --prod`               | GitHub-linked apps only (mainnet fork)                                                                  |
 | `tapehost deployments`                 | List recent deployments                                                                                 |
 | `tapehost inspect <id>`                | Deployment details + tape URL when done                                                                 |
 
@@ -140,7 +139,7 @@ Requires `zip` on your PATH for `tapehost deploy` packaging.
 - Build from **linked GitHub** on **tapehost-build** (redeploy uses latest branch ref).
 - Use `tapehost init` or `tapehost link` to bind a repo first.
 
-- Default network: `operator-testnet-1952`. `--prod` uses `operator-mainnet-fork` when enabled on the API (GitHub apps).
+- All deploys use **X Layer testnet** (`operator-testnet-1952`).
 - **Gas preflight:** every `tapehost deploy` prints estimated gas, minimum total, recommended operator balance, current balance, and expected transactions (same data as the dashboard modal). If balance is low, the CLI warns with dashboard-aligned copy and links to `tapehost operator` and `{webUrl}/operator` before you confirm.
 - Fund the **operator wallet** (on-chain OKB for publish txs), not your login wallet—use `tapehost operator` or the dashboard **Operator** page.
 

@@ -5,6 +5,7 @@ import {
   loadCliSession,
   resolveCredentialsFromEnv,
 } from "./config";
+import { NotSignedInError } from "./cli-auth";
 import { defaultApiUrl } from "./defaults";
 
 export const TAPEHOST_ORG_SLUG_HEADER = "x-tapehost-org-slug";
@@ -16,9 +17,7 @@ export function resolveApiKey(): string {
   }
   const stored = loadCliSession()?.apiKey;
   if (!stored) {
-    throw new Error(
-      "Not logged in. Run `tapehost login` or set TAPEHOST_API_KEY.",
-    );
+    throw new NotSignedInError();
   }
   return stored;
 }
@@ -48,9 +47,7 @@ export function createTapehostClient(options?: TapehostClientOptions) {
     resolveCredentialsFromEnv()?.apiKey ||
     loadCliSession()?.apiKey;
   if (!apiKey?.trim()) {
-    throw new Error(
-      "Not logged in. Run `tapehost login` or set TAPEHOST_API_KEY.",
-    );
+    throw new NotSignedInError();
   }
   const orgSlug = options?.orgSlug?.trim();
   return createTRPCClient<AppRouter>({

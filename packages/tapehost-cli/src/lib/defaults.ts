@@ -25,7 +25,7 @@ export function isMonorepoDevCli(): boolean {
   return process.env.TAPEHOST_CLI_DEV === "1";
 }
 
-function isLocalApiUrl(apiUrl: string): boolean {
+export function isLocalApiUrl(apiUrl: string): boolean {
   return apiUrl.includes("127.0.0.1") || apiUrl.includes("localhost");
 }
 

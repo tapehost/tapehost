@@ -35,9 +35,11 @@ describe("printDeploymentGasPreflight", () => {
 		printDeploymentGasPreflight(preflight);
 
 		expect(step).toHaveBeenCalledWith("Deploy cost estimate");
-		expect(message.mock.calls.some((c) => String(c[0]).includes("Estimated gas cost"))).toBe(
-			true,
-		);
+		expect(
+			message.mock.calls.some((c) =>
+				String(c[0]).includes("Estimated minimum total"),
+			),
+		).toBe(true);
 		step.mockRestore();
 		message.mockRestore();
 	});

@@ -910,15 +910,18 @@ importers:
       '@clack/prompts':
         specifier: ^0.10.0
         version: 0.10.1
-      '@tapehost/cli-types':
-        specifier: workspace:*
-        version: link:../tapehost-cli-types
       '@trpc/client':
         specifier: 11.10.0
         version: 11.10.0(@trpc/server@11.10.0(typescript@5.9.3))(typescript@5.9.3)
       citty:
         specifier: ^0.1.6
         version: 0.1.6
+      consola:
+        specifier: ^3.4.2
+        version: 3.4.2
+      date-fns:
+        specifier: 3.6.0
+        version: 3.6.0
       open:
         specifier: ^10.1.0
         version: 10.2.0
@@ -926,6 +929,9 @@ importers:
         specifier: ^2.2.2
         version: 2.2.7
     devDependencies:
+      '@tapehost/cli-types':
+        specifier: workspace:*
+        version: link:../tapehost-cli-types
       '@trpc/server':
         specifier: 11.10.0
         version: 11.10.0(typescript@5.9.3)

@@ -21,10 +21,16 @@ function isStaleProjectLinkError(error: unknown): boolean {
 
 export async function ensureProjectLink(
 	client: TapehostClient,
-	cwd = process.cwd(),
+	options?: { cwd?: string; orgSlug?: string },
 ): Promise<ProjectLink> {
+	const cwd = options?.cwd ?? process.cwd();
+	const orgSlug = options?.orgSlug?.trim();
 	let existing = loadProjectLink(cwd);
 	if (existing) {
+		if (orgSlug && existing.orgSlug !== orgSlug) {
+			existing = { ...existing, orgSlug };
+			saveProjectLink(existing, cwd);
+		}
 		try {
 			await client.project.one.query({ projectId: existing.projectId });
 			return existing;
@@ -44,6 +50,7 @@ export async function ensureProjectLink(
 	const link: ProjectLink = {
 		projectId: created.projectId,
 		defaultNetwork: "operator-testnet-1952",
+		...(orgSlug ? { orgSlug } : {}),
 	};
 	saveProjectLink(link, cwd);
 	return link;

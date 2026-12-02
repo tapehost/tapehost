@@ -1,15 +1,18 @@
 import {
   loadCliSession,
+  loadProjectLink,
   resolveApiUrlFromEnvOrFile,
   resolveWebUrlFromEnvOrFile,
   type CliSession,
 } from "./config";
+import { NotSignedInError } from "./cli-auth";
 import { createTapehostClient, type TapehostClient } from "./trpc";
 
 export const ORG_ARGS = {
   org: {
     type: "string" as const,
-    description: "Organization slug (override; default is starred org in dashboard)",
+    description:
+      "Organization slug (override; default is org in .tapehost/project.json, else starred org)",
     required: false,
   },
 };
@@ -23,15 +26,20 @@ export type TapehostContext = {
   organizationId: string;
 };
 
-export function resolveOrgSlugFromArgs(args: {
-  org?: unknown;
-}): string | undefined {
+export function resolveOrgSlugFromArgs(
+  args: { org?: unknown },
+  cwd = process.cwd(),
+): string | undefined {
   const fromArg = typeof args.org === "string" ? args.org.trim() : "";
   if (fromArg) {
     return fromArg;
   }
   const fromEnv = process.env.TAPEHOST_ORG?.trim();
-  return fromEnv || undefined;
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const fromLink = loadProjectLink(cwd)?.orgSlug?.trim();
+  return fromLink || undefined;
 }
 
 function orgSlugKey(org: { id: string; slug: string | null | undefined }) {
@@ -81,9 +89,7 @@ function resolveSession(): CliSession {
   }
   const session = loadCliSession();
   if (!session) {
-    throw new Error(
-      "Not logged in. Run `tapehost login` or set TAPEHOST_API_KEY.",
-    );
+    throw new NotSignedInError();
   }
   return session;
 }

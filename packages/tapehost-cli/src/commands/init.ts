@@ -8,19 +8,32 @@ import {
 	resolveOrgSlugFromArgs,
 	resolveTapehostContext,
 } from "../lib/org-context";
+import { handleNotSignedIn } from "../lib/cli-auth";
 
 export const initCommand = defineCommand({
-	meta: { description: "Create a serverless DeWEB project and link this directory" },
+	meta: {
+		name: "init",
+		description: "Create a serverless DeWEB project and link this directory",
+	},
 	args: {
 		...ORG_ARGS,
 	},
 	async run({ args }) {
-		p.log.info(
-			"Tip: run `tapehost deploy` from your app folder to publish without Git first.",
-		);
-		const { client, webUrl } = await resolveTapehostContext({
-			orgSlug: resolveOrgSlugFromArgs(args),
-		});
+		let client: Awaited<
+			ReturnType<typeof resolveTapehostContext>
+		>["client"];
+		let webUrl: string;
+		let orgSlug: string;
+		try {
+			({ client, webUrl, orgSlug } = await resolveTapehostContext({
+				orgSlug: resolveOrgSlugFromArgs(args),
+			}));
+		} catch (error) {
+			if (handleNotSignedIn(error)) {
+				return;
+			}
+			throw error;
+		}
 		const providers = await client.github.githubProviders.query();
 		if (providers.length === 0) {
 			p.log.warn("No GitHub account connected.");
@@ -140,6 +153,7 @@ export const initCommand = defineCommand({
 		saveProjectLink({
 			projectId,
 			defaultNetwork: "operator-testnet-1952",
+			orgSlug,
 		});
 
 		spinner.stop("Project created");

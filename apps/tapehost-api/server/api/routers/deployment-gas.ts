@@ -5,6 +5,10 @@ import { db } from "@tapehost/server/db";
 import { projects } from "@tapehost/server/db/schema";
 import { assertUserCanAccessProject } from "@tapehost/server/services/project";
 import { eq } from "drizzle-orm";
+import {
+	MAINNET_DEPLOY_UNAVAILABLE_MESSAGE,
+	assertMainnetForkDeployRequestedAllowed,
+} from "@tapehost/server/lib/deweb-publish/deployment-networks";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
@@ -30,6 +34,20 @@ export const deploymentGasRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
+			try {
+				assertMainnetForkDeployRequestedAllowed(input.networkProfile);
+			} catch (error) {
+				const message =
+					error instanceof Error ? error.message : MAINNET_DEPLOY_UNAVAILABLE_MESSAGE;
+				throw new TRPCError({
+					code:
+						message === MAINNET_DEPLOY_UNAVAILABLE_MESSAGE
+							? "BAD_REQUEST"
+							: "INTERNAL_SERVER_ERROR",
+					message,
+				});
+			}
+
 			const project = await db.query.projects.findFirst({
 				where: eq(projects.projectId, input.projectId),
 			});

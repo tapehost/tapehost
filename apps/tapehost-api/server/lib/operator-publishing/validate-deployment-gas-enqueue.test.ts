@@ -31,6 +31,18 @@ import { validateDeploymentGasEnqueue } from "../../../../../packages/server/src
 describe("validateDeploymentGasEnqueue", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		delete process.env.TAPEHOST_ENABLE_MAINNET_FORK;
+	});
+
+	it("rejects mainnet profile when fork deploys are disabled", async () => {
+		await expect(
+			validateDeploymentGasEnqueue({
+				applicationId: "app-1",
+				customerUserId: "user-1",
+				networkProfile: "operator-mainnet-fork",
+			}),
+		).rejects.toThrow(/temporarily unavailable/);
+		expect(mockPreflight).not.toHaveBeenCalled();
 	});
 
 	it("allows deploy when balance is above recommendation", async () => {
