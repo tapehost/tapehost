@@ -12,6 +12,8 @@ import { auth } from "../server/lib/auth.js";
 import { IS_SERVERLESS } from "../server/runtime/serverless.js";
 import { registerDeploymentWorkerRoutes } from "../server/internal/deployment-worker-routes.js";
 import { registerOperatorSigningRoutes } from "../server/internal/operator-signing-routes.js";
+import { registerStudioInternalRoutes } from "../server/internal/studio-routes.js";
+import { registerStudioDevUiProxy } from "../server/studio/studio-api-proxy.js";
 import { testnetRpcProxy } from "../server/utils/testnet-rpc-proxy.js";
 
 const corsOrigin: cors.CorsOptions["origin"] = (origin, cb) => {
@@ -73,6 +75,21 @@ export const prepareApp = async (app: Express): Promise<Express> => {
 	app.use(express.json({ limit: "25mb" }));
 	registerDeploymentWorkerRoutes(app);
 	registerOperatorSigningRoutes(app);
+	registerStudioInternalRoutes(app);
+	if (process.env.TAPEHOST_STUDIO_EMBEDDED !== "0") {
+		try {
+			const { registerStudioRoutes } = await import(
+				"../server/studio/register-studio-routes.js"
+			);
+			registerStudioRoutes(app);
+		} catch (err) {
+			console.warn(
+				"[studio] Route registration failed:",
+				err instanceof Error ? err.message : err,
+			);
+		}
+	}
+	registerStudioDevUiProxy(app);
 	app.use("/api/trpc", trpcMiddleware);
 	registerOpenApiRoutes(app);
 	return app;

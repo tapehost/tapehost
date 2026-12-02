@@ -7,8 +7,53 @@ import { defineConfig, loadEnv } from "vite";
 
 const rootDir = path.resolve(__dirname);
 const repoRoot = path.resolve(rootDir, "../..");
+const studioRoot = path.resolve(rootDir, "../tapehost-studio");
 const nextCompat = path.join(rootDir, "src/next-compat");
 const serverSrc = path.resolve(rootDir, "../tapehost-api/server");
+
+const resolveAtImport = (
+	baseRoot: string,
+	sourcePath: string,
+): string | null => {
+	const rel = sourcePath.startsWith("@/") ? sourcePath.slice(2) : sourcePath;
+	const candidates = [
+		path.join(baseRoot, rel),
+		`${path.join(baseRoot, rel)}.ts`,
+		`${path.join(baseRoot, rel)}.tsx`,
+		`${path.join(baseRoot, rel)}.js`,
+		`${path.join(baseRoot, rel)}.jsx`,
+		path.join(baseRoot, rel, "index.ts"),
+		path.join(baseRoot, rel, "index.tsx"),
+	];
+	for (const file of candidates) {
+		if (fs.existsSync(file) && fs.statSync(file).isFile()) {
+			return file;
+		}
+	}
+	return null;
+};
+
+const isStudioModule = (importer: string | undefined): boolean => {
+	if (!importer) return false;
+	const norm = importer.replaceAll("\\", "/");
+	if (norm.includes("/tapehost-studio/")) return true;
+	try {
+		return path.resolve(importer).startsWith(`${studioRoot}${path.sep}`);
+	} catch {
+		return false;
+	}
+};
+
+/** Resolve `@/` to tapehost-web or tapehost-studio depending on the importing file. */
+const tapehostAtAlias = (): Plugin => ({
+	name: "tapehost-at-alias",
+	enforce: "pre",
+	resolveId(source, importer) {
+		if (!source.startsWith("@/")) return null;
+		const base = isStudioModule(importer) ? studioRoot : rootDir;
+		return resolveAtImport(base, source);
+	},
+});
 
 const TAPE_LINK_PATH =
 	/^\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/.*)?$/i;
@@ -131,7 +176,9 @@ export default defineConfig(({ mode }) => {
 	];
 
 	return {
+		assetsInclude: ["**/*.wasm"],
 		plugins: [
+			tapehostAtAlias(),
 			react(),
 			tailwindcss(),
 			tapeLinkRoutes(),
@@ -156,6 +203,9 @@ export default defineConfig(({ mode }) => {
 					tapehostEnv.NEXT_PUBLIC_METRICS_TOKEN ??
 					"my-token",
 			),
+			"process.env.NEXT_PUBLIC_TAPEHOST_STUDIO_API_PREFIX": JSON.stringify(
+				env.NEXT_PUBLIC_TAPEHOST_STUDIO_API_PREFIX ?? "/api/studio",
+			),
 		},
 		resolve: {
 			alias: [
@@ -171,13 +221,17 @@ export default defineConfig(({ mode }) => {
 					find: "@tapehost/server",
 					replacement: path.join(serverSrc, "index.ts"),
 				},
-				{ find: "@", replacement: rootDir },
+				{
+					find: /^@tapehost-studio\/(.+)$/,
+					replacement: `${studioRoot}/$1`,
+				},
 				{ find: "next/link", replacement: path.join(nextCompat, "link.tsx") },
 				{ find: "next/router", replacement: path.join(nextCompat, "router.ts") },
 				{
 					find: "next/navigation",
 					replacement: path.join(nextCompat, "navigation.ts"),
 				},
+				{ find: "next/image", replacement: path.join(nextCompat, "image.tsx") },
 				{ find: "next/head", replacement: path.join(nextCompat, "head.tsx") },
 				{ find: "next/dynamic", replacement: path.join(nextCompat, "dynamic.tsx") },
 				{ find: "next/script", replacement: path.join(nextCompat, "script.tsx") },

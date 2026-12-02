@@ -157,6 +157,9 @@ const Page_dashboard_settings_deployments = createLazyPage(
 const Page_dashboard_requests = createLazyPage(
 	() => import("../../pages-next/dashboard/requests"),
 );
+const Page_dashboard_studio = createLazyPage(
+	() => import("../../pages-next/dashboard/studio"),
+);
 const Page_dashboard_sandboxes_index = createLazyPage(
 	() => import("../../pages-next/dashboard/sandboxes/index"),
 );
@@ -389,6 +392,10 @@ export const NextPagesRoutes = () => (
 		<Route
 			path="/projects/new"
 			element={<NextPage Page={Page_dashboard_projects_new} />}
+		/>
+		<Route
+			path="/studio"
+			element={<NextPage Page={Page_dashboard_studio} />}
 		/>
 		<Route path="/register" element={<NextPage Page={Page_register} />} />
 		<Route

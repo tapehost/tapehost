@@ -18,5 +18,7 @@
 	"rtl": false,
 	"menuColor": "default",
 	"menuAccent": "subtle",
-	"registries": {}
+	"registries": {
+		"@rare-ui": "https://raw.githubusercontent.com/swamimalode07/rare-ui/main/public/r/{name}.json"
+	}
 }

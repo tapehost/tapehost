@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import alias from "esbuild-plugin-alias";
+import { studioPathsPlugin } from "./esbuild/studio-paths-plugin.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(__dirname, "server");
@@ -40,6 +41,7 @@ const __dirname = __tapehostDirname(__filename);`,
 	],
 	logLevel: "info",
 	plugins: [
+		studioPathsPlugin(),
 		alias({
 			dotenv: path.join(__dirname, "esbuild/dotenv-stub.mjs"),
 			"@tapehost/server": path.join(serverRoot, "index.ts"),

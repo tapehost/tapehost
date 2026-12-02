@@ -189,6 +189,14 @@ const TAPE_VIEWER_NAV_ITEM: SingleNavItem = {
 	openTapeViewer: true,
 };
 
+const STUDIO_NAV_ITEM: SingleNavItem = {
+	isSingle: true,
+	title: "Studio",
+	url: "/studio",
+	icon: BotIcon,
+	isEnabled: ({ permissions }) => !!permissions?.project.create,
+};
+
 // Menu items
 // Consists of unfiltered home, settings, and help items
 // The items are filtered based on the user's role and permissions
@@ -207,6 +215,7 @@ const MENU: Menu = {
 			url: "/projects",
 			icon: Folder,
 		},
+		STUDIO_NAV_ITEM,
 		TAPE_VIEWER_NAV_ITEM,
 		OPERATOR_NAV_ITEM,
 		{
@@ -526,6 +535,7 @@ const SERVERLESS_MENU: Menu = {
 			url: "/projects",
 			icon: Folder,
 		},
+		STUDIO_NAV_ITEM,
 		OPERATOR_NAV_ITEM,
 		TAPE_VIEWER_NAV_ITEM,
 	],

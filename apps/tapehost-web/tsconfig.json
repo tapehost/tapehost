@@ -17,17 +17,20 @@
 			"@/*": ["./*"],
 			"@/server/api/root": ["../tapehost-api/server/api/root.ts"],
 			"@tapehost/server": ["../tapehost-api/server/index.ts"],
-			"@tapehost/server/*": ["../tapehost-api/server/*"]
+			"@tapehost/server/*": ["../tapehost-api/server/*"],
+			"@tapehost-studio/*": ["../tapehost-studio/*"]
 		}
 	},
 	"include": [
 		"src",
+		"types",
 		"components",
 		"hooks",
 		"lib",
 		"utils",
 		"pages-next",
 		"server",
-		"styles"
+		"styles",
+		"../tapehost-studio/components/studio/types.ts"
 	]
 }
