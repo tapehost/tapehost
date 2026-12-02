@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { TRPCClientError } from "@trpc/client";
-import { isUnreachableApiError } from "./cli-request-error";
+import {
+	handleProjectAccessError,
+	isUnreachableApiError,
+} from "./cli-request-error";
 
 describe("isUnreachableApiError", () => {
 	it("detects fetch failed from tRPC", () => {
@@ -18,5 +21,14 @@ describe("isUnreachableApiError", () => {
 
 	it("ignores unrelated errors", () => {
 		expect(isUnreachableApiError(new Error("Bad Request"))).toBe(false);
+	});
+
+	it("handles project access errors", () => {
+		expect(
+			handleProjectAccessError(
+				new Error("You do not have access to this project"),
+			),
+		).toBe(true);
+		expect(handleProjectAccessError(new Error("nope"))).toBe(false);
 	});
 });

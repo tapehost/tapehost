@@ -1,6 +1,6 @@
 import * as p from "@clack/prompts";
 import { TRPCClientError } from "@trpc/client";
-import { resolveApiUrl } from "./config";
+import { loadProjectLink, resolveApiUrl } from "./config";
 import { isLocalApiUrl, isMonorepoDevCli } from "./defaults";
 
 function errorCauseChain(error: unknown): Error[] {
@@ -56,5 +56,34 @@ export function handleRequestError(error: unknown, apiUrl?: string): boolean {
 		return false;
 	}
 	reportUnreachableApi(apiUrl ?? resolveApiUrl());
+	return true;
+}
+
+function projectAccessMessage(error: unknown): boolean {
+	if (error instanceof TRPCClientError) {
+		return error.message.includes("You do not have access to this project");
+	}
+	return (
+		error instanceof Error &&
+		error.message.includes("You do not have access to this project")
+	);
+}
+
+export function handleProjectAccessError(error: unknown): boolean {
+	if (!projectAccessMessage(error)) {
+		return false;
+	}
+	const link = loadProjectLink();
+	p.log.message("This project is not in the active organization.");
+	if (link?.orgSlug) {
+		p.log.info(
+			`Try \`tapehost link --org ${link.orgSlug}\` to refresh the link file, or pass \`--org ${link.orgSlug}\`.`,
+		);
+	} else {
+		p.log.info(
+			"Run `tapehost orgs list`, then `tapehost link --org <slug>` and try again.",
+		);
+	}
+	p.outro("");
 	return true;
 }

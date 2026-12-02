@@ -20,8 +20,9 @@ export const initCommand = defineCommand({
 			ReturnType<typeof resolveTapehostContext>
 		>["client"];
 		let webUrl: string;
+		let orgSlug: string;
 		try {
-			({ client, webUrl } = await resolveTapehostContext({
+			({ client, webUrl, orgSlug } = await resolveTapehostContext({
 				orgSlug: resolveOrgSlugFromArgs(args),
 			}));
 		} catch (error) {
@@ -149,6 +150,7 @@ export const initCommand = defineCommand({
 		saveProjectLink({
 			projectId,
 			defaultNetwork: "operator-testnet-1952",
+			orgSlug,
 		});
 
 		spinner.stop("Project created");

@@ -179,9 +179,11 @@ function loadProjectLink(cwd = process.cwd()) {
   if (!raw?.projectId?.trim()) {
     return null;
   }
+  const orgSlug2 = raw.orgSlug?.trim();
   return {
     projectId: raw.projectId.trim(),
-    defaultNetwork: raw.defaultNetwork
+    defaultNetwork: raw.defaultNetwork,
+    ...orgSlug2 ? { orgSlug: orgSlug2 } : {}
   };
 }
 function saveProjectLink(link, cwd = process.cwd()) {
@@ -295,6 +297,30 @@ function handleRequestError(error, apiUrl) {
     return false;
   }
   reportUnreachableApi(apiUrl ?? resolveApiUrl());
+  return true;
+}
+function projectAccessMessage(error) {
+  if (error instanceof TRPCClientError) {
+    return error.message.includes("You do not have access to this project");
+  }
+  return error instanceof Error && error.message.includes("You do not have access to this project");
+}
+function handleProjectAccessError(error) {
+  if (!projectAccessMessage(error)) {
+    return false;
+  }
+  const link = loadProjectLink();
+  p2.log.message("This project is not in the active organization.");
+  if (link?.orgSlug) {
+    p2.log.info(
+      `Try \`tapehost link --org ${link.orgSlug}\` to refresh the link file, or pass \`--org ${link.orgSlug}\`.`
+    );
+  } else {
+    p2.log.info(
+      "Run `tapehost orgs list`, then `tapehost link --org <slug>` and try again."
+    );
+  }
+  p2.outro("");
   return true;
 }
 
@@ -501,28 +527,31 @@ function absoluteTapeHref(href, webUrl) {
 }
 
 // src/lib/deployment-links.ts
+async function resolveDeploymentSiteUrl(client, deploymentId, webUrl) {
+  try {
+    const access = await client.deployment.tapeAccess.query({ deploymentId });
+    if (!access) {
+      return null;
+    }
+    const tapeLink = absoluteTapeHref(access.tapeUrl, webUrl);
+    if (tapeLink) {
+      return tapeLink;
+    }
+    return absoluteTapeHref(access.containerViewerUrl, webUrl);
+  } catch {
+    return null;
+  }
+}
 function printDeploymentDashboard(projectId, webUrl) {
   p5.log.success(`Dashboard: ${projectDeploymentsUrl(projectId, webUrl)}`);
 }
 async function printDeploymentTapeLinks(client, deploymentId, webUrl) {
-  try {
-    const access = await client.deployment.tapeAccess.query({ deploymentId });
-    if (!access) {
-      return false;
-    }
-    const tapeLink = absoluteTapeHref(access.tapeUrl, webUrl);
-    const viewerLink = absoluteTapeHref(access.containerViewerUrl, webUrl);
-    if (tapeLink) {
-      p5.log.success(tapeLink);
-      return true;
-    }
-    if (viewerLink) {
-      p5.log.message(`Viewer: ${viewerLink}`);
-      return true;
-    }
-  } catch {
+  const site = await resolveDeploymentSiteUrl(client, deploymentId, webUrl);
+  if (!site) {
+    return false;
   }
-  return false;
+  p5.log.success(site);
+  return true;
 }
 
 // src/lib/find-new-deployment.ts
@@ -633,9 +662,15 @@ function isStaleProjectLinkError(error) {
   const msg = error.message.toLowerCase();
   return msg.includes("do not have access to this project") || msg.includes("project not found") || msg.includes("not authorized");
 }
-async function ensureProjectLink(client, cwd = process.cwd()) {
+async function ensureProjectLink(client, options) {
+  const cwd = options?.cwd ?? process.cwd();
+  const orgSlug2 = options?.orgSlug?.trim();
   let existing = loadProjectLink(cwd);
   if (existing) {
+    if (orgSlug2 && existing.orgSlug !== orgSlug2) {
+      existing = { ...existing, orgSlug: orgSlug2 };
+      saveProjectLink(existing, cwd);
+    }
     try {
       await client.project.one.query({ projectId: existing.projectId });
       return existing;
@@ -654,7 +689,8 @@ async function ensureProjectLink(client, cwd = process.cwd()) {
   });
   const link = {
     projectId: created.projectId,
-    defaultNetwork: "operator-testnet-1952"
+    defaultNetwork: "operator-testnet-1952",
+    ...orgSlug2 ? { orgSlug: orgSlug2 } : {}
   };
   saveProjectLink(link, cwd);
   return link;
@@ -711,17 +747,21 @@ function createTapehostClient(options) {
 var ORG_ARGS = {
   org: {
     type: "string",
-    description: "Organization slug (override; default is starred org in dashboard)",
+    description: "Organization slug (override; default is org in .tapehost/project.json, else starred org)",
     required: false
   }
 };
-function resolveOrgSlugFromArgs(args) {
+function resolveOrgSlugFromArgs(args, cwd = process.cwd()) {
   const fromArg = typeof args.org === "string" ? args.org.trim() : "";
   if (fromArg) {
     return fromArg;
   }
   const fromEnv = process.env.TAPEHOST_ORG?.trim();
-  return fromEnv || void 0;
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const fromLink = loadProjectLink(cwd)?.orgSlug?.trim();
+  return fromLink || void 0;
 }
 function orgSlugKey(org) {
   return org.slug?.trim() || org.id;
@@ -1065,7 +1105,9 @@ var deployCommand = defineCommand({
         const ctx = await resolveTapehostContext({
           orgSlug: resolveOrgSlugFromArgs(args)
         });
-        const resolvedLink = await ensureProjectLink(ctx.client);
+        const resolvedLink = await ensureProjectLink(ctx.client, {
+          orgSlug: ctx.orgSlug
+        });
         await assertLinkedProjectInOrg(
           ctx.client,
           resolvedLink.projectId,
@@ -1096,6 +1138,9 @@ var deployCommand = defineCommand({
       })());
     } catch (error) {
       if (handleNotSignedIn(error)) {
+        return;
+      }
+      if (handleProjectAccessError(error)) {
         return;
       }
       p7.cancel(error instanceof Error ? error.message : "Prepare failed");
@@ -1256,7 +1301,7 @@ async function finishDeploy(client, _projectId, deploymentId, _networkProfile, s
 }
 
 // src/commands/deployments.ts
-import * as p10 from "@clack/prompts";
+import * as p9 from "@clack/prompts";
 import { defineCommand as defineCommand2 } from "citty";
 
 // src/lib/require-project-link.ts
@@ -1271,92 +1316,116 @@ function requireProjectLink() {
   process.exit(1);
 }
 
-// src/lib/print-table.ts
-import * as p9 from "@clack/prompts";
-function cellText(value) {
-  if (value == null) {
-    return "";
-  }
-  return String(value);
-}
-function truncate(text3, width) {
-  if (text3.length <= width) {
-    return text3.padEnd(width, " ");
-  }
-  if (width <= 1) {
-    return text3.slice(0, width);
-  }
-  return `${text3.slice(0, width - 1)}\u2026`;
-}
-function printTable(columns, rows) {
-  if (rows.length === 0) {
-    return;
-  }
-  const widths = columns.map((col) => {
-    const header = col.label.length;
-    const data = rows.reduce(
-      (max, row2) => Math.max(max, cellText(row2[col.key]).length),
-      0
-    );
-    return col.width ?? Math.min(40, Math.max(header, data));
-  });
-  const headerLine = columns.map((col, i) => truncate(col.label, widths[i])).join("  ");
-  const rule = widths.map((w) => "\u2500".repeat(w)).join("\u2500\u2500");
-  p9.log.message(headerLine);
-  p9.log.message(rule);
-  for (const row2 of rows) {
-    const line = columns.map((col, i) => truncate(cellText(row2[col.key]), widths[i])).join("  ");
-    p9.log.message(line);
-  }
-}
-
 // src/commands/deployments.ts
+var LIST_LIMIT = 20;
+function deploymentsListTitle(count) {
+  return `${count} Deployment${count === 1 ? "" : "s"}`;
+}
+function printDeploymentBlock(row2) {
+  p9.log.message(`Title: ${row2.title}`);
+  p9.log.message(`Status: ${row2.status}`);
+  p9.log.message(`When: ${row2.when}`);
+  p9.log.message(`Id: ${row2.id}`);
+  if (row2.network) {
+    p9.log.message(`Network: ${row2.network}`);
+  }
+  if (row2.site) {
+    p9.log.message(`Site: ${row2.site}`);
+  }
+}
+async function siteUrlsForDone(client, webUrl, rows) {
+  const done = rows.filter((d) => d.status === "done");
+  const entries = await Promise.all(
+    done.map(async (d) => {
+      const site = await resolveDeploymentSiteUrl(
+        client,
+        d.deploymentId,
+        webUrl
+      );
+      return [d.deploymentId, site];
+    })
+  );
+  const map = /* @__PURE__ */ new Map();
+  for (const [id, site] of entries) {
+    if (site) {
+      map.set(id, site);
+    }
+  }
+  return map;
+}
 var deploymentsCommand = defineCommand2({
   meta: { description: "List deployments for the linked application" },
   args: {
     ...ORG_ARGS
   },
   async run({ args }) {
-    p10.intro("Deployments");
     let list;
     try {
-      list = await withSpinner("Loading deployments\u2026", async () => {
-        const { client, orgSlug: orgSlug2 } = await resolveTapehostContext({
+      const loaded = await withSpinner("Loading deployments\u2026", async () => {
+        const ctx = await resolveTapehostContext({
           orgSlug: resolveOrgSlugFromArgs(args)
         });
         const link = requireProjectLink();
-        await assertLinkedProjectInOrg(client, link.projectId, orgSlug2);
-        return client.deployment.allByProject.query({
+        await assertLinkedProjectInOrg(
+          ctx.client,
+          link.projectId,
+          ctx.orgSlug
+        );
+        const rows = await ctx.client.deployment.allByProject.query({
           projectId: link.projectId
         });
+        const slice2 = rows.slice(0, LIST_LIMIT);
+        const sites2 = await siteUrlsForDone(
+          ctx.client,
+          ctx.webUrl,
+          slice2
+        );
+        return { rows, slice: slice2, sites: sites2 };
       });
+      list = loaded.rows;
+      const { slice, sites } = loaded;
+      if (list.length === 0) {
+        p9.intro("Deployments");
+        p9.log.message("No deployments yet.");
+        p9.outro("");
+        return;
+      }
+      p9.intro(deploymentsListTitle(list.length));
+      for (let i = 0; i < slice.length; i++) {
+        const d = slice[i];
+        if (i > 0) {
+          p9.log.message("---");
+        }
+        const title = d.title?.trim() || shortDeploymentId(d.deploymentId);
+        printDeploymentBlock({
+          title,
+          status: deploymentStatusLabel(d.status),
+          when: formatDeploymentWhen(d.createdAt),
+          id: d.deploymentId,
+          network: d.networkProfile ? networkProfileLabel(d.networkProfile) : null,
+          site: sites.get(d.deploymentId) ?? null
+        });
+      }
+      if (list.length > LIST_LIMIT) {
+        p9.log.message(
+          `Showing ${LIST_LIMIT} of ${list.length} deployments.`
+        );
+      }
+      p9.outro("");
     } catch (error) {
       if (handleNotSignedIn(error)) {
         return;
       }
+      if (handleProjectAccessError(error)) {
+        return;
+      }
       throw error;
     }
-    if (list.length === 0) {
-      p10.outro("No deployments yet.");
-      return;
-    }
-    const columns = [
-      { key: "when", label: "When" },
-      { key: "status", label: "Status" },
-      { key: "title", label: "Title" }
-    ];
-    const tableRows = list.slice(0, 20).map((d) => ({
-      when: formatDeploymentWhen(d.createdAt),
-      status: deploymentStatusLabel(d.status),
-      title: (d.title || "").slice(0, 40)
-    }));
-    printTable(columns, tableRows);
-    p10.outro("");
   }
 });
 
 // src/commands/init.ts
-import * as p11 from "@clack/prompts";
+import * as p10 from "@clack/prompts";
 import open from "open";
 import { defineCommand as defineCommand3 } from "citty";
 var initCommand = defineCommand3({
@@ -1367,8 +1436,9 @@ var initCommand = defineCommand3({
   async run({ args }) {
     let client;
     let webUrl;
+    let orgSlug2;
     try {
-      ({ client, webUrl } = await resolveTapehostContext({
+      ({ client, webUrl, orgSlug: orgSlug2 } = await resolveTapehostContext({
         orgSlug: resolveOrgSlugFromArgs(args)
       }));
     } catch (error) {
@@ -1379,45 +1449,45 @@ var initCommand = defineCommand3({
     }
     const providers = await client.github.githubProviders.query();
     if (providers.length === 0) {
-      p11.log.warn("No GitHub account connected.");
+      p10.log.warn("No GitHub account connected.");
       const connect = await client.github.connectPlatformGithub.mutate({
         additionalInstallation: true
       });
       if (connect.installUrl) {
-        p11.log.info(`Open to connect GitHub:
+        p10.log.info(`Open to connect GitHub:
 ${connect.installUrl}`);
         await open(connect.installUrl).catch(() => void 0);
       }
-      p11.cancel("Connect GitHub in the dashboard, then run `tapehost init` again.");
+      p10.cancel("Connect GitHub in the dashboard, then run `tapehost init` again.");
       process.exit(1);
     }
-    const githubId = await p11.select({
+    const githubId = await p10.select({
       message: "GitHub account",
       options: providers.map((g) => ({
         value: g.githubId,
         label: g.gitProvider?.name || g.githubId
       }))
     });
-    if (p11.isCancel(githubId)) {
-      p11.cancel("Cancelled");
+    if (p10.isCancel(githubId)) {
+      p10.cancel("Cancelled");
       process.exit(0);
     }
     const repos = await client.github.getGithubRepositories.query({
       githubId: String(githubId)
     });
     if (repos.length === 0) {
-      p11.cancel("No repositories found for this installation.");
+      p10.cancel("No repositories found for this installation.");
       process.exit(1);
     }
-    const repo = await p11.select({
+    const repo = await p10.select({
       message: "Repository",
       options: repos.map((r) => ({
         value: r.full_name,
         label: r.full_name
       }))
     });
-    if (p11.isCancel(repo)) {
-      p11.cancel("Cancelled");
+    if (p10.isCancel(repo)) {
+      p10.cancel("Cancelled");
       process.exit(0);
     }
     const [owner, name] = String(repo).split("/");
@@ -1429,37 +1499,37 @@ ${connect.installUrl}`);
       repo: name
     });
     const branchNames = branches.length > 0 ? branches.map((b) => typeof b === "string" ? b : b.name) : [defaultBranch];
-    const branch = await p11.select({
+    const branch = await p10.select({
       message: "Branch",
       options: branchNames.map((b) => ({
         value: b,
         label: b
       }))
     });
-    if (p11.isCancel(branch)) {
-      p11.cancel("Cancelled");
+    if (p10.isCancel(branch)) {
+      p10.cancel("Cancelled");
       process.exit(0);
     }
-    const projectName = await p11.text({
+    const projectName = await p10.text({
       message: "Project name",
       placeholder: name,
       defaultValue: name,
       validate: (v) => v?.trim() ? void 0 : "Required"
     });
-    if (p11.isCancel(projectName)) {
-      p11.cancel("Cancelled");
+    if (p10.isCancel(projectName)) {
+      p10.cancel("Cancelled");
       process.exit(0);
     }
-    const buildPath = await p11.text({
+    const buildPath = await p10.text({
       message: "Root directory",
       placeholder: "/",
       defaultValue: "/"
     });
-    if (p11.isCancel(buildPath)) {
-      p11.cancel("Cancelled");
+    if (p10.isCancel(buildPath)) {
+      p10.cancel("Cancelled");
       process.exit(0);
     }
-    const spinner6 = p11.spinner();
+    const spinner6 = p10.spinner();
     spinner6.start("Creating project\u2026");
     const created = await client.project.create.mutate({
       name: String(projectName).trim(),
@@ -1480,18 +1550,19 @@ ${connect.installUrl}`);
     });
     saveProjectLink({
       projectId,
-      defaultNetwork: "operator-testnet-1952"
+      defaultNetwork: "operator-testnet-1952",
+      orgSlug: orgSlug2
     });
     spinner6.stop("Project created");
-    p11.log.success(`Dashboard: ${webUrl}/project/${projectId}?tab=deployments`);
-    p11.outro(
+    p10.log.success(`Dashboard: ${webUrl}/project/${projectId}?tab=deployments`);
+    p10.outro(
       `Linked ${String(projectName).trim()}. Run \`tapehost deploy\` to publish from GitHub.`
     );
   }
 });
 
 // src/commands/inspect.ts
-import * as p12 from "@clack/prompts";
+import * as p11 from "@clack/prompts";
 import { defineCommand as defineCommand4 } from "citty";
 var inspectCommand = defineCommand4({
   meta: { description: "Inspect a deployment" },
@@ -1528,6 +1599,9 @@ var inspectCommand = defineCommand4({
         if (handleNotSignedIn(error)) {
           return { handled: true };
         }
+        if (handleProjectAccessError(error)) {
+          return { handled: true };
+        }
         throw error;
       }
     })();
@@ -1536,17 +1610,17 @@ var inspectCommand = defineCommand4({
     }
     const { row: row2, client, webUrl } = loaded;
     if (!row2) {
-      p12.cancel("Deployment not found for linked application.");
+      p11.cancel("Deployment not found for linked application.");
       process.exit(1);
     }
     const introTitle = row2.title?.trim() || shortDeploymentId(row2.deploymentId);
-    p12.intro(introTitle);
-    p12.log.info(`Status: ${deploymentStatusLabel(row2.status)}`);
+    p11.intro(introTitle);
+    p11.log.info(`Status: ${deploymentStatusLabel(row2.status)}`);
     if (row2.createdAt) {
-      p12.log.info(`Created: ${formatDeploymentWhen(row2.createdAt)}`);
+      p11.log.info(`Created: ${formatDeploymentWhen(row2.createdAt)}`);
     }
     if (row2.networkProfile) {
-      p12.log.info(`Network: ${networkProfileLabel(row2.networkProfile)}`);
+      p11.log.info(`Network: ${networkProfileLabel(row2.networkProfile)}`);
     }
     if (row2.status === "done") {
       const access = await withSpinner(
@@ -1558,20 +1632,20 @@ var inspectCommand = defineCommand4({
       const tapeLink = absoluteTapeHref(access?.tapeUrl, webUrl);
       const viewerLink = absoluteTapeHref(access?.containerViewerUrl, webUrl);
       if (tapeLink) {
-        p12.log.success(tapeLink);
+        p11.log.success(tapeLink);
       } else if (viewerLink) {
-        p12.log.success(viewerLink);
+        p11.log.success(viewerLink);
       }
     }
     if (row2.errorMessage) {
-      p12.log.warn(row2.errorMessage);
+      p11.log.warn(row2.errorMessage);
     }
-    p12.outro(row2.status === "done" ? "Live on Tape" : "");
+    p11.outro(row2.status === "done" ? "Live on Tape" : "");
   }
 });
 
 // src/commands/link.ts
-import * as p13 from "@clack/prompts";
+import * as p12 from "@clack/prompts";
 import { defineCommand as defineCommand5 } from "citty";
 
 // src/lib/list-linkable-apps.ts
@@ -1601,10 +1675,10 @@ async function listLinkableProjects(client) {
 
 // src/commands/link.ts
 function linkOutro(name) {
-  p13.outro(`Linked ${name}`);
+  p12.outro(`Linked ${name}`);
 }
 var MANUAL_ID = "__manual_project_id__";
-async function linkProject(client, projectId, existing) {
+async function linkProject(client, projectId, existing, orgSlug2) {
   const trimmed = projectId.trim();
   const project = await withSpinner(
     "Linking project\u2026",
@@ -1612,7 +1686,8 @@ async function linkProject(client, projectId, existing) {
   );
   const link = {
     projectId: trimmed,
-    defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952"
+    defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
+    orgSlug: orgSlug2
   };
   saveProjectLink(link);
   linkOutro(project.name);
@@ -1629,53 +1704,64 @@ var linkCommand = defineCommand5({
   },
   async run({ args }) {
     const existing = loadProjectLink();
-    p13.intro("Link project");
+    p12.intro("Link project");
     const positionalId = typeof args.projectId === "string" ? args.projectId.trim() : "";
     let client;
+    let orgSlug2;
     try {
       if (positionalId) {
-        ({ client } = await withSpinner(
+        ({ client, orgSlug: orgSlug2 } = await withSpinner(
           "Connecting\u2026",
           () => resolveTapehostContext({
             orgSlug: resolveOrgSlugFromArgs(args)
           })
         ));
-        await linkProject(client, positionalId, existing);
+        await linkProject(client, positionalId, existing, orgSlug2);
         return;
       }
     } catch (error) {
       if (handleNotSignedIn(error)) {
+        return;
+      }
+      if (handleProjectAccessError(error)) {
         return;
       }
       throw error;
     }
     let projects;
     try {
-      ({ client, projects } = await withSpinner(
+      ({ client, projects, orgSlug: orgSlug2 } = await withSpinner(
         "Loading projects\u2026",
         async () => {
           const ctx = await resolveTapehostContext({
             orgSlug: resolveOrgSlugFromArgs(args)
           });
           const rows = await listLinkableProjects(ctx.client);
-          return { client: ctx.client, projects: rows };
+          return {
+            client: ctx.client,
+            projects: rows,
+            orgSlug: ctx.orgSlug
+          };
         }
       ));
     } catch (error) {
       if (handleNotSignedIn(error)) {
         return;
       }
+      if (handleProjectAccessError(error)) {
+        return;
+      }
       throw error;
     }
     if (projects.length === 0) {
-      p13.log.warn("No projects in this organization.");
-      p13.log.info(
+      p12.log.warn("No projects in this organization.");
+      p12.log.info(
         "Create one with `tapehost init` or in the dashboard, then run `tapehost link` again."
       );
-      p13.cancel("Nothing to link");
+      p12.cancel("Nothing to link");
       process.exit(1);
     }
-    const picked = await p13.select({
+    const picked = await p12.select({
       message: "Project to link",
       options: [
         ...projects.map((row2) => ({
@@ -1689,40 +1775,41 @@ var linkCommand = defineCommand5({
         }
       ]
     });
-    if (p13.isCancel(picked)) {
-      p13.cancel("Cancelled");
+    if (p12.isCancel(picked)) {
+      p12.cancel("Cancelled");
       process.exit(0);
     }
     if (picked === MANUAL_ID) {
-      const projectId = await p13.text({
+      const projectId = await p12.text({
         message: "Project ID",
         placeholder: existing?.projectId,
         initialValue: existing?.projectId,
         validate: (v) => v?.trim() ? void 0 : "Required"
       });
-      if (p13.isCancel(projectId)) {
-        p13.cancel("Cancelled");
+      if (p12.isCancel(projectId)) {
+        p12.cancel("Cancelled");
         process.exit(0);
       }
-      await linkProject(client, String(projectId), existing);
+      await linkProject(client, String(projectId), existing, orgSlug2);
       return;
     }
     const match = projects.find((row2) => row2.projectId === picked);
     if (match) {
       const link = {
         projectId: match.projectId,
-        defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952"
+        defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
+        orgSlug: orgSlug2
       };
       saveProjectLink(link);
       linkOutro(match.projectName);
       return;
     }
-    await linkProject(client, String(picked), existing);
+    await linkProject(client, String(picked), existing, orgSlug2);
   }
 });
 
 // src/commands/login.ts
-import * as p14 from "@clack/prompts";
+import * as p13 from "@clack/prompts";
 import open2 from "open";
 import { defineCommand as defineCommand6 } from "citty";
 
@@ -1763,7 +1850,7 @@ var loginCommand = defineCommand6({
   async run() {
     const apiUrl = resolveLoginApiUrl();
     const webUrl = resolveLoginWebUrl(apiUrl);
-    p14.intro("Tapehost login");
+    p13.intro("Tapehost login");
     let device;
     try {
       device = await createDeviceSession(apiUrl);
@@ -1776,21 +1863,21 @@ var loginCommand = defineCommand6({
     const authUrl = browserLocalUrl(
       device.pollUrl.startsWith("http") ? device.pollUrl : `${webUrl}${device.pollUrl.startsWith("/") ? device.pollUrl : `/${device.pollUrl}`}`
     );
-    p14.log.info(
+    p13.log.info(
       `Sign in in the browser (opening ${authUrl}). If it does not open, paste that URL into a browser.`
     );
     await open2(authUrl).catch(() => void 0);
-    const spinner6 = p14.spinner();
+    const spinner6 = p13.spinner();
     spinner6.start("Waiting for authorization\u2026");
     const result = await pollUntilDeviceComplete(device.code, apiUrl);
     if (result.status === "expired") {
       spinner6.stop("Login expired");
-      p14.cancel("Code expired \u2014 run `tapehost login` again.");
+      p13.cancel("Code expired \u2014 run `tapehost login` again.");
       process.exit(1);
     }
     if (result.status !== "completed") {
       spinner6.stop("Login failed");
-      p14.cancel("Authorization failed.");
+      p13.cancel("Authorization failed.");
       process.exit(1);
     }
     const completedApiUrl = result.apiUrl.replace(/\/$/, "");
@@ -1811,29 +1898,29 @@ var loginCommand = defineCommand6({
     const user = profile?.user;
     const name = user ? userFullName(user) : null;
     if (name) {
-      p14.log.message(`Name: ${name}`);
+      p13.log.message(`Name: ${name}`);
     }
     const email = user?.email?.trim();
     if (email) {
-      p14.log.message(`User: ${email}`);
+      p13.log.message(`User: ${email}`);
     }
-    p14.outro("");
+    p13.outro("");
   }
 });
 
 // src/commands/logout.ts
-import * as p15 from "@clack/prompts";
+import * as p14 from "@clack/prompts";
 import { defineCommand as defineCommand7 } from "citty";
 var logoutCommand = defineCommand7({
   meta: { description: "Clear local credentials" },
   run() {
     clearAllCredentials();
-    p15.outro("Logged out");
+    p14.outro("Logged out");
   }
 });
 
 // src/commands/operator.ts
-import * as p16 from "@clack/prompts";
+import * as p15 from "@clack/prompts";
 import { defineCommand as defineCommand8 } from "citty";
 var operatorCommand = defineCommand8({
   meta: {
@@ -1854,12 +1941,12 @@ var operatorCommand = defineCommand8({
         console.log(JSON.stringify({ error: "not_signed_in" }));
         process.exit(1);
       }
-      p16.intro("Publishing wallet");
+      p15.intro("Publishing wallet");
       reportNotSignedIn();
       return;
     }
     if (!jsonOut) {
-      p16.intro("Publishing wallet");
+      p15.intro("Publishing wallet");
     }
     const load = async () => {
       const ctx = await resolveTapehostContext({
@@ -1903,7 +1990,7 @@ var operatorCommand = defineCommand8({
     const canProvision = role === "owner" || role === "admin";
     let wallet = initialWallet;
     if (!wallet && canProvision) {
-      const spinner6 = p16.spinner();
+      const spinner6 = p15.spinner();
       spinner6.start("Provisioning operator wallet\u2026");
       try {
         const ready = await client.operatorWallet.ensureReady.mutate();
@@ -1911,17 +1998,17 @@ var operatorCommand = defineCommand8({
         spinner6.stop("Operator wallet ready");
       } catch (error) {
         spinner6.stop("Could not provision operator wallet");
-        p16.cancel(
+        p15.cancel(
           error instanceof Error ? error.message : "Open the dashboard to finish setup"
         );
-        p16.log.info(`${webUrl}/operator`);
+        p15.log.info(`${webUrl}/operator`);
         process.exit(1);
       }
     } else if (!wallet && !canProvision) {
-      p16.cancel(
+      p15.cancel(
         "Operator wallet is not set up. Ask your organization owner to fund or provision it in the dashboard."
       );
-      p16.log.info(`${webUrl}/operator`);
+      p15.log.info(`${webUrl}/operator`);
       process.exit(1);
     }
     let balances = initialBalances;
@@ -1943,20 +2030,20 @@ var operatorCommand = defineCommand8({
       );
       return;
     }
-    p16.log.info(`Address: ${wallet.operatorAddress}`);
+    p15.log.info(`Address: ${wallet.operatorAddress}`);
     const snapshots = balances?.snapshots ?? [];
     if (snapshots.length === 0) {
-      p16.log.warn("No balance snapshots (refresh from dashboard if needed).");
+      p15.log.warn("No balance snapshots (refresh from dashboard if needed).");
     } else {
-      p16.log.step("Balances");
+      p15.log.step("Balances");
       for (const snap of snapshots) {
         const bal = snap.status === "ok" && snap.balanceWei != null ? `${formatOkbWei(snap.balanceWei)} ${snap.nativeSymbol}` : "Unavailable";
         const low = snap.isLowBalance === true ? " (low)" : "";
-        p16.log.message(`  ${snap.networkName}: ${bal}${low}`);
+        p15.log.message(`  ${snap.networkName}: ${bal}${low}`);
       }
     }
-    p16.log.message(`Fund: ${fundUrl}`);
-    p16.outro("");
+    p15.log.message(`Fund: ${fundUrl}`);
+    p15.outro("");
   }
 });
 
@@ -1964,7 +2051,7 @@ var operatorCommand = defineCommand8({
 import { defineCommand as defineCommand10, runCommand } from "citty";
 
 // src/commands/orgs/list.ts
-import * as p17 from "@clack/prompts";
+import * as p16 from "@clack/prompts";
 import { defineCommand as defineCommand9 } from "citty";
 function orgSlug(org) {
   return org.slug?.trim() || org.id;
@@ -1973,11 +2060,11 @@ function orgListTitle(count) {
   return `${count} Organization${count === 1 ? "" : "s"}`;
 }
 function printOrgBlock(row2) {
-  p17.log.message(`Name: ${row2.name}`);
-  p17.log.message(`Slug: ${row2.slug}`);
-  p17.log.message(`Role: ${row2.role}`);
+  p16.log.message(`Name: ${row2.name}`);
+  p16.log.message(`Slug: ${row2.slug}`);
+  p16.log.message(`Role: ${row2.role}`);
   if (row2.isDefault) {
-    p17.log.message("Default: yes");
+    p16.log.message("Default: yes");
   }
 }
 var orgsListCommand = defineCommand9({
@@ -1995,7 +2082,7 @@ var orgsListCommand = defineCommand9({
         console.log(JSON.stringify({ organizations: [], error: "not_signed_in" }));
         process.exit(1);
       }
-      p17.intro("Organizations");
+      p16.intro("Organizations");
       reportNotSignedIn();
       return;
     }
@@ -2007,7 +2094,7 @@ var orgsListCommand = defineCommand9({
         console.log(JSON.stringify({ organizations: [], error: "not_signed_in" }));
         process.exit(1);
       }
-      p17.intro("Organizations");
+      p16.intro("Organizations");
       reportNotSignedIn();
       return;
     }
@@ -2051,25 +2138,25 @@ var orgsListCommand = defineCommand9({
         );
         return;
       }
-      p17.intro(orgListTitle(rows.length));
+      p16.intro(orgListTitle(rows.length));
       if (rows.length === 0) {
-        p17.log.message("No organizations. Create or join one in the dashboard.");
-        p17.outro("");
+        p16.log.message("No organizations. Create or join one in the dashboard.");
+        p16.outro("");
         return;
       }
       for (let i = 0; i < rows.length; i++) {
         if (i > 0) {
-          p17.log.message("---");
+          p16.log.message("---");
         }
         printOrgBlock(rows[i]);
       }
       const defaultOrg = rows.find((row2) => row2.isDefault);
       if (defaultOrg) {
-        p17.outro(
+        p16.outro(
           `Default for deploy: ${defaultOrg.name} (${defaultOrg.slug})`
         );
       } else {
-        p17.outro("");
+        p16.outro("");
       }
     } catch (error) {
       if (isNotSignedInError(error)) {
@@ -2091,7 +2178,7 @@ var orgsListCommand = defineCommand9({
         );
         process.exit(1);
       }
-      p17.cancel(
+      p16.cancel(
         error instanceof Error ? error.message : "Failed to list organizations"
       );
       process.exit(1);
@@ -2115,12 +2202,12 @@ var orgsCommand = defineCommand10({
 });
 
 // src/commands/whoami.ts
-import * as p18 from "@clack/prompts";
+import * as p17 from "@clack/prompts";
 import { defineCommand as defineCommand11 } from "citty";
 var whoamiCommand = defineCommand11({
   meta: { description: "Show authenticated account" },
   async run() {
-    p18.intro("Account");
+    p17.intro("Account");
     if (!hasAuthCredentials()) {
       reportNotSignedIn();
       return;
@@ -2144,15 +2231,15 @@ var whoamiCommand = defineCommand11({
       const user = profile.user;
       const name = userFullName(user);
       if (name) {
-        p18.log.message(`Name: ${name}`);
+        p17.log.message(`Name: ${name}`);
       }
       const email = user.email?.trim();
-      p18.log.message(`User: ${email || "Signed in"}`);
+      p17.log.message(`User: ${email || "Signed in"}`);
       const wallet = shortAddress(user.primaryWalletAddress);
       if (wallet) {
-        p18.log.message(`Wallet: ${wallet}`);
+        p17.log.message(`Wallet: ${wallet}`);
       }
-      p18.outro("");
+      p17.outro("");
     } catch (error) {
       if (error instanceof NotSignedInError) {
         reportNotSignedIn();
@@ -2161,11 +2248,11 @@ var whoamiCommand = defineCommand11({
       if (handleRequestError(error, apiUrl)) {
         return;
       }
-      p18.log.message("Not signed in.");
-      p18.log.info(
+      p17.log.message("Not signed in.");
+      p17.log.info(
         error instanceof Error ? error.message : "Credentials are invalid or expired. Run `tapehost login`."
       );
-      p18.outro("");
+      p17.outro("");
     }
   }
 });
@@ -2222,6 +2309,10 @@ void (async () => {
       return;
     }
     if (handleRequestError(error)) {
+      process.exit(1);
+      return;
+    }
+    if (handleProjectAccessError(error)) {
       process.exit(1);
       return;
     }

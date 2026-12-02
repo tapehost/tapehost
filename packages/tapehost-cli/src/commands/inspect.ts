@@ -9,6 +9,7 @@ import {
 import { requireProjectLink } from "../lib/require-project-link";
 import { absoluteTapeHref } from "../lib/tape-access-url";
 import { handleNotSignedIn } from "../lib/cli-auth";
+import { handleProjectAccessError } from "../lib/cli-request-error";
 import { withSpinner } from "../lib/with-spinner";
 import {
 	deploymentStatusLabel,
@@ -53,6 +54,9 @@ export const inspectCommand = defineCommand({
 				});
 			} catch (error) {
 				if (handleNotSignedIn(error)) {
+					return { handled: true as const };
+				}
+				if (handleProjectAccessError(error)) {
 					return { handled: true as const };
 				}
 				throw error;

@@ -1,6 +1,9 @@
 import { defineCommand, runCommand, runMain } from "citty";
 import { handleNotSignedIn } from "./lib/cli-auth";
-import { handleRequestError } from "./lib/cli-request-error";
+import {
+	handleProjectAccessError,
+	handleRequestError,
+} from "./lib/cli-request-error";
 import { deployCommand } from "./commands/deploy";
 import { deploymentsCommand } from "./commands/deployments";
 import { initCommand } from "./commands/init";
@@ -72,6 +75,10 @@ void (async () => {
 			return;
 		}
 		if (handleRequestError(error)) {
+			process.exit(1);
+			return;
+		}
+		if (handleProjectAccessError(error)) {
 			process.exit(1);
 			return;
 		}

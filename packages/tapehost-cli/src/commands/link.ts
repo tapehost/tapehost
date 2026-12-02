@@ -12,6 +12,7 @@ import {
 	resolveTapehostContext,
 } from "../lib/org-context";
 import { handleNotSignedIn } from "../lib/cli-auth";
+import { handleProjectAccessError } from "../lib/cli-request-error";
 import type { TapehostClient } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
 function linkOutro(name: string) {
@@ -24,6 +25,7 @@ async function linkProject(
 	client: TapehostClient,
 	projectId: string,
 	existing: ProjectLink | null,
+	orgSlug: string,
 ) {
 	const trimmed = projectId.trim();
 	const project = await withSpinner("Linking project…", () =>
@@ -33,6 +35,7 @@ async function linkProject(
 	const link: ProjectLink = {
 		projectId: trimmed,
 		defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
+		orgSlug,
 	};
 	saveProjectLink(link);
 	linkOutro(project.name);
@@ -56,18 +59,22 @@ export const linkCommand = defineCommand({
 			typeof args.projectId === "string" ? args.projectId.trim() : "";
 
 		let client: TapehostClient;
+		let orgSlug: string;
 		try {
 			if (positionalId) {
-				({ client } = await withSpinner("Connecting…", () =>
+				({ client, orgSlug } = await withSpinner("Connecting…", () =>
 					resolveTapehostContext({
 						orgSlug: resolveOrgSlugFromArgs(args),
 					}),
 				));
-				await linkProject(client, positionalId, existing);
+				await linkProject(client, positionalId, existing, orgSlug);
 				return;
 			}
 		} catch (error) {
 			if (handleNotSignedIn(error)) {
+				return;
+			}
+			if (handleProjectAccessError(error)) {
 				return;
 			}
 			throw error;
@@ -75,18 +82,25 @@ export const linkCommand = defineCommand({
 
 		let projects: Awaited<ReturnType<typeof listLinkableProjects>>;
 		try {
-			({ client, projects } = await withSpinner(
+			({ client, projects, orgSlug } = await withSpinner(
 				"Loading projects…",
 				async () => {
 					const ctx = await resolveTapehostContext({
 						orgSlug: resolveOrgSlugFromArgs(args),
 					});
 					const rows = await listLinkableProjects(ctx.client);
-					return { client: ctx.client, projects: rows };
+					return {
+						client: ctx.client,
+						projects: rows,
+						orgSlug: ctx.orgSlug,
+					};
 				},
 			));
 		} catch (error) {
 			if (handleNotSignedIn(error)) {
+				return;
+			}
+			if (handleProjectAccessError(error)) {
 				return;
 			}
 			throw error;
@@ -130,7 +144,7 @@ export const linkCommand = defineCommand({
 				p.cancel("Cancelled");
 				process.exit(0);
 			}
-			await linkProject(client, String(projectId), existing);
+			await linkProject(client, String(projectId), existing, orgSlug);
 			return;
 		}
 
@@ -139,12 +153,13 @@ export const linkCommand = defineCommand({
 			const link: ProjectLink = {
 				projectId: match.projectId,
 				defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
+				orgSlug,
 			};
 			saveProjectLink(link);
 			linkOutro(match.projectName);
 			return;
 		}
 
-		await linkProject(client, String(picked), existing);
+		await linkProject(client, String(picked), existing, orgSlug);
 	},
 });

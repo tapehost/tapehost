@@ -31,6 +31,8 @@ type LegacyCredentialsFileV2 = {
 export type ProjectLink = {
   projectId: string;
   defaultNetwork?: "operator-testnet-1952" | "operator-mainnet-fork";
+  /** Org slug when linked; used when --org / TAPEHOST_ORG are unset. */
+  orgSlug?: string;
 };
 
 const globalConfigDir = () => path.join(os.homedir(), ".config", "tapehost");
@@ -171,9 +173,11 @@ export function loadProjectLink(cwd = process.cwd()): ProjectLink | null {
   if (!raw?.projectId?.trim()) {
     return null;
   }
+  const orgSlug = raw.orgSlug?.trim();
   return {
     projectId: raw.projectId.trim(),
     defaultNetwork: raw.defaultNetwork,
+    ...(orgSlug ? { orgSlug } : {}),
   };
 }
 

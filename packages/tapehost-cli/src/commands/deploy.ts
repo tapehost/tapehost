@@ -21,6 +21,7 @@ import { zipProjectDirectory } from "../lib/project-zip";
 import { uploadCliSource } from "../lib/upload-cli-source";
 import { createStderrStatus } from "../lib/stderr-status";
 import { handleNotSignedIn } from "../lib/cli-auth";
+import { handleProjectAccessError } from "../lib/cli-request-error";
 import type { TapehostClient } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
 import {
@@ -78,7 +79,9 @@ export const deployCommand = defineCommand({
         const ctx = await resolveTapehostContext({
           orgSlug: resolveOrgSlugFromArgs(args),
         });
-        const resolvedLink = await ensureProjectLink(ctx.client);
+        const resolvedLink = await ensureProjectLink(ctx.client, {
+          orgSlug: ctx.orgSlug,
+        });
         await assertLinkedProjectInOrg(
           ctx.client,
           resolvedLink.projectId,
@@ -115,6 +118,9 @@ export const deployCommand = defineCommand({
       })());
     } catch (error) {
       if (handleNotSignedIn(error)) {
+        return;
+      }
+      if (handleProjectAccessError(error)) {
         return;
       }
       p.cancel(error instanceof Error ? error.message : "Prepare failed");
