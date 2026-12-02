@@ -6,11 +6,39 @@ function row(label: string, value: string) {
 	p.log.message(`  ${label.padEnd(32)} ${value}`);
 }
 
+function printGasSummary(preflight: DeploymentGasPreflightResult) {
+	const estimate = preflight.estimate;
+	const balance = preflight.balance;
+	const symbol = estimate.nativeSymbol ?? "OKB";
+	if (estimate.status === "unavailable") {
+		p.log.warn("Gas cost estimate is unavailable. Try again before deploying.");
+		return;
+	}
+	p.log.step("Deploy cost estimate");
+	row("Network", estimate.networkName ?? "—");
+	row(
+		"Operator balance",
+		balance?.status === "ok" && balance.balanceWei != null
+			? weiLabel(balance.balanceWei, symbol)
+			: "Unavailable",
+	);
+	row(
+		"Estimated minimum total",
+		weiLabel(estimate.estimatedMinCostWei, symbol),
+	);
+}
+
 export function printDeploymentGasPreflight(preflight: DeploymentGasPreflightResult) {
 	const estimate = preflight.estimate;
 	const balance = preflight.balance;
 	const symbol = estimate.nativeSymbol ?? "OKB";
 	const belowMinimum = preflight.warnBelowMinimum === true;
+	const showFull = preflight.warnRecommended || belowMinimum;
+
+	if (!showFull) {
+		printGasSummary(preflight);
+		return;
+	}
 
 	p.log.step("Deploy cost estimate");
 	if (estimate.status === "unavailable") {
@@ -19,9 +47,6 @@ export function printDeploymentGasPreflight(preflight: DeploymentGasPreflightRes
 	}
 
 	row("Network", estimate.networkName ?? "—");
-	if (estimate.chainId != null) {
-		row("Chain ID", String(estimate.chainId));
-	}
 	row(
 		"Current operator balance",
 		balance?.status === "ok" && balance.balanceWei != null
@@ -39,10 +64,7 @@ export function printDeploymentGasPreflight(preflight: DeploymentGasPreflightRes
 		estimate.protocolFeeWei &&
 		BigInt(estimate.protocolFeeWei) > 0n
 	) {
-		row(
-			"DomainBinding protocol fee",
-			weiLabel(estimate.protocolFeeWei, symbol),
-		);
+		row("Protocol fee", weiLabel(estimate.protocolFeeWei, symbol));
 	}
 	row("Estimated minimum total", weiLabel(estimate.estimatedMinCostWei, symbol));
 	if (preflight.warnRecommended) {
@@ -53,13 +75,6 @@ export function printDeploymentGasPreflight(preflight: DeploymentGasPreflightRes
 			row("Estimated shortfall", weiLabel(shortfall, symbol));
 		}
 	}
-	row(
-		"Expected transactions",
-		estimate.transactionCount != null
-			? String(estimate.transactionCount)
-			: "—",
-	);
-
 	if (belowMinimum) {
 		p.log.warn(
 			"Balance is below the estimated minimum — publishing may fail partway through.",

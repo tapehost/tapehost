@@ -8,7 +8,14 @@ import {
 } from "../lib/org-context";
 import { requireProjectLink } from "../lib/require-project-link";
 import { absoluteTapeHref } from "../lib/tape-access-url";
+import { handleNotSignedIn } from "../lib/cli-auth";
 import { withSpinner } from "../lib/with-spinner";
+import {
+	deploymentStatusLabel,
+	formatDeploymentWhen,
+	networkProfileLabel,
+	shortDeploymentId,
+} from "../lib/cli-labels";
 
 export const inspectCommand = defineCommand({
 	meta: { description: "Inspect a deployment" },
@@ -22,37 +29,53 @@ export const inspectCommand = defineCommand({
 	},
 	async run({ args }) {
 		const deploymentId = String(args.deploymentId);
-		const { row, client, webUrl } = await withSpinner(
-			"Loading deployment…",
-			async () => {
-				const { client: c, orgSlug, webUrl: w } = await resolveTapehostContext({
-					orgSlug: resolveOrgSlugFromArgs(args),
+		const loaded = await (async () => {
+			try {
+				return await withSpinner("Loading deployment…", async () => {
+					const { client: c, orgSlug, webUrl: w } =
+						await resolveTapehostContext({
+							orgSlug: resolveOrgSlugFromArgs(args),
+						});
+					const link = requireProjectLink();
+					await assertLinkedProjectInOrg(c, link.projectId, orgSlug);
+					const list = await c.deployment.allByProject.query({
+						projectId: link.projectId,
+					});
+					const found = list.find(
+						(d) =>
+							d.deploymentId === deploymentId ||
+							d.deploymentId.startsWith(deploymentId),
+					);
+					if (!found) {
+						return { row: null, client: c, webUrl: w };
+					}
+					return { row: found, client: c, webUrl: w };
 				});
-				const link = requireProjectLink();
-				await assertLinkedProjectInOrg(c, link.projectId, orgSlug);
-				const list = await c.deployment.allByProject.query({
-					projectId: link.projectId,
-				});
-				const found = list.find(
-					(d) =>
-						d.deploymentId === deploymentId ||
-						d.deploymentId.startsWith(deploymentId),
-				);
-				if (!found) {
-					return { row: null, client: c, webUrl: w };
+			} catch (error) {
+				if (handleNotSignedIn(error)) {
+					return { handled: true as const };
 				}
-				return { row: found, client: c, webUrl: w };
-			},
-		);
+				throw error;
+			}
+		})();
+		if ("handled" in loaded) {
+			return;
+		}
+		const { row, client, webUrl } = loaded;
 		if (!row) {
 			p.cancel("Deployment not found for linked application.");
 			process.exit(1);
 		}
-		p.intro(row.deploymentId);
-		p.log.info(`Status: ${row.status}`);
-		if (row.title) p.log.info(`Title: ${row.title}`);
-		if (row.createdAt) p.log.info(`Created: ${row.createdAt}`);
-		if (row.networkProfile) p.log.info(`Network: ${row.networkProfile}`);
+		const introTitle =
+			row.title?.trim() || shortDeploymentId(row.deploymentId);
+		p.intro(introTitle);
+		p.log.info(`Status: ${deploymentStatusLabel(row.status)}`);
+		if (row.createdAt) {
+			p.log.info(`Created: ${formatDeploymentWhen(row.createdAt)}`);
+		}
+		if (row.networkProfile) {
+			p.log.info(`Network: ${networkProfileLabel(row.networkProfile)}`);
+		}
 		if (row.status === "done") {
 			const access = await withSpinner("Fetching tape URL…", () =>
 				client.deployment.tapeAccess.query({
@@ -61,14 +84,15 @@ export const inspectCommand = defineCommand({
 			);
 			const tapeLink = absoluteTapeHref(access?.tapeUrl, webUrl);
 			const viewerLink = absoluteTapeHref(access?.containerViewerUrl, webUrl);
-			if (tapeLink) p.log.success(`Tape URL: ${tapeLink}`);
-			if (viewerLink) {
-				p.log.info(`Viewer: ${viewerLink}`);
+			if (tapeLink) {
+				p.log.success(tapeLink);
+			} else if (viewerLink) {
+				p.log.success(viewerLink);
 			}
 		}
 		if (row.errorMessage) {
 			p.log.warn(row.errorMessage);
 		}
-		p.outro("");
+		p.outro(row.status === "done" ? "Live on Tape" : "");
 	},
 });

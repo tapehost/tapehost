@@ -8,6 +8,7 @@ import {
 	saveCliSession,
 } from "../lib/config";
 import { createDeviceSession, pollUntilDeviceComplete } from "../lib/device-auth";
+import { userFullName } from "../lib/cli-labels";
 import { createTapehostClient } from "../lib/trpc";
 
 export const loginCommand = defineCommand({
@@ -23,7 +24,7 @@ export const loginCommand = defineCommand({
 				: `${webUrl}${device.pollUrl.startsWith("/") ? device.pollUrl : `/${device.pollUrl}`}`,
 		);
 		p.log.info(
-			`Opening browser to sign in and link the CLI.\nIf it does not open, visit:\n${authUrl}`,
+			`Sign in in the browser (opening ${authUrl}). If it does not open, paste that URL into a browser.`,
 		);
 		await open(authUrl).catch(() => undefined);
 		const spinner = p.spinner();
@@ -56,8 +57,15 @@ export const loginCommand = defineCommand({
 		});
 		const profile = await client.user.get.query();
 		spinner.stop("Logged in");
-		const email =
-			profile?.user?.email ?? profile?.user?.primaryWalletAddress;
-		p.outro(email ? `Signed in as ${email}` : "Signed in");
+		const user = profile?.user;
+		const name = user ? userFullName(user) : null;
+		if (name) {
+			p.log.message(`Name: ${name}`);
+		}
+		const email = user?.email?.trim();
+		if (email) {
+			p.log.message(`User: ${email}`);
+		}
+		p.outro("");
 	},
 });

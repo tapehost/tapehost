@@ -8,6 +8,13 @@ import {
 } from "../lib/org-context";
 import { requireProjectLink } from "../lib/require-project-link";
 import { withSpinner } from "../lib/with-spinner";
+import {
+	deploymentStatusLabel,
+	formatDeploymentWhen,
+} from "../lib/cli-labels";
+import { handleNotSignedIn } from "../lib/cli-auth";
+import { printTable } from "../lib/print-table";
+import type { TapehostClient } from "../lib/trpc";
 
 export const deploymentsCommand = defineCommand({
 	meta: { description: "List deployments for the linked application" },
@@ -16,27 +23,41 @@ export const deploymentsCommand = defineCommand({
 	},
 	async run({ args }) {
 		p.intro("Deployments");
-		const list = await withSpinner("Loading deployments…", async () => {
-			const { client, orgSlug } = await resolveTapehostContext({
-				orgSlug: resolveOrgSlugFromArgs(args),
+		let list: Awaited<
+			ReturnType<TapehostClient["deployment"]["allByProject"]["query"]>
+		>;
+		try {
+			list = await withSpinner("Loading deployments…", async () => {
+				const { client, orgSlug } = await resolveTapehostContext({
+					orgSlug: resolveOrgSlugFromArgs(args),
+				});
+				const link = requireProjectLink();
+				await assertLinkedProjectInOrg(client, link.projectId, orgSlug);
+				return client.deployment.allByProject.query({
+					projectId: link.projectId,
+				});
 			});
-			const link = requireProjectLink();
-			await assertLinkedProjectInOrg(client, link.projectId, orgSlug);
-			return client.deployment.allByProject.query({
-				projectId: link.projectId,
-			});
-		});
+		} catch (error) {
+			if (handleNotSignedIn(error)) {
+				return;
+			}
+			throw error;
+		}
 		if (list.length === 0) {
 			p.outro("No deployments yet.");
 			return;
 		}
-		const rows = list.slice(0, 20).map((d) => ({
-			id: d.deploymentId.slice(0, 8),
-			status: d.status,
+		const columns = [
+			{ key: "when" as const, label: "When" },
+			{ key: "status" as const, label: "Status" },
+			{ key: "title" as const, label: "Title" },
+		];
+		const tableRows = list.slice(0, 20).map((d) => ({
+			when: formatDeploymentWhen(d.createdAt),
+			status: deploymentStatusLabel(d.status),
 			title: (d.title || "").slice(0, 40),
-			created: d.createdAt?.slice(0, 19) ?? "",
 		}));
-		console.table(rows);
+		printTable(columns, tableRows);
 		p.outro("");
 	},
 });

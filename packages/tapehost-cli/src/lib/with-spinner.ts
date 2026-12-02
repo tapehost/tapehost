@@ -24,6 +24,6 @@ export async function withSpinner<T>(
 	try {
 		return await fn();
 	} finally {
-		spinner.stop();
+		spinner.stop(label);
 	}
 }

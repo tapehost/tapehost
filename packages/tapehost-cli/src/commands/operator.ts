@@ -1,12 +1,12 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { resolveApiUrl } from "../lib/config";
 import { formatOkbWei } from "../lib/format-okb-wei";
 import {
 	ORG_ARGS,
 	resolveOrgSlugFromArgs,
 	resolveTapehostContext,
 } from "../lib/org-context";
+import { handleNotSignedIn, reportNotSignedIn } from "../lib/cli-auth";
 import { hasAuthCredentials } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
 
@@ -24,36 +24,75 @@ export const operatorCommand = defineCommand({
 		},
 	},
 	async run({ args }) {
+		const jsonOut = Boolean(args.json);
+
 		if (!hasAuthCredentials()) {
-			p.log.message("Not signed in.");
-			p.log.info(
-				`Run \`tapehost login\` or set TAPEHOST_API_KEY. API: ${resolveApiUrl()}`,
-			);
-			process.exit(1);
+			if (jsonOut) {
+				console.log(JSON.stringify({ error: "not_signed_in" }));
+				process.exit(1);
+			}
+			p.intro("Publishing wallet");
+			reportNotSignedIn();
+			return;
 		}
 
-		const jsonOut = Boolean(args.json);
-		const { client, webUrl } = await withSpinner(
-			"Connecting…",
-			() =>
-				resolveTapehostContext({
-					orgSlug: resolveOrgSlugFromArgs(args),
-				}),
-			{ enabled: !jsonOut },
-		);
-		const member = await withSpinner(
-			"Loading account…",
-			() => client.user.get.query().catch(() => null),
-			{ enabled: !jsonOut },
-		);
+		if (!jsonOut) {
+			p.intro("Publishing wallet");
+		}
+
+		const load = async () => {
+			const ctx = await resolveTapehostContext({
+				orgSlug: resolveOrgSlugFromArgs(args),
+			});
+			const loadedMember = await ctx.client.user.get
+				.query()
+				.catch(() => null);
+			const loadedWallet = await ctx.client.operatorWallet.get
+				.query()
+				.catch(() => null);
+			const loadedBalances = loadedWallet
+				? await ctx.client.operatorWallet.balances
+						.query()
+						.catch(() => null)
+				: null;
+			return {
+				client: ctx.client,
+				webUrl: ctx.webUrl,
+				member: loadedMember,
+				wallet: loadedWallet,
+				balances: loadedBalances,
+			};
+		};
+
+		let client: Awaited<ReturnType<typeof load>>["client"];
+		let webUrl: string;
+		let member: Awaited<ReturnType<typeof load>>["member"];
+		let initialWallet: Awaited<ReturnType<typeof load>>["wallet"];
+		let initialBalances: Awaited<ReturnType<typeof load>>["balances"];
+
+		try {
+			({
+				client,
+				webUrl,
+				member,
+				wallet: initialWallet,
+				balances: initialBalances,
+			} = jsonOut ? await load() : await withSpinner("Loading…", load));
+		} catch (error) {
+			if (jsonOut) {
+				console.log(JSON.stringify({ error: "not_signed_in" }));
+				process.exit(1);
+			}
+			if (handleNotSignedIn(error)) {
+				return;
+			}
+			throw error;
+		}
+
 		const role = member?.role ?? "member";
 		const canProvision = role === "owner" || role === "admin";
 
-		let wallet = await withSpinner(
-			"Loading operator wallet…",
-			() => client.operatorWallet.get.query().catch(() => null),
-			{ enabled: !jsonOut },
-		);
+		let wallet = initialWallet;
 
 		if (!wallet && canProvision) {
 			const spinner = p.spinner();
@@ -80,11 +119,10 @@ export const operatorCommand = defineCommand({
 			process.exit(1);
 		}
 
-		const balances = await withSpinner(
-			"Loading balances…",
-			() => client.operatorWallet.balances.query(),
-			{ enabled: !jsonOut },
-		);
+		let balances = initialBalances;
+		if (!balances && wallet) {
+			balances = await client.operatorWallet.balances.query();
+		}
 		const fundUrl = `${webUrl}/operator`;
 
 		if (args.json) {
@@ -102,10 +140,7 @@ export const operatorCommand = defineCommand({
 			return;
 		}
 
-		p.intro("Operator wallet");
 		p.log.info(`Address: ${wallet!.operatorAddress}`);
-		p.log.info(`Chain ID: ${wallet!.chainId}`);
-		p.log.info(`Status: ${wallet!.status}`);
 
 		const snapshots = balances?.snapshots ?? [];
 		if (snapshots.length === 0) {
@@ -122,7 +157,7 @@ export const operatorCommand = defineCommand({
 			}
 		}
 
-		p.log.info(`Fund: ${fundUrl}`);
+		p.log.message(`Fund: ${fundUrl}`);
 		p.outro("");
 	},
 });

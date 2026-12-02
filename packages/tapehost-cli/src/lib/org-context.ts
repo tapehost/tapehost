@@ -4,6 +4,7 @@ import {
   resolveWebUrlFromEnvOrFile,
   type CliSession,
 } from "./config";
+import { NotSignedInError } from "./cli-auth";
 import { createTapehostClient, type TapehostClient } from "./trpc";
 
 export const ORG_ARGS = {
@@ -81,9 +82,7 @@ function resolveSession(): CliSession {
   }
   const session = loadCliSession();
   if (!session) {
-    throw new Error(
-      "Not logged in. Run `tapehost login` or set TAPEHOST_API_KEY.",
-    );
+    throw new NotSignedInError();
   }
   return session;
 }

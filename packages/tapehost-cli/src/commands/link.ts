@@ -11,8 +11,12 @@ import {
 	resolveOrgSlugFromArgs,
 	resolveTapehostContext,
 } from "../lib/org-context";
+import { handleNotSignedIn } from "../lib/cli-auth";
 import type { TapehostClient } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
+function linkOutro(name: string) {
+	p.outro(`Linked ${name}`);
+}
 
 const MANUAL_ID = "__manual_project_id__";
 
@@ -31,7 +35,7 @@ async function linkProject(
 		defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
 	};
 	saveProjectLink(link);
-	p.outro(`Linked ${project.name} (${trimmed})`);
+	linkOutro(project.name);
 }
 
 export const linkCommand = defineCommand({
@@ -50,26 +54,43 @@ export const linkCommand = defineCommand({
 
 		const positionalId =
 			typeof args.projectId === "string" ? args.projectId.trim() : "";
-		if (positionalId) {
-			const { client } = await withSpinner("Connecting…", () =>
-				resolveTapehostContext({
-					orgSlug: resolveOrgSlugFromArgs(args),
-				}),
-			);
-			await linkProject(client, positionalId, existing);
-			return;
+
+		let client: TapehostClient;
+		try {
+			if (positionalId) {
+				({ client } = await withSpinner("Connecting…", () =>
+					resolveTapehostContext({
+						orgSlug: resolveOrgSlugFromArgs(args),
+					}),
+				));
+				await linkProject(client, positionalId, existing);
+				return;
+			}
+		} catch (error) {
+			if (handleNotSignedIn(error)) {
+				return;
+			}
+			throw error;
 		}
 
-		const { client, projects } = await withSpinner(
-			"Loading projects…",
-			async () => {
-				const ctx = await resolveTapehostContext({
-					orgSlug: resolveOrgSlugFromArgs(args),
-				});
-				const rows = await listLinkableProjects(ctx.client);
-				return { client: ctx.client, projects: rows };
-			},
-		);
+		let projects: Awaited<ReturnType<typeof listLinkableProjects>>;
+		try {
+			({ client, projects } = await withSpinner(
+				"Loading projects…",
+				async () => {
+					const ctx = await resolveTapehostContext({
+						orgSlug: resolveOrgSlugFromArgs(args),
+					});
+					const rows = await listLinkableProjects(ctx.client);
+					return { client: ctx.client, projects: rows };
+				},
+			));
+		} catch (error) {
+			if (handleNotSignedIn(error)) {
+				return;
+			}
+			throw error;
+		}
 		if (projects.length === 0) {
 			p.log.warn("No projects in this organization.");
 			p.log.info(
@@ -120,7 +141,7 @@ export const linkCommand = defineCommand({
 				defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
 			};
 			saveProjectLink(link);
-			p.outro(`Linked ${match.projectName} (${match.projectId})`);
+			linkOutro(match.projectName);
 			return;
 		}
 

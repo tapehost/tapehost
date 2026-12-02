@@ -19,6 +19,7 @@
 	},
 	"dependencies": {
 		"@clack/prompts": "^0.10.0",
+		"date-fns": "3.6.0",
 		"@trpc/client": "11.10.0",
 		"citty": "^0.1.6",
 		"open": "^10.1.0",

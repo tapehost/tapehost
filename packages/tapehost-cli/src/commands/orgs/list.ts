@@ -1,11 +1,35 @@
 import * as p from "@clack/prompts";
 import { defineCommand } from "citty";
-import { loadCliSession, resolveApiUrl, resolveApiUrlFromEnvOrFile } from "../../lib/config";
+import { loadCliSession, resolveApiUrlFromEnvOrFile } from "../../lib/config";
+import {
+	handleNotSignedIn,
+	isNotSignedInError,
+	reportNotSignedIn,
+} from "../../lib/cli-auth";
 import { createTapehostClient, hasAuthCredentials } from "../../lib/trpc";
 import { withSpinner } from "../../lib/with-spinner";
 
 function orgSlug(org: { id: string; slug: string | null | undefined }) {
 	return org.slug?.trim() || org.id;
+}
+
+function orgListTitle(count: number) {
+	return `${count} Organization${count === 1 ? "" : "s"}`;
+}
+
+function printOrgBlock(row: {
+	id: string;
+	slug: string;
+	name: string;
+	role: string;
+	isDefault: boolean;
+}) {
+	p.log.message(`Name: ${row.name}`);
+	p.log.message(`Slug: ${row.slug}`);
+	p.log.message(`Role: ${row.role}`);
+	if (row.isDefault) {
+		p.log.message("Default: yes");
+	}
 }
 
 export const orgsListCommand = defineCommand({
@@ -23,13 +47,9 @@ export const orgsListCommand = defineCommand({
 				console.log(JSON.stringify({ organizations: [], error: "not_signed_in" }));
 				process.exit(1);
 			}
-			p.intro("orgs list");
-			p.log.message("Not signed in.");
-			p.log.info(
-				`Run \`tapehost login\` or set TAPEHOST_API_KEY. API: ${resolveApiUrl()}`,
-			);
-			p.outro("");
-			process.exit(1);
+			p.intro("Organizations");
+			reportNotSignedIn();
+			return;
 		}
 
 		const session = loadCliSession();
@@ -38,19 +58,17 @@ export const orgsListCommand = defineCommand({
 			process.env.TAPEHOST_API_KEY?.trim() || session?.apiKey;
 		if (!apiKey?.trim()) {
 			if (args.json) {
-				console.log(JSON.stringify({ organizations: [], error: "missing_api_key" }));
+				console.log(JSON.stringify({ organizations: [], error: "not_signed_in" }));
 				process.exit(1);
 			}
-			p.cancel("Missing TAPEHOST_API_KEY");
-			process.exit(1);
+			p.intro("Organizations");
+			reportNotSignedIn();
+			return;
 		}
 
 		const client = createTapehostClient({ apiUrl, apiKey });
 
 		try {
-			if (!args.json) {
-				p.intro("Organizations");
-			}
 			const [organizations, active] = await withSpinner(
 				"Loading organizations…",
 				() =>
@@ -96,28 +114,40 @@ export const orgsListCommand = defineCommand({
 				return;
 			}
 
+			p.intro(orgListTitle(rows.length));
+
 			if (rows.length === 0) {
 				p.log.message("No organizations. Create or join one in the dashboard.");
 				p.outro("");
 				return;
 			}
 
-			const tableRows = rows.map((row) => ({
-				slug: row.slug,
-				name: row.name.slice(0, 32),
-				role: row.role,
-				default: row.isDefault ? "★" : "",
-			}));
-			console.table(tableRows);
-
-			if (activeSlug) {
-				p.log.info(
-					`Default for deploy (no --org): ${activeSlug}`,
-				);
+			for (let i = 0; i < rows.length; i++) {
+				if (i > 0) {
+					p.log.message("---");
+				}
+				printOrgBlock(rows[i]!);
 			}
-			p.log.info("Override: tapehost deploy --org <slug>");
-			p.outro("");
+
+			const defaultOrg = rows.find((row) => row.isDefault);
+			if (defaultOrg) {
+				p.outro(
+					`Default for deploy: ${defaultOrg.name} (${defaultOrg.slug})`,
+				);
+			} else {
+				p.outro("");
+			}
 		} catch (error) {
+			if (isNotSignedInError(error)) {
+				if (args.json) {
+					console.log(
+						JSON.stringify({ organizations: [], error: "not_signed_in" }),
+					);
+					process.exit(1);
+				}
+				reportNotSignedIn();
+				return;
+			}
 			if (args.json) {
 				console.log(
 					JSON.stringify({
