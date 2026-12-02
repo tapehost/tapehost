@@ -7,6 +7,7 @@ import { ThemeProvider } from "next-themes";
 import NextTopLoader from "nextjs-toploader";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { ReactElement, ReactNode } from "react";
+import { ApplySystemTheme } from "@/components/shared/apply-system-theme";
 import { SearchCommand } from "@/components/dashboard/search-command";
 import { Analytics } from "@/components/shared/analytics";
 import { Toaster } from "@/components/ui/sonner";
@@ -47,6 +48,7 @@ const MyApp = ({
 					disableTransitionOnChange
 					forcedTheme={Component.theme}
 				>
+					<ApplySystemTheme />
 					<NextTopLoader color="hsl(var(--sidebar-ring))" />
 					<Analytics />
 					<Toaster richColors />
