@@ -2277,10 +2277,14 @@ var whoamiCommand = defineCommand11({
 });
 
 // src/index.ts
+function isVersionArg(arg) {
+  return arg === "--version" || arg === "-v" || arg === "-V";
+}
 var main = defineCommand12({
   meta: {
     name: "tapehost",
-    description: "Tapehost CLI \u2014 deploy static apps to TapeOut DeWEB"
+    description: "Tapehost CLI \u2014 deploy static apps to TapeOut DeWEB",
+    version: "0.2.1"
   },
   subCommands: {
     init: initCommand,
@@ -2301,7 +2305,11 @@ void (async () => {
     await printCliUsage(main);
     return;
   }
-  if (rawArgs.includes("--help") || rawArgs.includes("-h") || rawArgs.length === 1 && rawArgs[0] === "--version") {
+  if (rawArgs.length === 1 && isVersionArg(rawArgs[0])) {
+    console.log("0.2.1");
+    return;
+  }
+  if (rawArgs.includes("--help") || rawArgs.includes("-h") || rawArgs.includes("--version") || rawArgs.includes("-v") || rawArgs.includes("-V")) {
     await runMain(main, { rawArgs, showUsage: printCliUsage });
     return;
   }

@@ -116,60 +116,47 @@ export const ShowOperatorHub = () => {
 										{(balances?.snapshots ?? []).map((snap) => (
 											<div
 												key={snap.networkProfile ?? snap.networkName}
-												className="flex flex-wrap items-end justify-between gap-4 rounded-lg border bg-muted/30 p-4"
+												className="rounded-lg border bg-muted/30 p-4"
 											>
-												<div>
-													<p className="text-sm text-muted-foreground">
-														{snap.networkName}
-													</p>
-													<p className="text-xl font-semibold tabular-nums">
-														{balanceLoading && !snap.balanceWei ? (
-															<span className="text-muted-foreground">…</span>
-														) : snap.status === "unavailable" ? (
-															<span className="text-muted-foreground text-base">
-																Unavailable
-															</span>
-														) : snap.balanceWei != null ? (
-															`${formatOkbBalanceWei(snap.balanceWei)} ${snap.nativeSymbol}`
-														) : (
-															"—"
-														)}
-													</p>
-													{snap.networkProfile === "operator-mainnet-fork" &&
-													(balances?.snapshots?.length ?? 0) > 1 ? (
-														<p className="text-xs text-muted-foreground mt-1">
-															Fund on your local Anvil fork (same address).
-														</p>
-													) : null}
-												</div>
+												<p className="text-xl font-semibold tabular-nums">
+													{balanceLoading && !snap.balanceWei ? (
+														<span className="text-muted-foreground">…</span>
+													) : snap.status === "unavailable" ? (
+														<span className="text-muted-foreground text-base">
+															Unavailable
+														</span>
+													) : snap.balanceWei != null ? (
+														`${formatOkbBalanceWei(snap.balanceWei)} ${snap.nativeSymbol}`
+													) : (
+														"—"
+													)}
+												</p>
 											</div>
 										))}
-										<div className="flex flex-wrap gap-2">
+										<div className="flex flex-row items-center gap-2">
 											<Button
 												type="button"
 												variant="outline"
 												size="sm"
-												className="w-fit"
 												disabled={balanceFetching}
 												onClick={onRefreshBalance}
 											>
 												{balanceFetching ? (
-													<Loader2 className="mr-2 size-4 animate-spin" />
+													<Loader2 className="size-4 animate-spin" />
 												) : (
-													<RefreshCw className="mr-2 size-4" />
+													<RefreshCw className="size-4" />
 												)}
-												Refresh balances
+												Refresh
 											</Button>
 											{canTransferFunds ? (
 												<Button
 													type="button"
 													variant="outline"
 													size="sm"
-													className="w-fit"
 													onClick={() => setTransferOpen(true)}
 												>
-													<ArrowUpRight className="mr-2 size-4" />
-													Transfer funds
+													<ArrowUpRight className="size-4" />
+													Transfer
 												</Button>
 											) : null}
 										</div>

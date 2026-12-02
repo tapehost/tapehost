@@ -20,7 +20,6 @@ import { api } from "@/utils/api";
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
 import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
 import { useTapehostWalletExit } from "@/src/hooks/use-tapehost-wallet-exit";
-import { ModeToggle } from "../ui/modeToggle";
 import { SidebarMenuButton } from "../ui/sidebar";
 
 const _AUTO_CHECK_UPDATES_INTERVAL_MINUTES = 7;
@@ -68,17 +67,14 @@ export const UserNav = () => {
 				align="end"
 				sideOffset={4}
 			>
-				<div className="flex items-center justify-between px-2 py-1.5">
-					<DropdownMenuLabel className="flex flex-col">
-						My Account
-						{secondaryLabel ? (
-							<span className="text-xs font-normal text-muted-foreground font-mono">
-								{secondaryLabel}
-							</span>
-						) : null}
-					</DropdownMenuLabel>
-					<ModeToggle />
-				</div>
+				<DropdownMenuLabel className="flex flex-col px-2 py-1.5">
+					My Account
+					{secondaryLabel ? (
+						<span className="text-xs font-normal text-muted-foreground font-mono">
+							{secondaryLabel}
+						</span>
+					) : null}
+				</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
 					<DropdownMenuItem

@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "tsup";
+
+const cliPackageVersion = JSON.parse(
+	readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+).version as string;
 
 export default defineConfig({
 	entry: ["src/index.ts"],
@@ -7,6 +12,7 @@ export default defineConfig({
 	clean: true,
 	sourcemap: true,
 	define: {
+		__CLI_VERSION__: JSON.stringify(cliPackageVersion),
 		__TAPEHOST_DEFAULT_API_URL__: JSON.stringify(
 			process.env.TAPEHOST_CLI_DEFAULT_API_URL?.trim() ||
 				"https://api.testnet.tapehost.com",
