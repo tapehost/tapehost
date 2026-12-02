@@ -14,14 +14,17 @@ import { ensureProjectLink } from "../lib/ensure-project-link";
 import {
   assertLinkedProjectInOrg,
   ORG_ARGS,
-  resolveOrgSlugFromArgs,
+  resolveOrgSlugForProjectCommands,
   resolveTapehostContext,
 } from "../lib/org-context";
 import { zipProjectDirectory } from "../lib/project-zip";
 import { uploadCliSource } from "../lib/upload-cli-source";
 import { createStderrStatus } from "../lib/stderr-status";
 import { handleNotSignedIn } from "../lib/cli-auth";
-import { handleProjectAccessError } from "../lib/cli-request-error";
+import {
+  handleProjectAccessError,
+  handleUnauthorizedError,
+} from "../lib/cli-request-error";
 import type { TapehostClient } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
 import {
@@ -71,7 +74,7 @@ export const deployCommand = defineCommand({
         before,
       } = await (async () => {
         const ctx = await resolveTapehostContext({
-          orgSlug: resolveOrgSlugFromArgs(args),
+          orgSlug: resolveOrgSlugForProjectCommands(args),
         });
         const resolvedLink = await ensureProjectLink(ctx.client, {
           orgSlug: ctx.orgSlug,
@@ -113,6 +116,9 @@ export const deployCommand = defineCommand({
       if (handleProjectAccessError(error)) {
         return;
       }
+      if (handleUnauthorizedError(error)) {
+        return;
+      }
       p.cancel(error instanceof Error ? error.message : "Prepare failed");
       process.exit(1);
     }
@@ -143,7 +149,7 @@ export const deployCommand = defineCommand({
           await uploadCliSource(id, zipPath, {
             apiUrl,
             apiKey,
-            orgSlug: resolveOrgSlugFromArgs(args),
+            orgSlug: resolveOrgSlugForProjectCommands(args),
           });
           await client.project.commitCliDeploy.mutate({
             projectId: link.projectId,

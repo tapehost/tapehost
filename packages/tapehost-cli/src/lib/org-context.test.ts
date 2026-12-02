@@ -28,6 +28,19 @@ describe("resolveOrgSlugFromArgs", () => {
 		).toBe("from-arg");
 	});
 
+	it("ignores project link when useProjectLink is false", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tapehost-org-"));
+		dirs.push(dir);
+		fs.mkdirSync(path.join(dir, ".tapehost"), { recursive: true });
+		fs.writeFileSync(
+			path.join(dir, ".tapehost", "project.json"),
+			JSON.stringify({ projectId: "p1", orgSlug: "from-link" }),
+		);
+		expect(
+			resolveOrgSlugFromArgs({}, dir, { useProjectLink: false }),
+		).toBeUndefined();
+	});
+
 	it("uses org from project link when args and env are empty", () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tapehost-org-"));
 		dirs.push(dir);

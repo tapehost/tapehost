@@ -3,13 +3,16 @@ import { defineCommand } from "citty";
 import {
 	assertLinkedProjectInOrg,
 	ORG_ARGS,
-	resolveOrgSlugFromArgs,
+	resolveOrgSlugForProjectCommands,
 	resolveTapehostContext,
 } from "../lib/org-context";
 import { requireProjectLink } from "../lib/require-project-link";
 import { absoluteTapeHref } from "../lib/tape-access-url";
 import { handleNotSignedIn } from "../lib/cli-auth";
-import { handleProjectAccessError } from "../lib/cli-request-error";
+import {
+	handleProjectAccessError,
+	handleUnauthorizedError,
+} from "../lib/cli-request-error";
 import { withSpinner } from "../lib/with-spinner";
 import {
 	deploymentStatusLabel,
@@ -35,7 +38,7 @@ export const inspectCommand = defineCommand({
 				return await withSpinner("Loading deployment…", async () => {
 					const { client: c, orgSlug, webUrl: w } =
 						await resolveTapehostContext({
-							orgSlug: resolveOrgSlugFromArgs(args),
+							orgSlug: resolveOrgSlugForProjectCommands(args),
 						});
 					const link = requireProjectLink();
 					await assertLinkedProjectInOrg(c, link.projectId, orgSlug);
@@ -57,6 +60,9 @@ export const inspectCommand = defineCommand({
 					return { handled: true as const };
 				}
 				if (handleProjectAccessError(error)) {
+					return { handled: true as const };
+				}
+				if (handleUnauthorizedError(error)) {
 					return { handled: true as const };
 				}
 				throw error;

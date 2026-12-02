@@ -12,7 +12,7 @@ export const ORG_ARGS = {
   org: {
     type: "string" as const,
     description:
-      "Organization slug (override; default is org in .tapehost/project.json, else starred org)",
+      "Organization slug override. Project commands default to .tapehost/project.json then starred org; account commands (e.g. operator) ignore the link file unless this is set",
     required: false,
   },
 };
@@ -26,9 +26,15 @@ export type TapehostContext = {
   organizationId: string;
 };
 
+export type ResolveOrgSlugOptions = {
+  /** When false, ignore `.tapehost/project.json` (account commands use API default org). */
+  useProjectLink?: boolean;
+};
+
 export function resolveOrgSlugFromArgs(
   args: { org?: unknown },
   cwd = process.cwd(),
+  options: ResolveOrgSlugOptions = {},
 ): string | undefined {
   const fromArg = typeof args.org === "string" ? args.org.trim() : "";
   if (fromArg) {
@@ -38,8 +44,27 @@ export function resolveOrgSlugFromArgs(
   if (fromEnv) {
     return fromEnv;
   }
+  if (options.useProjectLink === false) {
+    return undefined;
+  }
   const fromLink = loadProjectLink(cwd)?.orgSlug?.trim();
   return fromLink || undefined;
+}
+
+/** Org for deploy/link and other project-directory commands (includes `.tapehost/project.json`). */
+export function resolveOrgSlugForProjectCommands(
+  args: { org?: unknown },
+  cwd = process.cwd(),
+): string | undefined {
+  return resolveOrgSlugFromArgs(args, cwd);
+}
+
+/** Org for account-level commands (default org on the API; ignores stale link files). */
+export function resolveOrgSlugForAccountCommands(
+  args: { org?: unknown },
+  cwd = process.cwd(),
+): string | undefined {
+  return resolveOrgSlugFromArgs(args, cwd, { useProjectLink: false });
 }
 
 function orgSlugKey(org: { id: string; slug: string | null | undefined }) {
@@ -103,15 +128,34 @@ export async function resolveTapehostContext(input: {
 }): Promise<TapehostContext> {
   const session = resolveSession();
   const requestedSlug = input.orgSlug?.trim();
+  const baseClient = createTapehostClient({
+    apiUrl: session.apiUrl,
+    apiKey: session.apiKey,
+  });
+
+  let orgSlug: string;
+  let organizationId: string;
+
+  if (requestedSlug) {
+    const organizations = await baseClient.organization.all.query();
+    const match = organizations.find((org) => slugMatches(requestedSlug, org));
+    if (!match) {
+      throw new Error(
+        `You are not a member of organization "${requestedSlug}", or it does not exist. Run \`tapehost orgs list\`, then retry with \`--org <slug>\`.`,
+      );
+    }
+    orgSlug = orgSlugKey(match);
+    organizationId = match.id;
+  } else {
+    ({ orgSlug, organizationId } = await resolveActiveOrg(baseClient, undefined));
+  }
+
   const client = createTapehostClient({
     apiUrl: session.apiUrl,
     apiKey: session.apiKey,
-    orgSlug: requestedSlug,
+    orgSlug,
   });
-  const { orgSlug, organizationId } = await resolveActiveOrg(
-    client,
-    requestedSlug,
-  );
+
   return {
     client,
     apiUrl: session.apiUrl,

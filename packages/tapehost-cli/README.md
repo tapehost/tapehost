@@ -17,7 +17,7 @@ tapehost login
 curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash
 ```
 
-Requires **Node.js 22+**.
+Requires **Node.js 22+**. Org context, `.tapehost/project.json`, and troubleshooting: see [docs/TAPEHOST_CLI.md](../../docs/TAPEHOST_CLI.md) in the monorepo.
 
 ## Publish (maintainers)
 

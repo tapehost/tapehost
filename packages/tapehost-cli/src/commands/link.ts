@@ -8,11 +8,14 @@ import {
 import { listLinkableProjects } from "../lib/list-linkable-apps";
 import {
 	ORG_ARGS,
-	resolveOrgSlugFromArgs,
+	resolveOrgSlugForProjectCommands,
 	resolveTapehostContext,
 } from "../lib/org-context";
 import { handleNotSignedIn } from "../lib/cli-auth";
-import { handleProjectAccessError } from "../lib/cli-request-error";
+import {
+	handleProjectAccessError,
+	handleUnauthorizedError,
+} from "../lib/cli-request-error";
 import type { TapehostClient } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
 function linkOutro(name: string) {
@@ -64,7 +67,7 @@ export const linkCommand = defineCommand({
 			if (positionalId) {
 				({ client, orgSlug } = await withSpinner("Connecting…", () =>
 					resolveTapehostContext({
-						orgSlug: resolveOrgSlugFromArgs(args),
+						orgSlug: resolveOrgSlugForProjectCommands(args),
 					}),
 				));
 				await linkProject(client, positionalId, existing, orgSlug);
@@ -77,6 +80,9 @@ export const linkCommand = defineCommand({
 			if (handleProjectAccessError(error)) {
 				return;
 			}
+			if (handleUnauthorizedError(error)) {
+				return;
+			}
 			throw error;
 		}
 
@@ -86,7 +92,7 @@ export const linkCommand = defineCommand({
 				"Loading projects…",
 				async () => {
 					const ctx = await resolveTapehostContext({
-						orgSlug: resolveOrgSlugFromArgs(args),
+						orgSlug: resolveOrgSlugForProjectCommands(args),
 					});
 					const rows = await listLinkableProjects(ctx.client);
 					return {
@@ -101,6 +107,9 @@ export const linkCommand = defineCommand({
 				return;
 			}
 			if (handleProjectAccessError(error)) {
+				return;
+			}
+			if (handleUnauthorizedError(error)) {
 				return;
 			}
 			throw error;
