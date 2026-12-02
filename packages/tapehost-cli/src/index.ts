@@ -16,10 +16,17 @@ import { operatorCommand } from "./commands/operator";
 import { orgsCommand } from "./commands/orgs";
 import { whoamiCommand } from "./commands/whoami";
 
+declare const __CLI_VERSION__: string;
+
+function isVersionArg(arg: string): boolean {
+	return arg === "--version" || arg === "-v" || arg === "-V";
+}
+
 const main = defineCommand({
 	meta: {
 		name: "tapehost",
 		description: "Tapehost CLI — deploy static apps to TapeOut DeWEB",
+		version: __CLI_VERSION__,
 	},
 	subCommands: {
 		init: initCommand,
@@ -41,10 +48,16 @@ void (async () => {
 		await printCliUsage(main);
 		return;
 	}
+	if (rawArgs.length === 1 && isVersionArg(rawArgs[0]!)) {
+		console.log(__CLI_VERSION__);
+		return;
+	}
 	if (
 		rawArgs.includes("--help") ||
 		rawArgs.includes("-h") ||
-		(rawArgs.length === 1 && rawArgs[0] === "--version")
+		rawArgs.includes("--version") ||
+		rawArgs.includes("-v") ||
+		rawArgs.includes("-V")
 	) {
 		await runMain(main, { rawArgs, showUsage: printCliUsage });
 		return;
