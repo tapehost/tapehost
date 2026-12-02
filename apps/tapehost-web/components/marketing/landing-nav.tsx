@@ -51,7 +51,11 @@ export const landingNav = [
 		items: [
 			{ title: "Documentation", detail: "Connect a repo and publish a site." },
 			{ title: "API", detail: "Projects, deployments, and domains." },
-			{ title: "CLI", detail: "Start a deploy from the terminal." },
+			{
+				title: "CLI",
+				detail: "Start a deploy from the terminal.",
+				href: "/cli",
+			},
 			{ title: "SDKs", detail: "Call Tapehost from your own tools." },
 			{ title: "Changelog", detail: "What changed in the product." },
 			{ title: "Status", detail: "API, workers, and publish availability." },
@@ -93,12 +97,29 @@ function MenuLinks({
 }) {
 	return (
 		<>
-			{items.map((item) => (
-				<button key={item.title} type="button" className="th-menu-link" onClick={onPick}>
-					<strong>{item.title}</strong>
-					<span>{item.detail}</span>
-				</button>
-			))}
+			{items.map((item) =>
+				"href" in item && item.href ? (
+					<Link
+						key={item.title}
+						className="th-menu-link"
+						href={item.href}
+						onClick={onPick}
+					>
+						<strong>{item.title}</strong>
+						<span>{item.detail}</span>
+					</Link>
+				) : (
+					<button
+						key={item.title}
+						type="button"
+						className="th-menu-link"
+						onClick={onPick}
+					>
+						<strong>{item.title}</strong>
+						<span>{item.detail}</span>
+					</button>
+				),
+			)}
 		</>
 	);
 }
