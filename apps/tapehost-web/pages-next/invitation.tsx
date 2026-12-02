@@ -231,6 +231,11 @@ const Invitation = () => {
 	const logo = (
 		<Link href="/" className="flex flex-row items-center gap-2">
 			<Logo
+				variant={
+					whitelabeling?.loginLogoUrl || whitelabeling?.logoUrl
+						? "default"
+						: "auth"
+				}
 				className={authLogoClassName}
 				logoUrl={
 					whitelabeling?.loginLogoUrl ||

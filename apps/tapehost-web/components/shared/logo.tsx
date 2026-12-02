@@ -1,23 +1,21 @@
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 
-/** Auth shell header — sized to sit on the same row as the sign-up / log-in button. */
+/** Auth shell header — legacy full wordmark, aligned with sign-up / log-in button. */
 export const authHeaderLogoClassName =
-	"h-6 w-auto max-w-24 sm:h-7 sm:max-w-28";
+	"h-6 w-auto max-w-32 sm:h-7 sm:max-w-36";
 
 /** Smaller auth mark (e.g. invitation card titles). */
 export const authLogoClassName =
-	"h-7 w-auto max-w-28 object-contain sm:h-8 sm:max-w-32";
-
-/** Lowercase wordmark beside the auth icon (legacy full-logo lockup). */
-export const authWordmarkClassName =
-	"text-base font-black leading-none tracking-tight text-black dark:text-white sm:text-lg";
+	"h-6 w-auto max-w-24 object-contain sm:h-7 sm:max-w-28";
 
 interface Props {
 	className?: string;
 	logoUrl?: string;
 	logoLightUrl?: string;
 	alt?: string;
+	/** Auth shells use the pre-rebrand full wordmark assets. */
+	variant?: "default" | "auth";
 }
 
 export const Logo = ({
@@ -25,13 +23,20 @@ export const Logo = ({
 	logoUrl,
 	logoLightUrl,
 	alt = "Tapehost",
+	variant = "default",
 }: Props) => {
 	const { resolvedTheme } = useTheme();
 	const effectiveUrl =
 		resolvedTheme === "light" && logoLightUrl ? logoLightUrl : logoUrl;
 
 	const defaultUrl =
-		resolvedTheme === "light" ? "/logo-light.png" : "/logo.png";
+		variant === "auth"
+			? resolvedTheme === "light"
+				? "/logo-auth-light.png"
+				: "/logo-auth.png"
+			: resolvedTheme === "light"
+				? "/logo-light.png"
+				: "/logo.png";
 
 	return (
 		<img
@@ -54,30 +59,15 @@ export const AuthHeaderBrand = ({
 	appName,
 }: AuthHeaderBrandProps) => {
 	const hasCustomLogo = Boolean(logoUrl || logoLightUrl);
-	const brandName = appName?.trim() || "Tapehost";
-	const logoAsT =
-		!hasCustomLogo && brandName.toLowerCase() === "tapehost";
-	const wordmark = logoAsT ? "apehost" : brandName.toLowerCase();
+	const label = appName?.trim() || "Tapehost";
 
 	return (
-		<span className="inline-flex items-end">
-			<Logo
-				className={authHeaderLogoClassName}
-				logoUrl={logoUrl}
-				logoLightUrl={logoLightUrl}
-				alt={hasCustomLogo ? "Tapehost" : ""}
-			/>
-			{!hasCustomLogo ? (
-				<span
-					className={cn(
-						authWordmarkClassName,
-						"-ml-3 translate-y-0.5 sm:-ml-3.5 sm:translate-y-1",
-					)}
-					aria-hidden="true"
-				>
-					{wordmark}
-				</span>
-			) : null}
-		</span>
+		<Logo
+			variant={hasCustomLogo ? "default" : "auth"}
+			className={authHeaderLogoClassName}
+			logoUrl={logoUrl}
+			logoLightUrl={logoLightUrl}
+			alt={label}
+		/>
 	);
 };
