@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type React from "react";
 import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
-import { Logo } from "../shared/logo";
+import { AuthHeaderBrand } from "../shared/logo";
 import { Button } from "../ui/button";
 
 interface Props {
@@ -18,6 +18,7 @@ export const OnboardingLayout = ({ children, authNav }: Props) => {
 		whitelabeling?.loginLogoLightUrl ||
 		whitelabeling?.logoLightUrl ||
 		undefined;
+	const appName = whitelabeling?.appName;
 
 	return (
 		<div className="relative isolate flex min-h-svh w-full flex-col overflow-hidden bg-background">
@@ -34,16 +35,16 @@ export const OnboardingLayout = ({ children, authNav }: Props) => {
 				className="pointer-events-none absolute -bottom-32 right-0 size-96 rounded-full bg-muted blur-3xl"
 			/>
 
-			<header className="relative z-10 flex items-center justify-between px-5 py-5 sm:px-8">
+			<header className="relative z-10 flex min-h-16 items-center justify-between px-5 py-3 sm:min-h-[4.25rem] sm:px-8">
 				<Link
 					href="/"
 					className="inline-flex items-center text-foreground"
-					aria-label="Tapehost home"
+					aria-label={`${appName?.trim() || "Tapehost"} home`}
 				>
-					<Logo
-						className="h-12 w-auto max-w-56 sm:h-14 sm:max-w-64"
+					<AuthHeaderBrand
 						logoUrl={logoUrl}
 						logoLightUrl={logoLightUrl}
+						appName={appName}
 					/>
 				</Link>
 				{authNav === "login" ? (
