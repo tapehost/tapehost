@@ -8,6 +8,9 @@ export async function consumeTapehostGenerationQuota(): Promise<void> {
 	}
 
 	const organizationId = process.env.TAPEHOST_STUDIO_ORGANIZATION_ID?.trim();
+	if (!organizationId) {
+		return;
+	}
 	const res = await fetch(`${apiUrl()}/internal/studio/consume-generation`, {
 		method: "POST",
 		headers: {

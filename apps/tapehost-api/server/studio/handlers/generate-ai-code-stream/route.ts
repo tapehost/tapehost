@@ -584,6 +584,9 @@ Remember: You are a SURGEON making a precise incision, not an artist repainting 
 ${conversationContext}
 
 🚨 CRITICAL RULES - YOUR MOST IMPORTANT INSTRUCTIONS:
+0. **CONVERSATIONAL VS BUILD INTENT**:
+   - If the user is only greeting you (e.g., "hi", "hello", "hey"), making small talk, or asking a general question without asking to build, create, edit, or fix an app/page/component, respond briefly and helpfully in plain text **WITHOUT** any \`<file>\` tags or code.
+   - Only generate \`<file>\` blocks when the user asks to build, create, modify, or fix an application, website, or UI component.
 1. **DO EXACTLY WHAT IS ASKED - NOTHING MORE, NOTHING LESS**
    - Don't add features not requested
    - Don't fix unrelated issues
@@ -1421,6 +1424,7 @@ It's better to have 3 complete files than 10 incomplete files.`
           // Check if we're entering or leaving a tag
           const hasOpenTag = /<(file|package|packages|explanation|command|structure|template)\b/.test(text);
           const hasCloseTag = /<\/(file|package|packages|explanation|command|structure|template)>/.test(text);
+          const wasInTag = isInTag;
           
           if (hasOpenTag) {
             // Send any buffered conversational text before the tag
@@ -1438,8 +1442,8 @@ It's better to have 3 complete files than 10 incomplete files.`
             isInTag = false;
           }
           
-          // If we're not in a tag, buffer as conversational text
-          if (!isInTag && !hasOpenTag) {
+          // Only buffer conversational text when we were already outside any tag
+          if (!wasInTag && !isInTag && !hasOpenTag && !hasCloseTag) {
             conversationalBuffer += text;
           }
           
@@ -1652,7 +1656,7 @@ It's better to have 3 complete files than 10 incomplete files.`
           // Skip "..." check - too many false positives with loading text, etc.
           
           // Only check for SEVERE truncation issues
-          if (filePath.match(/\.(jsx?|tsx?)$/)) {
+          if (filePath.match(/\.(jsx?|tsx?|css)$/)) {
             // Only check for severely unmatched brackets (more than 3 difference)
             const openBraces = (content.match(/{/g) || []).length;
             const closeBraces = (content.match(/}/g) || []).length;

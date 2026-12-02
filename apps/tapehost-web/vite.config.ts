@@ -208,7 +208,16 @@ export default defineConfig(({ mode }) => {
 			),
 		},
 		resolve: {
+			dedupe: ["react", "react-dom"],
 			alias: [
+				{
+					find: "react",
+					replacement: path.join(rootDir, "node_modules/react"),
+				},
+				{
+					find: "react-dom",
+					replacement: path.join(rootDir, "node_modules/react-dom"),
+				},
 				{
 					find: "@tapehost/server/constants",
 					replacement: path.join(serverSrc, "constants/index.ts"),

@@ -141,19 +141,6 @@ function AISandboxPage({
     lastGeneratedCode: undefined
   });
   
-  const hasUserChat = useMemo(
-    () => chatMessages.some((m) => m.type === 'user'),
-    [chatMessages],
-  );
-  const showRightPanel =
-    !embedded || (hasUserChat && previewPaneOpen);
-
-  useEffect(() => {
-    if (embedded && hasUserChat) {
-      setPreviewPaneOpen(true);
-    }
-  }, [embedded, hasUserChat]);
-
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const chatMessagesRef = useRef<HTMLDivElement>(null);
   const codeDisplayRef = useRef<HTMLDivElement>(null);
@@ -187,6 +174,20 @@ function AISandboxPage({
     files: [],
     lastProcessedPosition: 0
   });
+
+  const hasBuildOutput = Boolean(
+    sandboxData ||
+      generationProgress.isStreaming ||
+      generationProgress.files.length > 0,
+  );
+  const showRightPanel =
+    !embedded || (hasBuildOutput && previewPaneOpen);
+
+  useEffect(() => {
+    if (embedded && hasBuildOutput) {
+      setPreviewPaneOpen(true);
+    }
+  }, [embedded, hasBuildOutput]);
 
   // Store flag to trigger generation after component mounts
   const [shouldAutoGenerate, setShouldAutoGenerate] = useState(false);
@@ -1822,11 +1823,11 @@ Tip: I automatically detect and install npm packages from your code imports (lik
       return;
     }
     
-    // Start sandbox creation in parallel if needed
-    let sandboxPromise: Promise<void> | null = null;
+    // Lazily start sandbox creation only when code generation actually begins
+    let sandboxPromise: Promise<any> | null = null;
     let sandboxCreating = false;
-    
-    if (!sandboxData) {
+    const ensureSandbox = () => {
+      if (sandboxData || sandboxPromise) return;
       sandboxCreating = true;
       addChatMessage(
         embedded
@@ -1838,7 +1839,7 @@ Tip: I automatically detect and install npm packages from your code imports (lik
         addChatMessage(`Failed to create sandbox: ${error.message}`, 'system');
         throw error;
       });
-    }
+    };
     
     // Determine if this is an edit
     const isEdit = conversationContext.appliedCode.length > 0;
@@ -1955,12 +1956,16 @@ Tip: I automatically detect and install npm packages from your code imports (lik
                   text = text.replace(/<packages>[^<]*<\/packages>/g, '');
                   
                   // Filter out any XML tags and file content that slipped through
-                  if (!text.includes('<file') && !text.includes('import React') && 
+                  if (!text.includes('<file') && !text.includes('</file') &&
+                      !text.includes('</explanation') && !text.includes('import React') &&
                       !text.includes('export default') && !text.includes('className=') &&
                       text.trim().length > 0) {
                     addChatMessage(text.trim(), 'ai');
                   }
                 } else if (data.type === 'stream' && data.raw) {
+                  if (data.text?.includes('<file') || data.text?.includes('<edit')) {
+                    ensureSandbox();
+                  }
                   setGenerationProgress(prev => {
                     const newStreamedCode = prev.streamedCode + data.text;
                     
@@ -2153,25 +2158,30 @@ Tip: I automatically detect and install npm packages from your code imports (lik
           generatedFiles.push(match[1]);
         }
         
-        // Show appropriate message based on edit mode
-        if (isEdit && generatedFiles.length > 0) {
-          // For edits, show which file(s) were edited
-          const editedFileNames = generatedFiles.map(f => f.split('/').pop()).join(', ');
-          addChatMessage(
-            explanation || `Updated ${editedFileNames}`,
-            'ai',
-            {
-              appliedFiles: [generatedFiles[0]] // Only show the first edited file
-            }
-          );
-        } else {
-          // For new generation, show all files
-          addChatMessage(explanation || 'Code generated!', 'ai', {
-            appliedFiles: generatedFiles
-          });
+        // Show appropriate message based on edit mode (skip for pure conversational replies)
+        if (generatedFiles.length > 0) {
+          ensureSandbox();
+          if (isEdit) {
+            // For edits, show which file(s) were edited
+            const editedFileNames = generatedFiles.map(f => f.split('/').pop()).join(', ');
+            addChatMessage(
+              explanation || `Updated ${editedFileNames}`,
+              'ai',
+              {
+                appliedFiles: [generatedFiles[0]] // Only show the first edited file
+              }
+            );
+          } else {
+            // For new generation, show all files
+            addChatMessage(explanation || 'Code generated!', 'ai', {
+              appliedFiles: generatedFiles
+            });
+          }
         }
         
-        setPromptInput(generatedCode);
+        if (generatedFiles.length > 0) {
+          setPromptInput(generatedCode);
+        }
         // Don't show the Generated Code panel by default
         // setLeftPanelVisible(true);
         
@@ -3214,7 +3224,8 @@ Focus on the key sections and content, making it clean and modern.`;
                   text = text.replace(/<packages>[^<]*<\/packages>/g, '');
                   
                   // Filter out any XML tags and file content that slipped through
-                  if (!text.includes('<file') && !text.includes('import React') && 
+                  if (!text.includes('<file') && !text.includes('</file') &&
+                      !text.includes('</explanation') && !text.includes('import React') &&
                       !text.includes('export default') && !text.includes('className=') &&
                       text.trim().length > 0) {
                     addChatMessage(text.trim(), 'ai');
@@ -3476,9 +3487,11 @@ Focus on the key sections and content, making it clean and modern.`;
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <div
           className={`flex min-h-0 shrink-0 flex-col border-r border-border bg-background ${
-            embedded && !hasUserChat
-              ? 'w-[min(100%,22rem)]'
-              : 'max-w-[400px] flex-1'
+            embedded && !showRightPanel
+              ? 'w-[min(100%,24rem)]'
+              : embedded
+                ? 'w-[min(100%,24rem)]'
+                : 'max-w-[400px] flex-1'
           }`}
         >
           {/* Sidebar Input Component */}
@@ -4040,7 +4053,7 @@ Focus on the key sections and content, making it clean and modern.`;
           </div>
         </div>
 
-        {embedded && !hasUserChat && emptyState ? (
+        {embedded && !hasBuildOutput && emptyState ? (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/20">
             {emptyState}
           </div>
@@ -4168,7 +4181,7 @@ Focus on the key sections and content, making it clean and modern.`;
             {renderMainContent()}
           </div>
         </div>
-        ) : embedded && hasUserChat ? (
+        ) : embedded && hasBuildOutput ? (
           <div className="flex min-h-0 flex-1 items-start justify-end border-l border-border bg-muted/10 p-2">
             <button
               type="button"
