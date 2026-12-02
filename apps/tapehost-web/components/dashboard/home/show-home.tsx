@@ -296,7 +296,7 @@ export const ShowHome = () => {
 		const last: NonNullable<typeof deployments> = [];
 		const prev: NonNullable<typeof deployments> = [];
 		if (!canFetchUserData) {
-			return { value: "0", delta: "no activity yet" };
+			return { value: "0", delta: undefined };
 		}
 		for (const d of deployments ?? []) {
 			const t = new Date(d.createdAt).getTime();
@@ -310,10 +310,6 @@ export const ShowHome = () => {
 		if (prevCount > 0) {
 			const pct = Math.round(((lastCount - prevCount) / prevCount) * 100);
 			delta = `${pct >= 0 ? "+" : ""}${pct}% vs prev 7d`;
-		} else if (lastCount > 0) {
-			delta = "no prior data";
-		} else {
-			delta = "no activity yet";
 		}
 
 		return { value: String(lastCount), delta };
@@ -359,7 +355,7 @@ export const ShowHome = () => {
 									value={String(totals.projects)}
 									delta={
 										isServerless
-											? `${totals.projects} ${totals.projects === 1 ? "project" : "projects"} in this org`
+											? undefined
 											: `${totals.environments} ${totals.environments === 1 ? "environment" : "environments"}`
 									}
 									href="/projects"

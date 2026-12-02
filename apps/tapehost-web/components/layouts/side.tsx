@@ -1247,7 +1247,7 @@ function SidebarLogo() {
 							</DropdownMenuTrigger>
 							<DropdownMenuContent
 								align="start"
-								side={"right"}
+								side={isMobile ? "bottom" : "right"}
 								className="w-80"
 							>
 								<DropdownMenuLabel>Notifications</DropdownMenuLabel>
