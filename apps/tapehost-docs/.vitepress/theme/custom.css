@@ -1,4 +1,5 @@
 :root {
+	--vp-nav-logo-height: 1.75rem;
 	--vp-c-bg: #07080c;
 	--vp-c-bg-alt: #0c0e14;
 	--vp-c-bg-elv: #101218;
@@ -35,6 +36,13 @@
 	backdrop-filter: blur(16px);
 	background-color: rgba(7, 8, 12, 0.88) !important;
 	border-bottom: 1px solid var(--vp-c-divider);
+}
+
+/* Landing auth wordmark — same assets as marketing header */
+.VPNavBarTitle .logo :is(img, .VPImage) {
+	width: auto;
+	max-width: 9rem;
+	object-fit: contain;
 }
 
 .VPSidebar {

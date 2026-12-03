@@ -34,8 +34,11 @@ export default defineConfig({
 		],
 	],
 	themeConfig: {
-		logo: "/logo.svg",
-		siteTitle: "Tapehost",
+		logo: {
+			light: "/logo-auth-light.png",
+			dark: "/logo-auth.png",
+		},
+		siteTitle: false,
 		nav: [],
 		sidebar: [
 			{
