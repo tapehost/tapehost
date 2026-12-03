@@ -59,9 +59,9 @@ export function registerCliDeployRoutes(app: Express) {
 					return;
 				}
 				const project = await findProjectById(deployment.projectId);
-				if (project.sourceType !== "cli") {
+				if (project.sourceType !== "cli" && project.sourceType !== "studio") {
 					res.status(409).json({
-						message: "This project does not use CLI source uploads",
+						message: "This project does not use zip source uploads",
 					});
 					return;
 				}

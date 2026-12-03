@@ -114,22 +114,28 @@ export const registerDeploymentWorkerRoutes = (app: express.Express) => {
 				applicationId?: string;
 				publish?: Record<string, unknown>;
 			};
-			if (
-				!body.queueId ||
-				!body.deploymentId ||
-				!body.applicationId ||
-				!body.publish
-			) {
+			if (!body.queueId || !body.deploymentId || !body.publish) {
 				res.status(400).json({ error: "missing fields" });
 				return;
 			}
-			await completeDeploymentWorkerJob({
-				queueId: body.queueId,
-				deploymentId: body.deploymentId,
-				applicationId: body.applicationId,
-				publish: body.publish as import("../utils/tapehost-build/types").DewebPublishResult,
-			});
-			res.json({ ok: true });
+			if (!body.applicationId?.trim()) {
+				res.status(400).json({ error: "missing applicationId" });
+				return;
+			}
+			try {
+				await completeDeploymentWorkerJob({
+					queueId: body.queueId,
+					deploymentId: body.deploymentId,
+					applicationId: body.applicationId,
+					publish:
+						body.publish as import("../utils/tapehost-build/types").DewebPublishResult,
+				});
+				res.json({ ok: true });
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err);
+				console.error("[deployment-worker/complete]", message);
+				res.status(500).json({ error: message });
+			}
 		},
 	);
 

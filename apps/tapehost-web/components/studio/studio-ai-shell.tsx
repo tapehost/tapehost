@@ -1,0 +1,464 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/router";
+import { toast } from "sonner";
+import { FileCode2, FolderOpen, UploadCloud } from "lucide-react";
+import MatrixOrb from "@/components/ui/matrix-orb";
+import { PromptBox } from "@/components/ui/prompt-box";
+import { AiStatus, type AiStatusState } from "@/components/ui/ai-status";
+import { StreamingResponse } from "@/components/ui/streaming-response";
+import { Button } from "@/components/ui/button";
+import { StudioChatMessage } from "@/components/studio/studio-chat-message";
+import {
+	type StudioChatLine,
+	useStudioCodegen,
+} from "@/lib/use-studio-codegen";
+import { cn } from "@/lib/utils";
+
+type ChatSummary = {
+	id: string;
+	title: string;
+	updatedAt: string | Date;
+};
+
+type SessionRow = {
+	projectId: string;
+	name: string;
+	previewUrl: string | null;
+	chats: ChatSummary[];
+};
+
+type Props = {
+	sessions: SessionRow[];
+	activeProjectId: string | null;
+	activeChatId: string | null;
+	activeChatMessages: StudioChatLine[] | null;
+	activePreviewUrl: string | null;
+	onCreateProject: (
+		name: string,
+	) => Promise<{ projectId: string; chatId: string }>;
+	onCreateChat: (
+		projectId: string,
+		title?: string,
+	) => Promise<{ id: string }>;
+	onAppendMessages: (
+		chatId: string,
+		messages: StudioChatLine[],
+		title?: string,
+	) => Promise<void>;
+	onAutoName: (input: {
+		projectId: string;
+		chatId: string;
+		prompt: string;
+		renameProject: boolean;
+	}) => Promise<unknown>;
+	onEnsureSandbox: (projectId: string) => Promise<{ url: string }>;
+	onPublish: () => Promise<void>;
+	publishing?: boolean;
+	appName: string;
+};
+
+const phaseToAiStatus = (phase: string): AiStatusState => {
+	if (phase === "sandbox" || phase === "creating" || phase === "building") {
+		return "analyzing";
+	}
+	if (phase === "generating" || phase === "applying") return "writing";
+	if (phase === "error") return "error";
+	if (phase === "done") return "done";
+	return "thinking";
+};
+
+export function StudioAiShell({
+	sessions,
+	activeProjectId,
+	activeChatId,
+	activeChatMessages,
+	activePreviewUrl,
+	onCreateProject,
+	onCreateChat,
+	onAppendMessages,
+	onAutoName,
+	onEnsureSandbox,
+	onPublish,
+	publishing = false,
+}: Props) {
+	const router = useRouter();
+	const [prompt, setPrompt] = useState("");
+	const [localProjectId, setLocalProjectId] = useState<string | null>(
+		activeProjectId,
+	);
+	const [localChatId, setLocalChatId] = useState<string | null>(activeChatId);
+	const [bootstrapping, setBootstrapping] = useState(false);
+	const iframeRef = useRef<HTMLIFrameElement>(null);
+	const chatScrollRef = useRef<HTMLDivElement>(null);
+	const rawStreamRef = useRef<HTMLPreElement>(null);
+	const loadedChatKeyRef = useRef<string | null>(null);
+	const restoredProjectRef = useRef<string | null>(null);
+
+	const projectId = localProjectId ?? activeProjectId;
+	const chatId = localChatId ?? activeChatId;
+	const hasThread = Boolean(projectId);
+
+	const {
+		phase,
+		statusLine,
+		streamText,
+		rawStream,
+		streamedFiles,
+		streaming,
+		previewUrl,
+		setPreviewUrl,
+		messages,
+		resetThread,
+		restoreSandbox,
+		runPrompt,
+	} = useStudioCodegen(onEnsureSandbox);
+
+	useEffect(() => {
+		setLocalProjectId(activeProjectId);
+	}, [activeProjectId]);
+
+	useEffect(() => {
+		setLocalChatId(activeChatId);
+	}, [activeChatId]);
+
+	useEffect(() => {
+		if (!activeProjectId) {
+			if (loadedChatKeyRef.current !== null) {
+				loadedChatKeyRef.current = null;
+				resetThread([], false);
+				setPreviewUrl(null);
+			}
+			return;
+		}
+		if (activeChatId && activeChatMessages === null) return;
+		const key = `${activeProjectId}:${activeChatId ?? ""}`;
+		if (loadedChatKeyRef.current === key) return;
+		loadedChatKeyRef.current = key;
+		const initial = activeChatMessages ?? [];
+		resetThread(initial, Boolean(activePreviewUrl) || initial.length > 0);
+	}, [
+		activeProjectId,
+		activeChatId,
+		activeChatMessages,
+		activePreviewUrl,
+		resetThread,
+		setPreviewUrl,
+	]);
+
+	useEffect(() => {
+		if (!activeProjectId || !activeChatId || !activeChatMessages?.length) return;
+		if (restoredProjectRef.current === activeProjectId) return;
+		restoredProjectRef.current = activeProjectId;
+		void restoreSandbox(activeProjectId);
+	}, [activeProjectId, activeChatId, activeChatMessages, restoreSandbox]);
+
+	useEffect(() => {
+		if (activePreviewUrl) setPreviewUrl(activePreviewUrl);
+	}, [activePreviewUrl, setPreviewUrl]);
+
+	useEffect(() => {
+		const el = chatScrollRef.current;
+		if (el) el.scrollTop = el.scrollHeight;
+	}, [messages.length, streamText, rawStream, statusLine]);
+
+	useEffect(() => {
+		const el = rawStreamRef.current;
+		if (el) el.scrollTop = el.scrollHeight;
+	}, [rawStream]);
+
+	const effectivePreview = previewUrl ?? activePreviewUrl;
+	const busy =
+		bootstrapping ||
+		phase === "creating" ||
+		phase === "sandbox" ||
+		phase === "applying" ||
+		phase === "building" ||
+		streaming;
+
+	const activeSessionRow = useMemo(
+		() => sessions.find((s) => s.projectId === projectId) ?? null,
+		[projectId, sessions],
+	);
+
+	const activeChatSummary = useMemo(
+		() => activeSessionRow?.chats.find((c) => c.id === chatId) ?? null,
+		[activeSessionRow, chatId],
+	);
+
+	const refreshPreview = useCallback(() => {
+		if (!iframeRef.current || !effectivePreview) return;
+		const sep = effectivePreview.includes("?") ? "&" : "?";
+		iframeRef.current.src = `${effectivePreview}${sep}t=${Date.now()}`;
+	}, [effectivePreview]);
+
+	useEffect(() => {
+		if (phase === "done") refreshPreview();
+	}, [phase, refreshPreview]);
+
+	const handleSubmit = useCallback(
+		async (text: string) => {
+			const trimmed = text.trim();
+			if (!trimmed || busy) return;
+			setPrompt("");
+			setBootstrapping(true);
+			try {
+				let pid = projectId;
+				let cid = chatId;
+				let shouldNameProject = false;
+				let shouldNameChat = false;
+
+				if (!pid) {
+					const created = await onCreateProject("New site");
+					pid = created.projectId;
+					cid = created.chatId;
+					shouldNameProject = true;
+					shouldNameChat = true;
+					loadedChatKeyRef.current = `${pid}:${cid}`;
+					setLocalProjectId(pid);
+					setLocalChatId(cid);
+					void router.push(
+						{ pathname: "/studio", query: { project: pid, chat: cid } },
+						undefined,
+						{ shallow: true },
+					);
+				} else if (!cid) {
+					const createdChat = await onCreateChat(pid, "New chat");
+					cid = createdChat.id;
+					shouldNameChat = true;
+					loadedChatKeyRef.current = `${pid}:${cid}`;
+					setLocalChatId(cid);
+					void router.push(
+						{ pathname: "/studio", query: { project: pid, chat: cid } },
+						undefined,
+						{ shallow: true },
+					);
+				} else if (
+					activeChatSummary?.title === "New chat" ||
+					messages.length === 0
+				) {
+					shouldNameChat = true;
+				}
+
+				const targetProjectId = pid;
+				const targetChatId = cid;
+
+				if (shouldNameChat && targetChatId) {
+					void onAutoName({
+						projectId: targetProjectId,
+						chatId: targetChatId,
+						prompt: trimmed,
+						renameProject: shouldNameProject,
+					}).catch(() => {});
+				}
+
+				await runPrompt(trimmed, targetProjectId, async (newLines) => {
+					if (targetChatId) {
+						await onAppendMessages(targetChatId, newLines);
+					}
+				});
+			} catch (err) {
+				toast.error(err instanceof Error ? err.message : "Could not start");
+			} finally {
+				setBootstrapping(false);
+			}
+		},
+		[
+			activeChatSummary?.title,
+			busy,
+			chatId,
+			messages.length,
+			onAppendMessages,
+			onAutoName,
+			onCreateChat,
+			onCreateProject,
+			projectId,
+			router,
+			runPrompt,
+		],
+	);
+
+	return (
+		<div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
+			<header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
+				{activeSessionRow ? (
+					<div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+						<FolderOpen className="size-4 shrink-0 text-muted-foreground" />
+						<span className="truncate">{activeSessionRow.name}</span>
+						{activeChatSummary &&
+						activeChatSummary.title !== activeSessionRow.name ? (
+							<span className="truncate text-xs font-normal text-muted-foreground">
+								/ {activeChatSummary.title}
+							</span>
+						) : null}
+					</div>
+				) : null}
+				<div className="flex-1" />
+				{projectId ? (
+					<Button
+						size="sm"
+						variant="secondary"
+						className="h-7 gap-1.5 text-xs"
+						disabled={publishing || busy}
+						onClick={() => void onPublish()}
+					>
+						<UploadCloud className="size-3.5" />
+						{publishing ? "Publishing…" : "Publish"}
+					</Button>
+				) : null}
+			</header>
+
+			{!hasThread && messages.length === 0 ? (
+				<div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10">
+					<div className="w-full max-w-2xl">
+						<div className="mb-8 flex flex-col items-center text-center">
+							<MatrixOrb
+								size={64}
+								state={busy ? "thinking" : "idle"}
+								className="mb-5 h-16 w-16 shrink-0 gap-0 [&_[role=status]]:sr-only"
+							/>
+							<h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+								What are we building?
+							</h1>
+							<p className="mt-2 max-w-md text-pretty text-sm leading-relaxed text-muted-foreground">
+								Describe a site or feature and watch it come to life.
+							</p>
+						</div>
+
+						{busy ? (
+							<div className="mb-4 space-y-2">
+								<AiStatus
+									state={phaseToAiStatus(phase)}
+									className="justify-center"
+								/>
+								{statusLine ? (
+									<p className="text-center text-xs text-muted-foreground">
+										{statusLine}
+									</p>
+								) : null}
+							</div>
+						) : null}
+
+						<div className="rounded-2xl border border-border bg-card p-1 shadow-sm">
+							<PromptBox
+								value={prompt}
+								onValueChange={setPrompt}
+								onSubmit={(p) => void handleSubmit(p)}
+								status={busy ? "streaming" : "idle"}
+								placeholder={[
+									"A football community hub with player profiles and drills…",
+									"Minimal portfolio for a photographer with gallery and contact…",
+									"SaaS landing page with pricing tiers and interactive FAQ…",
+								]}
+								hint={null}
+								disabled={busy}
+								className="w-full border-0 bg-transparent shadow-none"
+							/>
+						</div>
+					</div>
+				</div>
+			) : (
+				<div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-2">
+					<div className="flex min-h-0 flex-col overflow-hidden border-b border-border lg:border-b-0 lg:border-r">
+						<div
+							ref={chatScrollRef}
+							className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+						>
+							<div className="mx-auto flex max-w-xl flex-col gap-4">
+								{messages.map((m) => (
+									<StudioChatMessage
+										key={m.id}
+										role={m.role}
+										content={m.content}
+										files={m.files}
+									/>
+								))}
+								{(busy || streamText || rawStream) && (
+									<div className="space-y-2.5">
+										<div className="flex items-center gap-2">
+											<AiStatus state={phaseToAiStatus(phase)} />
+											{statusLine ? (
+												<span className="truncate text-xs text-muted-foreground">
+													{statusLine}
+												</span>
+											) : null}
+										</div>
+										{streamedFiles.length > 0 ? (
+											<div className="flex flex-wrap gap-1.5">
+												{streamedFiles.map((file) => (
+													<span
+														key={file}
+														className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-xs text-foreground"
+													>
+														<FileCode2 className="size-3 shrink-0 text-primary" />
+														{file}
+													</span>
+												))}
+											</div>
+										) : null}
+										{streamText ? (
+											<StreamingResponse
+												text={streamText}
+												status={streaming ? "streaming" : "done"}
+												actions={false}
+												className="text-sm"
+											/>
+										) : null}
+										{rawStream ? (
+											<pre
+												ref={rawStreamRef}
+												className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/50 p-3 font-mono text-xs leading-relaxed text-foreground/90"
+											>
+												{rawStream}
+											</pre>
+										) : null}
+									</div>
+								)}
+							</div>
+						</div>
+						<div className="shrink-0 border-t border-border p-3">
+							<PromptBox
+								value={prompt}
+								onValueChange={setPrompt}
+								onSubmit={(p) => void handleSubmit(p)}
+								status={busy ? "streaming" : "idle"}
+								placeholder="Ask for changes or describe the next section…"
+								hint={null}
+								disabled={busy || !projectId}
+								className="w-full max-w-none"
+							/>
+						</div>
+					</div>
+
+					<div
+						className={cn(
+							"relative flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30",
+							!effectivePreview && "items-center justify-center",
+						)}
+					>
+						{effectivePreview ? (
+							<iframe
+								ref={iframeRef}
+								title="Studio preview"
+								src={effectivePreview}
+								className="h-full w-full flex-1 border-0 bg-white"
+							/>
+						) : (
+							<div className="flex flex-col items-center gap-4 px-6 text-center">
+								<MatrixOrb
+									size={56}
+									state={busy ? "thinking" : "idle"}
+									className="h-14 w-14 gap-0 opacity-90 [&_[role=status]]:sr-only"
+								/>
+								<p className="max-w-xs text-sm text-muted-foreground">
+									{statusLine || "Preview will appear here."}
+								</p>
+							</div>
+						)}
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}

@@ -111,6 +111,7 @@ import {
 	SidebarTrigger,
 	useSidebar,
 } from "@/components/ui/sidebar";
+import { StudioNavTree } from "@/components/studio/studio-nav-tree";
 import { UserAccountAvatar } from "@/components/shared/user-account-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TimeBadge } from "@/components/ui/time-badge";
@@ -708,15 +709,33 @@ function SidebarNavItems({
 									isActiveRoute({ itemUrl: item.url, pathname }),
 								);
 
+				const isStudio = isSingle && item.url === "/studio";
+
 				return (
 					<Collapsible
 						key={item.title}
 						asChild
-						defaultOpen={isActive}
+						defaultOpen={isStudio ? false : isActive}
 						className="group/collapsible"
 					>
 						<SidebarMenuItem>
-							{isSingle && item.openTapeViewer ? (
+							{isStudio ? (
+								<>
+									<CollapsibleTrigger asChild>
+										<SidebarMenuButton
+											tooltip={item.title}
+											isActive={isActive}
+										>
+											{item.icon && <item.icon />}
+											<span>{item.title}</span>
+											<ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+										</SidebarMenuButton>
+									</CollapsibleTrigger>
+									<CollapsibleContent>
+										<StudioNavTree />
+									</CollapsibleContent>
+								</>
+							) : isSingle && item.openTapeViewer ? (
 								<SidebarMenuButton
 									type="button"
 									tooltip={`${item.title} (opens in new tab)`}
@@ -1426,6 +1445,8 @@ export default function Page({ children }: Props) {
 		refetchOnWindowFocus: false,
 	});
 
+	const isStudioRoute = pathname === "/studio";
+
 	const isProjectArea =
 		pathname === "/projects" ||
 		pathname === "/projects/new" ||
@@ -1509,7 +1530,7 @@ export default function Page({ children }: Props) {
 				</SidebarFooter>
 				<SidebarRail />
 			</Sidebar>
-			<SidebarInset>
+			<SidebarInset className={cn(isStudioRoute && "h-dvh overflow-hidden")}>
 				<OperatorFundingBannerBar />
 				{isCloud === true && !isServerless && <TrialBanner />}
 				<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
@@ -1542,7 +1563,16 @@ export default function Page({ children }: Props) {
 					</div>
 				</header>
 
-				<div className="flex flex-col w-full p-4 pt-0">{children}</div>
+				<div
+					className={cn(
+						"flex w-full flex-col",
+						isStudioRoute
+							? "min-h-0 flex-1 overflow-hidden p-0"
+							: "p-4 pt-0",
+					)}
+				>
+					{children}
+				</div>
 			</SidebarInset>
 		</SidebarProvider>
 	);

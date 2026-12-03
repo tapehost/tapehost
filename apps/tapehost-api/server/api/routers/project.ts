@@ -1085,10 +1085,10 @@ export const projectRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			const project = await findProjectById(input.projectId);
 			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
-			if (project.sourceType !== "cli") {
+			if (project.sourceType !== "cli" && project.sourceType !== "studio") {
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",
-					message: "reserveCliDeploy requires a CLI-sourced project",
+					message: "reserveCliDeploy requires a CLI- or Studio-sourced project",
 				});
 			}
 			const { validateDeploymentGasEnqueue } = await import(
@@ -1122,10 +1122,10 @@ export const projectRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			const project = await findProjectById(input.projectId);
 			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
-			if (project.sourceType !== "cli") {
+			if (project.sourceType !== "cli" && project.sourceType !== "studio") {
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",
-					message: "commitCliDeploy requires a CLI-sourced project",
+					message: "commitCliDeploy requires a CLI- or Studio-sourced project",
 				});
 			}
 			const { assertMainnetForkDeployRequestedAllowed } = await import(

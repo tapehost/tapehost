@@ -81,7 +81,7 @@ export const prepareServerlessStaticSource = async (
 	log: (msg: string) => Promise<void>,
 ): Promise<string> => {
 	const application = toStaticSource(target);
-	if (application.sourceType === "cli") {
+	if (application.sourceType === "cli" || application.sourceType === "studio") {
 		const zipPath = stagedCliZipPath(deploymentId);
 		if (!(await stagedCliZipExists(deploymentId))) {
 			throw new Error("CLI source upload missing for this deployment");
@@ -122,7 +122,7 @@ export const prepareServerlessStaticSource = async (
 	}
 
 	throw new Error(
-		`Serverless static builds support GitHub source only (got ${application.sourceType}).`,
+		`Serverless static builds support GitHub, CLI, or Studio source (got ${application.sourceType}).`,
 	);
 };
 
@@ -138,7 +138,8 @@ export const buildServerlessStaticSpec = (
 		application.buildPath && application.buildPath !== "/"
 			? application.buildPath.replace(/^\//, "")
 			: "";
-	const isCliZip = application.sourceType === "cli";
+	const isCliZip =
+		application.sourceType === "cli" || application.sourceType === "studio";
 	return {
 		deploymentId,
 		projectId: application.projectIdForSpec,

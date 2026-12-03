@@ -138,6 +138,7 @@ export const deployments = pgTable("deployment", {
 	targetNetworkProfile: text("targetNetworkProfile"),
 	sourceCommitSha: text("sourceCommitSha"),
 	sourceCommitMessage: text("sourceCommitMessage"),
+	source: text("source"),
 });
 
 export const deploymentsRelations = relations(deployments, ({ one }) => ({

@@ -130,7 +130,9 @@ export const ServerlessProjectDetail = () => {
 
 	const isProjectCentric =
 		isServerless === true &&
-		(project?.sourceType === "cli" || project?.sourceType === "github");
+		(project?.sourceType === "cli" ||
+			project?.sourceType === "github" ||
+			project?.sourceType === "studio");
 
 	const applicationId = primaryApplication?.applicationId ?? "";
 
@@ -299,7 +301,13 @@ export const ServerlessProjectDetail = () => {
 							{showProjectDescription ? (
 								<CardDescription>{project.description}</CardDescription>
 							) : null}
-							{project.sourceType === "cli" &&
+							{project.sourceType === "studio" ? (
+								<div className="flex flex-col gap-2 text-sm text-muted-foreground">
+									<span className="font-medium text-foreground">
+										Source: Studio
+									</span>
+								</div>
+							) : project.sourceType === "cli" &&
 							!project.owner &&
 							!project.repository ? (
 								<div className="flex flex-col gap-2 text-sm text-muted-foreground">
@@ -345,6 +353,13 @@ export const ServerlessProjectDetail = () => {
 							) : null}
 						</div>
 						<div className="flex shrink-0 flex-row flex-wrap items-center gap-3">
+							{project.sourceType === "studio" ? (
+								<Button asChild variant="outline" size="sm">
+									<Link href={`/studio?project=${projectId}`}>
+										Open in Studio
+									</Link>
+								</Button>
+							) : null}
 							{permissions?.service.create &&
 							project.sourceType === "cli" &&
 							!project.owner &&
@@ -408,6 +423,7 @@ export const ServerlessProjectDetail = () => {
 									<ShowDeployments
 										id={projectId}
 										type="project"
+										projectSource={project.sourceType}
 										staticBuild={project.buildType === "static"}
 										gitHubRepository={
 											project.owner && project.repository

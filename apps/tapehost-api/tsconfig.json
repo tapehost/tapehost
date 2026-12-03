@@ -12,11 +12,8 @@
 		"paths": {
 			"@tapehost/server": ["./server/index.ts"],
 			"@tapehost/server/*": ["./server/*"],
-			"@tapehost-studio/*": ["../tapehost-studio/*"],
 			"@/server/*": ["./server/*"],
-			"@/lib/*": ["./lib/*", "../tapehost-studio/lib/*"],
-			"@/config/*": ["../tapehost-studio/config/*"],
-			"@/types/*": ["../tapehost-studio/types/*"],
+			"@/lib/*": ["./lib/*"],
 			"@/utils/*": ["./utils/*"],
 			"@/templates/*": ["./templates/*"]
 		}

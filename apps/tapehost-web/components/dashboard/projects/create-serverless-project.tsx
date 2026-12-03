@@ -208,7 +208,8 @@ export const CreateServerlessProject = () => {
 	const createProject = api.project.create.useMutation();
 	const saveGithub = api.project.saveGithub.useMutation();
 	const deployProject = api.project.deploy.useMutation();
-	const hasGithub = (githubProviders?.length ?? 0) > 0;
+	const hasGithub =
+		(githubProviders?.length ?? 0) > 0 || Boolean(platformGithub?.connected);
 
 	const activeStep = !hasGithub
 		? 0

@@ -2,8 +2,6 @@
 .env.local
 .env.deploy.local
 apps/tapehost-api/.env
-apps/tapehost-studio/.env
-apps/tapehost-studio/.env.local
 *.pem
 testnet-wallet.txt
 apps/deweb-deployer/testnet-wallet.txt
@@ -23,3 +21,4 @@ node_modules/
 .savvie-data/
 .docker
 .tapehost-build-data/
+.cache

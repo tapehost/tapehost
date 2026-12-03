@@ -4,7 +4,7 @@ import type { Request, RequestHandler, Response } from "express";
 
 export type AppRouteHandler = (
 	request: NextRequestType,
-) => Promise<Response> | Response;
+) => Promise<globalThis.Response> | globalThis.Response;
 
 const createNextRequest = (req: Request): NextRequest => {
 	const url = `${req.protocol}://${req.get("host") ?? "localhost"}${req.originalUrl}`;

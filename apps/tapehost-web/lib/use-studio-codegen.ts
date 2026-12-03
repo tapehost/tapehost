@@ -1,0 +1,353 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+
+const studioFetch = (projectId: string, path: string, body: unknown) =>
+	fetch(`/api/studio${path}`, {
+		method: "POST",
+		credentials: "include",
+		headers: {
+			"Content-Type": "application/json",
+			"x-tapehost-studio-project": projectId,
+		},
+		body: JSON.stringify(body),
+	});
+
+export type StudioChatLine = {
+	id: string;
+	role: "user" | "ai" | "system" | "error";
+	content: string;
+	files?: string[];
+};
+
+export type StudioCodegenPhase =
+	| "idle"
+	| "creating"
+	| "sandbox"
+	| "generating"
+	| "applying"
+	| "building"
+	| "done"
+	| "error";
+
+async function readSseJson(
+	response: Response,
+	onData: (data: Record<string, unknown>) => void,
+) {
+	const reader = response.body?.getReader();
+	if (!reader) throw new Error("No response body");
+	const decoder = new TextDecoder();
+	let buffer = "";
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		buffer += decoder.decode(value, { stream: true });
+		const lines = buffer.split("\n");
+		buffer = lines.pop() ?? "";
+		for (const line of lines) {
+			if (!line.startsWith("data: ")) continue;
+			try {
+				onData(JSON.parse(line.slice(6)) as Record<string, unknown>);
+			} catch {
+				/* partial */
+			}
+		}
+	}
+}
+
+const extractFilePaths = (code: string): string[] => {
+	const paths: string[] = [];
+	const regex = /<file\s+path="([^"]+)">/g;
+	for (const match of code.matchAll(regex)) {
+		const p = match[1]?.trim();
+		if (p && !paths.includes(p)) paths.push(p);
+	}
+	return paths;
+};
+
+export function useStudioCodegen(
+	ensureSandbox: (projectId: string) => Promise<{ url: string }>,
+) {
+	const [phase, setPhase] = useState<StudioCodegenPhase>("idle");
+	const [statusLine, setStatusLine] = useState<string>("");
+	const [streamText, setStreamText] = useState("");
+	const [rawStream, setRawStream] = useState("");
+	const [streamedFiles, setStreamedFiles] = useState<string[]>([]);
+	const [streaming, setStreaming] = useState(false);
+	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+	const [messages, setMessages] = useState<StudioChatLine[]>([]);
+	const appliedOnce = useRef(false);
+
+	const provisionSandbox = useCallback(
+		async (pid: string) => {
+			setPhase("sandbox");
+			setStatusLine("Starting preview environment…");
+			const sandbox = await ensureSandbox(pid);
+			setPreviewUrl(sandbox.url);
+		},
+		[ensureSandbox],
+	);
+
+	/** Opening a chat with a build: the sandbox may have expired, so bring the saved files back. */
+	const restoreSandbox = useCallback(
+		async (pid: string) => {
+			setPhase("sandbox");
+			setStatusLine("Restoring your site…");
+			try {
+				const sandbox = await ensureSandbox(pid);
+				setPreviewUrl(sandbox.url);
+				setPhase("idle");
+				setStatusLine("");
+			} catch (error) {
+				setPhase("error");
+				setStatusLine(
+					error instanceof Error ? error.message : "Couldn't restore the site",
+				);
+			}
+		},
+		[ensureSandbox],
+	);
+
+	const streamGeneration = useCallback(
+		async (prompt: string, pid: string, isEdit: boolean) => {
+			setPhase("generating");
+			setStreaming(true);
+			setStatusLine("Generating…");
+
+			const response = await studioFetch(pid, "/generate-ai-code-stream", {
+				prompt,
+				isEdit,
+			});
+
+			if (!response.ok) {
+				const errBody = await response.text();
+				throw new Error(errBody.slice(0, 200) || `HTTP ${response.status}`);
+			}
+
+			let generatedCode = "";
+			let conversational = "";
+
+			await readSseJson(response, (data) => {
+				const type = data.type as string | undefined;
+				if (type === "status" && typeof data.message === "string") {
+					setStatusLine(data.message);
+				}
+				if (type === "conversation" && typeof data.text === "string") {
+					const text = data.text
+						.replace(/<package>[^<]*<\/package>/g, "")
+						.replace(/<packages>[^<]*<\/packages>/g, "")
+						.trim();
+					if (
+						text &&
+						!text.includes("<file") &&
+						!text.includes("className=")
+					) {
+						conversational += `${text} `;
+						setStreamText(conversational.trim());
+					}
+				}
+				if (type === "stream" && typeof data.text === "string") {
+					generatedCode += data.text;
+					setRawStream(generatedCode);
+					const files = extractFilePaths(generatedCode);
+					if (files.length > 0) {
+						setStreamedFiles(files);
+						setStatusLine(`Writing ${files[files.length - 1]}`);
+					}
+				}
+				if (type === "complete" && typeof data.generatedCode === "string") {
+					generatedCode = data.generatedCode;
+				}
+			});
+
+			setStreaming(false);
+			return { generatedCode, conversational: conversational.trim() };
+		},
+		[],
+	);
+
+	const applyCode = useCallback(async (code: string, pid: string) => {
+		setPhase("applying");
+		setStatusLine("Applying files to preview…");
+		const response = await studioFetch(pid, "/apply-ai-code-stream", {
+			response: code,
+			isEdit: appliedOnce.current,
+			packages: [],
+		});
+		if (!response.ok) {
+			throw new Error(`Apply failed: ${response.statusText}`);
+		}
+		const appliedFiles: string[] = [];
+		let buildPassed = true;
+		let buildError: string | undefined;
+
+		await readSseJson(response, (data) => {
+			if (typeof data.message === "string") {
+				setStatusLine(data.message);
+			}
+			if (
+				data.type === "file-complete" &&
+				typeof data.fileName === "string"
+			) {
+				if (!appliedFiles.includes(data.fileName)) {
+					appliedFiles.push(data.fileName);
+					setStreamedFiles([...appliedFiles]);
+				}
+				setStatusLine(`Updated ${data.fileName}`);
+			}
+			if (data.type === "build-start") {
+				setPhase("building");
+				setStatusLine("Running npm run build…");
+			}
+			if (data.type === "build-success") {
+				buildPassed = true;
+				setStatusLine("Build passed");
+			}
+			if (data.type === "build-error") {
+				buildPassed = false;
+				buildError =
+					typeof data.error === "string" ? data.error : "Build failed";
+				setStatusLine("Build failed — attempting fix…");
+			}
+			if (data.type === "complete") {
+				if (typeof data.buildPassed === "boolean") {
+					buildPassed = data.buildPassed;
+				}
+				if (typeof data.buildError === "string") {
+					buildError = data.buildError;
+				}
+			}
+		});
+
+		appliedOnce.current = true;
+		return { appliedFiles, buildPassed, buildError };
+	}, []);
+
+	const runPrompt = useCallback(
+		async (
+			prompt: string,
+			pid: string,
+			onPersist?: (newLines: StudioChatLine[]) => Promise<void> | void,
+		) => {
+			const userMsg: StudioChatLine = {
+				id: `u-${Date.now()}`,
+				role: "user",
+				content: prompt,
+			};
+			setMessages((prev) => [...prev, userMsg]);
+			setStreamText("");
+			setRawStream("");
+			setStreamedFiles([]);
+
+			try {
+				await provisionSandbox(pid);
+
+				const firstPass = await streamGeneration(
+					prompt,
+					pid,
+					appliedOnce.current,
+				);
+				let appliedFiles = extractFilePaths(firstPass.generatedCode);
+				let buildPassed = true;
+				let buildError: string | undefined;
+
+				if (firstPass.generatedCode) {
+					const applyResult = await applyCode(firstPass.generatedCode, pid);
+					if (applyResult.appliedFiles.length > 0) {
+						appliedFiles = applyResult.appliedFiles;
+					}
+					buildPassed = applyResult.buildPassed;
+					buildError = applyResult.buildError;
+
+					// One automatic self-fix pass if `npm run build` fails.
+					if (!buildPassed && buildError) {
+						setRawStream("");
+						setStatusLine("Build failed — fixing errors…");
+						const fixPass = await streamGeneration(
+							`The Vite production build (\`npm run build\`) failed with the following error. Fix the broken file(s) so \`npm run build\` passes:\n\n${buildError}`,
+							pid,
+							true,
+						);
+						if (fixPass.generatedCode) {
+							const retryApply = await applyCode(fixPass.generatedCode, pid);
+							for (const f of retryApply.appliedFiles) {
+								if (!appliedFiles.includes(f)) appliedFiles.push(f);
+							}
+							buildPassed = retryApply.buildPassed;
+							buildError = retryApply.buildError;
+						}
+					}
+				}
+
+				setPhase(buildPassed ? "done" : "error");
+				setStatusLine(buildPassed ? "Build passed — preview ready" : "Build failed");
+
+				const aiContent = !buildPassed && buildError
+					? `Files updated, but \`npm run build\` failed:\n\n\`\`\`\n${buildError}\n\`\`\``
+					: firstPass.conversational ||
+						(appliedFiles.length > 0
+							? `Updated ${appliedFiles.length} file${appliedFiles.length === 1 ? "" : "s"} — build passed.`
+							: "Done.");
+
+				const aiMsg: StudioChatLine = {
+					id: `a-${Date.now()}`,
+					role: buildPassed ? "ai" : "error",
+					content: aiContent,
+					files: appliedFiles.length > 0 ? appliedFiles : undefined,
+				};
+
+				setStreamText("");
+				setRawStream("");
+				setStreamedFiles([]);
+				setMessages((prev) => [...prev, aiMsg]);
+				await onPersist?.([userMsg, aiMsg]);
+			} catch (error) {
+				setPhase("error");
+				setStreaming(false);
+				const msg =
+					error instanceof Error ? error.message : "Something went wrong";
+				setStatusLine(msg);
+				const errMsg: StudioChatLine = {
+					id: `e-${Date.now()}`,
+					role: "error",
+					content:
+						msg.includes("403") || msg.includes("Not authorized")
+							? `${msg}\n\nRefresh Vercel sandbox auth (VERCEL_OIDC_TOKEN or VERCEL_TOKEN in tapehost-api .env).`
+							: msg,
+				};
+				setMessages((prev) => [...prev, errMsg]);
+				await onPersist?.([userMsg, errMsg]);
+			}
+		},
+		[applyCode, provisionSandbox, streamGeneration],
+	);
+
+	const resetThread = useCallback(
+		(initialMessages: StudioChatLine[] = [], hasExistingBuild = false) => {
+			setMessages(initialMessages);
+			setStreamText("");
+			setRawStream("");
+			setStreamedFiles([]);
+			setStreaming(false);
+			setPhase("idle");
+			setStatusLine("");
+			appliedOnce.current = hasExistingBuild;
+		},
+		[],
+	);
+
+	return {
+		phase,
+		statusLine,
+		streamText,
+		rawStream,
+		streamedFiles,
+		streaming,
+		previewUrl,
+		setPreviewUrl,
+		messages,
+		resetThread,
+		restoreSandbox,
+		runPrompt,
+	};
+}

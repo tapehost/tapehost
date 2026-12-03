@@ -73,6 +73,7 @@ export const sourceType = pgEnum("sourceType", [
 	"gitea",
 	"drop",
 	"cli",
+	"studio",
 ]);
 
 export const buildType = pgEnum("buildType", [
@@ -360,7 +361,7 @@ const createSchema = createInsertSchema(applications, {
 	dockerBuildStage: buildToken.nullable().optional(),
 	environmentId: z.string(),
 	sourceType: z
-		.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli"])
+		.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli", "studio"])
 		.optional(),
 	triggerType: z.enum(["push", "tag"]).optional(),
 	applicationStatus: z.enum(["idle", "running", "done", "error"]),

@@ -1,6 +1,5 @@
 import { createTRPCRouter } from "../api/trpc";
 import { adminRouter } from "./routers/admin";
-import { builderRouter } from "./routers/builder";
 import { bitbucketRouter } from "./routers/bitbucket";
 import { cliDeviceRouter } from "./routers/cli-device";
 import { deploymentRouter } from "./routers/deployment";
@@ -17,6 +16,7 @@ import { licenseKeyRouter } from "./routers/proprietary/license-key";
 import { whitelabelingRouter } from "./routers/proprietary/whitelabeling";
 import { projectRouter } from "./routers/project";
 import { settingsRouter } from "./routers/settings";
+import { studioRouter } from "./routers/studio";
 import { stripeRouter } from "./routers/stripe";
 import { tagRouter } from "./routers/tag";
 import { userRouter } from "./routers/user";
@@ -25,7 +25,6 @@ import { userRouter } from "./routers/user";
 export const appRouter = createTRPCRouter({
 	admin: adminRouter,
 	bitbucket: bitbucketRouter,
-	builder: builderRouter,
 	cliDevice: cliDeviceRouter,
 	deployment: deploymentRouter,
 	deploymentGas: deploymentGasRouter,
@@ -40,6 +39,7 @@ export const appRouter = createTRPCRouter({
 	organization: organizationRouter,
 	project: projectRouter,
 	settings: settingsRouter,
+	studio: studioRouter,
 	stripe: stripeRouter,
 	tag: tagRouter,
 	user: userRouter,

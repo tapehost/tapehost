@@ -6,9 +6,13 @@ import {
 	buildPlanForRemoteWorker,
 	claimDeploymentWorkerJob,
 } from "./deployment-worker-http";
-import { releaseExpiredDeploymentLeases } from "./postgres-deployment-queue";
+import {
+	releaseExpiredDeploymentLeases,
+	terminalPostgresDeploymentJob,
+} from "./postgres-deployment-queue";
 import { reconcileStuckRunningDeployments } from "./reconcile-stuck-deployments";
 import { appendDeploymentLogChunks } from "./deployment-logs";
+import { shouldTerminalQueueFailure } from "./deployment-queue-retry";
 
 const requeueClaim = async (
 	queueId: string,
@@ -60,6 +64,7 @@ export const dispatchClaimedJobsToBuildService = async (batch = 5) => {
 	let claimed = 0;
 	let dispatched = 0;
 	let requeued = 0;
+	let failed = 0;
 	const errors: string[] = [];
 
 	for (let i = 0; i < batch; i++) {
@@ -124,11 +129,25 @@ export const dispatchClaimedJobsToBuildService = async (batch = 5) => {
 			const message = err instanceof Error ? err.message : String(err);
 			errors.push(message);
 			if (!accepted) {
-				await requeueClaim(job.queueId, job.deploymentId, message);
-				requeued += 1;
+				if (
+					shouldTerminalQueueFailure({
+						message,
+						attempt: job.attempt,
+					})
+				) {
+					await terminalPostgresDeploymentJob(
+						job.queueId,
+						job.deploymentId,
+						err instanceof Error ? err : new Error(message),
+					);
+					failed += 1;
+				} else {
+					await requeueClaim(job.queueId, job.deploymentId, message);
+					requeued += 1;
+				}
 			}
 		}
 	}
 
-	return { claimed, dispatched, requeued, errors };
+	return { claimed, dispatched, requeued, failed, errors };
 };

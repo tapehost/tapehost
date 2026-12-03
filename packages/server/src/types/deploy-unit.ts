@@ -11,7 +11,8 @@ export type ProjectDeployUnit = {
 		| "bitbucket"
 		| "gitea"
 		| "drop"
-		| "cli";
+		| "cli"
+		| "studio";
 	buildType:
 		| "dockerfile"
 		| "heroku_buildpacks"

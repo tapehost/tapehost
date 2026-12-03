@@ -107,9 +107,12 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 				"queueId":       job.QueueID,
 				"deploymentId":  job.DeploymentID,
 				"applicationId": appID,
-				"publish":       job.ExistingPublish,
+				"publish":       SlimPublishForCallback(job.ExistingPublish),
 			})
-			return err
+			if err != nil {
+				return fmt.Errorf("control plane complete callback: %w", err)
+			}
+			return nil
 		}
 	}
 
@@ -125,9 +128,12 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 			"queueId":       job.QueueID,
 			"deploymentId":  job.DeploymentID,
 			"applicationId": appID,
-			"publish":       pubRes,
+			"publish":       SlimPublishForCallback(pubRes),
 		})
-		return err
+		if err != nil {
+			return fmt.Errorf("control plane complete callback: %w", err)
+		}
+		return nil
 	}
 
 	if job.Github == nil || job.Github.Owner == "" || job.Github.Repository == "" {
@@ -169,14 +175,18 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 	if err != nil {
 		return err
 	}
-	logFn("complete")
+	logFn("completing")
 	_, _, err = apiPost(job.Callback.BaseURL+"/internal/deployment-worker/complete", job.Callback.Token, map[string]any{
 		"queueId":       job.QueueID,
 		"deploymentId":  job.DeploymentID,
 		"applicationId": appID,
-		"publish":       pubRes,
+		"publish":       SlimPublishForCallback(pubRes),
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("control plane complete callback: %w", err)
+	}
+	logFn("complete")
+	return nil
 }
 
 func mergePublish(pubSpec, operatorPublish map[string]any) {
@@ -261,6 +271,24 @@ func postLogs(cb Callback, deploymentID, line string) {
 	})
 }
 
+func SlimPublishForCallback(pub map[string]any) map[string]any {
+	if pub == nil {
+		return map[string]any{}
+	}
+	keys := []string{
+		"deploymentId", "profile", "chainId", "container", "tokenId", "processor",
+		"siteRegistry", "factory", "opener", "publishedAt", "transactionHashes",
+		"tapeUrlReady", "tapeBinding", "partialFailure",
+	}
+	out := make(map[string]any, len(keys))
+	for _, k := range keys {
+		if v, ok := pub[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 func apiPost(urlStr, token string, body any) ([]byte, int, error) {
 	var r io.Reader
 	if body != nil {
@@ -274,12 +302,20 @@ func apiPost(urlStr, token string, body any) ([]byte, int, error) {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	res, err := http.DefaultClient.Do(req)
+	client := &http.Client{Timeout: 3 * time.Minute}
+	res, err := client.Do(req)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(res.Body)
+	if res.StatusCode >= 300 {
+		msg := strings.TrimSpace(string(raw))
+		if msg == "" {
+			msg = res.Status
+		}
+		return raw, res.StatusCode, fmt.Errorf("%s: %s", res.Status, msg)
+	}
 	return raw, res.StatusCode, nil
 }
 

@@ -17,8 +17,7 @@
 			"@/*": ["./*"],
 			"@/server/api/root": ["../tapehost-api/server/api/root.ts"],
 			"@tapehost/server": ["../tapehost-api/server/index.ts"],
-			"@tapehost/server/*": ["../tapehost-api/server/*"],
-			"@tapehost-studio/*": ["../tapehost-studio/*"]
+			"@tapehost/server/*": ["../tapehost-api/server/*"]
 		}
 	},
 	"include": [
@@ -30,7 +29,6 @@
 		"utils",
 		"pages-next",
 		"server",
-		"styles",
-		"../tapehost-studio/components/studio/types.ts"
+		"styles"
 	]
 }

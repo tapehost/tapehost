@@ -2,10 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Studio embed: scan monorepo sources so `bg-primary`, layout utilities, etc. apply. */
-@source "../../tapehost-studio/components";
-@source "../../tapehost-studio/lib";
-
 @plugin "tailwindcss-animate";
 @plugin "@tailwindcss/typography";
 @plugin "fancy-ansi/plugin";

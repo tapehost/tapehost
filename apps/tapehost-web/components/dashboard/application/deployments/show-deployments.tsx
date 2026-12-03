@@ -51,9 +51,36 @@ interface Props {
 	refreshToken?: string;
 	serverId?: string;
 	gitHubRepository?: { owner: string; repository: string } | null;
+	/** Default source label when a deployment row has no explicit `source`. */
+	projectSource?: string | null;
 	/** Serverless org project with static build (gas preflight + redeploy). */
 	staticBuild?: boolean;
 }
+
+const deploymentSourceLabel = (source: string | null | undefined) => {
+	switch (source) {
+		case "studio":
+			return "Studio";
+		case "cli":
+			return "CLI";
+		case "github":
+			return "GitHub";
+		case "gitlab":
+			return "GitLab";
+		case "bitbucket":
+			return "Bitbucket";
+		case "gitea":
+			return "Gitea";
+		case "git":
+			return "Git";
+		case "docker":
+			return "Docker";
+		case "drop":
+			return "Drop";
+		default:
+			return null;
+	}
+};
 
 export const formatDuration = (seconds: number) => {
 	if (seconds < 60) return `${seconds}s`;
@@ -106,6 +133,7 @@ export const ShowDeployments = ({
 	refreshToken,
 	serverId,
 	gitHubRepository,
+	projectSource,
 	staticBuild,
 }: Props) => {
 	const [activeLog, setActiveLog] = useState<
@@ -365,6 +393,11 @@ export const ShowDeployments = ({
 							const networkProfile = resolveDeploymentNetworkProfile(
 								deployment,
 							);
+							const sourceLabel = deploymentSourceLabel(
+								("source" in deployment && typeof deployment.source === "string"
+									? deployment.source
+									: null) ?? projectSource,
+							);
 							const showDeweb =
 								deployment.status === "done" && deployment.dewebPublish;
 							const buildDurationSeconds =
@@ -400,6 +433,14 @@ export const ShowDeployments = ({
 													</span>
 													<span aria-hidden>·</span>
 													<DateTooltip date={deployment.createdAt} />
+													{sourceLabel ? (
+														<>
+															<span aria-hidden>·</span>
+															<Badge variant="outline" className="text-xs">
+																{sourceLabel}
+															</Badge>
+														</>
+													) : null}
 													{networkProfile ? (
 														<>
 															<span aria-hidden>·</span>

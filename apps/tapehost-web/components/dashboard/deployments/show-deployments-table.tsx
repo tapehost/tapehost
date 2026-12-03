@@ -211,9 +211,34 @@ export function ShowDeploymentsTable({
 							)}
 							<div className="flex flex-col min-w-0">
 								<span className="font-medium truncate">{info.name}</span>
-								<Badge variant="outline" className="w-fit text-[10px]">
-									{info.type}
-								</Badge>
+								<div className="flex items-center gap-1">
+									<Badge variant="outline" className="w-fit text-xs">
+										{info.type}
+									</Badge>
+									{(() => {
+										const src =
+											("source" in row.original &&
+											typeof row.original.source === "string"
+												? row.original.source
+												: null) ??
+											row.original.project?.sourceType ??
+											row.original.application?.sourceType ??
+											null;
+										const label =
+											src === "studio"
+												? "Studio"
+												: src === "cli"
+													? "CLI"
+													: src === "github"
+														? "GitHub"
+														: null;
+										return label ? (
+											<Badge variant="secondary" className="w-fit text-xs">
+												{label}
+											</Badge>
+										) : null;
+									})()}
+								</div>
 							</div>
 						</div>
 					);

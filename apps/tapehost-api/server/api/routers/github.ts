@@ -16,10 +16,8 @@ import {
 } from "@tapehost/server/utils/github-setup-state";
 import { db } from "@tapehost/server/db";
 import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
-import { createAppAuth } from "@octokit/auth-app";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
-import { Octokit } from "octokit";
 import { z } from "zod";
 import {
 	createTRPCRouter,
@@ -38,6 +36,10 @@ import {
 	getPlatformGithubConfig,
 	githubAppInstallUrl,
 } from "@/server/utils/platform-github";
+import {
+	listUnlinkedPlatformInstallationIds,
+	tryLinkPendingPlatformInstallation,
+} from "@/server/utils/platform-github-install-sync";
 import {
 	getPublicAppUrl,
 	isGithubPlatformConnectAllowed,
@@ -89,9 +91,19 @@ export const githubRouter = createTRPCRouter({
 			);
 			const pending = orgRows.find((row) => !row.githubInstallationId);
 			if (pending) {
-				pendingGithubId = pending.githubId;
+				const linked = await tryLinkPendingPlatformInstallation(
+					pending.githubId,
+					cfg,
+				);
+				if (linked) {
+					connected = true;
+				} else {
+					pendingGithubId = pending.githubId;
+				}
 			}
-			connected = orgRows.some((row) => haveGithubRequirements(row));
+			if (!connected) {
+				connected = orgRows.some((row) => haveGithubRequirements(row));
+			}
 		}
 
 		return {
@@ -200,6 +212,17 @@ export const githubRouter = createTRPCRouter({
 						installUrl: platformInstallUrl(created.githubId, true),
 					};
 				}
+				const linked = await tryLinkPendingPlatformInstallation(
+					orgProvider.githubId,
+					cfg,
+				);
+				if (linked) {
+					return {
+						alreadyConnected: true as const,
+						githubId: orgProvider.githubId,
+						installUrl: null,
+					};
+				}
 				return {
 					alreadyConnected: false as const,
 					githubId: orgProvider.githubId,
@@ -273,20 +296,8 @@ export const githubRouter = createTRPCRouter({
 				};
 			}
 
-			const octokit = new Octokit({
-				authStrategy: createAppAuth,
-				auth: {
-					appId: cfg.githubAppId,
-					privateKey: cfg.githubPrivateKey,
-					clientId: cfg.githubClientId,
-					clientSecret: cfg.githubClientSecret,
-				},
-			});
-
-			const installations = await octokit.paginate(
-				octokit.rest.apps.listInstallations,
-			);
-			if (installations.length === 0) {
+			const unlinked = await listUnlinkedPlatformInstallationIds(cfg);
+			if (unlinked.length === 0) {
 				throw new TRPCError({
 					code: "NOT_FOUND",
 					message:
@@ -294,15 +305,13 @@ export const githubRouter = createTRPCRouter({
 				});
 			}
 
-			const installation = installations.at(-1);
-			if (!installation?.id) {
+			const githubInstallationId = unlinked.at(-1);
+			if (!githubInstallationId) {
 				throw new TRPCError({
 					code: "INTERNAL_SERVER_ERROR",
 					message: "Could not resolve GitHub installation.",
 				});
 			}
-
-			const githubInstallationId = String(installation.id);
 			await updateGithub(orgProvider.githubId, { githubInstallationId });
 			await syncGitProviderNameFromInstallation(
 				orgProvider.gitProviderId,
@@ -346,6 +355,25 @@ export const githubRouter = createTRPCRouter({
 			return await getGithubBranches(input);
 		}),
 	githubProviders: protectedProcedure.query(async ({ ctx }) => {
+		const platformCfg = getPlatformGithubConfig();
+		if (platformCfg) {
+			const platformRows = await db.query.github.findMany({
+				where: eq(github.githubAppId, platformCfg.githubAppId),
+				with: { gitProvider: true },
+			});
+			const pending = platformRows.find(
+				(row) =>
+					row.gitProvider.organizationId ===
+						ctx.session.activeOrganizationId && !row.githubInstallationId,
+			);
+			if (pending) {
+				await tryLinkPendingPlatformInstallation(
+					pending.githubId,
+					platformCfg,
+				);
+			}
+		}
+
 		const accessibleIds = await getAccessibleGitProviderIds(ctx.session);
 
 		let result = await db.query.github.findMany({
@@ -361,7 +389,6 @@ export const githubRouter = createTRPCRouter({
 				accessibleIds.has(provider.gitProvider.gitProviderId),
 		);
 
-		const platformCfg = getPlatformGithubConfig();
 		const platformDefaultName = platformCfg?.name;
 
 		const filtered = [];

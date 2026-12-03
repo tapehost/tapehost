@@ -25,6 +25,7 @@ export const sourceType = pgEnum("sourceType", [
 	"gitea",
 	"drop",
 	"cli",
+	"studio",
 ]);
 
 export const buildType = pgEnum("buildType", [

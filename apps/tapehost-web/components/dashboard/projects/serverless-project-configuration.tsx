@@ -172,6 +172,24 @@ export const ServerlessProjectConfiguration = ({
 		);
 	}
 
+	if (project.sourceType === "studio") {
+		return (
+			<Card className="max-w-xl border bg-background">
+				<CardHeader>
+					<CardTitle className="text-lg">Built in Studio</CardTitle>
+					<CardDescription>
+						Edit this site and publish new versions directly from Studio.
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<Button asChild size="sm">
+						<a href={`/studio?project=${projectId}`}>Open in Studio</a>
+					</Button>
+				</CardContent>
+			</Card>
+		);
+	}
+
 	if (project.sourceType !== "github") {
 		return (
 			<p className="text-sm text-muted-foreground">

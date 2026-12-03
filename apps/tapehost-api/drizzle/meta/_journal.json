@@ -1583,6 +1583,34 @@
       "when": 1795213900000,
       "tag": "0225_backfill_project_owner_user",
       "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1795214000000,
+      "tag": "0226_studio_vercel_sandbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1795214100000,
+      "tag": "0227_studio_project_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1795214200000,
+      "tag": "0228_studio_chats_and_deployment_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1795214300000,
+      "tag": "0229_studio_session_files",
+      "breakpoints": true
     }
   ]
 }

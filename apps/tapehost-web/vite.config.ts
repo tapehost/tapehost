@@ -7,7 +7,6 @@ import { defineConfig, loadEnv } from "vite";
 
 const rootDir = path.resolve(__dirname);
 const repoRoot = path.resolve(rootDir, "../..");
-const studioRoot = path.resolve(rootDir, "../tapehost-studio");
 const nextCompat = path.join(rootDir, "src/next-compat");
 const serverSrc = path.resolve(rootDir, "../tapehost-api/server");
 
@@ -33,25 +32,13 @@ const resolveAtImport = (
 	return null;
 };
 
-const isStudioModule = (importer: string | undefined): boolean => {
-	if (!importer) return false;
-	const norm = importer.replaceAll("\\", "/");
-	if (norm.includes("/tapehost-studio/")) return true;
-	try {
-		return path.resolve(importer).startsWith(`${studioRoot}${path.sep}`);
-	} catch {
-		return false;
-	}
-};
-
-/** Resolve `@/` to tapehost-web or tapehost-studio depending on the importing file. */
+/** Resolve `@/` imports to files under the web app root. */
 const tapehostAtAlias = (): Plugin => ({
 	name: "tapehost-at-alias",
 	enforce: "pre",
-	resolveId(source, importer) {
+	resolveId(source) {
 		if (!source.startsWith("@/")) return null;
-		const base = isStudioModule(importer) ? studioRoot : rootDir;
-		return resolveAtImport(base, source);
+		return resolveAtImport(rootDir, source);
 	},
 });
 
@@ -210,9 +197,6 @@ export default defineConfig(({ mode }) => {
 					tapehostEnv.NEXT_PUBLIC_METRICS_TOKEN ??
 					"my-token",
 			),
-			"process.env.NEXT_PUBLIC_TAPEHOST_STUDIO_API_PREFIX": JSON.stringify(
-				env.NEXT_PUBLIC_TAPEHOST_STUDIO_API_PREFIX ?? "/api/studio",
-			),
 		},
 		resolve: {
 			dedupe: ["react", "react-dom"],
@@ -236,10 +220,6 @@ export default defineConfig(({ mode }) => {
 				{
 					find: "@tapehost/server",
 					replacement: path.join(serverSrc, "index.ts"),
-				},
-				{
-					find: /^@tapehost-studio\/(.+)$/,
-					replacement: `${studioRoot}/$1`,
 				},
 				{ find: "next/link", replacement: path.join(nextCompat, "link.tsx") },
 				{ find: "next/router", replacement: path.join(nextCompat, "router.ts") },

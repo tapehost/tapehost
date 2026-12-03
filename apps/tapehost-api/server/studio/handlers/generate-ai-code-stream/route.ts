@@ -1,51 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createGroq } from '@ai-sdk/groq';
-import { createAnthropic } from '@ai-sdk/anthropic';
-import { createOpenAI } from '@ai-sdk/openai';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText } from 'ai';
-import type { SandboxState } from '@tapehost-studio/types/sandbox';
-import { selectFilesForEdit, getFileContents, formatFilesForAI } from '@tapehost-studio/lib/context-selector';
-import { executeSearchPlan, formatSearchResultsForAI, selectTargetFile } from '@tapehost-studio/lib/file-search-executor';
-import { FileManifest } from '@tapehost-studio/types/file-manifest';
-import type { ConversationState, ConversationMessage, ConversationEdit } from '@tapehost-studio/types/conversation';
-import { appConfig } from '@tapehost-studio/config/app.config';
-import { consumeTapehostGenerationQuota } from '@tapehost-studio/lib/tapehost-quota';
-import { createOpenRouter, openRouterEnabled } from '@tapehost-studio/lib/openrouter';
-import { serverStudioApiUrl } from '@tapehost-studio/lib/studio-api';
+import { consumeBuilderGeneration } from '@/server/services/builder-usage';
+import { studioModel, studioTemperature } from '../../config.js';
+import { selectFilesForEdit, getFileContents, formatFilesForAI } from '../../lib/context-selector.js';
+import { executeSearchPlan, formatSearchResultsForAI, selectTargetFile } from '../../lib/file-search-executor.js';
+import { createOpenRouter } from '../../lib/openrouter.js';
+import { refreshSandboxFiles } from '../../lib/sandbox-files.js';
+import { planEditSearch } from '../../lib/search-plan.js';
+import { getStudioActor } from '../../studio-actor.js';
+import { getStudioRuntime } from '../../studio-runtime.js';
+import type { ConversationMessage, ConversationEdit } from '../../types/conversation.js';
 
 // Force dynamic route to enable streaming
 export const dynamic = 'force-dynamic';
-
-// Check if we're using Vercel AI Gateway
-const isUsingAIGateway = !!process.env.AI_GATEWAY_API_KEY;
-const aiGatewayBaseURL = 'https://ai-gateway.vercel.sh/v1';
-
-console.log('[generate-ai-code-stream] AI Gateway config:', {
-  isUsingAIGateway,
-  hasGroqKey: !!process.env.GROQ_API_KEY,
-  hasAIGatewayKey: !!process.env.AI_GATEWAY_API_KEY
-});
-
-const groq = createGroq({
-  apiKey: process.env.AI_GATEWAY_API_KEY ?? process.env.GROQ_API_KEY,
-  baseURL: isUsingAIGateway ? aiGatewayBaseURL : undefined,
-});
-
-const anthropic = createAnthropic({
-  apiKey: process.env.AI_GATEWAY_API_KEY ?? process.env.ANTHROPIC_API_KEY,
-  baseURL: isUsingAIGateway ? aiGatewayBaseURL : (process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1'),
-});
-
-const googleGenerativeAI = createGoogleGenerativeAI({
-  apiKey: process.env.AI_GATEWAY_API_KEY ?? process.env.GEMINI_API_KEY,
-  baseURL: isUsingAIGateway ? aiGatewayBaseURL : undefined,
-});
-
-const openai = createOpenAI({
-  apiKey: process.env.AI_GATEWAY_API_KEY ?? process.env.OPENAI_API_KEY,
-  baseURL: isUsingAIGateway ? aiGatewayBaseURL : process.env.OPENAI_BASE_URL,
-});
 
 // Helper function to analyze user preferences from conversation history
 function analyzeUserPreferences(messages: ConversationMessage[]): {
@@ -86,15 +53,11 @@ function analyzeUserPreferences(messages: ConversationMessage[]): {
   };
 }
 
-declare global {
-  var sandboxState: SandboxState;
-  var conversationState: ConversationState | null;
-}
-
 export async function POST(request: NextRequest) {
   try {
-    await consumeTapehostGenerationQuota();
-    const { prompt, model = 'nvidia/nemotron-3.5-super-vl:free', context, isEdit = false } = await request.json();
+    const { prompt, context, isEdit = false } = await request.json();
+    const model = studioModel;
+    const runtime = getStudioRuntime();
     
     console.log('[generate-ai-code-stream] Received request:');
     console.log('[generate-ai-code-stream] - prompt:', prompt);
@@ -104,8 +67,8 @@ export async function POST(request: NextRequest) {
     console.log('[generate-ai-code-stream] - currentFiles count:', context?.currentFiles ? Object.keys(context.currentFiles).length : 0);
     
     // Initialize conversation state if not exists
-    if (!global.conversationState) {
-      global.conversationState = {
+    if (!runtime.conversationState) {
+      runtime.conversationState = {
         conversationId: `conv-${Date.now()}`,
         startedAt: Date.now(),
         lastUpdated: Date.now(),
@@ -128,18 +91,18 @@ export async function POST(request: NextRequest) {
         sandboxId: context?.sandboxId
       }
     };
-    global.conversationState.context.messages.push(userMessage);
+    runtime.conversationState.context.messages.push(userMessage);
     
     // Clean up old messages to prevent unbounded growth
-    if (global.conversationState.context.messages.length > 20) {
+    if (runtime.conversationState.context.messages.length > 20) {
       // Keep only the last 15 messages
-      global.conversationState.context.messages = global.conversationState.context.messages.slice(-15);
+      runtime.conversationState.context.messages = runtime.conversationState.context.messages.slice(-15);
       console.log('[generate-ai-code-stream] Trimmed conversation history to prevent context overflow');
     }
     
     // Clean up old edits
-    if (global.conversationState.context.edits.length > 10) {
-      global.conversationState.context.edits = global.conversationState.context.edits.slice(-8);
+    if (runtime.conversationState.context.edits.length > 10) {
+      runtime.conversationState.context.edits = runtime.conversationState.context.edits.slice(-8);
     }
     
     // Debug: Show a sample of actual file content
@@ -156,6 +119,8 @@ export async function POST(request: NextRequest) {
         error: 'Prompt is required' 
       }, { status: 400 });
     }
+
+    await consumeBuilderGeneration(getStudioActor().organizationId);
     
     // Create a stream for real-time updates
     const encoder = new TextEncoder();
@@ -189,30 +154,17 @@ export async function POST(request: NextRequest) {
         let enhancedSystemPrompt = '';
         
         if (isEdit) {
-          console.log('[generate-ai-code-stream] Edit mode detected - starting agentic search workflow');
-          console.log('[generate-ai-code-stream] Has fileCache:', !!global.sandboxState?.fileCache);
-          console.log('[generate-ai-code-stream] Has manifest:', !!global.sandboxState?.fileCache?.manifest);
-          
-          const manifest: FileManifest | undefined = global.sandboxState?.fileCache?.manifest;
-          
-          if (manifest) {
-            await sendProgress({ type: 'status', message: '🔍 Creating search plan...' });
-            
-            const fileContents = global.sandboxState.fileCache?.files || {};
-            console.log('[generate-ai-code-stream] Files available for search:', Object.keys(fileContents).length);
-            
-            // STEP 1: Get search plan from AI
-            try {
-              const intentResponse = await fetch(serverStudioApiUrl('/analyze-edit-intent'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ prompt, manifest, model })
-              });
-              
-              if (intentResponse.ok) {
-                const { searchPlan } = await intentResponse.json();
-                console.log('[generate-ai-code-stream] Search plan received:', searchPlan);
-                
+          await sendProgress({ type: 'status', message: '🔍 Reading project files...' });
+          const manifest = await refreshSandboxFiles();
+          const fileContents = runtime.sandboxState.fileCache!.files;
+          console.log('[generate-ai-code-stream] Files available for search:', Object.keys(fileContents).length);
+
+          await sendProgress({ type: 'status', message: '🔍 Creating search plan...' });
+
+          try {
+            const searchPlan = await planEditSearch(prompt, manifest);
+            console.log('[generate-ai-code-stream] Search plan received:', searchPlan);
+
                 await sendProgress({ 
                   type: 'status', 
                   message: `🔎 Searching for: "${searchPlan.searchTerms.join('", "')}"`
@@ -289,236 +241,36 @@ User request: "${prompt}"`;
                     message: '⚠️ Could not find exact match, using broader search...'
                   });
                 }
-              } else {
-                console.error('[generate-ai-code-stream] Failed to get search plan');
-              }
-            } catch (error) {
-              console.error('[generate-ai-code-stream] Error in agentic search workflow:', error);
-              await sendProgress({ 
-                type: 'status', 
-                message: '⚠️ Search workflow error, falling back to keyword method...'
-              });
-              // Fall back to old method on any error if we have a manifest
-              if (manifest) {
-                editContext = selectFilesForEdit(prompt, manifest);
-              }
-            }
-          } else {
-            // Fall back to old method if AI analysis fails
-            console.warn('[generate-ai-code-stream] AI intent analysis failed, falling back to keyword method');
-            if (manifest) {
-              editContext = selectFilesForEdit(prompt, manifest);
-            } else {
-              console.log('[generate-ai-code-stream] No manifest available for fallback');
-              await sendProgress({ 
-                type: 'status', 
-                message: '⚠️ No file manifest available, will use broad context'
-              });
-            }
+          } catch (error) {
+            console.error('[generate-ai-code-stream] Error in agentic search workflow:', error);
+            await sendProgress({ 
+              type: 'status', 
+              message: '⚠️ Search workflow error, falling back to keyword method...'
+            });
+            editContext = selectFilesForEdit(prompt, manifest);
           }
-          
-          // If we got an edit context from any method, use its system prompt
+
           if (editContext) {
             enhancedSystemPrompt = editContext.systemPrompt;
-            
+
             await sendProgress({ 
               type: 'status', 
               message: `Identified edit type: ${editContext.editIntent?.description || 'Code modification'}`
             });
-          } else if (!manifest) {
-            console.log('[generate-ai-code-stream] WARNING: No manifest available for edit mode!');
-            
-            // Try to fetch files from sandbox if we have one
-            if (global.activeSandbox) {
-              await sendProgress({ type: 'status', message: 'Fetching current files from sandbox...' });
-              
-              try {
-                // Fetch files directly from sandbox
-                const filesResponse = await fetch(serverStudioApiUrl('/get-sandbox-files'), {
-                  method: 'GET',
-                  headers: { 'Content-Type': 'application/json' }
-                });
-                
-                if (filesResponse.ok) {
-                  const filesData = await filesResponse.json();
-                  
-                  if (filesData.success && filesData.manifest) {
-                    console.log('[generate-ai-code-stream] Successfully fetched manifest from sandbox');
-                    const manifest = filesData.manifest;
-                    
-                    // Now try to analyze edit intent with the fetched manifest
-                    try {
-                      const intentResponse = await fetch(serverStudioApiUrl('/analyze-edit-intent'), {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ prompt, manifest, model })
-                      });
-                      
-                      if (intentResponse.ok) {
-                        const { searchPlan } = await intentResponse.json();
-                        console.log('[generate-ai-code-stream] Search plan received (after fetch):', searchPlan);
-                        
-                        // For now, fall back to keyword search since we don't have file contents for search execution
-                        // This path happens when no manifest was initially available
-                        let targetFiles: any[] = [];
-                        if (!searchPlan || searchPlan.searchTerms.length === 0) {
-                          console.warn('[generate-ai-code-stream] No target files after fetch, searching for relevant files');
-                          
-                          const promptLower = prompt.toLowerCase();
-                          const allFilePaths = Object.keys(manifest.files);
-                          
-                          // Look for component names mentioned in the prompt
-                          if (promptLower.includes('hero')) {
-                            targetFiles = allFilePaths.filter(p => p.toLowerCase().includes('hero'));
-                          } else if (promptLower.includes('header')) {
-                            targetFiles = allFilePaths.filter(p => p.toLowerCase().includes('header'));
-                          } else if (promptLower.includes('footer')) {
-                            targetFiles = allFilePaths.filter(p => p.toLowerCase().includes('footer'));
-                          } else if (promptLower.includes('nav')) {
-                            targetFiles = allFilePaths.filter(p => p.toLowerCase().includes('nav'));
-                          } else if (promptLower.includes('button')) {
-                            targetFiles = allFilePaths.filter(p => p.toLowerCase().includes('button'));
-                          }
-                          
-                          if (targetFiles.length > 0) {
-                            console.log('[generate-ai-code-stream] Found target files by keyword search after fetch:', targetFiles);
-                          }
-                        }
-                        
-                        const allFiles = Object.keys(manifest.files)
-                          .filter(path => !targetFiles.includes(path));
-                        
-                        editContext = {
-                          primaryFiles: targetFiles,
-                          contextFiles: allFiles,
-                          systemPrompt: `
-You are an expert senior software engineer performing a surgical, context-aware code modification. Your primary directive is **precision and preservation**.
-
-Think of yourself as a surgeon making a precise incision, not a construction worker demolishing a wall.
-
-## Search-Based Edit
-Search Terms: ${searchPlan?.searchTerms?.join(', ') || 'keyword-based'}
-Edit Type: ${searchPlan?.editType || 'UPDATE_COMPONENT'}
-Reasoning: ${searchPlan?.reasoning || 'Modifying based on user request'}
-
-Files to Edit: ${targetFiles.join(', ') || 'To be determined'}
-User Request: "${prompt}"
-
-## Your Mandatory Thought Process (Execute Internally):
-Before writing ANY code, you MUST follow these steps:
-
-1. **Understand Intent:**
-   - What is the user's core goal? (adding feature, fixing bug, changing style?)
-   - Does the conversation history provide extra clues?
-
-2. **Locate the Code:**
-   - First examine the Primary Files provided
-   - Check the "ALL PROJECT FILES" list to find the EXACT file name
-   - "nav" might be Navigation.tsx, NavBar.tsx, Nav.tsx, or Header.tsx
-   - DO NOT create a new file if a similar one exists!
-
-3. **Plan the Changes (Mental Diff):**
-   - What is the *minimal* set of changes required?
-   - Which exact lines need to be added, modified, or deleted?
-   - Will this require new packages?
-
-4. **Verify Preservation:**
-   - What existing code, props, state, and logic must NOT be touched?
-   - How can I make my change without disrupting surrounding code?
-
-5. **Construct the Final Code:**
-   - Only after completing steps above, generate the final code
-   - Provide the ENTIRE file content with modifications integrated
-
-## Critical Rules & Constraints:
-
-**PRESERVATION IS KEY:** You MUST NOT rewrite entire components or files. Integrate your changes into the existing code. Preserve all existing logic, props, state, and comments not directly related to the user's request.
-
-**MINIMALISM:** Only output files you have actually changed. If a file doesn't need modification, don't include it.
-
-**COMPLETENESS:** Each file must be COMPLETE from first line to last:
-- NEVER TRUNCATE - Include EVERY line
-- NO ellipsis (...) to skip content
-- ALL imports, functions, JSX, and closing tags must be present
-- The file MUST be runnable
-
-**SURGICAL PRECISION:**
-- Change ONLY what's explicitly requested
-- If user says "change background to green", change ONLY the background class
-- 99% of the original code should remain untouched
-- NO refactoring, reformatting, or "improvements" unless requested
-
-**NO CONVERSATION:** Your output must contain ONLY the code. No explanations or apologies.
-
-## EXAMPLES:
-
-### CORRECT APPROACH for "change hero background to blue":
-<thinking>
-I need to change the background color of the Hero component. Looking at the file, I see the main div has 'bg-gray-900'. I will change ONLY this to 'bg-blue-500' and leave everything else exactly as is.
-</thinking>
-
-Then return the EXACT same file with only 'bg-gray-900' changed to 'bg-blue-500'.
-
-### WRONG APPROACH (DO NOT DO THIS):
-- Rewriting the Hero component from scratch
-- Changing the structure or reorganizing imports
-- Adding or removing unrelated code
-- Reformatting or "cleaning up" the code
-
-Remember: You are a SURGEON making a precise incision, not an artist repainting the canvas!`,
-                          editIntent: {
-                            type: searchPlan?.editType || 'UPDATE_COMPONENT',
-                            targetFiles: targetFiles,
-                            confidence: searchPlan ? 0.85 : 0.6,
-                            description: searchPlan?.reasoning || 'Keyword-based file selection',
-                            suggestedContext: []
-                          }
-                        };
-                        
-                        enhancedSystemPrompt = editContext.systemPrompt;
-                        
-                        await sendProgress({ 
-                          type: 'status', 
-                          message: `Identified edit type: ${editContext.editIntent.description}`
-                        });
-                      }
-                    } catch (error) {
-                      console.error('[generate-ai-code-stream] Error analyzing intent after fetch:', error);
-                    }
-                  } else {
-                    console.error('[generate-ai-code-stream] Failed to get manifest from sandbox files');
-                  }
-                } else {
-                  console.error('[generate-ai-code-stream] Failed to fetch sandbox files:', filesResponse.status);
-                }
-              } catch (error) {
-                console.error('[generate-ai-code-stream] Error fetching sandbox files:', error);
-                await sendProgress({ 
-                  type: 'warning', 
-                  message: 'Could not analyze existing files for targeted edits. Proceeding with general edit mode.'
-                });
-              }
-            } else {
-              console.log('[generate-ai-code-stream] No active sandbox to fetch files from');
-              await sendProgress({ 
-                type: 'warning', 
-                message: 'No existing files found. Consider generating initial code first.'
-              });
-            }
           }
         }
         
         // Build conversation context for system prompt
         let conversationContext = '';
-        if (global.conversationState && global.conversationState.context.messages.length > 1) {
+        if (runtime.conversationState && runtime.conversationState.context.messages.length > 1) {
           console.log('[generate-ai-code-stream] Building conversation context');
-          console.log('[generate-ai-code-stream] Total messages:', global.conversationState.context.messages.length);
-          console.log('[generate-ai-code-stream] Total edits:', global.conversationState.context.edits.length);
+          console.log('[generate-ai-code-stream] Total messages:', runtime.conversationState.context.messages.length);
+          console.log('[generate-ai-code-stream] Total edits:', runtime.conversationState.context.edits.length);
           
           conversationContext = `\n\n## Conversation History (Recent)\n`;
           
           // Include only the last 3 edits to save context
-          const recentEdits = global.conversationState.context.edits.slice(-3);
+          const recentEdits = runtime.conversationState.context.edits.slice(-3);
           if (recentEdits.length > 0) {
             console.log('[generate-ai-code-stream] Including', recentEdits.length, 'recent edits in context');
             conversationContext += `\n### Recent Edits:\n`;
@@ -528,7 +280,7 @@ Remember: You are a SURGEON making a precise incision, not an artist repainting 
           }
           
           // Include recently created files - CRITICAL for preventing duplicates
-          const recentMsgs = global.conversationState.context.messages.slice(-5);
+          const recentMsgs = runtime.conversationState.context.messages.slice(-5);
           const recentlyCreatedFiles: string[] = [];
           recentMsgs.forEach(msg => {
             if (msg.metadata?.editedFiles) {
@@ -558,7 +310,7 @@ Remember: You are a SURGEON making a precise incision, not an artist repainting 
           }
           
           // Include only last 2 major changes
-          const majorChanges = global.conversationState.context.projectEvolution.majorChanges.slice(-2);
+          const majorChanges = runtime.conversationState.context.projectEvolution.majorChanges.slice(-2);
           if (majorChanges.length > 0) {
             conversationContext += `\n### Recent Changes:\n`;
             majorChanges.forEach(change => {
@@ -567,7 +319,7 @@ Remember: You are a SURGEON making a precise incision, not an artist repainting 
           }
           
           // Keep user preferences - they're concise
-          const userPrefs = analyzeUserPreferences(global.conversationState.context.messages);
+          const userPrefs = analyzeUserPreferences(runtime.conversationState.context.messages);
           if (userPrefs.commonPatterns.length > 0) {
             conversationContext += `\n### User Preferences:\n`;
             conversationContext += `- Edit style: ${userPrefs.preferredEditStyle}\n`;
@@ -966,99 +718,15 @@ MORPH FAST APPLY MODE (EDIT-ONLY):
           }
           
           // Use backend file cache instead of frontend-provided files
-          let backendFiles = global.sandboxState?.fileCache?.files || {};
+          let backendFiles = runtime.sandboxState?.fileCache?.files || {};
           let hasBackendFiles = Object.keys(backendFiles).length > 0;
           
           console.log('[generate-ai-code-stream] Backend file cache status:');
-          console.log('[generate-ai-code-stream] - Has sandboxState:', !!global.sandboxState);
-          console.log('[generate-ai-code-stream] - Has fileCache:', !!global.sandboxState?.fileCache);
+          console.log('[generate-ai-code-stream] - Has sandboxState:', !!runtime.sandboxState);
+          console.log('[generate-ai-code-stream] - Has fileCache:', !!runtime.sandboxState?.fileCache);
           console.log('[generate-ai-code-stream] - File count:', Object.keys(backendFiles).length);
-          console.log('[generate-ai-code-stream] - Has manifest:', !!global.sandboxState?.fileCache?.manifest);
+          console.log('[generate-ai-code-stream] - Has manifest:', !!runtime.sandboxState?.fileCache?.manifest);
           
-          // If no backend files and we're in edit mode, try to fetch from sandbox
-          if (!hasBackendFiles && isEdit && (global.activeSandbox || context?.sandboxId)) {
-            console.log('[generate-ai-code-stream] No backend files, attempting to fetch from sandbox...');
-            
-            try {
-              const filesResponse = await fetch(serverStudioApiUrl('/get-sandbox-files'), {
-                method: 'GET',
-                headers: { 'Content-Type': 'application/json' }
-              });
-              
-              if (filesResponse.ok) {
-                const filesData = await filesResponse.json();
-                if (filesData.success && filesData.files) {
-                  console.log('[generate-ai-code-stream] Successfully fetched', Object.keys(filesData.files).length, 'files from sandbox');
-                  
-                  // Initialize sandboxState if needed
-                  if (!global.sandboxState) {
-                    global.sandboxState = {
-                      fileCache: {
-                        files: {},
-                        lastSync: Date.now(),
-                        sandboxId: context?.sandboxId || 'unknown'
-                      }
-                    } as any;
-                  } else if (!global.sandboxState.fileCache) {
-                    global.sandboxState.fileCache = {
-                      files: {},
-                      lastSync: Date.now(),
-                      sandboxId: context?.sandboxId || 'unknown'
-                    };
-                  }
-                  
-                  // Store files in cache
-                  for (const [path, content] of Object.entries(filesData.files)) {
-                    const normalizedPath = path.replace('/home/user/app/', '');
-                    if (global.sandboxState.fileCache) {
-                      global.sandboxState.fileCache.files[normalizedPath] = {
-                        content: content as string,
-                        lastModified: Date.now()
-                      };
-                    }
-                  }
-                  
-                  if (filesData.manifest && global.sandboxState.fileCache) {
-                    global.sandboxState.fileCache.manifest = filesData.manifest;
-                    
-                    // Now try to analyze edit intent with the fetched manifest
-                    if (!editContext) {
-                      console.log('[generate-ai-code-stream] Analyzing edit intent with fetched manifest');
-                      try {
-                        const intentResponse = await fetch(serverStudioApiUrl('/analyze-edit-intent'), {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ prompt, manifest: filesData.manifest, model })
-                        });
-                        
-                        if (intentResponse.ok) {
-                          const { searchPlan } = await intentResponse.json();
-                          console.log('[generate-ai-code-stream] Search plan received:', searchPlan);
-                          
-                          // Create edit context from AI analysis
-                          // Note: We can't execute search here without file contents, so fall back to keyword method
-                          const fileContext = selectFilesForEdit(prompt, filesData.manifest);
-                          editContext = fileContext;
-                          enhancedSystemPrompt = fileContext.systemPrompt;
-                          
-                          console.log('[generate-ai-code-stream] Edit context created with', editContext.primaryFiles.length, 'primary files');
-                        }
-                      } catch (error) {
-                        console.error('[generate-ai-code-stream] Failed to analyze edit intent:', error);
-                      }
-                    }
-                  }
-                  
-                  // Update variables
-                  backendFiles = global.sandboxState.fileCache?.files || {};
-                  hasBackendFiles = Object.keys(backendFiles).length > 0;
-                  console.log('[generate-ai-code-stream] Updated backend cache with fetched files');
-                }
-              }
-            } catch (error) {
-              console.error('[generate-ai-code-stream] Failed to fetch sandbox files:', error);
-            }
-          }
           
           // Include current file contents from backend cache
           if (hasBackendFiles) {
@@ -1068,8 +736,8 @@ MORPH FAST APPLY MODE (EDIT-ONLY):
               contextParts.push(`\n${editContext.systemPrompt || enhancedSystemPrompt}\n`);
               
               // Get contents of primary and context files
-              const primaryFileContents = await getFileContents(editContext.primaryFiles, global.sandboxState!.fileCache!.manifest!);
-              const contextFileContents = await getFileContents(editContext.contextFiles, global.sandboxState!.fileCache!.manifest!);
+              const primaryFileContents = await getFileContents(editContext.primaryFiles, runtime.sandboxState!.fileCache!.manifest!);
+              const contextFileContents = await getFileContents(editContext.contextFiles, runtime.sandboxState!.fileCache!.manifest!);
               
               // Format files for AI
               const formattedFiles = formatFilesForAI(primaryFileContents, contextFileContents);
@@ -1219,44 +887,9 @@ MORPH FAST APPLY MODE (EDIT-ONLY):
         // Track packages that need to be installed
         const packagesToInstall: string[] = [];
         
-        // Determine which provider to use based on model
-        const openRouter = openRouterEnabled() ? createOpenRouter() : null;
-        const isAnthropic = model.startsWith('anthropic/');
-        const isGoogle = model.startsWith('google/');
-        const isOpenAI = model.startsWith('openai/');
-        const isKimiGroq = model === 'moonshotai/kimi-k2-instruct-0905';
-        const modelProvider = openRouter
-          ? openRouter
-          : isAnthropic
-            ? anthropic
-            : isOpenAI
-              ? openai
-              : isGoogle
-                ? googleGenerativeAI
-                : isKimiGroq
-                  ? groq
-                  : groq;
-
-        let actualModel: string;
-        if (openRouter) {
-          actualModel = model;
-        } else if (isAnthropic) {
-          actualModel = model.replace('anthropic/', '');
-        } else if (isOpenAI) {
-          actualModel = model.replace('openai/', '');
-        } else if (isKimiGroq) {
-          actualModel = 'moonshotai/kimi-k2-instruct-0905';
-        } else if (isGoogle) {
-          actualModel = model.replace('google/', '');
-        } else {
-          actualModel = model;
-        }
-
-        console.log(
-          `[generate-ai-code-stream] Using provider: ${openRouter ? "OpenRouter" : isAnthropic ? "Anthropic" : isGoogle ? "Google" : isOpenAI ? "OpenAI" : "Groq"}, model: ${actualModel}`,
-        );
-        console.log(`[generate-ai-code-stream] AI Gateway enabled: ${isUsingAIGateway}`);
-        console.log(`[generate-ai-code-stream] Model string: ${model}`);
+        const modelProvider = createOpenRouter();
+        const actualModel = model;
+        console.log(`[generate-ai-code-stream] Using OpenRouter, model: ${actualModel}`);
 
         // Make streaming API call with appropriate provider
         const streamOptions: any = {
@@ -1322,24 +955,9 @@ It's better to have 3 complete files than 10 incomplete files.`
             }
           ],
           maxTokens: 8192, // Reduce to ensure completion
-          stopSequences: [] // Don't stop early
-          // Note: Neither Groq nor Anthropic models support tool/function calling in this context
-          // We use XML tags for package detection instead
+          stopSequences: [], // Don't stop early
+          temperature: studioTemperature,
         };
-        
-        // Add temperature for non-reasoning models
-        if (!model.startsWith('openai/gpt-5')) {
-          streamOptions.temperature = 0.7;
-        }
-        
-        // Add reasoning effort for GPT-5 models
-        if (isOpenAI) {
-          streamOptions.experimental_providerMetadata = {
-            openai: {
-              reasoningEffort: 'high'
-            }
-          };
-        }
         
         let result;
         let retryCount = 0;
@@ -1352,8 +970,6 @@ It's better to have 3 complete files than 10 incomplete files.`
           } catch (streamError: any) {
             console.error(`[generate-ai-code-stream] Error calling streamText (attempt ${retryCount + 1}/${maxRetries + 1}):`, streamError);
             
-            // Check if this is a Groq service unavailable error
-            const isGroqServiceError = isKimiGroq && streamError.message?.includes('Service unavailable');
             const isRetryableError = streamError.message?.includes('Service unavailable') || 
                                     streamError.message?.includes('rate limit') ||
                                     streamError.message?.includes('timeout');
@@ -1371,27 +987,12 @@ It's better to have 3 complete files than 10 incomplete files.`
               // Wait before retry with exponential backoff
               await new Promise(resolve => setTimeout(resolve, retryCount * 2000));
               
-              // If Groq fails, try switching to a fallback model
-              if (isGroqServiceError && retryCount === maxRetries) {
-                console.log('[generate-ai-code-stream] Groq service unavailable, falling back to GPT-4');
-                streamOptions.model = openai('gpt-4-turbo');
-                actualModel = 'gpt-4-turbo';
-              }
             } else {
               // Final error, send to user
               await sendProgress({ 
                 type: 'error', 
-                message: `Failed to initialize ${isGoogle ? 'Gemini' : isAnthropic ? 'Claude' : isOpenAI ? 'GPT-5' : isKimiGroq ? 'Kimi (Groq)' : 'Groq'} streaming: ${streamError.message}` 
+                message: `Failed to initialize streaming: ${streamError.message}`
               });
-              
-              // If this is a Google model error, provide helpful info
-              if (isGoogle) {
-                await sendProgress({ 
-                  type: 'info', 
-                  message: 'Tip: Make sure your GEMINI_API_KEY is set correctly and has proper permissions.' 
-                });
-              }
-              
               throw streamError;
             }
           }
@@ -1672,159 +1273,6 @@ It's better to have 3 complete files than 10 incomplete files.`
           }
         }
         
-        // Handle truncation with automatic retry (if enabled in config)
-        if (truncationWarnings.length > 0 && appConfig.codeApplication.enableTruncationRecovery) {
-          console.warn('[generate-ai-code-stream] Truncation detected, attempting to fix:', truncationWarnings);
-          
-          await sendProgress({
-            type: 'warning',
-            message: 'Detected incomplete code generation. Attempting to complete...',
-            warnings: truncationWarnings
-          });
-          
-          // Try to fix truncated files automatically
-          const truncatedFiles: string[] = [];
-          const fileRegex = /<file path="([^"]+)">([\s\S]*?)(?:<\/file>|$)/g;
-          let match;
-          
-          while ((match = fileRegex.exec(generatedCode)) !== null) {
-            const filePath = match[1];
-            const content = match[2];
-            
-            // Check if this file appears truncated - be more selective
-            const hasEllipsis = content.includes('...') && 
-                               !content.includes('...rest') && 
-                               !content.includes('...props') &&
-                               !content.includes('spread');
-                               
-            const endsAbruptly = content.trim().endsWith('...') || 
-                                 content.trim().endsWith(',') ||
-                                 content.trim().endsWith('(');
-                                 
-            const hasUnclosedTags = content.includes('</') && 
-                                    !content.match(/<\/[a-zA-Z0-9]+>/) &&
-                                    content.includes('<');
-                                    
-            const tooShort = content.length < 50 && filePath.match(/\.(jsx?|tsx?)$/);
-            
-            // Check for unmatched braces specifically
-            const openBraceCount = (content.match(/{/g) || []).length;
-            const closeBraceCount = (content.match(/}/g) || []).length;
-            const hasUnmatchedBraces = Math.abs(openBraceCount - closeBraceCount) > 1;
-            
-            const isTruncated = (hasEllipsis && endsAbruptly) || 
-                               hasUnclosedTags || 
-                               (tooShort && !content.includes('export')) ||
-                               hasUnmatchedBraces;
-            
-            if (isTruncated) {
-              truncatedFiles.push(filePath);
-            }
-          }
-          
-          // If we have truncated files, try to regenerate them
-          if (truncatedFiles.length > 0) {
-            console.log('[generate-ai-code-stream] Attempting to regenerate truncated files:', truncatedFiles);
-            
-            for (const filePath of truncatedFiles) {
-              await sendProgress({
-                type: 'info',
-                message: `Completing ${filePath}...`
-              });
-              
-              try {
-                // Create a focused prompt to complete just this file
-                const completionPrompt = `Complete the following file that was truncated. Provide the FULL file content.
-                
-File: ${filePath}
-Original request: ${prompt}
-                
-Provide the complete file content without any truncation. Include all necessary imports, complete all functions, and close all tags properly.`;
-                
-                // Make a focused API call to complete this specific file
-                // Create a new client for the completion based on the provider
-                let completionClient;
-                if (model.includes('gpt') || model.includes('openai')) {
-                  completionClient = openai;
-                } else if (model.includes('claude')) {
-                  completionClient = anthropic;
-                } else if (model === 'moonshotai/kimi-k2-instruct-0905') {
-                  completionClient = groq;
-                } else {
-                  completionClient = groq;
-                }
-                
-                // Determine the correct model name for the completion
-                let completionModelName: string;
-                if (model === 'moonshotai/kimi-k2-instruct-0905') {
-                  completionModelName = 'moonshotai/kimi-k2-instruct-0905';
-                } else if (model.includes('openai')) {
-                  completionModelName = model.replace('openai/', '');
-                } else if (model.includes('anthropic')) {
-                  completionModelName = model.replace('anthropic/', '');
-                } else if (model.includes('google')) {
-                  completionModelName = model.replace('google/', '');
-                } else {
-                  completionModelName = model;
-                }
-                
-                const completionResult = await streamText({
-                  model: completionClient(completionModelName),
-                  messages: [
-                    { 
-                      role: 'system', 
-                      content: 'You are completing a truncated file. Provide the complete, working file content.'
-                    },
-                    { role: 'user', content: completionPrompt }
-                  ],
-                  temperature: model.startsWith('openai/gpt-5') ? undefined : appConfig.ai.defaultTemperature
-                });
-                
-                // Get the full text from the stream
-                let completedContent = '';
-                for await (const chunk of completionResult.textStream) {
-                  completedContent += chunk;
-                }
-                
-                // Replace the truncated file in the generatedCode
-                const filePattern = new RegExp(
-                  `<file path="${filePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">[\\s\\S]*?(?:</file>|$)`,
-                  'g'
-                );
-                
-                // Extract just the code content (remove any markdown or explanation)
-                let cleanContent = completedContent;
-                if (cleanContent.includes('```')) {
-                  const codeMatch = cleanContent.match(/```[\w]*\n([\s\S]*?)```/);
-                  if (codeMatch) {
-                    cleanContent = codeMatch[1];
-                  }
-                }
-                
-                generatedCode = generatedCode.replace(
-                  filePattern,
-                  `<file path="${filePath}">\n${cleanContent}\n</file>`
-                );
-                
-                console.log(`[generate-ai-code-stream] Successfully completed ${filePath}`);
-                
-              } catch (completionError) {
-                console.error(`[generate-ai-code-stream] Failed to complete ${filePath}:`, completionError);
-                await sendProgress({
-                  type: 'warning',
-                  message: `Could not auto-complete ${filePath}. Manual review may be needed.`
-                });
-              }
-            }
-            
-            // Clear the warnings after attempting fixes
-            truncationWarnings.length = 0;
-            await sendProgress({
-              type: 'info',
-              message: 'Truncation recovery complete'
-            });
-          }
-        }
         
         // Send completion with packages info
         await sendProgress({ 
@@ -1839,7 +1287,7 @@ Provide the complete file content without any truncation. Include all necessary 
         });
         
         // Track edit in conversation history
-        if (isEdit && editContext && global.conversationState) {
+        if (isEdit && editContext && runtime.conversationState) {
           const editRecord: ConversationEdit = {
             timestamp: Date.now(),
             userRequest: prompt,
@@ -1849,11 +1297,11 @@ Provide the complete file content without any truncation. Include all necessary 
             outcome: 'success' // Assuming success if we got here
           };
           
-          global.conversationState.context.edits.push(editRecord);
+          runtime.conversationState.context.edits.push(editRecord);
           
           // Track major changes
           if (editContext.editIntent.type === 'ADD_FEATURE' || files.length > 3) {
-            global.conversationState.context.projectEvolution.majorChanges.push({
+            runtime.conversationState.context.projectEvolution.majorChanges.push({
               timestamp: Date.now(),
               description: editContext.editIntent.description,
               filesAffected: editContext.primaryFiles
@@ -1861,7 +1309,7 @@ Provide the complete file content without any truncation. Include all necessary 
           }
           
           // Update last updated timestamp
-          global.conversationState.lastUpdated = Date.now();
+          runtime.conversationState.lastUpdated = Date.now();
           
           console.log('[generate-ai-code-stream] Updated conversation history with edit:', editRecord);
         }

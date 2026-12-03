@@ -78,7 +78,7 @@ export const apiCreateProject = createSchema
 	})
 	.extend({
 		tapeoutServiceKind: z.enum(["deweb_frontend", "tapeout_circuits"]).optional(),
-		sourceType: z.enum(["github", "cli"]).optional(),
+		sourceType: z.enum(["github", "cli", "studio"]).optional(),
 		buildType: z.enum(["static"]).optional(),
 	});
 

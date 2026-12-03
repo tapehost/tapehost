@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { GithubIcon } from "@/components/icons/data-tools-icons";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -37,6 +38,7 @@ export const AddGithubProvider = ({
 	const { data: platformGithub } = api.github.platformGithub.useQuery();
 	const utils = api.useUtils();
 	const connectPlatform = api.github.connectPlatformGithub.useMutation();
+	const syncInstallation = api.github.syncPlatformInstallation.useMutation();
 
 	const [manifest, setManifest] = useState("");
 	const [isOrganization, setIsOrganization] = useState(false);
@@ -109,6 +111,24 @@ export const AddGithubProvider = ({
 		!platformGithub?.platformConnectAllowed || connectPlatform.isPending;
 
 	const hasLinkedGithub = (linkedProviders?.length ?? 0) > 0;
+	const showPendingInstall =
+		Boolean(resumeInstallUrl) && !hasLinkedGithub && usePlatformApp;
+
+	const syncExistingInstallation = () => {
+		syncInstallation.mutate(undefined, {
+			onSuccess: (data) => {
+				if (!data.alreadyLinked) {
+					toast.success("GitHub installation linked to Tapehost");
+				}
+				void utils.github.githubProviders.invalidate();
+				void utils.github.platformGithub.invalidate();
+				void utils.gitProvider.getAll.invalidate();
+			},
+			onError: (error) => {
+				toast.error(error.message);
+			},
+		});
+	};
 
 	const startPlatformConnect = (additionalInstallation?: boolean) => {
 		connectPlatform.mutate(
@@ -121,6 +141,7 @@ export const AddGithubProvider = ({
 					if (data.alreadyConnected) {
 						void utils.github.githubProviders.invalidate();
 						void utils.github.platformGithub.invalidate();
+						void utils.gitProvider.getAll.invalidate();
 						return;
 					}
 					if (data.installUrl) {
@@ -154,11 +175,28 @@ export const AddGithubProvider = ({
 						{publicAppUrl.hint}
 					</p>
 				)}
+				{showPendingInstall && (
+					<p className="max-w-md text-center text-sm text-muted-foreground">
+						If you already installed the Tapehost GitHub App, link that
+						installation below instead of starting over on GitHub.
+					</p>
+				)}
 				<div className="flex flex-wrap items-center justify-center gap-2">
-					{resumeInstallUrl && !hasLinkedGithub && (
-						<Button variant="outline" asChild>
-							<a href={resumeInstallUrl}>Resume installation</a>
-						</Button>
+					{showPendingInstall && (
+						<>
+							<Button
+								type="button"
+								variant="outline"
+								disabled={syncInstallation.isPending}
+								isLoading={syncInstallation.isPending}
+								onClick={syncExistingInstallation}
+							>
+								Link existing installation
+							</Button>
+							<Button variant="outline" asChild>
+								<a href={resumeInstallUrl!}>Resume on GitHub</a>
+							</Button>
+						</>
 					)}
 					{hasLinkedGithub ? (
 						<Button
@@ -238,9 +276,20 @@ export const AddGithubProvider = ({
 										</p>
 									)}
 									<div className="mt-4 flex justify-end gap-2">
-										{resumeInstallUrl && (
+										{resumeInstallUrl && !hasLinkedGithub && (
+											<Button
+												type="button"
+												variant="outline"
+												disabled={syncInstallation.isPending}
+												isLoading={syncInstallation.isPending}
+												onClick={syncExistingInstallation}
+											>
+												Link existing installation
+											</Button>
+										)}
+										{resumeInstallUrl && !hasLinkedGithub && (
 											<Button variant="outline" asChild>
-												<a href={resumeInstallUrl}>Resume installation</a>
+												<a href={resumeInstallUrl}>Resume on GitHub</a>
 											</Button>
 										)}
 										<Button

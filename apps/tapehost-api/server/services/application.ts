@@ -276,9 +276,17 @@ export const executeServerlessStaticBuildForDeployment = async ({
 				title: "tapehost deploy",
 				description: "Deployed via tapehost CLI",
 			});
+		} else if (application.sourceType === "studio") {
+			await updateDeployment(deploymentId, {
+				title: "Studio publish",
+				description: "Published from Studio",
+			});
 		}
 		const buildResult = await runServerlessStaticBuild(spec, appendLog);
-		if (application.sourceType === "cli") {
+		if (
+			application.sourceType === "cli" ||
+			application.sourceType === "studio"
+		) {
 			const { removeStagedCliZip } = await import("./cli-source-staging.js");
 			await removeStagedCliZip(deploymentId);
 		}
@@ -496,14 +504,17 @@ export const executeServerlessProjectStaticBuild = async ({
 					description: `Commit: ${commitInfo.hash}`,
 				});
 			}
-		} else if (unit.sourceType === "cli") {
+		} else if (
+			unit.sourceType === "cli" ||
+			unit.sourceType === "studio"
+		) {
 			await updateDeployment(deploymentId, {
 				title: "tapehost deploy",
 				description: "Deployed via tapehost CLI",
 			});
 		}
 		const buildResult = await runServerlessStaticBuild(spec, appendLog);
-		if (unit.sourceType === "cli") {
+		if (unit.sourceType === "cli" || unit.sourceType === "studio") {
 			const { removeStagedCliZip } = await import("./cli-source-staging.js");
 			await removeStagedCliZip(deploymentId);
 		}

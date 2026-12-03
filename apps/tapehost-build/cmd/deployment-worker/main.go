@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"tapeout/apps/tapehost-build/internal/orchestrate"
 )
 
 func main() {
@@ -124,7 +126,7 @@ func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicatio
 			"queueId":       queueID,
 			"deploymentId":  deploymentID,
 			"applicationId": applicationID,
-			"publish":       pubRes,
+			"publish":       orchestrate.SlimPublishForCallback(pubRes),
 		})
 		return err
 	}
@@ -181,7 +183,7 @@ func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicatio
 		"queueId":       queueID,
 		"deploymentId":  deploymentID,
 		"applicationId": applicationID,
-		"publish":       pubRes,
+		"publish":       orchestrate.SlimPublishForCallback(pubRes),
 	})
 	return err
 }
@@ -276,6 +278,13 @@ func apiPost(url, token string, body any) ([]byte, int, error) {
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(res.Body)
+	if res.StatusCode >= 300 {
+		msg := strings.TrimSpace(string(raw))
+		if msg == "" {
+			msg = res.Status
+		}
+		return raw, res.StatusCode, fmt.Errorf("%s: %s", res.Status, msg)
+	}
 	return raw, res.StatusCode, nil
 }
 

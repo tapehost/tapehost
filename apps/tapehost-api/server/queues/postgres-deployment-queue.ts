@@ -42,6 +42,8 @@ export type ClaimedQueueJob = {
 	queueId: string;
 	deploymentId: string;
 	job: DeploymentJob;
+	/** Attempt count after this claim (matches deployment_queue.attempt). */
+	attempt: number;
 };
 
 /** One queued job; skips rows if another job for the same partition is claimed. */
@@ -138,8 +140,47 @@ export const claimNextPostgresDeploymentJob = async (
 			queueId: row.queueId,
 			deploymentId: row.deploymentId,
 			job,
+			attempt: row.attempt + 1,
 		};
 	});
+};
+
+/** Terminal failure before/at dispatch (updates deployment row + queue). */
+export const terminalPostgresDeploymentJob = async (
+	queueId: string,
+	deploymentId: string,
+	error: unknown,
+) => {
+	const message = error instanceof Error ? error.message : String(error);
+	const now = new Date().toISOString();
+	await failPostgresDeploymentJob(queueId, error);
+	const deployment = await db.query.deployments.findFirst({
+		where: eq(deployments.deploymentId, deploymentId),
+		columns: { projectId: true },
+	});
+	await db
+		.update(deployments)
+		.set({
+			status: "error",
+			errorMessage: message,
+			finishedAt: now,
+		})
+		.where(eq(deployments.deploymentId, deploymentId));
+	if (deployment?.projectId) {
+		const { updateProjectStatus } = await import(
+			"@tapehost/server/services/project"
+		);
+		await updateProjectStatus(deployment.projectId, "error");
+	}
+	try {
+		const { appendDeploymentLogChunks } = await import("./deployment-logs.js");
+		await appendDeploymentLogChunks(deploymentId, [
+			"--- deployment failed (queue) ---",
+			message,
+		]);
+	} catch {
+		// optional
+	}
 };
 
 export const completePostgresDeploymentJob = async (queueId: string) => {

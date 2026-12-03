@@ -214,6 +214,7 @@ export const createQueuedDeployment = async (input: {
 	title: string;
 	description?: string;
 	targetNetworkProfile?: string;
+	source?: string;
 }) => {
 	if (!input.projectId?.trim()) {
 		throw new TRPCError({
@@ -253,6 +254,7 @@ export const createQueuedDeployment = async (input: {
 			logPath: logFilePath,
 			description: input.description ?? "",
 			targetNetworkProfile: input.targetNetworkProfile ?? null,
+			source: input.source ?? project.sourceType ?? null,
 		})
 		.returning();
 

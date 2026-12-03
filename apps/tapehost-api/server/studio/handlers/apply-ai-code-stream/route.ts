@@ -1,16 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseMorphEdits, applyMorphEditToFile } from '@tapehost-studio/lib/morph-fast-apply';
-// Sandbox import not needed - using global sandbox from sandbox-manager
-import type { SandboxState } from '@tapehost-studio/types/sandbox';
-import type { ConversationState } from '@tapehost-studio/types/conversation';
-import { sandboxManager } from '@tapehost-studio/lib/sandbox/sandbox-manager';
+import { parseMorphEdits, applyMorphEditToFile } from '../../lib/morph-fast-apply.js';
+import { getStudioRuntime } from '../../studio-runtime.js';
+import { getStudioActor } from '../../studio-actor.js';
+import { saveStudioProjectFiles } from '@/server/services/studio-vercel-sandbox';
 
-declare global {
-  var conversationState: ConversationState | null;
-  var activeSandboxProvider: any;
-  var existingFiles: Set<string>;
-  var sandboxState: SandboxState;
-}
 
 interface ParsedResponse {
   explanation: string;
@@ -263,7 +256,7 @@ function parseAIResponse(response: string): ParsedResponse {
 
 export async function POST(request: NextRequest) {
   try {
-    const { response, isEdit = false, packages = [], sandboxId } = await request.json();
+    const { response, isEdit = false, packages = [] } = await request.json();
 
     if (!response) {
       return NextResponse.json({
@@ -297,93 +290,16 @@ export async function POST(request: NextRequest) {
     }
     console.log('[apply-ai-code-stream] Packages found:', parsed.packages);
 
-    // Initialize existingFiles if not already
-    if (!global.existingFiles) {
-      global.existingFiles = new Set<string>();
-    }
-
-    // Try to get provider from sandbox manager first
-    let provider = sandboxId ? sandboxManager.getProvider(sandboxId) : sandboxManager.getActiveProvider();
-
-    // Fall back to global state if not found in manager
+    const runtime = getStudioRuntime();
+    const provider = runtime.activeSandboxProvider;
     if (!provider) {
-      provider = global.activeSandboxProvider;
-    }
-
-    // If we have a sandboxId but no provider, try to get or create one
-    if (!provider && sandboxId) {
-      console.log(`[apply-ai-code-stream] No provider found for sandbox ${sandboxId}, attempting to get or create...`);
-
-      try {
-        provider = await sandboxManager.getOrCreateProvider(sandboxId);
-
-        // If we got a new provider (not reconnected), we need to create a new sandbox
-        if (!provider.getSandboxInfo()) {
-          console.log(`[apply-ai-code-stream] Creating new sandbox since reconnection failed for ${sandboxId}`);
-          await provider.createSandbox();
-          await provider.setupViteApp();
-          sandboxManager.registerSandbox(sandboxId, provider);
-        }
-
-        // Update legacy global state
-        global.activeSandboxProvider = provider;
-        console.log(`[apply-ai-code-stream] Successfully got provider for sandbox ${sandboxId}`);
-      } catch (providerError) {
-        console.error(`[apply-ai-code-stream] Failed to get or create provider for sandbox ${sandboxId}:`, providerError);
-        return NextResponse.json({
-          success: false,
-          error: `Failed to create sandbox provider for ${sandboxId}. The sandbox may have expired.`,
-          results: {
-            filesCreated: [],
-            packagesInstalled: [],
-            commandsExecuted: [],
-            errors: [`Sandbox provider creation failed: ${(providerError as Error).message}`]
-          },
-          explanation: parsed.explanation,
-          structure: parsed.structure,
-          parsedFiles: parsed.files,
-          message: `Parsed ${parsed.files.length} files but couldn't apply them - sandbox reconnection failed.`
-        }, { status: 500 });
-      }
-    }
-
-    // If we still don't have a provider, create a new one
-    if (!provider) {
-      console.log(`[apply-ai-code-stream] No active provider found, creating new sandbox...`);
-      try {
-        const { SandboxFactory } = await import('@tapehost-studio/lib/sandbox/factory');
-        provider = SandboxFactory.create();
-        const sandboxInfo = await provider.createSandbox();
-        await provider.setupViteApp();
-
-        // Register with sandbox manager
-        sandboxManager.registerSandbox(sandboxInfo.sandboxId, provider);
-
-        // Store in legacy global state
-        global.activeSandboxProvider = provider;
-        global.sandboxData = {
-          sandboxId: sandboxInfo.sandboxId,
-          url: sandboxInfo.url
-        };
-
-        console.log(`[apply-ai-code-stream] Created new sandbox successfully`);
-      } catch (createError) {
-        console.error(`[apply-ai-code-stream] Failed to create new sandbox:`, createError);
-        return NextResponse.json({
-          success: false,
-          error: `Failed to create new sandbox: ${createError instanceof Error ? createError.message : 'Unknown error'}`,
-          results: {
-            filesCreated: [],
-            packagesInstalled: [],
-            commandsExecuted: [],
-            errors: [`Sandbox creation failed: ${createError instanceof Error ? createError.message : 'Unknown error'}`]
-          },
-          explanation: parsed.explanation,
-          structure: parsed.structure,
-          parsedFiles: parsed.files,
-          message: `Parsed ${parsed.files.length} files but couldn't apply them - sandbox creation failed.`
-        }, { status: 500 });
-      }
+      return NextResponse.json({
+        success: false,
+        error: 'This project has no active sandbox',
+        parsedFiles: parsed.files,
+        explanation: parsed.explanation,
+        structure: parsed.structure,
+      }, { status: 409 });
     }
 
     // Create a response stream for real-time updates
@@ -463,7 +379,7 @@ export async function POST(request: NextRequest) {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 packages: uniquePackages,
-                sandboxId: sandboxId || providerInstance.getSandboxInfo()?.sandboxId
+                sandboxId: providerInstance.getSandboxInfo()?.sandboxId
               })
             });
 
@@ -536,11 +452,8 @@ export async function POST(request: NextRequest) {
         // If Morph is enabled and we have edits, apply them before file writes
         const morphUpdatedPaths = new Set<string>();
         if (morphEnabled && morphEdits.length > 0) {
-          const morphSandbox = (global as any).activeSandbox || providerInstance;
-          if (!morphSandbox) {
-            console.warn('[apply-ai-code-stream] No sandbox available to apply Morph edits');
-            await sendProgress({ type: 'warning', message: 'No sandbox available to apply Morph edits' });
-          } else {
+          const morphSandbox = providerInstance;
+          {
             await sendProgress({ type: 'info', message: `Applying ${morphEdits.length} fast edits via Morph...` });
             for (const [idx, edit] of morphEdits.entries()) {
               try {
@@ -611,21 +524,37 @@ export async function POST(request: NextRequest) {
               normalizedPath = 'src/' + normalizedPath;
             }
 
-            const isUpdate = global.existingFiles.has(normalizedPath);
+            const isUpdate = runtime.existingFiles.has(normalizedPath);
 
-            // Remove any CSS imports from JSX/JS files (we're using Tailwind)
+            // Strip non-index component CSS imports (Tailwind lives in ./index.css)
             let fileContent = file.content;
             if (file.path.endsWith('.jsx') || file.path.endsWith('.js') || file.path.endsWith('.tsx') || file.path.endsWith('.ts')) {
-              fileContent = fileContent.replace(/import\s+['"]\.\/[^'"]+\.css['"];?\s*\n?/g, '');
+              fileContent = fileContent.replace(
+                /import\s+['"]\.\/(?!index\.css['"])[^'"]+\.css['"];?\s*\n?/g,
+                '',
+              );
+              if (
+                (normalizedPath === 'src/main.jsx' || normalizedPath === 'src/main.tsx') &&
+                !/import\s+['"]\.\/index\.css['"]/.test(fileContent)
+              ) {
+                fileContent = `import './index.css';\n${fileContent}`;
+              }
             }
 
-            // Fix common Tailwind CSS errors in CSS files
+            // Ensure Tailwind v3 directives are always present in src/index.css
             if (file.path.endsWith('.css')) {
-              // Replace shadow-3xl with shadow-2xl (shadow-3xl doesn't exist)
               fileContent = fileContent.replace(/shadow-3xl/g, 'shadow-2xl');
-              // Replace any other non-existent shadow utilities
               fileContent = fileContent.replace(/shadow-4xl/g, 'shadow-2xl');
               fileContent = fileContent.replace(/shadow-5xl/g, 'shadow-2xl');
+              if (normalizedPath === 'src/index.css') {
+                fileContent = fileContent.replace(
+                  /@import\s+['"]tailwindcss['"];?/g,
+                  '@tailwind base;\n@tailwind components;\n@tailwind utilities;',
+                );
+                if (!/@tailwind\s+base\b/.test(fileContent)) {
+                  fileContent = `@tailwind base;\n@tailwind components;\n@tailwind utilities;\n\n${fileContent}`;
+                }
+              }
             }
 
             // Create directory if needed
@@ -638,8 +567,8 @@ export async function POST(request: NextRequest) {
             await providerInstance.writeFile(normalizedPath, fileContent);
 
             // Update file cache
-            if (global.sandboxState?.fileCache) {
-              global.sandboxState.fileCache.files[normalizedPath] = {
+            if (runtime.sandboxState?.fileCache) {
+              runtime.sandboxState.fileCache.files[normalizedPath] = {
                 content: fileContent,
                 lastModified: Date.now()
               };
@@ -649,7 +578,7 @@ export async function POST(request: NextRequest) {
               if (results.filesUpdated) results.filesUpdated.push(normalizedPath);
             } else {
               if (results.filesCreated) results.filesCreated.push(normalizedPath);
-              if (global.existingFiles) global.existingFiles.add(normalizedPath);
+              if (runtime.existingFiles) runtime.existingFiles.add(normalizedPath);
             }
 
             await sendProgress({
@@ -736,18 +665,71 @@ export async function POST(request: NextRequest) {
           }
         }
 
+        // Step 4: Verify the production build passes
+        await sendProgress({
+          type: 'build-start',
+          message: 'Running npm run build to verify…'
+        });
+
+        let buildPassed = true;
+        let buildError: string | undefined;
+        try {
+          const buildResult = await providerInstance.runCommand('npm run build');
+          if (buildResult.exitCode === 0) {
+            await sendProgress({
+              type: 'build-success',
+              message: 'Build passed'
+            });
+          } else {
+            buildPassed = false;
+            buildError = [buildResult.stderr, buildResult.stdout]
+              .filter(Boolean)
+              .join('\n')
+              .trim()
+              .slice(-2000) || `Build exited with code ${buildResult.exitCode}`;
+            await sendProgress({
+              type: 'build-error',
+              error: buildError,
+              message: 'Build failed'
+            });
+          }
+        } catch (error) {
+          buildPassed = false;
+          buildError = error instanceof Error ? error.message : 'Build command failed';
+          await sendProgress({
+            type: 'build-error',
+            error: buildError,
+            message: 'Build failed'
+          });
+        }
+
+        // Persist the project files so a fresh sandbox can be restored after expiry
+        const fileCache = runtime.sandboxState.fileCache;
+        if (!fileCache) throw new Error('Studio file cache missing after apply');
+        const packageJson = await providerInstance.readFile('package.json');
+        await saveStudioProjectFiles(getStudioActor().projectId, {
+          ...Object.fromEntries(
+            Object.entries(fileCache.files).map(([path, file]) => [path, file.content]),
+          ),
+          'package.json': packageJson,
+        });
+
         // Send final results
         await sendProgress({
           type: 'complete',
           results,
+          buildPassed,
+          buildError,
           explanation: parsed.explanation,
           structure: parsed.structure,
-          message: `Successfully applied ${results.filesCreated.length} files`
+          message: buildPassed
+            ? `Applied ${results.filesCreated.length + results.filesUpdated.length} files — build passed`
+            : `Applied files, but npm run build failed`
         });
 
         // Track applied files in conversation state
-        if (global.conversationState && results.filesCreated.length > 0) {
-          const messages = global.conversationState.context.messages;
+        if (runtime.conversationState && results.filesCreated.length > 0) {
+          const messages = runtime.conversationState.context.messages;
           if (messages.length > 0) {
             const lastMessage = messages[messages.length - 1];
             if (lastMessage.role === 'user') {
@@ -759,15 +741,15 @@ export async function POST(request: NextRequest) {
           }
 
           // Track applied code in project evolution
-          if (global.conversationState.context.projectEvolution) {
-            global.conversationState.context.projectEvolution.majorChanges.push({
+          if (runtime.conversationState.context.projectEvolution) {
+            runtime.conversationState.context.projectEvolution.majorChanges.push({
               timestamp: Date.now(),
               description: parsed.explanation || 'Code applied',
               filesAffected: results.filesCreated || []
             });
           }
 
-          global.conversationState.lastUpdated = Date.now();
+          runtime.conversationState.lastUpdated = Date.now();
         }
 
       } catch (error) {
