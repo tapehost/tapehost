@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type React from "react";
+import { marketingLandingPath } from "@/lib/marketing-landing";
 import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
 import { AuthHeaderBrand } from "../shared/logo";
 import { Button } from "../ui/button";
@@ -35,28 +36,30 @@ export const OnboardingLayout = ({ children, authNav }: Props) => {
 				className="pointer-events-none absolute -bottom-32 right-0 size-96 rounded-full bg-muted blur-3xl"
 			/>
 
-			<header className="relative z-10 flex min-h-16 items-center justify-between px-5 py-3 sm:min-h-[4.25rem] sm:px-8">
-				<Link
-					href="/"
-					className="inline-flex items-center text-foreground"
-					aria-label={`${appName?.trim() || "Tapehost"} home`}
-				>
-					<AuthHeaderBrand
-						logoUrl={logoUrl}
-						logoLightUrl={logoLightUrl}
-						appName={appName}
-					/>
-				</Link>
-				{authNav === "login" ? (
-					<Button variant="secondary" size="sm" className="rounded-full" asChild>
-						<Link href="/register">Sign up</Link>
-					</Button>
-				) : null}
-				{authNav === "signup" ? (
-					<Button variant="secondary" size="sm" className="rounded-full" asChild>
-						<Link href="/login">Log in</Link>
-					</Button>
-				) : null}
+			<header className="relative z-10">
+				<div className="site-wrap flex min-h-16 items-center justify-between gap-4 sm:min-h-[4.25rem]">
+					<Link
+						href={marketingLandingPath}
+						className="inline-flex items-center text-foreground"
+						aria-label={`${appName?.trim() || "Tapehost"} home`}
+					>
+						<AuthHeaderBrand
+							logoUrl={logoUrl}
+							logoLightUrl={logoLightUrl}
+							appName={appName}
+						/>
+					</Link>
+					{authNav === "login" ? (
+						<Button variant="secondary" size="sm" className="rounded-full" asChild>
+							<Link href="/register">Sign up</Link>
+						</Button>
+					) : null}
+					{authNav === "signup" ? (
+						<Button variant="secondary" size="sm" className="rounded-full" asChild>
+							<Link href="/login">Log in</Link>
+						</Button>
+					) : null}
+				</div>
 			</header>
 
 			<main className="relative z-10 flex flex-1 flex-col items-center justify-center px-5 pb-10 sm:px-8">
