@@ -5,14 +5,19 @@ import { toast } from "sonner";
 import { ConnectWalletLogin } from "@/components/proprietary/auth/connect-wallet-login";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
+import { acceptOrganizationInvitation } from "@/lib/invitation/accept-organization-invitation";
 import { authClient } from "@/lib/auth-client";
 
 export const AcceptInvitationWallet = ({
 	token,
 	inviteEmail,
+	organizationId,
+	organizationName,
 }: {
 	token: string;
 	inviteEmail?: string;
+	organizationId?: string;
+	organizationName?: string;
 }) => {
 	const router = useRouter();
 	const [busy, setBusy] = useState(false);
@@ -25,27 +30,28 @@ export const AcceptInvitationWallet = ({
 				toast.error("Connect your wallet and sign in before accepting.");
 				return;
 			}
-			const { error } = await authClient.organization.acceptInvitation({
-				invitationId: token,
-			});
-			if (error) {
-				toast.error(error.message ?? "Could not accept invitation");
-				return;
-			}
-			toast.success("Invitation accepted");
+			await acceptOrganizationInvitation(token, organizationId);
+			const label = organizationName ?? "the organization";
+			toast.success(`You joined ${label}`);
 			await router.push("/home");
-		} catch {
-			toast.error("Could not accept invitation");
+			window.location.reload();
+		} catch (error) {
+			const message =
+				error instanceof Error ? error.message : "Could not accept invitation";
+			toast.error(message);
 		} finally {
 			setBusy(false);
 		}
 	};
 
+	const orgLabel = organizationName ?? "this organization";
+
 	return (
 		<div className="flex w-full flex-col gap-4">
 			<AlertBlock type="info">
 				<span>
-					Connect your wallet to join this organization. No password is required.
+					Connect your wallet to join <strong>{orgLabel}</strong>. No password
+					is required.
 					{inviteEmail ? ` Invitation sent to ${inviteEmail}.` : ""}
 				</span>
 			</AlertBlock>

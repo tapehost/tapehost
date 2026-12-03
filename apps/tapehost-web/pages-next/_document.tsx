@@ -55,22 +55,24 @@ export default function Document({
 				<meta name="twitter:title" content={title} />
 				<meta name="twitter:description" content={description} />
 				<meta name="twitter:image" content={ogImage} />
-				{faviconLightHref ? (
+				{faviconLightHref || !faviconHref ? (
 					<>
 						<link
 							rel="icon"
-							href={faviconHref || "/icon.svg"}
+							href={faviconHref || "/icon-dark.svg"}
 							media="(prefers-color-scheme: dark)"
 						/>
 						<link
 							rel="icon"
-							href={faviconLightHref}
+							href={faviconLightHref || "/icon-light.svg"}
 							media="(prefers-color-scheme: light)"
 						/>
+						<link rel="icon" href="/icon.svg" />
 					</>
 				) : (
-					<link rel="icon" href={faviconHref || "/icon.svg"} />
+					<link rel="icon" href={faviconHref} />
 				)}
+				<link rel="apple-touch-icon" href="/icon.svg" />
 				{customCss && (
 					<style
 						id="whitelabeling-styles"

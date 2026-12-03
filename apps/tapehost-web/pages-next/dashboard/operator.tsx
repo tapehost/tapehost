@@ -2,8 +2,8 @@ import type { ReactElement } from "react";
 import { ShowOperatorHub } from "@/components/dashboard/operator/show-operator-hub";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
 import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
+import { OperatorHubSkeleton } from "@/components/shared/dashboard-skeletons";
 import { api } from "@/utils/api";
-import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -13,9 +13,9 @@ const OperatorPage = () => {
 
 	if (isPending) {
 		return (
-			<div className="flex min-h-[50vh] items-center justify-center">
-				<Loader2 className="size-6 animate-spin text-muted-foreground" />
-			</div>
+			<DashboardPageFrame>
+				<OperatorHubSkeleton />
+			</DashboardPageFrame>
 		);
 	}
 

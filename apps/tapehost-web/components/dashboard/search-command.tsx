@@ -57,7 +57,7 @@ export const SearchCommand = () => {
 	const [search, setSearch] = React.useState("");
 	const { data: session } = api.user.session.useQuery();
 	const { data } = api.project.all.useQuery(undefined, {
-		enabled: !!session,
+		enabled: !!session && open,
 	});
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
@@ -94,9 +94,9 @@ export const SearchCommand = () => {
 							{data?.map((project) => {
 								// Find default environment from accessible environments, or fall back to first accessible environment
 								const defaultEnvironment =
-									project.environments.find(
+									project.environments?.find(
 										(environment) => environment.isDefault,
-									) || project?.environments?.[0];
+									) ?? project.environments?.[0];
 
 								if (!defaultEnvironment && !isServerless) return null;
 

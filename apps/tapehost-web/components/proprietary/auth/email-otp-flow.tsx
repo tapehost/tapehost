@@ -126,6 +126,7 @@ export const EmailOtpFlow = ({
 			toast.success("Signed in");
 			begin("Taking you to your dashboard…");
 			await completeSignInNavigation(queryClient, router, redirectPath);
+			end();
 		} catch {
 			end();
 		} finally {

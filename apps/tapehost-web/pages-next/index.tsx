@@ -7,16 +7,16 @@ import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
 /** App entry: signed-in users → dashboard; signed-out → landing. */
 export default function HomePage() {
 	const router = useRouter();
-	const { hasConfirmedSession, sessionKnown } = useTapehostSession();
+	const { isAuthenticated, sessionKnown } = useTapehostSession();
 
 	useEffect(() => {
-		if (!sessionKnown || !hasConfirmedSession) {
+		if (!sessionKnown || !isAuthenticated) {
 			return;
 		}
 		void router.replace("/home");
-	}, [hasConfirmedSession, sessionKnown, router]);
+	}, [isAuthenticated, sessionKnown, router]);
 
-	if (!sessionKnown || hasConfirmedSession) {
+	if (!sessionKnown || isAuthenticated) {
 		return <DashboardShellSkeleton />;
 	}
 

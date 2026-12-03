@@ -10,35 +10,21 @@ import { nudgeDeploymentWorker } from "./nudge-deployment-worker";
 
 const LEASE_MS = 30 * 60 * 1000;
 
-export const queuePartitionKey = (job: DeploymentJob): string => {
-	if (job.applicationType === "compose") {
-		return `compose:${job.composeId}`;
-	}
-	if (job.applicationType === "application-preview") {
-		return `preview:${job.previewDeploymentId}`;
-	}
-	return `application:${job.applicationId}`;
-};
+export const queuePartitionKey = (job: DeploymentJob): string =>
+	`project:${job.projectId}`;
 
-export const enqueuePostgresDeploymentJob = async (job: DeploymentJob) => {
-	const applicationId =
-		job.applicationType === "application" ||
-		job.applicationType === "application-preview"
-			? job.applicationId
-			: undefined;
-	const composeId =
-		job.applicationType === "compose" ? job.composeId : undefined;
-
-	if (!applicationId && !composeId) {
-		throw new Error("enqueuePostgresDeploymentJob: missing service id");
-	}
-
-	const deployment = await createQueuedDeployment({
-		applicationId,
-		composeId,
-		title: job.titleLog,
-		description: job.descriptionLog,
-	});
+export const enqueuePostgresDeploymentJob = async (
+	job: DeploymentJob,
+	opts?: { deploymentId: string },
+) => {
+	const deployment = opts?.deploymentId
+		? { deploymentId: opts.deploymentId }
+		: await createQueuedDeployment({
+				projectId: job.projectId,
+				title: job.titleLog,
+				description: job.descriptionLog,
+				targetNetworkProfile: job.networkProfile,
+			});
 
 	const payload = JSON.stringify(job);
 	await db.insert(deploymentQueue).values({

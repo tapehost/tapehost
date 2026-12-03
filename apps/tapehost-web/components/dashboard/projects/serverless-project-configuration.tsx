@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { api } from "@/utils/api";
 import { useStaticDeployWithGasPreflight } from "@/components/dashboard/application/deployments/use-static-deploy-with-gas-preflight";
+import { CliConnectGithubConfiguration } from "@/components/dashboard/projects/cli-connect-github-configuration";
 
 const schema = z.object({
 	branch: z
@@ -44,38 +45,47 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 interface Props {
-	applicationId: string;
+	projectId: string;
 	onDeployed?: () => void;
 }
 
 export const ServerlessProjectConfiguration = ({
-	applicationId,
+	projectId,
 	onDeployed,
 }: Props) => {
+	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canDeploy = permissions?.deployment.create ?? false;
 
-	const { data: application, refetch } = api.application.one.useQuery(
-		{ applicationId },
-		{ enabled: !!applicationId },
+	const { data: project, refetch } = api.project.one.useQuery(
+		{ projectId },
+		{ enabled: !!projectId },
 	);
 
 	const { data: isServerless } = api.settings.isServerless.useQuery();
-	const saveGithub = api.application.saveGithubProvider.useMutation();
-	const deployApplication = api.application.deploy.useMutation();
+	const saveGithub = api.project.saveGithub.useMutation();
+	const deployProject = api.project.deploy.useMutation();
 	const staticGasPreflightEnabled =
-		isServerless === true && application?.buildType === "static";
+		isServerless === true && project?.buildType === "static";
 	const {
 		runPreflightAndMaybeDeploy,
 		modal: deployGasModal,
 		isPreflighting,
 	} = useStaticDeployWithGasPreflight({
-		applicationId,
+		projectId,
 		enabled: staticGasPreflightEnabled,
-		runDeploy: (input) => deployApplication.mutateAsync(input),
+		runDeploy: (input) =>
+			deployProject.mutateAsync({
+				projectId: input.projectId!,
+				title: input.title,
+				description: input.description,
+				gasPreflightAck: input.gasPreflightAck,
+				networkProfile: input.networkProfile,
+			}),
 		onSuccess: async () => {
 			toast.success("Deployment started");
 			await refetch();
+			await utils.deployment.allByProject.invalidate({ projectId });
 			onDeployed?.();
 		},
 	});
@@ -88,9 +98,9 @@ export const ServerlessProjectConfiguration = ({
 		resolver: zodResolver(schema),
 	});
 
-	const githubId = application?.githubId ?? "";
-	const owner = application?.owner ?? "";
-	const repository = application?.repository ?? "";
+	const githubId = project?.githubId ?? "";
+	const owner = project?.owner ?? "";
+	const repository = project?.repository ?? "";
 
 	const { data: branches, isPending: branchesLoading } =
 		api.github.getGithubBranches.useQuery(
@@ -99,25 +109,25 @@ export const ServerlessProjectConfiguration = ({
 		);
 
 	useEffect(() => {
-		if (!application) return;
+		if (!project) return;
 		form.reset({
-			branch: application.branch || "",
-			buildPath: application.buildPath || "/",
+			branch: project.branch || "",
+			buildPath: project.buildPath || "/",
 		});
-	}, [application?.applicationId, application?.branch, application?.buildPath, form]);
+	}, [project?.projectId, project?.branch, project?.buildPath, form]);
 
 	const submitting =
 		saveGithub.isPending ||
-		deployApplication.isPending ||
+		deployProject.isPending ||
 		isPreflighting;
 
 	const onSubmit = async (values: FormValues) => {
-		if (!application) return;
-		if (application.sourceType !== "github") {
+		if (!project) return;
+		if (project.sourceType !== "github") {
 			toast.error("Only GitHub-backed projects can be configured here");
 			return;
 		}
-		if (!application.githubId || !application.owner || !application.repository) {
+		if (!project.githubId || !project.owner || !project.repository) {
 			toast.error("GitHub repository is not fully linked");
 			return;
 		}
@@ -128,15 +138,15 @@ export const ServerlessProjectConfiguration = ({
 
 		try {
 			await saveGithub.mutateAsync({
-				applicationId,
-				githubId: application.githubId,
-				owner: application.owner,
-				repository: application.repository,
+				projectId,
+				githubId: project.githubId,
+				owner: project.owner,
+				repository: project.repository,
 				branch: values.branch,
 				buildPath: values.buildPath,
-				watchPaths: application.watchPaths ?? [],
-				triggerType: application.triggerType ?? "push",
-				enableSubmodules: application.enableSubmodules ?? false,
+				watchPaths: [],
+				triggerType: "push",
+				enableSubmodules: project.enableSubmodules ?? false,
 			});
 			await runPreflightAndMaybeDeploy();
 		} catch (err) {
@@ -146,7 +156,23 @@ export const ServerlessProjectConfiguration = ({
 		}
 	};
 
-	if (application?.sourceType !== "github") {
+	if (!project) {
+		return (
+			<p className="text-muted-foreground text-sm">Loading project…</p>
+		);
+	}
+
+	if (project.sourceType === "cli") {
+		return (
+			<CliConnectGithubConfiguration
+				projectId={projectId}
+				initialBuildPath={project.buildPath}
+				onConnected={() => void refetch()}
+			/>
+		);
+	}
+
+	if (project.sourceType !== "github") {
 		return (
 			<p className="text-sm text-muted-foreground">
 				Build configuration is available for GitHub-linked projects.

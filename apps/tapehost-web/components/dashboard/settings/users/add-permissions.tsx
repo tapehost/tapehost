@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -303,10 +304,11 @@ export const AddUserPermissions = ({ userId, role }: Props) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger className="" asChild>
 				<DropdownMenuItem
-					className="w-full cursor-pointer"
+					className="gap-2"
 					onSelect={(e) => e.preventDefault()}
 				>
-					Add Permissions
+					<SlidersHorizontal className="size-4 text-muted-foreground" />
+					Edit permissions
 				</DropdownMenuItem>
 			</DialogTrigger>
 			<DialogContent className="max-h-[85vh]  sm:max-w-4xl">

@@ -58,6 +58,30 @@ describe("resolveOperatorPublishPlan", () => {
 		expect(plan.operatorWalletId).toBe("w-1");
 	});
 
+	it("uses profile chain id for new mainnet-fork deploys", async () => {
+		const limit = vi.fn().mockResolvedValue([
+			{
+				id: "w-1",
+				operatorAddress: "0x00000000000000000000000000000000000000aa",
+				chainId: 1952,
+			},
+		]);
+		const where = vi.fn().mockReturnValue({ limit });
+		const from = vi.fn().mockReturnValue({ where });
+		vi.mocked(db.select).mockReturnValue({ from } as never);
+		vi.mocked(db.query.deployments.findFirst).mockResolvedValue(undefined);
+
+		const plan = await resolveOperatorPublishPlan({
+			applicationId: "app-1",
+			deploymentId: "dep-1",
+			queueId: "q-1",
+			networkProfile: "operator-mainnet-fork",
+		});
+
+		expect(plan.profile).toBe("operator-mainnet-fork");
+		expect(plan.chainId).toBe(196);
+	});
+
 	it("sets tapeBindOnly when prior publish succeeded but binding failed", async () => {
 		const limit = vi.fn().mockResolvedValue([
 			{

@@ -51,7 +51,6 @@ Requires `0208_wallet_auth` applied first.
 
 - **Stripe receipts** still prefer a contact email — wallet users should add email in profile before cloud billing (see Stage 3 email doc).
 - **Account deletion by email** blocked until real email added.
-- **`apps/tapehost-platform`** auth system explicitly out of scope.
 - **Wallet-address invitations** not introduced in Stage 4; email invitations remain canonical.
 
 ## API surface

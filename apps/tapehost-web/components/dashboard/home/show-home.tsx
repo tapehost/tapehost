@@ -4,27 +4,39 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { DewebPublishLinks } from "@/components/dashboard/deweb/deweb-publish-links";
 import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { DewebPublishSnapshot } from "@/lib/tapekit";
+import { deploymentNetworkBadge } from "@/lib/deployment-network-display";
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
 import { useWalletTapehostSync } from "@/src/providers/wallet-tapehost-sync-provider";
 import { api } from "@/utils/api";
 
-type DeploymentStatus = "idle" | "running" | "done" | "error";
+type DeploymentStatus =
+	| "idle"
+	| "running"
+	| "done"
+	| "error"
+	| "queued"
+	| "cancelled";
 
 const statusDotClass: Record<string, string> = {
 	done: "bg-emerald-500",
 	running: "bg-amber-500",
+	queued: "bg-sky-500",
 	error: "bg-red-500",
+	cancelled: "bg-muted-foreground/40",
 	idle: "bg-muted-foreground/40",
 };
 
 const statusLabel: Record<string, string> = {
 	done: "Complete",
 	running: "Running",
+	queued: "Queued",
 	error: "Failed",
+	cancelled: "Cancelled",
 	idle: "Idle",
 };
 
@@ -51,6 +63,17 @@ function getServiceInfo(d: any, isServerless: boolean) {
 			projectName: comp.environment.project.name as string,
 			serverName,
 			href: `/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}`,
+		};
+	}
+	const project = d.project;
+	if (project?.projectId) {
+		const projectName = project.name as string;
+		return {
+			name: projectName,
+			environment: "",
+			projectName,
+			serverName,
+			href: `/project/${project.projectId}?tab=deployments`,
 		};
 	}
 	return null;
@@ -168,7 +191,13 @@ function LatestPublishCard({
 								{projectName}
 							</p>
 						) : null}
-						<p className="text-xs text-muted-foreground">{publishedAgo}</p>
+						<p className="text-xs text-muted-foreground">
+							{publishedAgo}
+							{" · "}
+							{deploymentNetworkBadge(
+								snapshot.networkProfile ?? snapshot.profile,
+							)}
+						</p>
 					</div>
 				</div>
 				<div className="flex flex-col gap-2 sm:shrink-0 sm:items-end">
@@ -204,21 +233,24 @@ export const ShowHome = () => {
 	const { canFetchUserData } = useWalletTapehostSync();
 	const { data: auth } = useProtectedTapehostUser();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
-	const { data: homeStats } = api.project.homeStats.useQuery(undefined, {
-		enabled: canFetchUserData,
-	});
+	const { data: homeStats, isPending: homeStatsPending } =
+		api.project.homeStats.useQuery(undefined, {
+			enabled: canFetchUserData,
+		});
 	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
 		enabled: canFetchUserData,
 	});
 	const canReadDeployments =
-		canFetchUserData && !!permissions?.deployment.read;
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
-		{
-			enabled: canReadDeployments,
-			refetchInterval: canReadDeployments ? 10000 : false,
-		},
-	);
+		canFetchUserData &&
+		(!!permissions?.deployment.read || isServerless === true);
+	const {
+		data: deployments,
+		isLoading: deploymentsLoading,
+		isError: deploymentsError,
+	} = api.deployment.allCentralized.useQuery(undefined, {
+		enabled: canReadDeployments,
+		refetchInterval: canReadDeployments ? 10000 : false,
+	});
 
 	const firstName = canFetchUserData ? auth?.user?.firstName?.trim() : undefined;
 
@@ -264,7 +296,7 @@ export const ShowHome = () => {
 		const last: NonNullable<typeof deployments> = [];
 		const prev: NonNullable<typeof deployments> = [];
 		if (!canFetchUserData) {
-			return { value: "0", delta: "no activity yet" };
+			return { value: "0", delta: undefined };
 		}
 		for (const d of deployments ?? []) {
 			const t = new Date(d.createdAt).getTime();
@@ -278,20 +310,25 @@ export const ShowHome = () => {
 		if (prevCount > 0) {
 			const pct = Math.round(((lastCount - prevCount) / prevCount) * 100);
 			delta = `${pct >= 0 ? "+" : ""}${pct}% vs prev 7d`;
-		} else if (lastCount > 0) {
-			delta = "no prior data";
-		} else {
-			delta = "no activity yet";
 		}
 
 		return { value: String(lastCount), delta };
 	}, [canFetchUserData, deployments]);
 
+	const statsLoading = !canFetchUserData || homeStatsPending;
+	const statCardCount = isServerless ? 2 : 4;
+
 	return (
 		<DashboardPageFrame className="min-h-[85vh]">
 					<div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
 						<h1 className="text-3xl font-semibold tracking-tight">
-							{firstName ? `Welcome back, ${firstName}` : "Welcome back"}
+							{firstName ? (
+								`Welcome back, ${firstName}`
+							) : statsLoading ? (
+								<Skeleton className="h-9 w-56 max-w-full" />
+							) : (
+								"Welcome back"
+							)}
 						</h1>
 						<Button asChild variant="secondary" className="w-fit">
 							<Link href="/projects">
@@ -307,49 +344,57 @@ export const ShowHome = () => {
 							isServerless ? "lg:grid-cols-2" : "lg:grid-cols-4",
 						)}
 					>
-						<StatCard
-							label="Projects"
-							value={String(totals.projects)}
-							delta={
-								isServerless
-									? `${totals.applications} ${totals.applications === 1 ? "deployment" : "deployments"}`
-									: `${totals.environments} ${totals.environments === 1 ? "environment" : "environments"}`
-							}
-							href="/projects"
-						/>
-						{!isServerless && (
-							<StatCard
-								label="Services"
-								value={String(totals.services)}
-								delta={`${totals.applications} apps · ${totals.compose} compose · ${totals.databases} db`}
-							/>
-						)}
-						<StatCard
-							label="Deploys / 7d"
-							value={deployStats.value}
-							delta={deployStats.delta}
-						/>
-						{!isServerless && (
-							<StatusListCard
-								label="Status"
-								items={[
-									{
-										dotClass: "bg-emerald-500",
-										label: "running",
-										count: statusBreakdown.running,
-									},
-									{
-										dotClass: "bg-red-500",
-										label: "errored",
-										count: statusBreakdown.error,
-									},
-									{
-										dotClass: "bg-muted-foreground/40",
-										label: "idle",
-										count: statusBreakdown.idle,
-									},
-								]}
-							/>
+						{statsLoading ? (
+							Array.from({ length: statCardCount }, (_, i) => (
+								<Skeleton key={i} className="h-[140px] w-full rounded-xl" />
+							))
+						) : (
+							<>
+								<StatCard
+									label="Projects"
+									value={String(totals.projects)}
+									delta={
+										isServerless
+											? undefined
+											: `${totals.environments} ${totals.environments === 1 ? "environment" : "environments"}`
+									}
+									href="/projects"
+								/>
+								{!isServerless && (
+									<StatCard
+										label="Services"
+										value={String(totals.services)}
+										delta={`${totals.applications} apps · ${totals.compose} compose · ${totals.databases} db`}
+									/>
+								)}
+								<StatCard
+									label="Deploys / 7d"
+									value={deployStats.value}
+									delta={deployStats.delta}
+								/>
+								{!isServerless && (
+									<StatusListCard
+										label="Status"
+										items={[
+											{
+												dotClass: "bg-emerald-500",
+												label: "running",
+												count: statusBreakdown.running,
+											},
+											{
+												dotClass: "bg-red-500",
+												label: "errored",
+												count: statusBreakdown.error,
+											},
+											{
+												dotClass: "bg-muted-foreground/40",
+												label: "idle",
+												count: statusBreakdown.idle,
+											},
+										]}
+									/>
+								)}
+							</>
 						)}
 					</div>
 
@@ -396,6 +441,23 @@ export const ShowHome = () => {
 							<div className="min-h-[400px] flex flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground p-10">
 								<Rocket className="size-8 opacity-40" />
 								<span>You do not have permission to view deployments.</span>
+							</div>
+						) : deploymentsLoading ? (
+							<div className="min-h-[400px] flex flex-col divide-y p-2">
+								{Array.from({ length: 6 }, (_, i) => (
+									<div key={i} className="flex items-center gap-4 px-3 py-4">
+										<Skeleton className="size-2.5 shrink-0 rounded-full" />
+										<div className="flex min-w-0 flex-1 flex-col gap-2">
+											<Skeleton className="h-4 w-48 max-w-full" />
+											<Skeleton className="h-3 w-32 max-w-full" />
+										</div>
+									</div>
+								))}
+							</div>
+						) : deploymentsError ? (
+							<div className="min-h-[400px] flex flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground p-10">
+								<Rocket className="size-8 opacity-40" />
+								<span>Could not load deployments.</span>
 							</div>
 						) : recentDeployments.length === 0 ? (
 							<div className="min-h-[400px] flex flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground p-10">

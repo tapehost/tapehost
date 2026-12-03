@@ -74,3 +74,10 @@ export class OperatorWalletNotFoundError extends OperatorWalletLifecycleError {
 		this.name = "OperatorWalletNotFoundError";
 	}
 }
+
+export class OperatorWalletTransferError extends OperatorWalletLifecycleError {
+	constructor(message: string) {
+		super(message);
+		this.name = "OperatorWalletTransferError";
+	}
+}

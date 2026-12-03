@@ -1,27 +1,20 @@
 import copy from "copy-to-clipboard";
 import { format, isPast } from "date-fns";
-import { Loader2, Mail, MoreHorizontal, Users } from "lucide-react";
+import { Mail, MoreHorizontal, Users } from "lucide-react";
 import { toast } from "sonner";
+import { TableBodySkeleton } from "@/components/shared/dashboard-skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuLabel,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
 	Table,
 	TableBody,
-	TableCaption,
 	TableCell,
 	TableHead,
 	TableHeader,
@@ -39,24 +32,27 @@ export const ShowInvitations = () => {
 		api.organization.removeInvitation.useMutation();
 
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar  p-2.5 rounded-xl  max-w-5xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md ">
-					<CardHeader className="">
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<Mail className="size-6 text-muted-foreground self-center" />
-							Invitations
-						</CardTitle>
-						<CardDescription>
-							Create invitations to your organization.
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-2 py-8 border-t">
+		<section className="overflow-hidden rounded-xl border bg-background">
+			<header className="flex flex-col gap-1 border-b border-border/60 px-4 py-4 sm:px-5 sm:flex-row sm:items-center sm:justify-between">
+				<div className="flex flex-col gap-1">
+					<h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+						<Mail className="size-5 text-muted-foreground" />
+						Invitations
+					</h2>
+					<p className="text-sm text-muted-foreground">
+						Pending invites and declines. Accepted members appear in Members
+						only.
+					</p>
+				</div>
+				{!isPending && (data?.length ?? 0) > 0 ? (
+					<div className="mt-3 shrink-0 sm:mt-0">
+						<AddInvitation />
+					</div>
+				) : null}
+			</header>
+			<div className="px-4 py-4 sm:px-5 sm:py-5">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<TableBodySkeleton columns={4} minHeightClassName="min-h-[12vh]" />
 						) : (
 							<>
 								{data?.length === 0 ? (
@@ -68,9 +64,8 @@ export const ShowInvitations = () => {
 										<AddInvitation />
 									</div>
 								) : (
-									<div className="flex flex-col gap-4  min-h-[25vh]">
+									<div className="flex flex-col gap-4 min-h-[12vh]">
 										<Table>
-											<TableCaption>See all invitations</TableCaption>
 											<TableHeader>
 												<TableRow>
 													<TableHead className="w-[100px]">Email</TableHead>
@@ -108,12 +103,14 @@ export const ShowInvitations = () => {
 																	variant={
 																		invitation.status === "pending"
 																			? "secondary"
-																			: invitation.status === "canceled"
+																			: invitation.status === "rejected"
 																				? "destructive"
-																				: "default"
+																				: "outline"
 																	}
 																>
-																	{invitation.status}
+																	{invitation.status === "rejected"
+																		? "Declined"
+																		: invitation.status}
 																</Badge>
 															</TableCell>
 															<TableCell className="text-center">
@@ -125,69 +122,66 @@ export const ShowInvitations = () => {
 																) : null}
 															</TableCell>
 
-															<TableCell className="text-right flex justify-end">
+															<TableCell className="text-right">
 																<DropdownMenu>
 																	<DropdownMenuTrigger asChild>
 																		<Button
-																			variant="ghost"
-																			className="h-8 w-8 p-0"
+																			variant="outline"
+																			size="sm"
+																			className="size-8 p-0 data-[state=open]:bg-muted"
 																		>
-																			<span className="sr-only">Open menu</span>
-																			<MoreHorizontal className="h-4 w-4" />
+																			<span className="sr-only">
+																				Invitation actions
+																			</span>
+																			<MoreHorizontal className="size-4" />
 																		</Button>
 																	</DropdownMenuTrigger>
-																	<DropdownMenuContent align="end">
-																		<DropdownMenuLabel>
-																			Actions
-																		</DropdownMenuLabel>
-																		{!isExpired && (
+																	<DropdownMenuContent
+																		align="end"
+																		className="w-48"
+																	>
+																		{invitation.status === "pending" && !isExpired ? (
 																			<>
-																				{invitation.status === "pending" && (
-																					<DropdownMenuItem
-																						className="w-full cursor-pointer"
-																						onSelect={() => {
-																							copy(
-																								`${origin}/invitation?token=${invitation.id}`,
+																				<DropdownMenuItem
+																					className="w-full cursor-pointer"
+																					onSelect={() => {
+																						copy(
+																							`${origin}/invitation?token=${invitation.id}`,
+																						);
+																						toast.success(
+																							"Invitation Copied to clipboard",
+																						);
+																					}}
+																				>
+																					Copy Invitation
+																				</DropdownMenuItem>
+																				<DropdownMenuItem
+																					className="w-full cursor-pointer"
+																					onSelect={async () => {
+																						const result =
+																							await authClient.organization.cancelInvitation(
+																								{
+																									invitationId: invitation.id,
+																								},
 																							);
-																							toast.success(
-																								"Invitation Copied to clipboard",
-																							);
-																						}}
-																					>
-																						Copy Invitation
-																					</DropdownMenuItem>
-																				)}
 
-																				{invitation.status === "pending" && (
-																					<DropdownMenuItem
-																						className="w-full cursor-pointer"
-																						onSelect={async () => {
-																							const result =
-																								await authClient.organization.cancelInvitation(
-																									{
-																										invitationId: invitation.id,
-																									},
-																								);
-
-																							if (result.error) {
-																								toast.error(
-																									result.error.message,
-																								);
-																							} else {
-																								toast.success(
-																									"Invitation deleted",
-																								);
-																								refetch();
-																							}
-																						}}
-																					>
-																						Cancel Invitation
-																					</DropdownMenuItem>
-																				)}
+																						if (result.error) {
+																							toast.error(result.error.message);
+																						} else {
+																							toast.success("Invitation canceled");
+																							refetch();
+																						}
+																					}}
+																				>
+																					Cancel Invitation
+																				</DropdownMenuItem>
 																			</>
-																		)}
+																		) : null}
+																		{invitation.status === "pending" && !isExpired ? (
+																			<DropdownMenuSeparator />
+																		) : null}
 																		<DropdownMenuItem
-																			className="w-full cursor-pointer"
+																			variant="destructive"
 																			onSelect={async () => {
 																				await removeInvitation({
 																					invitationId: invitation.id,
@@ -208,16 +202,11 @@ export const ShowInvitations = () => {
 											</TableBody>
 										</Table>
 
-										<div className="flex flex-row gap-2 flex-wrap w-full justify-end mr-4">
-											<AddInvitation />
-										</div>
 									</div>
 								)}
 							</>
 						)}
-					</CardContent>
-				</div>
-			</Card>
-		</div>
+			</div>
+		</section>
 	);
 };

@@ -1,0 +1,9 @@
+{
+  "description": "Browser viewer for X Layer mainnet (TapeKit resolution via xlayer-mainnet-196).",
+  "chainId": 196,
+  "rpcProxyPath": "/mainnet-rpc",
+  "readRangeBytes": 16384,
+  "addressesConfigPath": "/config/addresses.mainnet-fork.json",
+  "seedPaths": ["index.html"],
+  "tapehostManifestBase": "/tapehost-manifest"
+}

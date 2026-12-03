@@ -13,9 +13,9 @@ export type PublishingJobAuthorizationInput = {
 	applicationId: string;
 };
 
-type ApplicationDeploymentJob = {
-	applicationType: string;
-	applicationId?: string;
+type ProjectDeploymentJob = {
+	applicationType: "project";
+	projectId: string;
 };
 
 export type AuthorizedPublishingJob = {
@@ -52,20 +52,20 @@ export async function assertActivePublishingJobAuthorization(
 		throw new OperatorWalletSigningUnauthorizedError("publishing job lease expired");
 	}
 
-	let job: ApplicationDeploymentJob;
+	let job: ProjectDeploymentJob;
 	try {
-		job = JSON.parse(row.payload) as ApplicationDeploymentJob;
+		job = JSON.parse(row.payload) as ProjectDeploymentJob;
 	} catch {
 		throw new OperatorWalletSigningError("invalid deployment job payload");
 	}
 
-	if (job.applicationType === "compose") {
+	if (job.applicationType !== "project" || !job.projectId) {
 		throw new OperatorWalletSigningUnauthorizedError(
-			"compose deployments are not authorized for operator signing",
+			"only project deployment jobs are authorized for operator signing",
 		);
 	}
 
-	if (!job.applicationId || job.applicationId !== input.applicationId) {
+	if (job.projectId !== input.applicationId) {
 		throw new OperatorWalletSigningUnauthorizedError(
 			"applicationId does not match publishing job",
 		);

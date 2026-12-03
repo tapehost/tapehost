@@ -17,6 +17,8 @@ interface Props {
 	children?: React.ReactNode;
 	disabled?: boolean;
 	type?: "default" | "destructive";
+	confirmLabel?: string;
+	cancelLabel?: string;
 }
 
 export const DialogAction = ({
@@ -26,6 +28,8 @@ export const DialogAction = ({
 	title,
 	disabled,
 	type,
+	confirmLabel = "Confirm",
+	cancelLabel = "Cancel",
 }: Props) => {
 	return (
 		<AlertDialog>
@@ -40,13 +44,13 @@ export const DialogAction = ({
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
-					<AlertDialogCancel>Cancel</AlertDialogCancel>
+					<AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
 					<AlertDialogAction
 						disabled={disabled}
 						onClick={onClick}
 						variant={type ?? "destructive"}
 					>
-						Confirm
+						{confirmLabel}
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>

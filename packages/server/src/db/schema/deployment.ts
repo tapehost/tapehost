@@ -13,6 +13,7 @@ import { z } from "zod";
 import { applications } from "./application";
 import { backups } from "./backups";
 import { compose } from "./compose";
+import { projects } from "./project";
 import { previewDeployments } from "./preview-deployments";
 import { rollbacks } from "./rollbacks";
 import { schedules } from "./schedule";
@@ -89,6 +90,11 @@ export const deployments = pgTable("deployment", {
 	status: deploymentStatus("status").default("running"),
 	logPath: text("logPath").notNull(),
 	pid: text("pid"),
+	projectId: text("projectId")
+		.notNull()
+		.references(() => projects.projectId, {
+			onDelete: "cascade",
+		}),
 	applicationId: text("applicationId").references(
 		() => applications.applicationId,
 		{ onDelete: "cascade" },
@@ -129,9 +135,16 @@ export const deployments = pgTable("deployment", {
 		onDelete: "cascade",
 	}),
 	dewebPublish: jsonb("dewebPublish").$type<DewebPublishSnapshot | null>(),
+	targetNetworkProfile: text("targetNetworkProfile"),
+	sourceCommitSha: text("sourceCommitSha"),
+	sourceCommitMessage: text("sourceCommitMessage"),
 });
 
 export const deploymentsRelations = relations(deployments, ({ one }) => ({
+	project: one(projects, {
+		fields: [deployments.projectId],
+		references: [projects.projectId],
+	}),
 	application: one(applications, {
 		fields: [deployments.applicationId],
 		references: [applications.applicationId],
@@ -163,8 +176,8 @@ export const deploymentsRelations = relations(deployments, ({ one }) => ({
 		references: [backups.backupId],
 	}),
 	rollback: one(rollbacks, {
-		fields: [deployments.deploymentId],
-		references: [rollbacks.deploymentId],
+		fields: [deployments.rollbackId],
+		references: [rollbacks.rollbackId],
 	}),
 	volumeBackup: one(volumeBackups, {
 		fields: [deployments.volumeBackupId],
@@ -287,5 +300,6 @@ export const apiFindAllByType = z.object({
 		"previewDeployment",
 		"backup",
 		"volumeBackup",
+		"project",
 	]),
 });

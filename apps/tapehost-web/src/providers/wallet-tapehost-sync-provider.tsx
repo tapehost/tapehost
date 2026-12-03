@@ -24,7 +24,7 @@ type WalletTapehostSyncContextValue = {
 	canFetchUserData: boolean;
 	sessionWalletAddress: string | null;
 	connectedAddress: string | null;
-	flushClientState: () => Promise<void>;
+	flushClientState: (options?: { clearSession?: boolean }) => Promise<void>;
 };
 
 const WalletTapehostSyncContext = createContext<WalletTapehostSyncContextValue | null>(
@@ -56,9 +56,12 @@ export const WalletTapehostSyncProvider = ({ children }: { children: ReactNode }
 
 	const lastFlushedStateRef = useRef<WalletTapehostSyncState | null>(null);
 
-	const flushClientState = useCallback(async () => {
-		await flushTapehostClientState(queryClient, utils);
-	}, [queryClient, utils]);
+	const flushClientState = useCallback(
+		async (options?: { clearSession?: boolean }) => {
+			await flushTapehostClientState(queryClient, utils, options);
+		},
+		[queryClient, utils],
+	);
 
 	useEffect(() => {
 		if (!shouldFlushTapehostClientOnSyncState(syncState)) {
@@ -69,13 +72,13 @@ export const WalletTapehostSyncProvider = ({ children }: { children: ReactNode }
 			return;
 		}
 		lastFlushedStateRef.current = syncState;
-		void flushClientState();
+		void flushClientState({ clearSession: true });
 	}, [flushClientState, syncState]);
 
 	const value = useMemo(
 		(): WalletTapehostSyncContextValue => ({
 			syncState,
-			canFetchUserData: canFetchTapehostUserData(syncState),
+			canFetchUserData: canFetchTapehostUserData(syncState, sessionResolved),
 			sessionWalletAddress,
 			connectedAddress,
 			flushClientState,
@@ -83,6 +86,7 @@ export const WalletTapehostSyncProvider = ({ children }: { children: ReactNode }
 		[
 			connectedAddress,
 			flushClientState,
+			sessionResolved,
 			sessionWalletAddress,
 			syncState,
 		],

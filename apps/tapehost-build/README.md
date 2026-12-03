@@ -24,7 +24,7 @@ There is no single emulator for Vercel + Lambda + Cloud Run. Use **one OCI image
 | **AWS Lambda (container image)** | Same image + optional [Lambda RIE](https://github.com/aws/aws-lambda-runtime-interface-emulator) if you wrap HTTP | `docker run -p 8090:8090 tapehost-build-worker` |
 | **Fly / Railway / any kube** | Same container | `docker run` |
 | **Vercel (control plane only)** | Vercel hosts the API; **builds invoke** `TAPEHOST_BUILD_WORKER_URL` (this service), not `docker run` on Vercel | Point local `tapehost-api` at `http://127.0.0.1:8090` |
-| **Co-located dev (fastest)** | `bin/build-runner` subprocess | See tapehost-platform `buildworker` or `go run` below |
+| **Co-located dev (fastest)** | `bin/build-runner` subprocess | `go run` below or local `tapehost-api` with `TAPEHOST_DEPLOYMENT_EXECUTE_ON_API=1` |
 
 Cloud images use `TAPEHOST_BUILD_EXECUTOR=local` and `TAPEHOST_ALLOW_NODE_BUILD=1` so Node installs run **inside the worker container**. Do not rely on `DockerExecutor` on Lambda/Cloud Run (no socket).
 

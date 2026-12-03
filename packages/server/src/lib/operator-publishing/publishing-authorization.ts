@@ -5,7 +5,10 @@ import type * as schema from "../../db/schema";
 import { OPERATOR_WALLET_STATUS_ACTIVE } from "../../constants/operator-wallet";
 import { operatorWallets } from "../../db/schema/operator-wallet";
 import { OperatorWalletSigningUnauthorizedError } from "../operator-wallet/signing-errors";
-import { loadDewebPublishingContextForApplication } from "../tapekit-operator-delegation/load-deweb-context";
+import {
+	loadDewebPublishingContextForApplication,
+	loadDewebPublishingContextForProject,
+} from "../tapekit-operator-delegation/load-deweb-context";
 import { createTapekitPublicClient } from "../tapekit-operator-delegation/chain-client";
 import { readNftHolder } from "../tapekit-operator-delegation/on-chain";
 
@@ -46,8 +49,15 @@ export async function assertOperatorPublishingAuthorized(input: {
 			input.applicationId,
 		);
 	} catch {
-		// First publish — no prior DeWEB snapshot; operator will mint/open as holder.
-		return;
+		try {
+			context = await loadDewebPublishingContextForProject(
+				input.database,
+				input.applicationId,
+			);
+		} catch {
+			// First publish — no prior DeWEB snapshot; operator will mint/open as holder.
+			return;
+		}
 	}
 
 	const client = createTapekitPublicClient(context.chainId);

@@ -1,6 +1,7 @@
 import { useRouter } from "next/router";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { AuthGateway } from "@/components/proprietary/auth/auth-gateway";
+import { safeReturnToPath } from "@/lib/auth/safe-return-to";
 import { OnboardingLayout } from "@/components/layouts/onboarding-layout";
 import { AuthPageSkeleton } from "@/components/shared/auth-page-skeleton";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -15,12 +16,16 @@ export default function LoginPage() {
 	const walletAuthEnabled = useWalletAuthEnabled();
 	const { isError: settingsUnreachable } = useWalletAuthEnabledQuery();
 	const { hasConfirmedSession, sessionKnown } = useTapehostSession();
+	const redirectPath = useMemo(
+		() => safeReturnToPath(router.query.returnTo),
+		[router.query.returnTo],
+	);
 
 	useEffect(() => {
 		if (sessionKnown && hasConfirmedSession) {
-			void router.replace("/home");
+			void router.replace(redirectPath);
 		}
-	}, [hasConfirmedSession, sessionKnown, router]);
+	}, [hasConfirmedSession, redirectPath, sessionKnown, router]);
 
 	if (sessionKnown && hasConfirmedSession) {
 		return (
@@ -32,7 +37,11 @@ export default function LoginPage() {
 
 	return (
 		<OnboardingLayout authNav="login">
-			<AuthGateway variant="login" walletEnabled={walletAuthEnabled} />
+			<AuthGateway
+				variant="login"
+				walletEnabled={walletAuthEnabled}
+				redirectPath={redirectPath}
+			/>
 			{settingsUnreachable ? (
 				<AlertBlock type="warning" className="mt-4">
 					Could not reach the API. Wallet, Google, and GitHub sign-in need a

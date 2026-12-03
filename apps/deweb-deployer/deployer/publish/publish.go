@@ -21,12 +21,14 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 		maxBytes = 0 // production SiteRegistry uses chunking; no in-repo byte cap for fork proofs
 	case ProfilePublicTestnet1952, ProfileOperatorTestnet1952:
 		maxBytes = TestnetHarnessMaxFileBytes
+	case ProfileOperatorMainnetFork:
+		maxBytes = 0
 	}
 
 	var artifacts []Artifact
 	if req.TapeBindOnly {
-		if req.Profile != ProfileOperatorTestnet1952 {
-			return PublishResult{}, fmt.Errorf("%w: tape bind only supports operator-testnet-1952", ErrPolicyMismatch)
+		if req.Profile != ProfileOperatorTestnet1952 && req.Profile != ProfileOperatorMainnetFork {
+			return PublishResult{}, fmt.Errorf("%w: tape bind only supports operator profiles", ErrPolicyMismatch)
 		}
 	} else {
 		var err error
@@ -54,6 +56,8 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 					rpc = env.LocalAnvilRPC()
 				case ProfilePublicTestnet1952, ProfileOperatorTestnet1952:
 					rpc = cfg.XLayerTestnetRPC
+				case ProfileOperatorMainnetFork:
+					rpc = env.LocalAnvilRPC()
 				}
 			}
 			if req.RepoRoot == "" {
@@ -97,6 +101,35 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 			return publishOperatorTapeBindOnly(ctx, req)
 		}
 		return publishOperatorTestnet1952(ctx, req, artifacts)
+	case ProfileOperatorMainnetFork:
+		root := req.RepoRoot
+		if root == "" {
+			cfg, err := env.Load()
+			if err != nil {
+				return PublishResult{}, err
+			}
+			root = cfg.RepoRoot
+			req.RepoRoot = root
+		}
+		if req.FoundryBin == "" || req.RPC == "" {
+			cfg, err := env.Load()
+			if err != nil {
+				return PublishResult{}, err
+			}
+			if req.FoundryBin == "" {
+				req.FoundryBin = cfg.FoundryBin
+			}
+			if req.RPC == "" {
+				req.RPC = env.LocalAnvilRPC()
+			}
+		}
+		if req.TapeBindOnly {
+			if req.chain == nil {
+				req.chain = client
+			}
+			return publishOperatorTapeBindOnly(ctx, req)
+		}
+		return publishOperatorMainnetFork(ctx, req, artifacts)
 	case ProfileOperatorDelegatedFork:
 		bin := req.FoundryBin
 		rpc := req.RPC

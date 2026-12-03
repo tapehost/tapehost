@@ -3,6 +3,7 @@ import {
 	DEPLOYMENT_GAS_PROFILE,
 	domainBindingProtocolFeeWei,
 } from "../../constants/deployment-gas";
+import type { DeployableDeWebNetworkProfile } from "../deweb-publish/network";
 
 export type DeploymentGasPlanOperation =
 	| "mint"
@@ -36,12 +37,11 @@ export type DeploymentGasArtifactFile = {
 
 function putFileTransactions(
 	sizeBytes: number,
-	containerPolicy: DeploymentGasPlan["containerPolicy"],
 ): { count: number; gasPerTx: bigint } {
-	if (containerPolicy === "reuse-existing") {
-		return { count: 1, gasPerTx: DEPLOYMENT_GAS_PROFILE.putFileSingle };
-	}
 	const count = chunkCountForPublishBytes(sizeBytes);
+	if (count === 1) {
+		return { count, gasPerTx: DEPLOYMENT_GAS_PROFILE.putFileSingle };
+	}
 	return { count, gasPerTx: DEPLOYMENT_GAS_PROFILE.putFileChunk };
 }
 
@@ -53,6 +53,8 @@ export function buildDeploymentGasPlan(input: {
 	tapeBindOnly?: boolean;
 	protocolFeeWei?: bigint;
 	artifactSource?: DeploymentGasPlan["artifactSource"];
+	/** Local mainnet fork mints via impersonated tapeout; operator pays uploads + bind only. */
+	networkProfile?: DeployableDeWebNetworkProfile | null;
 }): DeploymentGasPlan {
 	const tapeBindOnly = input.tapeBindOnly === true;
 	const includeDomainBinding = input.includeDomainBinding ?? true;
@@ -85,7 +87,10 @@ export function buildDeploymentGasPlan(input: {
 	let totalGasUnits = 0n;
 	let transactionCount = 0;
 
-	if (input.containerPolicy === "new-per-deployment") {
+	const skipHarnessMintOpen =
+		input.networkProfile === "operator-mainnet-fork" &&
+		input.containerPolicy === "new-per-deployment";
+	if (input.containerPolicy === "new-per-deployment" && !skipHarnessMintOpen) {
 		for (const step of [
 			{ operation: "mint" as const, gas: DEPLOYMENT_GAS_PROFILE.mint },
 			{ operation: "open" as const, gas: DEPLOYMENT_GAS_PROFILE.open },
@@ -103,10 +108,7 @@ export function buildDeploymentGasPlan(input: {
 	let putTxCount = 0;
 	let putGasSum = 0n;
 	for (const file of input.files) {
-		const { count, gasPerTx } = putFileTransactions(
-			file.sizeBytes,
-			input.containerPolicy,
-		);
+		const { count, gasPerTx } = putFileTransactions(file.sizeBytes);
 		putTxCount += count;
 		putGasSum += gasPerTx * BigInt(count);
 	}

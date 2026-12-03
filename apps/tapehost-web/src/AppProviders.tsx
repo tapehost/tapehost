@@ -10,6 +10,7 @@ import "@rainbow-me/rainbowkit/styles.css";
 import { WagmiProvider } from "wagmi";
 import { wagmiConfig } from "@/lib/wagmi/config";
 import { SearchCommand } from "@/components/dashboard/search-command";
+import { ApplySystemTheme } from "@/components/shared/apply-system-theme";
 import { Analytics } from "@/components/shared/analytics";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -37,6 +38,7 @@ export const AppProviders = ({ children }: { children: ReactNode }) => {
 					enableSystem
 					disableTransitionOnChange
 				>
+					<ApplySystemTheme />
 					<NextTopLoader color="hsl(var(--sidebar-ring))" />
 					<Analytics />
 					<Toaster richColors />

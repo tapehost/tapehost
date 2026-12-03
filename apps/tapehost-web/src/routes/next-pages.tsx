@@ -4,17 +4,15 @@ import { Route, Routes } from "react-router-dom";
 import { NextPage, createLazyPage } from "../NextPage";
 
 const Page_index = createLazyPage(() => import("../../pages-next/index"));
-const Page_accept_invitation_accept_invitation_ = createLazyPage(() => import("../../pages-next/accept-invitation/[accept-invitation]"));
 const Page_dashboard_settings_ai = createLazyPage(() => import("../../pages-next/dashboard/settings/ai"));
 const Page_dashboard_settings_audit_logs = createLazyPage(() => import("../../pages-next/dashboard/settings/audit-logs"));
 const Page_dashboard_settings_billing = createLazyPage(() => import("../../pages-next/dashboard/settings/billing"));
 const Page_dashboard_settings_certificates = createLazyPage(() => import("../../pages-next/dashboard/settings/certificates"));
 const Page_cli = createLazyPage(() => import("../../pages-next/cli"));
+const Page_cli_login = createLazyPage(() => import("../../pages-next/cli/login"));
 const Page_dashboard_deployments = createLazyPage(() => import("../../pages-next/dashboard/deployments"));
 const Page_dashboard_settings_destinations = createLazyPage(() => import("../../pages-next/dashboard/settings/destinations"));
 const Page_dashboard_settings_dns = createLazyPage(() => import("../../pages-next/dashboard/settings/dns"));
-const Page_dashboard_settings_dns_dnsProviderId_ = createLazyPage(() => import("../../pages-next/dashboard/settings/dns/[dnsProviderId]"));
-const Page_dashboard_settings_dns_dnsProviderId_zoneId_ = createLazyPage(() => import("../../pages-next/dashboard/settings/dns/[dnsProviderId]/[zoneId]"));
 const Page_dashboard_docker = createLazyPage(() => import("../../pages-next/dashboard/docker"));
 const Page_dashboard_settings_git_providers = createLazyPage(() => import("../../pages-next/dashboard/settings/git-providers"));
 const Page_dashboard_home = createLazyPage(() => import("../../pages-next/dashboard/home"));
@@ -30,23 +28,12 @@ const Page_dashboard_operator = createLazyPage(() => import("../../pages-next/da
 const Page_dashboard_overview = createLazyPage(() => import("../../pages-next/dashboard/overview"));
 const Page_dashboard_settings_profile = createLazyPage(() => import("../../pages-next/dashboard/settings/profile"));
 const Page_dashboard_project_projectId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]"));
-const Page_dashboard_project_projectId_environment_environmentId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]"));
-const Page_dashboard_project_projectId_environment_environmentId_services_application_applicationId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/application/[applicationId]"));
-const Page_dashboard_project_projectId_environment_environmentId_services_compose_composeId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/compose/[composeId]"));
-const Page_dashboard_project_projectId_environment_environmentId_services_libsql_libsqlId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/libsql/[libsqlId]"));
-const Page_dashboard_project_projectId_environment_environmentId_services_mariadb_mariadbId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/mariadb/[mariadbId]"));
-const Page_dashboard_project_projectId_environment_environmentId_services_mongo_mongoId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/mongo/[mongoId]"));
-const Page_dashboard_project_projectId_environment_environmentId_services_mysql_mysqlId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/mysql/[mysqlId]"));
-const Page_dashboard_project_projectId_environment_environmentId_services_postgres_postgresId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/postgres/[postgresId]"));
-const Page_dashboard_project_projectId_environment_environmentId_services_redis_redisId_ = createLazyPage(() => import("../../pages-next/dashboard/project/[projectId]/environment/[environmentId]/services/redis/[redisId]"));
 const Page_dashboard_projects = createLazyPage(() => import("../../pages-next/dashboard/projects"));
 const Page_dashboard_projects_new = createLazyPage(() => import("../../pages-next/dashboard/projects/new"));
 const Page_register = createLazyPage(() => import("../../pages-next/register"));
 const Page_dashboard_settings_registry = createLazyPage(() => import("../../pages-next/dashboard/settings/registry"));
 const Page_dashboard_settings_deployments = createLazyPage(() => import("../../pages-next/dashboard/settings/deployments"));
 const Page_dashboard_requests = createLazyPage(() => import("../../pages-next/dashboard/requests"));
-const Page_dashboard_sandboxes_index = createLazyPage(() => import("../../pages-next/dashboard/sandboxes/index"));
-const Page_dashboard_sandboxes_sandboxId_ = createLazyPage(() => import("../../pages-next/dashboard/sandboxes/[sandboxId]"));
 const Page_dashboard_schedules = createLazyPage(() => import("../../pages-next/dashboard/schedules"));
 const Page_dashboard_settings_secrets = createLazyPage(() => import("../../pages-next/dashboard/settings/secrets"));
 const Page_dashboard_settings_server = createLazyPage(() => import("../../pages-next/dashboard/settings/server"));
@@ -64,17 +51,15 @@ const Page_dashboard_settings_whitelabeling = createLazyPage(() => import("../..
 export const NextPagesRoutes = () => (
   <Routes>
     <Route path="/" element={<NextPage Page={Page_index} />} />
-    <Route path="/accept-invitation/:acceptInvitation" element={<NextPage Page={Page_accept_invitation_accept_invitation_} />} />
     <Route path="/ai" element={<NextPage Page={Page_dashboard_settings_ai} />} />
     <Route path="/audit-logs" element={<NextPage Page={Page_dashboard_settings_audit_logs} />} />
     <Route path="/billing" element={<NextPage Page={Page_dashboard_settings_billing} />} />
     <Route path="/certificates" element={<NextPage Page={Page_dashboard_settings_certificates} />} />
     <Route path="/cli" element={<NextPage Page={Page_cli} />} />
+    <Route path="/cli/login" element={<NextPage Page={Page_cli_login} />} />
     <Route path="/deployments" element={<NextPage Page={Page_dashboard_deployments} />} />
     <Route path="/destinations" element={<NextPage Page={Page_dashboard_settings_destinations} />} />
     <Route path="/dns" element={<NextPage Page={Page_dashboard_settings_dns} />} />
-    <Route path="/dns/:dnsProviderId" element={<NextPage Page={Page_dashboard_settings_dns_dnsProviderId_} />} />
-    <Route path="/dns/:dnsProviderId/:zoneId" element={<NextPage Page={Page_dashboard_settings_dns_dnsProviderId_zoneId_} />} />
     <Route path="/docker" element={<NextPage Page={Page_dashboard_docker} />} />
     <Route path="/git-providers" element={<NextPage Page={Page_dashboard_settings_git_providers} />} />
     <Route path="/home" element={<NextPage Page={Page_dashboard_home} />} />
@@ -90,23 +75,12 @@ export const NextPagesRoutes = () => (
     <Route path="/overview" element={<NextPage Page={Page_dashboard_overview} />} />
     <Route path="/profile" element={<NextPage Page={Page_dashboard_settings_profile} />} />
     <Route path="/project/:projectId" element={<NextPage Page={Page_dashboard_project_projectId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId/services/application/:applicationId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_application_applicationId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId/services/compose/:composeId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_compose_composeId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId/services/libsql/:libsqlId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_libsql_libsqlId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId/services/mariadb/:mariadbId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_mariadb_mariadbId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId/services/mongo/:mongoId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_mongo_mongoId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId/services/mysql/:mysqlId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_mysql_mysqlId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId/services/postgres/:postgresId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_postgres_postgresId_} />} />
-    <Route path="/project/:projectId/environment/:environmentId/services/redis/:redisId" element={<NextPage Page={Page_dashboard_project_projectId_environment_environmentId_services_redis_redisId_} />} />
     <Route path="/projects" element={<NextPage Page={Page_dashboard_projects} />} />
     <Route path="/projects/new" element={<NextPage Page={Page_dashboard_projects_new} />} />
     <Route path="/register" element={<NextPage Page={Page_register} />} />
     <Route path="/registry" element={<NextPage Page={Page_dashboard_settings_registry} />} />
     <Route path="/remote-deployments" element={<NextPage Page={Page_dashboard_settings_deployments} />} />
     <Route path="/requests" element={<NextPage Page={Page_dashboard_requests} />} />
-    <Route path="/sandboxes" element={<NextPage Page={Page_dashboard_sandboxes_index} />} />
-    <Route path="/sandboxes/:sandboxId" element={<NextPage Page={Page_dashboard_sandboxes_sandboxId_} />} />
     <Route path="/schedules" element={<NextPage Page={Page_dashboard_schedules} />} />
     <Route path="/secrets" element={<NextPage Page={Page_dashboard_settings_secrets} />} />
     <Route path="/server" element={<NextPage Page={Page_dashboard_settings_server} />} />

@@ -59,6 +59,11 @@ describe("canFetchTapehostUserData", () => {
 		expect(canFetchTapehostUserData("wallet_only")).toBe(false);
 		expect(canFetchTapehostUserData("signed_out")).toBe(false);
 	});
+
+	it("blocks fetch until getSession has settled", () => {
+		expect(canFetchTapehostUserData("session_only", false)).toBe(false);
+		expect(canFetchTapehostUserData("aligned", false)).toBe(false);
+	});
 });
 
 describe("shouldFlushTapehostClientOnSyncState", () => {
@@ -67,9 +72,9 @@ describe("shouldFlushTapehostClientOnSyncState", () => {
 		expect(shouldFlushTapehostClientOnSyncState("aligned")).toBe(false);
 	});
 
-	it("flushes when another wallet could be active", () => {
+	it("flushes on session/wallet mismatch", () => {
 		expect(shouldFlushTapehostClientOnSyncState("mismatch")).toBe(true);
-		expect(shouldFlushTapehostClientOnSyncState("wallet_only")).toBe(true);
+		expect(shouldFlushTapehostClientOnSyncState("wallet_only")).toBe(false);
 		expect(shouldFlushTapehostClientOnSyncState("signed_out")).toBe(false);
 	});
 });

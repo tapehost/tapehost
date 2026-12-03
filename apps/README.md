@@ -6,9 +6,9 @@
 | **testnet-contracts** | [`testnet-contracts/`](testnet-contracts/) | Foundry harness for public chain **1952** |
 | **deweb-deployer** | [`deweb-deployer/`](deweb-deployer/) | `fixtures/`, `deployer/`, `cmd/deweb-deployer` |
 | **shared** | [`shared/`](shared/) | `env`, `foundry`, `localfork`, `verify`, `cmd/tapeout` |
-| **platform** | [`platform/`](platform/) | Tapehost hosting control plane (Next.js, serverless on Vercel) |
-| **tapehost-build** | [`tapehost-build/`](tapehost-build/) | Isolated static-site build worker |
-| **tapehost-platform** | [`tapehost-platform/`](tapehost-platform/) | Legacy Go control plane (retained) |
+| **tapehost-api** | [`tapehost-api/`](tapehost-api/) | Org-first serverless control plane (Express + tRPC on Vercel) |
+| **tapehost-web** | [`tapehost-web/`](tapehost-web/) | Serverless dashboard (projects → deployments; Vite SPA) |
+| **tapehost-build** | [`tapehost-build/`](tapehost-build/) | Static-site build + publish worker |
 
 Workspace CLI:
 

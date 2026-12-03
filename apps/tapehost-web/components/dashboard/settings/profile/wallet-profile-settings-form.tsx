@@ -18,7 +18,10 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { getPublicEmailForForm } from "@/lib/user-identity";
-import { isSolidColorAvatar } from "@/lib/avatar-utils";
+import {
+	isSolidColorAvatar,
+	resolveAvatarImageSrc,
+} from "@/lib/avatar-utils";
 import { getFallbackAvatarInitials } from "@/lib/utils";
 import { chainIdToName } from "@/lib/wallet-auth/supported-chains";
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
@@ -34,13 +37,6 @@ const walletProfileSchema = z.object({
 });
 
 type WalletProfileForm = z.infer<typeof walletProfileSchema>;
-
-const avatarSrc = (value?: string | null) => {
-	if (!value) return undefined;
-	if (value.startsWith("data:") || value.startsWith("http")) return value;
-	if (value.startsWith("/")) return value;
-	return undefined;
-};
 
 const hasCustomAvatar = (value?: string | null) => Boolean(value?.trim());
 
@@ -160,9 +156,9 @@ export const WalletProfileSettingsForm = () => {
 											aria-label="Upload avatar image"
 										>
 											<Avatar className="size-20 rounded-full border bg-muted/30 shadow-sm transition-shadow group-hover:shadow-md">
-												{avatarSrc(field.value) ? (
+												{resolveAvatarImageSrc(field.value) ? (
 													<AvatarImage
-														src={avatarSrc(field.value)}
+														src={resolveAvatarImageSrc(field.value)}
 														alt="Profile avatar"
 														className="rounded-full object-cover"
 													/>

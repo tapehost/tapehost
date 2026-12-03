@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Shield } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -49,9 +50,7 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const utils = api.useUtils();
 
-	const { data: customRoles } = api.customRole.all.useQuery(undefined, {
-		enabled: isOpen,
-	});
+	const { data: isCloud } = api.settings.isCloud.useQuery();
 
 	const { mutateAsync, isError, error, isPending } =
 		api.organization.updateMemberRole.useMutation();
@@ -90,10 +89,11 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger className="" asChild>
 				<DropdownMenuItem
-					className="w-full cursor-pointer"
+					className="gap-2"
 					onSelect={(e) => e.preventDefault()}
 				>
-					Change Role
+					<Shield className="size-4 text-muted-foreground" />
+					Change role
 				</DropdownMenuItem>
 			</DialogTrigger>
 			<DialogContent className="max-h-[85vh] sm:max-w-lg">
@@ -127,33 +127,25 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 											</SelectTrigger>
 										</FormControl>
 										<SelectContent>
-											<SelectItem value="admin">Admin</SelectItem>
 											<SelectItem value="member">Member</SelectItem>
-											{customRoles?.map((customRole) => (
-												<SelectItem
-													key={customRole.role}
-													value={customRole.role}
-												>
-													{customRole.role}
-												</SelectItem>
-											))}
+											{!isCloud ? (
+												<SelectItem value="admin">Admin</SelectItem>
+											) : null}
 										</SelectContent>
 									</Select>
 									<FormDescription>
-										<strong>Admin:</strong> Can manage users and settings.
-										<br />
-										<strong>Member:</strong> Limited permissions, can be
-										customized.
-										{customRoles && customRoles.length > 0 && (
+										<strong>Member:</strong> Can deploy and manage projects, but
+										cannot delete projects, cancel deployments, or invite others.
+										{!isCloud ? (
 											<>
 												<br />
-												<strong>Custom roles:</strong> Enterprise-defined
-												permissions.
+												<strong>Admin:</strong> Self-hosted only; broader org
+												admin access.
 											</>
-										)}
+										) : null}
 										<br />
 										<em className="text-muted-foreground text-xs">
-											Note: Owner role is nontransferable.
+											Owner is nontransferable.
 										</em>
 									</FormDescription>
 									<FormMessage />

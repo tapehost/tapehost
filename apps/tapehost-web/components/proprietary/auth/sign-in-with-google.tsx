@@ -9,9 +9,13 @@ import { formatAuthError } from "@/lib/format-auth-error";
 
 type Props = {
 	lastUsed?: boolean;
+	redirectPath?: string;
 };
 
-export function SignInWithGoogle({ lastUsed }: Props) {
+export function SignInWithGoogle({
+	lastUsed,
+	redirectPath = "/home",
+}: Props) {
 	const [isLoading, setIsLoading] = useState(false);
 
 	const handleClick = async () => {
@@ -20,8 +24,10 @@ export function SignInWithGoogle({ lastUsed }: Props) {
 		try {
 			const { error } = await authClient.signIn.social({
 				provider: "google",
-				callbackURL: "/home",
-				newUserCallbackURL: "/home?signup=google",
+				callbackURL: redirectPath,
+				newUserCallbackURL: redirectPath.includes("?")
+					? redirectPath
+					: `${redirectPath}?signup=google`,
 				errorCallbackURL: "/",
 			});
 			if (error) {

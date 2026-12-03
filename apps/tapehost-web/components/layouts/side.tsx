@@ -12,6 +12,7 @@ import {
 	ChevronRight,
 	ChevronsUpDown,
 	CircleHelp,
+	ExternalLink,
 	ClipboardList,
 	Clock,
 	CreditCard,
@@ -30,6 +31,8 @@ import {
 	type LucideIcon,
 	Package,
 	Palette,
+	PenBoxIcon,
+	Plus,
 	ScrollText,
 	Server,
 	Shield,
@@ -44,13 +47,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { formatDistanceToNow } from "date-fns";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { TrialBanner } from "@/components/dashboard/billing/trial-banner";
 import { OperatorFundingBannerBar } from "@/components/dashboard/operator/operator-funding-ux";
 import { AddOrganization } from "@/components/dashboard/organization/handle-organization";
 import { ProjectBreadcrumbNav } from "@/components/shared/advance-breadcrumb";
-import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { OrganizationLogo } from "@/components/shared/organization-logo";
 import { TruncateTooltip } from "@/components/shared/truncate-tooltip";
@@ -108,13 +111,26 @@ import {
 	SidebarTrigger,
 	useSidebar,
 } from "@/components/ui/sidebar";
+import { UserAccountAvatar } from "@/components/shared/user-account-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TimeBadge } from "@/components/ui/time-badge";
+import { acceptOrganizationInvitation } from "@/lib/invitation/accept-organization-invitation";
+import { rejectOrganizationInvitation } from "@/lib/invitation/reject-organization-invitation";
 import { authClient } from "@/lib/auth-client";
+import {
+	getNotificationsReadAt,
+	markNotificationsRead,
+} from "@/lib/notifications-read-cursor";
 import { openTapeViewerShell } from "@/lib/tape-viewer-shell";
-import { cn } from "@/lib/utils";
+import {
+	getUserDisplayName,
+} from "@/lib/user-identity";
+import { readSidebarOpenFromCookie } from "@/lib/sidebar-cookie";
+import { cn, getFallbackAvatarInitials } from "@/lib/utils";
 import type { AppRouter } from "@/server/api/root";
 import { useProtectedTapehostUser } from "@/src/hooks/use-protected-tapehost-user";
+import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
+import { useWalletTapehostSync } from "@/src/providers/wallet-tapehost-sync-provider";
 import { api } from "@/utils/api";
 import { UpdateServerButton } from "./update-server";
 import { UserNav } from "./user-nav";
@@ -403,7 +419,8 @@ const MENU: Menu = {
 			title: "Tags",
 			url: "/tags",
 			icon: Tags,
-			isEnabled: ({ permissions }) => !!permissions?.tag.read,
+			// MVP: project tags are soft-hidden (API and /tags route remain).
+			isEnabled: () => false,
 		},
 		{
 			isSingle: true,
@@ -525,6 +542,12 @@ const SERVERLESS_MENU: Menu = {
 			title: "Projects",
 			url: "/projects",
 			icon: Folder,
+		},
+		{
+			isSingle: true,
+			title: "Members",
+			url: "/users",
+			icon: Users,
 		},
 		OPERATOR_NAV_ITEM,
 		TAPE_VIEWER_NAV_ITEM,
@@ -686,12 +709,16 @@ function SidebarNavItems({
 							{isSingle && item.openTapeViewer ? (
 								<SidebarMenuButton
 									type="button"
-									tooltip={item.title}
+									tooltip={`${item.title} (opens in new tab)`}
 									className="flex w-full items-center gap-2"
 									onClick={() => openTapeViewerShell()}
 								>
 									{item.icon && <item.icon />}
-									<span>{item.title}</span>
+									<span className="flex-1 text-left">{item.title}</span>
+									<ExternalLink
+										className="size-3.5 shrink-0 opacity-60"
+										aria-hidden
+									/>
 								</SidebarMenuButton>
 							) : isSingle ? (
 								<SidebarMenuButton
@@ -766,32 +793,125 @@ function LogoWrapper() {
 
 function SidebarLogo() {
 	const { state } = useSidebar();
+	const utils = api.useUtils();
+	const { canFetchUserData } = useWalletTapehostSync();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: user } = useProtectedTapehostUser();
-	const { data: session } = api.user.session.useQuery();
+	const {
+		data: user,
+		isPending: profilePending,
+	} = useProtectedTapehostUser();
+	const { sessionUserImage } = useTapehostSession();
+	const { data: session } = api.user.session.useQuery(undefined, {
+		enabled: canFetchUserData,
+	});
 	const {
 		data: organizations,
 		refetch,
-		isLoading,
-	} = api.organization.all.useQuery();
-	const { mutateAsync: deleteOrganization, isPending: isRemoving } =
-		api.organization.delete.useMutation();
+		isPending: organizationsPending,
+	} = api.organization.all.useQuery(undefined, { enabled: canFetchUserData });
 	const { mutateAsync: setDefaultOrganization, isPending: isSettingDefault } =
 		api.organization.setDefault.useMutation();
+	const { mutateAsync: leaveOrganization } =
+		api.organization.leave.useMutation();
 	const { isMobile } = useSidebar();
 	const isCollapsed = state === "collapsed" && !isMobile;
-	const { data: activeOrganization } = api.organization.active.useQuery();
+	const { data: activeOrganization } = api.organization.active.useQuery(
+		undefined,
+		{ enabled: canFetchUserData },
+	);
 	const { data: haveValidLicense } =
-		api.licenseKey.haveValidLicenseKey.useQuery();
+		api.licenseKey.haveValidLicenseKey.useQuery(undefined, {
+			enabled: canFetchUserData,
+		});
 
 	const { data: invitations, refetch: refetchInvitations } =
-		api.user.getInvitations.useQuery();
+		api.user.getInvitations.useQuery(undefined, { enabled: canFetchUserData });
+	const { data: teamNotifications } = api.user.getTeamNotifications.useQuery(
+		undefined,
+		{
+			enabled: canFetchUserData,
+			refetchInterval: 30_000,
+		},
+	);
+
+	const userId = session?.user?.id;
+	const [notificationsReadAtMs, setNotificationsReadAtMs] = useState(() =>
+		userId ? getNotificationsReadAt(userId) : 0,
+	);
+	const [notificationsMenuOpen, setNotificationsMenuOpen] = useState(false);
+
+	useEffect(() => {
+		if (userId) {
+			setNotificationsReadAtMs(getNotificationsReadAt(userId));
+		}
+	}, [userId]);
+
+	const unreadBellCount = useMemo(() => {
+		let count = 0;
+		for (const invitation of invitations ?? []) {
+			if (
+				new Date(invitation.createdAt).getTime() > notificationsReadAtMs
+			) {
+				count++;
+			}
+		}
+		for (const item of teamNotifications ?? []) {
+			if (new Date(item.createdAt).getTime() > notificationsReadAtMs) {
+				count++;
+			}
+		}
+		return count;
+	}, [invitations, teamNotifications, notificationsReadAtMs]);
+
+	const notificationFeed = useMemo(() => {
+		type FeedItem =
+			| {
+					kind: "invitation";
+					at: number;
+					invitation: NonNullable<typeof invitations>[number];
+			  }
+			| {
+					kind: "team";
+					at: number;
+					item: NonNullable<typeof teamNotifications>[number];
+			  };
+		const items: FeedItem[] = [];
+		for (const invitation of invitations ?? []) {
+			items.push({
+				kind: "invitation",
+				at: new Date(invitation.createdAt).getTime(),
+				invitation,
+			});
+		}
+		for (const item of teamNotifications ?? []) {
+			items.push({
+				kind: "team",
+				at: new Date(item.createdAt).getTime(),
+				item,
+			});
+		}
+		items.sort((a, b) => b.at - a.at);
+		return items;
+	}, [invitations, teamNotifications]);
+
+	const handleNotificationsOpenChange = (open: boolean) => {
+		setNotificationsMenuOpen(open);
+		if (open && userId) {
+			const now = Date.now();
+			markNotificationsRead(userId, now);
+			setNotificationsReadAtMs(now);
+		}
+	};
 
 	const [_activeTeam, setActiveTeam] = useState<
 		typeof activeOrganization | null
 	>(null);
 	const [organizationSelectorOpen, setOrganizationSelectorOpen] =
 		useState(false);
+	const [editingOrganizationId, setEditingOrganizationId] = useState<
+		string | null
+	>(null);
+	const [createOrganizationOpen, setCreateOrganizationOpen] = useState(false);
 
 	useEffect(() => {
 		if (activeOrganization) {
@@ -799,14 +919,18 @@ function SidebarLogo() {
 		}
 	}, [activeOrganization]);
 
+	const profile = user?.user;
+	const accountAvatarImage = profile?.image ?? sessionUserImage;
+	const accountDisplayName = getUserDisplayName(profile);
+	const accountAvatarInitials = getFallbackAvatarInitials(accountDisplayName);
+	const showAccountInOrgSelector = !activeOrganization;
+	const accountHeaderLoading =
+		canFetchUserData && showAccountInOrgSelector && profilePending;
+	const [leavingOrgId, setLeavingOrgId] = useState<string | null>(null);
+
 	return (
 		<>
-			{isLoading ? (
-				<div className="flex min-h-[5vh] flex-col gap-2 px-2 pt-4">
-					<Skeleton className="h-10 w-full rounded-md" />
-				</div>
-			) : (
-				<SidebarMenu
+			<SidebarMenu
 					className={cn(
 						"flex gap-2",
 						isCollapsed ? "flex-col" : "flex-row justify-between items-center",
@@ -833,20 +957,33 @@ function SidebarLogo() {
 											isCollapsed && "justify-center",
 										)}
 									>
-										<div
-											className={cn(
-												"flex size-6 shrink-0 items-center justify-center rounded-sm border",
-											)}
-										>
-											<OrganizationLogo
-												name={activeOrganization?.name ?? "Organization"}
-												logoUrl={activeOrganization?.logo}
+										{showAccountInOrgSelector ? (
+											<UserAccountAvatar
+												image={accountAvatarImage}
+												initials={accountAvatarInitials}
+												alt={accountDisplayName}
 												className={cn(
-													"transition-all",
-													isCollapsed ? "size-4" : "size-5",
+													"shrink-0",
+													isCollapsed ? "size-6" : "size-8",
 												)}
+												fallbackClassName="text-xs"
 											/>
-										</div>
+										) : (
+											<div
+												className={cn(
+													"flex size-6 shrink-0 items-center justify-center rounded-sm border",
+												)}
+											>
+												<OrganizationLogo
+													name={activeOrganization?.name ?? "Organization"}
+													logoUrl={activeOrganization?.logo}
+													className={cn(
+														"transition-all",
+														isCollapsed ? "size-4" : "size-5",
+													)}
+												/>
+											</div>
+										)}
 										<div
 											className={cn(
 												"flex flex-col items-start min-w-0 flex-1",
@@ -854,13 +991,19 @@ function SidebarLogo() {
 											)}
 										>
 											<div className="flex items-center gap-1.5 min-w-0 w-full">
-												<TruncateTooltip
-													text={
-														activeOrganization?.name ?? "Select Organization"
-													}
-													className="text-sm font-medium"
-												/>
-												{haveValidLicense && (
+												{accountHeaderLoading ? (
+													<Skeleton className="h-4 w-28" />
+												) : (
+													<TruncateTooltip
+														text={
+															showAccountInOrgSelector
+																? accountDisplayName
+																: (activeOrganization?.name ?? "Organization")
+														}
+														className="text-sm font-medium"
+													/>
+												)}
+												{!showAccountInOrgSelector && haveValidLicense && (
 													<Badge variant="blue" className="shrink-0">
 														Enterprise
 													</Badge>
@@ -888,7 +1031,13 @@ function SidebarLogo() {
 										<CommandEmpty>No organizations found.</CommandEmpty>
 										<CommandGroup heading="Organizations">
 											{organizations?.map((org) => {
-												const isDefault = org.members?.[0]?.isDefault ?? false;
+												const membership = org.members?.[0];
+												const isDefault = membership?.isDefault ?? false;
+												const isOrgOwner =
+													org.ownerId === session?.user?.id ||
+													membership?.role === "owner";
+												const canLeaveOrganization =
+													!isDefault && !isOrgOwner && !!membership?.id;
 												return (
 													<CommandItem
 														key={org.id}
@@ -898,6 +1047,9 @@ function SidebarLogo() {
 															await authClient.organization.setActive({
 																organizationId: org.id,
 															});
+															await utils.organization.active.invalidate();
+															await utils.project.invalidate();
+															await utils.operatorWallet.invalidate();
 															window.location.reload();
 														}}
 														className="flex items-center justify-between gap-1"
@@ -971,42 +1123,73 @@ function SidebarLogo() {
 																	/>
 																)}
 															</Button>
-															{org.ownerId === session?.user?.id && (
-																<>
-																	<AddOrganization organizationId={org.id} />
-																	<DialogAction
-																		title="Delete Organization"
-																		description="Are you sure you want to delete this organization?"
-																		type="destructive"
-																		onClick={async () => {
-																			await deleteOrganization({
+															{isOrgOwner ? (
+																<Button
+																	variant="ghost"
+																	size="icon"
+																	type="button"
+																	className="group hover:bg-blue-500/10"
+																	title="Edit organization"
+																	onClick={(e) => {
+																		e.stopPropagation();
+																		setEditingOrganizationId(org.id);
+																	}}
+																>
+																	<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+																</Button>
+															) : canLeaveOrganization ? (
+																<DialogAction
+																	title="Leave organization?"
+																	description={`You will lose access to ${org.name}. You can rejoin if someone invites you again.`}
+																	type="destructive"
+																	confirmLabel="Leave"
+																	cancelLabel="Stay"
+																	onClick={async () => {
+																		setLeavingOrgId(org.id);
+																		try {
+																			await leaveOrganization({
 																				organizationId: org.id,
-																			})
-																				.then(() => {
-																					refetch();
-																					toast.success(
-																						"Organization deleted successfully",
-																					);
-																				})
-																				.catch((error) => {
-																					toast.error(
-																						error?.message ||
-																							"Error deleting organization",
-																					);
-																				});
-																		}}
+																			});
+																			toast.success(`Left ${org.name}`);
+																			const { data: nextOrgs } =
+																				await refetch();
+																			const fallback =
+																				nextOrgs?.find(
+																					(item) =>
+																						item.members?.[0]?.isDefault,
+																				) ?? nextOrgs?.[0];
+																			if (fallback) {
+																				await authClient.organization.setActive(
+																					{
+																						organizationId: fallback.id,
+																					},
+																				);
+																			}
+																			await utils.user.session.invalidate();
+																			await utils.organization.active.invalidate();
+																			window.location.reload();
+																		} catch (error) {
+																			toast.error(
+																				error instanceof Error
+																					? error.message
+																					: "Could not leave organization",
+																			);
+																		} finally {
+																			setLeavingOrgId(null);
+																		}
+																	}}
+																>
+																	<Button
+																		variant="ghost"
+																		size="icon"
+																		className="group hover:bg-red-500/10"
+																		title="Leave organization"
+																		isLoading={leavingOrgId === org.id}
 																	>
-																		<Button
-																			variant="ghost"
-																			size="icon"
-																			className="group hover:bg-red-500/10"
-																			isLoading={isRemoving}
-																		>
-																			<Trash2 className="size-4 text-primary group-hover:text-red-500" />
-																		</Button>
-																	</DialogAction>
-																</>
-															)}
+																		<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																	</Button>
+																</DialogAction>
+															) : null}
 														</div>
 													</CommandItem>
 												);
@@ -1017,7 +1200,21 @@ function SidebarLogo() {
 										user?.role === "admin" ||
 										isCloud) && (
 										<div className="border-t p-1">
-											<AddOrganization />
+											<button
+												type="button"
+												className="flex w-full items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+												onClick={() => {
+													setOrganizationSelectorOpen(false);
+													setCreateOrganizationOpen(true);
+												}}
+											>
+												<div className="flex size-6 items-center justify-center rounded-md border bg-background">
+													<Plus className="size-4" />
+												</div>
+												<div className="font-medium text-muted-foreground">
+													Create organization
+												</div>
+											</button>
 										</div>
 									)}
 								</Command>
@@ -1027,7 +1224,10 @@ function SidebarLogo() {
 
 					{/* Notification Bell */}
 					<SidebarMenuItem className={cn(isCollapsed && "mt-2")}>
-						<DropdownMenu>
+						<DropdownMenu
+							open={notificationsMenuOpen}
+							onOpenChange={handleNotificationsOpenChange}
+						>
 							<DropdownMenuTrigger asChild>
 								<Button
 									variant="ghost"
@@ -1038,68 +1238,125 @@ function SidebarLogo() {
 									)}
 								>
 									<Bell className="size-4" />
-									{invitations && invitations.length > 0 && (
-										<span className="absolute top-0 right-0 flex size-4 items-center justify-center rounded-full bg-blue-500 text-xs text-white">
-											{invitations.length}
+									{unreadBellCount > 0 ? (
+										<span className="absolute top-0 right-0 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-blue-500 px-1 text-[10px] text-white">
+											{unreadBellCount > 9 ? "9+" : unreadBellCount}
 										</span>
-									)}
+									) : null}
 								</Button>
 							</DropdownMenuTrigger>
 							<DropdownMenuContent
 								align="start"
-								side={"right"}
+								side={isMobile ? "bottom" : "right"}
 								className="w-80"
 							>
-								<DropdownMenuLabel>Pending Invitations</DropdownMenuLabel>
-								<div className="flex flex-col gap-2">
-									{invitations && invitations.length > 0 ? (
-										invitations.map((invitation) => (
-											<div key={invitation.id} className="flex flex-col gap-2">
+								<DropdownMenuLabel>Notifications</DropdownMenuLabel>
+								<div className="flex max-h-[min(24rem,60vh)] flex-col gap-2 overflow-y-auto">
+									{notificationFeed.length > 0 ? (
+										notificationFeed.map((entry) =>
+											entry.kind === "invitation" ? (
+												<div
+													key={`invitation-${entry.invitation.id}`}
+													className="flex flex-col gap-2 border-b border-border/60 pb-2 last:border-0"
+												>
+													<DropdownMenuItem
+														className="flex flex-col items-start gap-1 p-3"
+														onSelect={(e) => e.preventDefault()}
+													>
+														<div className="font-medium">
+															Invitation to{" "}
+															{entry.invitation.organization?.name}
+														</div>
+														<div className="text-xs text-muted-foreground">
+															Role: {entry.invitation.role} · Expires{" "}
+															{formatDistanceToNow(
+																new Date(entry.invitation.expiresAt),
+																{ addSuffix: true },
+															)}
+														</div>
+													</DropdownMenuItem>
+													<div className="flex gap-2 px-2 pb-1">
+														<DialogAction
+															title="Accept Invitation"
+															description="Are you sure you want to accept this invitation?"
+															type="default"
+															onClick={async () => {
+																const invitation = entry.invitation;
+																try {
+																	await acceptOrganizationInvitation(
+																		invitation.id,
+																		invitation.organizationId,
+																	);
+																	const orgLabel =
+																		invitation.organization?.name ??
+																		"the organization";
+																	toast.success(`You joined ${orgLabel}`);
+																	await refetchInvitations();
+																	await refetch();
+																	window.location.reload();
+																} catch (error) {
+																	toast.error(
+																		error instanceof Error
+																			? error.message
+																			: "Error accepting invitation",
+																	);
+																}
+															}}
+														>
+															<Button
+																size="sm"
+																variant="secondary"
+																className="flex-1"
+															>
+																Accept
+															</Button>
+														</DialogAction>
+														<DialogAction
+															title="Decline Invitation"
+															description="You will not join this organization. The inviter can see that the invite was declined."
+															type="destructive"
+															onClick={async () => {
+																try {
+																	await rejectOrganizationInvitation(
+																		entry.invitation.id,
+																	);
+																	toast.success("Invitation declined");
+																	await refetchInvitations();
+																} catch (error) {
+																	toast.error(
+																		error instanceof Error
+																			? error.message
+																			: "Error declining invitation",
+																	);
+																}
+															}}
+														>
+															<Button size="sm" variant="outline" className="flex-1">
+																Decline
+															</Button>
+														</DialogAction>
+													</div>
+												</div>
+											) : (
 												<DropdownMenuItem
-													className="flex flex-col items-start gap-1 p-3"
+													key={`team-${entry.item.id}`}
+													className="flex flex-col items-start gap-1 py-2"
 													onSelect={(e) => e.preventDefault()}
 												>
-													<div className="font-medium">
-														{invitation?.organization?.name}
-													</div>
-													<div className="text-xs text-muted-foreground">
-														Expires:{" "}
-														{new Date(invitation.expiresAt).toLocaleString()}
-													</div>
-													<div className="text-xs text-muted-foreground">
-														Role: {invitation.role}
-													</div>
+													<span className="text-sm leading-snug">
+														{entry.item.message}
+													</span>
+													<span className="text-xs text-muted-foreground">
+														{formatDistanceToNow(new Date(entry.item.createdAt), {
+															addSuffix: true,
+														})}
+													</span>
 												</DropdownMenuItem>
-												<DialogAction
-													title="Accept Invitation"
-													description="Are you sure you want to accept this invitation?"
-													type="default"
-													onClick={async () => {
-														const { error } =
-															await authClient.organization.acceptInvitation({
-																invitationId: invitation.id,
-															});
-
-														if (error) {
-															toast.error(
-																error.message || "Error accepting invitation",
-															);
-														} else {
-															toast.success("Invitation accepted successfully");
-															await refetchInvitations();
-															await refetch();
-														}
-													}}
-												>
-													<Button size="sm" variant="secondary">
-														Accept Invitation
-													</Button>
-												</DialogAction>
-											</div>
-										))
+											),
+										)
 									) : (
 										<DropdownMenuItem disabled>
-											No pending invitations
+											No notifications
 										</DropdownMenuItem>
 									)}
 								</div>
@@ -1107,7 +1364,26 @@ function SidebarLogo() {
 						</DropdownMenu>
 					</SidebarMenuItem>
 				</SidebarMenu>
-			)}
+			{editingOrganizationId ? (
+				<AddOrganization
+					key={editingOrganizationId}
+					organizationId={editingOrganizationId}
+					open
+					hideTrigger
+					onOpenChange={(nextOpen) => {
+						if (!nextOpen) {
+							setEditingOrganizationId(null);
+						}
+					}}
+				/>
+			) : null}
+			{createOrganizationOpen ? (
+				<AddOrganization
+					open={createOrganizationOpen}
+					hideTrigger
+					onOpenChange={setCreateOrganizationOpen}
+				/>
+			) : null}
 		</>
 	);
 }
@@ -1126,24 +1402,14 @@ function MobileCloser() {
 }
 
 export default function Page({ children }: Props) {
-	const [defaultOpen, setDefaultOpen] = useState<boolean | undefined>(
-		undefined,
-	);
-	const [isLoaded, setIsLoaded] = useState(false);
-
-	useEffect(() => {
-		const cookieValue = document.cookie
-			.split("; ")
-			.find((row) => row.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
-			?.split("=")[1];
-
-		setDefaultOpen(cookieValue === undefined ? true : cookieValue === "true");
-		setIsLoaded(true);
-	}, []);
+	const [defaultOpen, setDefaultOpen] = useState(() => readSidebarOpenFromCookie());
 
 	const pathname = usePathname();
+	const { canFetchUserData } = useWalletTapehostSync();
 	const { data: auth } = useProtectedTapehostUser();
-	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
+		enabled: canFetchUserData,
+	});
 	const { data: tapehostVersion } = api.settings.getTapehostVersion.useQuery();
 	const { data: whitelabeling } = api.whitelabeling.get.useQuery(undefined, {
 		staleTime: 5 * 60 * 1000,
@@ -1174,10 +1440,6 @@ export default function Page({ children }: Props) {
 	const activeItem =
 		findActiveNavItem(filteredHome, pathname) ??
 		findActiveNavItem(filteredSettings, pathname);
-
-	if (!isLoaded) {
-		return <DashboardShellSkeleton />;
-	}
 
 	return (
 		<SidebarProvider

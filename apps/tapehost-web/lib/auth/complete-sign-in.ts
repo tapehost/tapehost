@@ -13,5 +13,12 @@ export const completeSignInNavigation = async (
 ) => {
 	const session = await fetchTapehostSession();
 	queryClient.setQueryData(TAPEHOST_SESSION_QUERY_KEY, session);
+	if (session?.session) {
+		await queryClient.resetQueries({
+			predicate: (query) =>
+				Array.isArray(query.queryKey?.[0]) &&
+				query.queryKey[0][0] === "operatorWallet",
+		});
+	}
 	await router.replace(redirectPath);
 };

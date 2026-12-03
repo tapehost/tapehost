@@ -110,7 +110,6 @@ export const AddInvitation = () => {
 	const { mutateAsync: sendInvitation } = api.user.sendInvitation.useMutation();
 	const { mutateAsync: createUserWithCredentials, isPending: isCreating } =
 		api.user.createUserWithCredentials.useMutation();
-	const { data: customRoles } = api.customRole.all.useQuery();
 	const { data: activeOrganization } = api.organization.active.useQuery();
 	const [error, setError] = useState<string | null>(null);
 
@@ -142,6 +141,10 @@ export const AddInvitation = () => {
 	}, [form, isCloud]);
 
 	useEffect(() => {
+		if (mode !== "credentials") {
+			form.setValue("role", "member");
+			return;
+		}
 		if (
 			activeOrganization?.defaultRole &&
 			activeOrganization.defaultRole !== "owner" &&
@@ -149,7 +152,7 @@ export const AddInvitation = () => {
 		) {
 			form.setValue("role", activeOrganization.defaultRole);
 		}
-	}, [form, activeOrganization?.defaultRole]);
+	}, [form, activeOrganization?.defaultRole, mode]);
 
 	const onSubmit = async (data: AddInvitation) => {
 		setError(null);
@@ -166,7 +169,7 @@ export const AddInvitation = () => {
 			} else {
 				const result = await inviteMember({
 					email: data.email.toLowerCase(),
-					role: data.role,
+					role: "member",
 				});
 
 				if (!isCloud && data.notificationId) {
@@ -212,7 +215,7 @@ export const AddInvitation = () => {
 					<DialogDescription>
 						{mode === "credentials"
 							? "Create a user with initial credentials"
-							: "Invite a new user"}
+							: "Invite a new member"}
 					</DialogDescription>
 				</DialogHeader>
 				{error && <AlertBlock type="error">{error}</AlertBlock>}
@@ -270,20 +273,17 @@ export const AddInvitation = () => {
 										<FormControl>
 											<Input placeholder={"email@tapehost.com"} {...field} />
 										</FormControl>
-										<FormDescription>
-											This will be the email of the new user
-										</FormDescription>
 										<FormMessage />
 									</FormItem>
 								);
 							}}
 						/>
 
-						<FormField
-							control={form.control}
-							name="role"
-							render={({ field }) => {
-								return (
+						{!isCloud && mode === "credentials" ? (
+							<FormField
+								control={form.control}
+								name="role"
+								render={({ field }) => (
 									<FormItem>
 										<FormLabel>Role</FormLabel>
 										<Select onValueChange={field.onChange} value={field.value}>
@@ -295,21 +295,16 @@ export const AddInvitation = () => {
 											<SelectContent>
 												<SelectItem value="member">Member</SelectItem>
 												<SelectItem value="admin">Admin</SelectItem>
-												{customRoles?.map((role) => (
-													<SelectItem key={role.role} value={role.role}>
-														{role.role}
-													</SelectItem>
-												))}
 											</SelectContent>
 										</Select>
 										<FormDescription>
-											Select the role for the new user
+											Role for the provisioned account (self-hosted only)
 										</FormDescription>
 										<FormMessage />
 									</FormItem>
-								);
-							}}
-						/>
+								)}
+							/>
+						) : null}
 
 						{!isCloud && mode === "invitation" && (
 							<FormField
@@ -405,7 +400,7 @@ export const AddInvitation = () => {
 								form="hook-form-add-invitation"
 								type="submit"
 							>
-								Create
+								Invite
 							</Button>
 						</DialogFooter>
 					</form>

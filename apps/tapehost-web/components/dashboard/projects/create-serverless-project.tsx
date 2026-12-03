@@ -3,7 +3,7 @@ import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/stand
 import { ArrowLeft, CheckIcon, ChevronsUpDown, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -44,6 +44,7 @@ import {
 import { cn } from "@/lib/utils";
 import { slugify } from "@/lib/slug";
 import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
+import { stripGithubInstallQuery } from "@/lib/github-connect-return";
 import { api } from "@/utils/api";
 
 const schema = z.object({
@@ -84,6 +85,8 @@ const steps = [
 	{ id: "configure", label: "Configure" },
 ] as const;
 
+const NEW_PROJECT_GITHUB_RETURN = "/projects/new";
+
 export const CreateServerlessProject = () => {
 	const router = useRouter();
 	const utils = api.useUtils();
@@ -94,13 +97,31 @@ export const CreateServerlessProject = () => {
 	const { data: platformGithub } = api.github.platformGithub.useQuery();
 	const connectPlatform = api.github.connectPlatformGithub.useMutation();
 
+	const accountDisplayName = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const p of githubProviders ?? []) {
+			const n = p.gitProvider.name;
+			counts.set(n, (counts.get(n) ?? 0) + 1);
+		}
+		return (p: NonNullable<typeof githubProviders>[number]) => {
+			const dup = (counts.get(p.gitProvider.name) ?? 0) > 1;
+			if (dup && p.githubInstallationId) {
+				return `${p.gitProvider.name} (#${p.githubInstallationId})`;
+			}
+			return p.gitProvider.name;
+		};
+	}, [githubProviders]);
+
 	const addGithubAccountDisabled =
-		!platformGithub?.webhookUrlValid || connectPlatform.isPending;
+		!platformGithub?.platformConnectAllowed || connectPlatform.isPending;
 
 	const addGithubAccount = () => {
 		setAccountSelectOpen(false);
 		connectPlatform.mutate(
-			{ additionalInstallation: true },
+			{
+				additionalInstallation: true,
+				returnTo: NEW_PROJECT_GITHUB_RETURN,
+			},
 			{
 				onSuccess: (data) => {
 					if (data.alreadyConnected) {
@@ -172,21 +193,21 @@ export const CreateServerlessProject = () => {
 	}, [branches, form]);
 
 	useEffect(() => {
-		if (router.query.github === "installed") {
+		const gh = router.query.github;
+		if (gh === "installed") {
 			toast.success("GitHub connected");
-			const { github: _, ...rest } = router.query;
-			router.replace(
-				{ pathname: router.pathname, query: rest },
-				undefined,
-				{ shallow: true },
+			stripGithubInstallQuery(router);
+		} else if (gh === "duplicate_installation") {
+			toast.error(
+				"That GitHub installation is already linked. Sign in as a different GitHub user, or choose another organization on the install screen.",
 			);
+			stripGithubInstallQuery(router);
 		}
-	}, [router]);
+	}, [router.pathname, router.query.github, router]);
 
 	const createProject = api.project.create.useMutation();
-	const createApplication = api.application.create.useMutation();
-	const saveGithub = api.application.saveGithubProvider.useMutation();
-	const deployApplication = api.application.deploy.useMutation();
+	const saveGithub = api.project.saveGithub.useMutation();
+	const deployProject = api.project.deploy.useMutation();
 	const hasGithub = (githubProviders?.length ?? 0) > 0;
 
 	const activeStep = !hasGithub
@@ -205,22 +226,13 @@ export const CreateServerlessProject = () => {
 			const projectResult = await createProject.mutateAsync({
 				name: values.projectName,
 				description: "",
-			});
-
-			const projectId = projectResult.project.projectId;
-			const environmentId = projectResult.environment.environmentId;
-			const appSlug = slugify(values.projectName);
-
-			const app = await createApplication.mutateAsync({
-				name: values.projectName,
-				appName: appSlug,
-				description: "",
-				environmentId,
 				tapeoutServiceKind: "deweb_frontend",
 			});
 
+			const projectId = projectResult.project.projectId;
+
 			await saveGithub.mutateAsync({
-				applicationId: app.applicationId,
+				projectId,
 				githubId: values.githubId,
 				owner: values.owner,
 				repository: values.repo,
@@ -236,8 +248,8 @@ export const CreateServerlessProject = () => {
 
 			let deploymentStarted = false;
 			try {
-				await deployApplication.mutateAsync({
-					applicationId: app.applicationId,
+				await deployProject.mutateAsync({
+					projectId,
 				});
 				deploymentStarted = true;
 				toast.success("Deployment started");
@@ -279,7 +291,7 @@ export const CreateServerlessProject = () => {
 					Install the Tapehost GitHub App to list and import your repositories.
 				</p>
 			</div>
-			<AddGithubProvider direct />
+			<AddGithubProvider direct returnTo={NEW_PROJECT_GITHUB_RETURN} />
 			<Button variant="ghost" asChild className="mt-2">
 				<Link href="/projects">Back to projects</Link>
 			</Button>
@@ -323,7 +335,7 @@ export const CreateServerlessProject = () => {
 											<SelectContent>
 												{githubProviders?.map((p) => (
 													<SelectItem key={p.githubId} value={p.githubId}>
-														{p.gitProvider.name}
+														{accountDisplayName(p)}
 													</SelectItem>
 												))}
 												{platformGithub?.platformAppConfigured ? (

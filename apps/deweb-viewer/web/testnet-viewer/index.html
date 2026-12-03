@@ -30,18 +30,24 @@
     </button>
   </form>
   <div class="chrome-actions">
+    <button type="button" class="chrome-icon" id="detailsBtn" disabled aria-expanded="false" title="Site details" aria-label="Site details">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+        <path fill="currentColor" d="M11 10h2v7h-2zm0-4h2v2h-2z"/>
+      </svg>
+    </button>
     <span class="chrome-pill" id="netPill" hidden>testnet</span>
-    <button type="button" class="chrome-text" id="detailsBtn" disabled aria-expanded="false">Details</button>
   </div>
 </header>
 
 <section id="identity" class="identity" hidden>
+  <button type="button" class="identity-close" id="detailsClose" aria-label="Close details">×</button>
   <div class="id-main">
-    <div class="id-name"><span id="idName"></span></div>
+    <div class="id-name"><span id="idName"></span><span id="idTitle" class="id-title"></span></div>
     <div class="id-sub" id="idSub"></div>
-    <p class="id-net" id="net"></p>
   </div>
   <ul class="badges" id="badges"></ul>
+  <dl class="id-details" id="idDetails"></dl>
 </section>
 
 <main id="stage" class="stage">

@@ -1,0 +1,44 @@
+declare const __TAPEHOST_DEFAULT_API_URL__: string | undefined;
+declare const __TAPEHOST_DEFAULT_WEB_URL__: string | undefined;
+
+const FALLBACK_API_URL = "https://api.testnet.tapehost.com";
+const FALLBACK_WEB_URL = "https://testnet.tapehost.com";
+
+export const DEV_API_URL = "http://localhost:4000";
+export const DEV_WEB_URL = "http://localhost:5173";
+
+function bakedApiUrl(): string {
+  if (typeof __TAPEHOST_DEFAULT_API_URL__ !== "undefined") {
+    return __TAPEHOST_DEFAULT_API_URL__;
+  }
+  return FALLBACK_API_URL;
+}
+
+function bakedWebUrl(): string {
+  if (typeof __TAPEHOST_DEFAULT_WEB_URL__ !== "undefined") {
+    return __TAPEHOST_DEFAULT_WEB_URL__;
+  }
+  return FALLBACK_WEB_URL;
+}
+
+export function isMonorepoDevCli(): boolean {
+  return process.env.TAPEHOST_CLI_DEV === "1";
+}
+
+export function isLocalApiUrl(apiUrl: string): boolean {
+  return apiUrl.includes("127.0.0.1") || apiUrl.includes("localhost");
+}
+
+export function defaultApiUrl(): string {
+  if (isMonorepoDevCli()) {
+    return DEV_API_URL;
+  }
+  return bakedApiUrl().replace(/\/$/, "");
+}
+
+export function defaultWebUrl(apiUrl: string): string {
+  if (isLocalApiUrl(apiUrl)) {
+    return DEV_WEB_URL;
+  }
+  return bakedWebUrl().replace(/\/$/, "");
+}

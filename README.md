@@ -40,7 +40,8 @@ cp .env.example .env
 Terminal 1 — starts Anvil; **this downloads state** from `ANVIL_FORK_URL`:
 
 ```bash
-./bin/tapeout start-local
+pnpm chain
+# or: ./bin/tapeout start-local
 ```
 
 Terminal 2 — verify read-only:
@@ -81,10 +82,13 @@ ALLOW_EMPTY_PROTOCOL=1 VERIFY_TARGET=public ./bin/tapeout verify-env
 | [`apps/testnet-contracts`](apps/testnet-contracts/) | Foundry harness + deploy script for public **1952** |
 | [`apps/deweb-deployer`](apps/deweb-deployer/) | `putFile` proofs, vendor publish wrapper, `fixtures/proof-site` |
 | [`apps/shared`](apps/shared/) | Shared Go libs + `cmd/tapeout` (Anvil, verify, orchestration) |
-| [`apps/tapehost-api`](apps/tapehost-api/) | TapeOut control plane (Express + tRPC, static → DeWEB deploy) |
-| [`apps/tapehost-web`](apps/tapehost-web/) | Vite dashboard (talks to tapehost-api) |
+| [`apps/tapehost-api`](apps/tapehost-api/) | Org-first serverless control plane (Express + tRPC, project → DeWEB deploy) |
+| [`apps/tapehost-web`](apps/tapehost-web/) | Vite dashboard (projects & orgs; talks to tapehost-api) |
+| [`apps/tapehost-build`](apps/tapehost-build/) | Build + DeWEB publish worker (Go; not on Vercel API) |
 
 Each app owns its Go code (`deweb-viewer/viewer`, `deweb-deployer/deployer`). [`apps/shared/`](apps/shared/) has cross-cutting libs and [`cmd/tapeout`](apps/shared/cmd/tapeout). Overview: [`apps/README.md`](apps/README.md).
+
+**Packages:** [`packages/tapehost-cli`](packages/tapehost-cli/) — npm [`@tapehost/cli`](https://www.npmjs.com/package/@tapehost/cli) (deploy/login client for tapehost-api).
 
 ### Tapehost stack (dev)
 
@@ -93,8 +97,36 @@ pnpm install
 pnpm run build:go
 cp apps/tapehost-api/.env.example apps/tapehost-api/.env   # then set DATABASE_URL
 pnpm db:migrate
-pnpm stack:dev   # API :4000 + web :5173
+pnpm stack:dev   # API :4000 (waits for /health) then web :5173
 ```
+
+**Deploy network:** production and local dev default to **X Layer testnet** only (`operator-testnet-1952`). `pnpm chain` (default **1952**) is for the testnet harness.
+
+**Advanced — re-enable mainnet fork (eng):** `pnpm chain:mainnet-fork` (Anvil **196** + `--optimism`). Set `TAPEHOST_ENABLE_MAINNET_FORK=1` and `LOCAL_RPC=http://127.0.0.1:8545` in `apps/tapehost-api/.env`, restart the API, then the dashboard deploy picker includes **Mainnet (local fork)** again. See `.env.example` for fork RPC vars.
+
+### Tapehost CLI (`tapehost`)
+
+Command-line deploys and auth against **tapehost-api** (no local builds; workers run in **tapehost-build**). Commands, prod URLs, and CI auth: [`docs/TAPEHOST_CLI.md`](docs/TAPEHOST_CLI.md).
+
+**Users (npm):**
+
+```bash
+npm install -g @tapehost/cli
+tapehost login
+# or: curl -fsSL https://tapehost.com/cli/install.sh | bash
+```
+
+**Monorepo:**
+
+```bash
+pnpm cli:build
+pnpm tapehost --help
+pnpm tapehost login    # with pnpm stack:dev (API :4000)
+```
+
+Maintainers: `pnpm cli:publish`, `pnpm cli:sync-installer` (copies [`scripts/install-cli.sh`](scripts/install-cli.sh) to the web app for `https://tapehost.com/cli/install.sh`).
+
+The Go **`tapeout`** binary below is separate (chain proofs and local DeWEB); it is not the Tapehost dashboard CLI.
 
 ## Configuration
 
@@ -106,7 +138,7 @@ pnpm stack:dev   # API :4000 + web :5173
 
 See [`vendor/README.md`](vendor/README.md). TapeKit and tapeout-forge are **not** downloaded until you approve.
 
-## CLI (`bin/tapeout`)
+## TapeOut CLI (`bin/tapeout`)
 
 Source: [`apps/shared/cmd/tapeout/`](apps/shared/cmd/tapeout/).
 
