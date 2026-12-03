@@ -1,16 +1,21 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { db } from "../../db";
-import { deployments } from "../../db/schema/deployment";
 import {
 	OPERATOR_WALLET_STATUS_ACTIVE,
 } from "../../constants/operator-wallet";
 import { operatorWallets } from "../../db/schema/operator-wallet";
-import { resolveCustomerUserIdForApplication } from "../operator-wallet/customer-resolution";
-import type { DewebPublishSnapshot } from "../../db/schema/deployment";
-import { normalizeDewebPublishSnapshot } from "../deweb-publish/snapshot";
+import {
+	resolveCustomerUserIdForApplication,
+	resolveCustomerUserIdForProject,
+} from "../operator-wallet/customer-resolution";
+import { findLatestDewebPublishForProjectNetwork } from "../deweb-publish/find-latest-publish";
+import type { DeployableDeWebNetworkProfile } from "../deweb-publish/network";
+import { NETWORK_PROFILE_CHAIN_ID } from "../deweb-publish/network";
+import { normalizeDeploymentNetworkProfile } from "../deweb-publish/deployment-networks";
+import { findLatestDewebPublishForNetwork } from "../deweb-publish/find-latest-publish";
 
 export type OperatorPublishPlan = {
-	profile: "operator-testnet-1952";
+	profile: DeployableDeWebNetworkProfile;
 	containerPolicy: "new-per-deployment" | "reuse-existing";
 	operatorWalletId: string;
 	operatorAddress: string;
@@ -27,13 +32,21 @@ export type OperatorPublishPlan = {
 };
 
 export async function resolveOperatorPublishPlan(input: {
-	applicationId: string;
+	applicationId?: string;
+	projectId?: string;
 	deploymentId: string;
 	queueId: string;
+	networkProfile?: DeployableDeWebNetworkProfile | string | null;
 }): Promise<OperatorPublishPlan> {
-	const customerUserId = await resolveCustomerUserIdForApplication(
-		input.applicationId,
-	);
+	const deployUnitId = input.projectId ?? input.applicationId;
+	if (!deployUnitId) {
+		throw new Error("resolveOperatorPublishPlan requires projectId or applicationId");
+	}
+	const profile = normalizeDeploymentNetworkProfile(input.networkProfile);
+
+	const customerUserId = input.projectId
+		? await resolveCustomerUserIdForProject(input.projectId)
+		: await resolveCustomerUserIdForApplication(input.applicationId!);
 	const walletRows = await db
 		.select()
 		.from(operatorWallets)
@@ -51,20 +64,20 @@ export async function resolveOperatorPublishPlan(input: {
 		);
 	}
 
-	const snap = normalizeDewebPublishSnapshot(
-		await findLatestDewebPublish(input.applicationId),
-	);
+	const snap = input.projectId
+		? await findLatestDewebPublishForProjectNetwork(input.projectId, profile)
+		: await findLatestDewebPublishForNetwork(input.applicationId!, profile);
 	if (snap?.container) {
 		const bindStatus = snap.tapeBinding?.bindingStatus;
 		const bindRetry =
 			snap.tapeUrlReady !== true &&
 			(bindStatus === "binding_failed" || bindStatus === "skipped");
 		return {
-			profile: "operator-testnet-1952",
+			profile,
 			containerPolicy: "reuse-existing",
 			operatorWalletId: wallet.id,
 			operatorAddress: wallet.operatorAddress,
-			applicationId: input.applicationId,
+			applicationId: deployUnitId,
 			queueId: input.queueId,
 			container: snap.container,
 			processor: snap.processor,
@@ -77,14 +90,15 @@ export async function resolveOperatorPublishPlan(input: {
 		};
 	}
 
+	const profileChainId = NETWORK_PROFILE_CHAIN_ID[profile];
 	return {
-		profile: "operator-testnet-1952",
+		profile,
 		containerPolicy: "new-per-deployment",
 		operatorWalletId: wallet.id,
 		operatorAddress: wallet.operatorAddress,
-		applicationId: input.applicationId,
+		applicationId: deployUnitId,
 		queueId: input.queueId,
-		chainId: wallet.chainId,
+		chainId: profileChainId ?? wallet.chainId,
 		idempotencyKey: `${input.queueId}:${input.deploymentId}`,
 	};
 }
@@ -97,20 +111,7 @@ export async function resolveOperatorDelegatedPublishPlan(input: {
 	applicationId: string;
 	deploymentId: string;
 	queueId: string;
+	networkProfile?: DeployableDeWebNetworkProfile | string | null;
 }): Promise<OperatorPublishPlan> {
 	return resolveOperatorPublishPlan(input);
-}
-
-async function findLatestDewebPublish(
-	applicationId: string,
-): Promise<DewebPublishSnapshot | null> {
-	const row = await db.query.deployments.findFirst({
-		where: and(
-			eq(deployments.applicationId, applicationId),
-			eq(deployments.status, "done"),
-			isNotNull(deployments.dewebPublish),
-		),
-		orderBy: desc(deployments.finishedAt),
-	});
-	return row?.dewebPublish ?? null;
 }

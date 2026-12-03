@@ -66,6 +66,12 @@ export const DeploymentGasPreflightModal = ({
 				) : preflight ? (
 					<dl className="grid gap-2 text-sm">
 						<div className="flex justify-between gap-4">
+							<dt className="text-muted-foreground">Network</dt>
+							<dd className="font-medium text-right">
+								{estimate?.networkName ?? "—"}
+							</dd>
+						</div>
+						<div className="flex justify-between gap-4">
 							<dt className="text-muted-foreground">Current operator balance</dt>
 							<dd className="font-medium tabular-nums text-right">
 								{balance?.status === "ok"

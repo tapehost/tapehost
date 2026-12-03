@@ -72,6 +72,7 @@ export const sourceType = pgEnum("sourceType", [
 	"bitbucket",
 	"gitea",
 	"drop",
+	"cli",
 ]);
 
 export const buildType = pgEnum("buildType", [
@@ -359,7 +360,7 @@ const createSchema = createInsertSchema(applications, {
 	dockerBuildStage: buildToken.nullable().optional(),
 	environmentId: z.string(),
 	sourceType: z
-		.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop"])
+		.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli"])
 		.optional(),
 	triggerType: z.enum(["push", "tag"]).optional(),
 	applicationStatus: z.enum(["idle", "running", "done", "error"]),
@@ -432,6 +433,11 @@ const gasPreflightAckSchema = z
 	})
 	.optional();
 
+const deploymentNetworkProfileSchema = z.enum([
+	"operator-testnet-1952",
+	"operator-mainnet-fork",
+]);
+
 export const apiDeployApplication = createSchema
 	.pick({
 		applicationId: true,
@@ -441,6 +447,9 @@ export const apiDeployApplication = createSchema
 		title: z.string().optional(),
 		description: z.string().optional(),
 		gasPreflightAck: gasPreflightAckSchema,
+		networkProfile: deploymentNetworkProfileSchema
+			.optional()
+			.default("operator-testnet-1952"),
 	});
 
 export const apiRedeployApplication = createSchema
@@ -452,6 +461,9 @@ export const apiRedeployApplication = createSchema
 		title: z.string().optional(),
 		description: z.string().optional(),
 		gasPreflightAck: gasPreflightAckSchema,
+		networkProfile: deploymentNetworkProfileSchema
+			.optional()
+			.default("operator-testnet-1952"),
 	});
 
 export const apiReloadApplication = createSchema

@@ -291,3 +291,38 @@ export const getGithubBranches = async (
 
 	return branches;
 };
+
+export const getGithubBranchHeadCommit = async (input: {
+	githubId: string;
+	owner: string;
+	repo: string;
+	branch: string;
+}) => {
+	const githubProvider = await findGithubById(input.githubId);
+
+	const octokit = new Octokit({
+		authStrategy: createAppAuth,
+		auth: {
+			appId: githubProvider.githubAppId,
+			privateKey: githubProvider.githubPrivateKey,
+			installationId: githubProvider.githubInstallationId,
+		},
+		baseUrl: deriveGithubApiUrl(githubProvider.githubUrl),
+	});
+
+	const { data } = await octokit.rest.repos.getBranch({
+		owner: input.owner,
+		repo: input.repo,
+		branch: input.branch,
+	});
+
+	return {
+		sha: data.commit.sha,
+		shortSha: data.commit.sha.slice(0, 7),
+		message: data.commit.commit.message.split("\n")[0]?.trim() ?? "",
+		committedAt: data.commit.commit.committer?.date ?? null,
+		htmlUrl: data.commit.html_url,
+		repositoryUrl: `https://github.com/${input.owner}/${input.repo}`,
+		branch: input.branch,
+	};
+};

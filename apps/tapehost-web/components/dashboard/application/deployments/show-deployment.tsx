@@ -42,7 +42,7 @@ export const ShowDeployment = ({
 	const usePoll = Boolean(
 		open &&
 			deploymentId &&
-			(isServerless || logPath?.startsWith("db://")),
+			(isServerless === true || logPath?.startsWith("db://")),
 	);
 
 	const poll = api.deployment.pollLogs.useQuery(
@@ -71,11 +71,16 @@ export const ShowDeployment = ({
 	}, [open, deploymentId, logPath]);
 
 	useEffect(() => {
+		if (!usePoll) return;
+		if (poll.isError) {
+			setStreamError(poll.error.message);
+			return;
+		}
 		const lines = poll.data?.lines ?? [];
-		if (!usePoll || lines.length === 0) return;
+		if (lines.length === 0) return;
 		setData((current) => `${current}${lines.map((l) => l.chunk).join("\n")}\n`);
-		setAfterSeq(poll.data?.lastSeq ?? afterSeq);
-	}, [poll.data, usePoll]);
+		setAfterSeq((prev) => poll.data?.lastSeq ?? prev);
+	}, [poll.data, poll.isError, poll.error, usePoll]);
 
 	useEffect(() => {
 		if (!open || !logPath || usePoll) return;

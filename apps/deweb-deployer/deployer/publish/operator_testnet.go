@@ -87,7 +87,7 @@ func publishOperatorReuse(
 	}
 	registry := req.SiteRegistry
 	if registry == "" {
-		addrs, err := loadHarnessAddrs(root)
+		addrs, err := loadAddrsForOperatorProfile(root, req.Profile)
 		if err != nil {
 			return PublishResult{}, err
 		}
@@ -115,7 +115,7 @@ func publishOperatorReuse(
 		)
 	}
 
-	addrs, err := loadHarnessAddrs(root)
+	addrs, err := loadAddrsForOperatorProfile(root, req.Profile)
 	if err != nil {
 		return PublishResult{}, err
 	}

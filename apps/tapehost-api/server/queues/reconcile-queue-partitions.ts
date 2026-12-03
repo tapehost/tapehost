@@ -83,9 +83,49 @@ export const reconcileOrphanedQueueRows = async (limit = 20) => {
 		console.log(`re-queued stale claim ${row.queueId}`);
 	}
 
-	if (stale.length > 0 || ghostClaims.length > 0) {
+	const staleRunningMs = Number(
+		process.env.TAPEHOST_STALE_RUNNING_DEPLOY_MS ?? 180_000,
+	);
+	const staleBefore = new Date(Date.now() - staleRunningMs).toISOString();
+	const zombies = await db
+		.select({
+			queueId: deploymentQueue.queueId,
+			deploymentId: deploymentQueue.deploymentId,
+		})
+		.from(deploymentQueue)
+		.innerJoin(
+			deployments,
+			eq(deployments.deploymentId, deploymentQueue.deploymentId),
+		)
+		.where(
+			and(
+				eq(deploymentQueue.status, "claimed"),
+				eq(deployments.status, "running"),
+				sql`${deployments.startedAt} < ${staleBefore}`,
+			),
+		)
+		.limit(limit);
+
+	for (const row of zombies) {
+		const { failPostgresDeploymentJob } = await import(
+			"./postgres-deployment-queue.js"
+		);
+		const { updateDeployment, updateDeploymentStatus } = await import(
+			"../services/deployment.js"
+		);
+		const { appendDeploymentLogChunks } = await import("./deployment-logs.js");
+		const msg =
+			"Build worker stopped (API restart or log path bug). Redeploy after `pnpm stack:dev` is healthy.";
+		await appendDeploymentLogChunks(row.deploymentId, [msg]);
+		await updateDeployment(row.deploymentId, { errorMessage: msg });
+		await updateDeploymentStatus(row.deploymentId, "error");
+		await failPostgresDeploymentJob(row.queueId, new Error(msg));
+		console.log(`reconciled zombie deployment ${row.deploymentId}`);
+	}
+
+	if (stale.length > 0 || ghostClaims.length > 0 || zombies.length > 0) {
 		void nudgeDeploymentWorker();
 	}
 
-	return stale.length + ghostClaims.length;
+	return stale.length + ghostClaims.length + zombies.length;
 };

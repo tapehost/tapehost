@@ -1,7 +1,5 @@
 import copy from "copy-to-clipboard";
 import {
-	ChevronDown,
-	ChevronUp,
 	Clock,
 	Copy,
 	Loader2,
@@ -12,6 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { DeploymentsListSkeleton } from "@/components/shared/dashboard-skeletons";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { DateTooltip } from "@/components/shared/date-tooltip";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -31,6 +30,12 @@ import { RefreshToken } from "./refresh-token";
 import { DewebPublishLinks } from "@/components/dashboard/deweb/deweb-publish-links";
 import { ShowDeployment } from "./show-deployment";
 import { useStaticDeployWithGasPreflight } from "./use-static-deploy-with-gas-preflight";
+import {
+	deploymentNetworkBadge,
+	resolveDeploymentNetworkProfile,
+} from "@/lib/deployment-network-display";
+import { deploymentCommitInfo, githubCommitUrl } from "@/lib/deployment-commit";
+import { DeploymentCommitLine } from "./deployment-commit-line";
 
 interface Props {
 	id: string;
@@ -41,9 +46,13 @@ interface Props {
 		| "server"
 		| "backup"
 		| "previewDeployment"
-		| "volumeBackup";
+		| "volumeBackup"
+		| "project";
 	refreshToken?: string;
 	serverId?: string;
+	gitHubRepository?: { owner: string; repository: string } | null;
+	/** Serverless org project with static build (gas preflight + redeploy). */
+	staticBuild?: boolean;
 }
 
 export const formatDuration = (seconds: number) => {
@@ -52,17 +61,6 @@ export const formatDuration = (seconds: number) => {
 	const remainingSeconds = seconds % 60;
 	return `${minutes}m ${remainingSeconds}s`;
 };
-
-const GENERIC_DEPLOYMENT_TITLES = new Set([
-	"manual deployment",
-	"initial deployment",
-	"rebuild deployment",
-	"retry deployment",
-	"redeploy",
-]);
-
-const isGenericDeploymentTitle = (title: string) =>
-	GENERIC_DEPLOYMENT_TITLES.has(title.trim().toLowerCase());
 
 const deploymentStatusLabel = (
 	status: RouterOutputs["deployment"]["all"][number]["status"],
@@ -102,18 +100,13 @@ const deploymentStatusDotClass = (
 	}
 };
 
-const parseCommitRef = (description: string | null | undefined) => {
-	const text = description?.trim();
-	if (!text) return null;
-	const hashMatch = text.match(/^Hash:\s*(.+)$/i);
-	return (hashMatch?.[1] ?? text).trim();
-};
-
 export const ShowDeployments = ({
 	id,
 	type,
 	refreshToken,
 	serverId,
+	gitHubRepository,
+	staticBuild,
 }: Props) => {
 	const [activeLog, setActiveLog] = useState<
 		RouterOutputs["deployment"]["all"][number] | null
@@ -121,43 +114,67 @@ export const ShowDeployments = ({
 	const [removingDeploymentIds, setRemovingDeploymentIds] = useState<
 		Set<string>
 	>(new Set());
-	const { data: deployments, isPending: isLoadingDeployments } =
-		api.deployment.allByType.useQuery(
-			{
-				id,
-				type,
-			},
-			{
-				enabled: !!id,
-				refetchInterval: 1000,
-			},
-		);
+	const {
+		data: deployments,
+		isPending,
+		isError,
+		error,
+	} = api.deployment.allByType.useQuery(
+		{
+			id,
+			type,
+		},
+		{
+			enabled: !!id,
+			refetchInterval: (query) => (query.state.error ? false : 1000),
+		},
+	);
+	const isLoadingDeployments = isPending && !deployments;
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: isServerless } = api.settings.isServerless.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canRedeploy = permissions?.deployment.create ?? false;
+	const canCancelDeployment = permissions?.deployment.cancel ?? false;
 
 	const { mutateAsync: rollback, isPending: isRollingBack } =
 		api.rollback.rollback.useMutation();
 	const { mutateAsync: retryDeploy, isPending: isRetrying } =
 		api.application.redeploy.useMutation();
+	const { mutateAsync: retryProjectDeploy, isPending: isRetryingProject } =
+		api.project.redeploy.useMutation();
 	const { data: applicationMeta } = api.application.one.useQuery(
 		{ applicationId: id },
 		{ enabled: type === "application" && !!id },
 	);
 	const staticGasPreflightEnabled =
 		isServerless === true &&
-		type === "application" &&
-		applicationMeta?.buildType === "static";
+		((type === "application" && applicationMeta?.buildType === "static") ||
+			(type === "project" && staticBuild === true));
 	const {
 		runPreflightAndMaybeDeploy: runRedeployWithGas,
 		modal: redeployGasModal,
 		isPreflighting: isRedeployPreflighting,
 	} = useStaticDeployWithGasPreflight({
-		applicationId: id,
+		applicationId: type === "application" ? id : undefined,
+		projectId: type === "project" ? id : undefined,
 		enabled: staticGasPreflightEnabled,
-		runDeploy: retryDeploy,
+		runDeploy: (input) =>
+			type === "project"
+				? retryProjectDeploy({
+						projectId: input.projectId!,
+						title: input.title,
+						description: input.description,
+						gasPreflightAck: input.gasPreflightAck,
+						networkProfile: input.networkProfile,
+					})
+				: retryDeploy({
+						applicationId: input.applicationId!,
+						title: input.title,
+						description: input.description,
+						gasPreflightAck: input.gasPreflightAck,
+						networkProfile: input.networkProfile,
+					}),
 		onSuccess: async () => {
 			toast.success("Deployment started");
 		},
@@ -178,29 +195,12 @@ export const ShowDeployments = ({
 	} = api.compose.cancelDeployment.useMutation();
 
 	const [url, setUrl] = React.useState("");
-	const [expandedDescriptions, setExpandedDescriptions] = useState<Set<string>>(
-		new Set(),
-	);
 
 	const webhookUrl = useMemo(
 		() =>
 			`${url}/api/deploy${type === "compose" ? "/compose" : ""}/${refreshToken}`,
 		[url, refreshToken, type],
 	);
-
-	const MAX_DESCRIPTION_LENGTH = 200;
-
-	const truncateDescription = (description: string): string => {
-		if (description.length <= MAX_DESCRIPTION_LENGTH) {
-			return description;
-		}
-		const truncated = description.slice(0, MAX_DESCRIPTION_LENGTH);
-		const lastSpace = truncated.lastIndexOf(" ");
-		if (lastSpace > MAX_DESCRIPTION_LENGTH - 20 && lastSpace > 0) {
-			return `${truncated.slice(0, lastSpace)}...`;
-		}
-		return `${truncated}...`;
-	};
 
 	// Check for stuck deployment (more than 9 minutes) - only for the most recent deployment
 	const stuckDeployment = useMemo(() => {
@@ -295,7 +295,7 @@ export const ShowDeployments = ({
 						</div>
 					</AlertBlock>
 				)}
-				{refreshToken && (
+				{refreshToken && type !== "project" && (
 					<div className="flex flex-col gap-2 text-sm">
 						<span>
 							If you want to re-deploy this application use this URL in the
@@ -332,13 +332,12 @@ export const ShowDeployments = ({
 					</div>
 				)}
 
-				{isLoadingDeployments ? (
-					<div className="flex w-full flex-row items-center justify-center gap-3 pt-10 min-h-[25vh]">
-						<Loader2 className="size-6 text-muted-foreground animate-spin" />
-						<span className="text-base text-muted-foreground">
-							Loading deployments...
-						</span>
-					</div>
+				{isError ? (
+					<AlertBlock type="error" className="mt-4">
+						{error?.message ?? "Failed to load deployments."}
+					</AlertBlock>
+				) : isLoadingDeployments ? (
+					<DeploymentsListSkeleton />
 				) : deployments?.length === 0 ? (
 					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10 min-h-[25vh]">
 						<RocketIcon className="size-8 text-muted-foreground" />
@@ -350,20 +349,22 @@ export const ShowDeployments = ({
 					<div className="flex flex-col gap-2">
 						{deployments?.map((deployment) => {
 							const titleText = deployment?.title?.trim() || "";
-							const showTitle =
-								titleText.length > 0 && !isGenericDeploymentTitle(titleText);
-							const needsTruncation = titleText.length > MAX_DESCRIPTION_LENGTH;
-							const isExpanded = expandedDescriptions.has(
-								deployment.deploymentId,
-							);
+							const commit = deploymentCommitInfo(deployment);
+							const commitHref =
+								commit?.sha && gitHubRepository
+									? githubCommitUrl(
+											gitHubRepository.owner,
+											gitHubRepository.repository,
+											commit.sha,
+										)
+									: null;
 							const canDelete =
-								deployment.status === "done" || deployment.status === "error";
-							const commitRef = parseCommitRef(deployment.description);
-							const showCommitRef =
-								Boolean(commitRef) &&
-								(!showTitle ||
-									(commitRef &&
-										!titleText.toLowerCase().includes(commitRef.toLowerCase())));
+								canCancelDeployment &&
+								(deployment.status === "done" ||
+									deployment.status === "error");
+							const networkProfile = resolveDeploymentNetworkProfile(
+								deployment,
+							);
 							const showDeweb =
 								deployment.status === "done" && deployment.dewebPublish;
 							const buildDurationSeconds =
@@ -399,6 +400,14 @@ export const ShowDeployments = ({
 													</span>
 													<span aria-hidden>·</span>
 													<DateTooltip date={deployment.createdAt} />
+													{networkProfile ? (
+														<>
+															<span aria-hidden>·</span>
+															<Badge variant="secondary" className="text-xs">
+																{deploymentNetworkBadge(networkProfile)}
+															</Badge>
+														</>
+													) : null}
 													{buildDurationSeconds != null ? (
 														<>
 															<span aria-hidden>·</span>
@@ -410,58 +419,25 @@ export const ShowDeployments = ({
 													) : null}
 												</div>
 
-												{showTitle ? (
-													<div className="flex flex-col gap-1">
-														<p className="text-sm font-medium leading-snug tracking-tight">
-															{isExpanded || !needsTruncation
-																? titleText
-																: truncateDescription(titleText)}
-														</p>
-														{needsTruncation ? (
-															<button
-																type="button"
-																onClick={() => {
-																	const next = new Set(expandedDescriptions);
-																	if (next.has(deployment.deploymentId)) {
-																		next.delete(deployment.deploymentId);
-																	} else {
-																		next.add(deployment.deploymentId);
-																	}
-																	setExpandedDescriptions(next);
-																}}
-																className="flex w-fit cursor-pointer items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-																aria-label={
-																	isExpanded
-																		? "Collapse commit message"
-																		: "Expand commit message"
-																}
-															>
-																{isExpanded ? (
-																	<>
-																		<ChevronUp className="size-3" />
-																		Show less
-																	</>
-																) : (
-																	<>
-																		<ChevronDown className="size-3" />
-																		Show more
-																	</>
-																)}
-															</button>
-														) : null}
-													</div>
-												) : showCommitRef ? (
-													<p className="truncate font-mono text-xs text-muted-foreground">
-														{commitRef}
+												{commit ? (
+													<DeploymentCommitLine
+														shortSha={commit.shortSha || null}
+														message={commit.message}
+														commitHref={commitHref}
+													/>
+												) : titleText ? (
+													<p className="truncate text-xs text-foreground">
+														{titleText}
 													</p>
 												) : null}
 											</div>
 
 											<div className="flex w-full shrink-0 flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end">
-											{((deployment.pid && deployment.status === "running") ||
-												(isServerless &&
-													(deployment.status === "running" ||
-														deployment.status === "queued"))) && (
+											{canCancelDeployment &&
+												((deployment.pid && deployment.status === "running") ||
+													(isServerless &&
+														(deployment.status === "running" ||
+															deployment.status === "queued"))) && (
 												<DialogAction
 													title="Kill Process"
 													description="Are you sure you want to stop this deployment?"
@@ -500,7 +476,7 @@ export const ShowDeployments = ({
 											</Button>
 
 											{deployment.status === "error" &&
-												type === "application" &&
+												(type === "application" || type === "project") &&
 												canRedeploy && (
 													<DialogAction
 														title="Redeploy"
@@ -522,7 +498,9 @@ export const ShowDeployments = ({
 															variant="default"
 															size="sm"
 															isLoading={
-																isRetrying || isRedeployPreflighting
+																isRetrying ||
+																isRetryingProject ||
+																isRedeployPreflighting
 															}
 															className="w-full gap-1.5 sm:w-auto"
 														>
@@ -652,9 +630,9 @@ export const ShowDeployments = ({
 				)}
 				<ShowDeployment
 					serverId={activeLog?.buildServerId || serverId}
-					open={Boolean(activeLog && activeLog.logPath !== null)}
+					open={Boolean(activeLog)}
 					onClose={() => setActiveLog(null)}
-					logPath={activeLog?.logPath || ""}
+					logPath={activeLog?.logPath ?? null}
 					errorMessage={activeLog?.errorMessage || ""}
 					deploymentId={activeLog?.deploymentId}
 				/>

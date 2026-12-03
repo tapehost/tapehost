@@ -31,7 +31,7 @@ function compareWei(a: string, b: string): number {
 }
 
 async function resolveArtifactFiles(
-	applicationId: string,
+	deployUnit: { applicationId?: string; projectId?: string },
 	explicit?: DeploymentGasArtifactFile[],
 ): Promise<{
 	files: DeploymentGasArtifactFile[];
@@ -41,11 +41,12 @@ async function resolveArtifactFiles(
 		return { files: explicit, source: "provided" };
 	}
 
+	const unitFilter = deployUnit.projectId
+		? eq(deployments.projectId, deployUnit.projectId)
+		: eq(deployments.applicationId, deployUnit.applicationId!);
+
 	const last = await db.query.deployments.findFirst({
-		where: and(
-			eq(deployments.applicationId, applicationId),
-			eq(deployments.status, "done"),
-		),
+		where: and(unitFilter, eq(deployments.status, "done")),
 		orderBy: desc(deployments.finishedAt),
 	});
 
@@ -66,18 +67,28 @@ async function resolveArtifactFiles(
 
 export async function runDeploymentGasPreflight(input: {
 	applicationId: string;
+	projectId?: string;
 	deploymentId: string;
 	customerUserId: string;
 	customerService: OperatorWalletCustomerService;
 	files?: DeploymentGasArtifactFile[];
+	networkProfile?: string | null;
 }): Promise<DeploymentGasPreflightResult> {
 	const publishPlan = await resolveOperatorPublishPlan({
-		applicationId: input.applicationId,
+		applicationId: input.projectId ? undefined : input.applicationId,
+		projectId: input.projectId,
 		deploymentId: input.deploymentId,
 		queueId: input.deploymentId,
+		networkProfile: input.networkProfile,
 	});
 
-	const artifact = await resolveArtifactFiles(input.applicationId, input.files);
+	const artifact = await resolveArtifactFiles(
+		{
+			applicationId: input.projectId ? undefined : input.applicationId,
+			projectId: input.projectId,
+		},
+		input.files,
+	);
 	const plan = buildDeploymentGasPlan({
 		containerPolicy: publishPlan.containerPolicy,
 		tapeBindOnly: publishPlan.tapeBindOnly === true,
@@ -86,15 +97,18 @@ export async function runDeploymentGasPreflight(input: {
 			!publishPlan.tapeBindOnly && artifact.files.length > 0,
 		includeDomainBinding: true,
 		artifactSource: artifact.source,
+		networkProfile: publishPlan.profile,
 	});
 
 	const estimate = await estimateDeploymentGasCost(
 		plan,
 		publishPlan.chainId,
+		publishPlan.profile,
 	);
 	const balance = await resolveAuthenticatedOperatorBalanceSnapshot(
 		input.customerUserId,
 		input.customerService,
+		{ networkProfile: publishPlan.profile },
 	);
 
 	let shortfallWei: string | null = null;

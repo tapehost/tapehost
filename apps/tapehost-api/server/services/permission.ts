@@ -13,10 +13,12 @@ import {
 	postgres,
 	projects,
 	redis,
+	user,
 } from "@tapehost/server/db/schema";
 import { hasValidLicense } from "@tapehost/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
+import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
 import {
 	ac,
 	adminRole,
@@ -182,7 +184,7 @@ const getLegacyOverrides = (
 	return {
 		project: {
 			create: !!memberRecord.canCreateProjects,
-			delete: !!memberRecord.canDeleteProjects,
+			delete: IS_SERVERLESS ? false : !!memberRecord.canDeleteProjects,
 		},
 		service: {
 			create: !!memberRecord.canCreateServices,
@@ -382,6 +384,10 @@ export const checkProjectAccess = async (
 
 	await checkPermission(ctx, { project: [action] });
 
+	if (IS_SERVERLESS) {
+		return;
+	}
+
 	if (
 		action !== "create" &&
 		projectId &&
@@ -411,6 +417,9 @@ export const checkServicePermissionAndAccess = async (
 	);
 	await assertServiceInOrganization(ctx, serviceId);
 	await checkPermission(ctx, permissions);
+	if (IS_SERVERLESS) {
+		return;
+	}
 	if (memberRecord.role !== "owner" && memberRecord.role !== "admin") {
 		if (!memberRecord.accessedServices.includes(serviceId)) {
 			throw new TRPCError({
@@ -768,6 +777,12 @@ export const findMemberByUserId = async (
 	userId: string,
 	organizationId: string,
 ) => {
+	if (!organizationId?.trim()) {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "No active organization",
+		});
+	}
 	const result = await db.query.member.findFirst({
 		where: and(
 			eq(member.userId, userId),

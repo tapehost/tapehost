@@ -104,15 +104,15 @@ func CastPublishRaw(bin, rpcURL, signedHex string) (string, error) {
 	}
 	out, err := CastOutput(bin, rpcURL, "publish", signedHex)
 	if err != nil {
-		return extractCastTxHash(out), err
+		return ExtractCastTxHash(out), err
 	}
-	hash := extractCastTxHash(out)
+	hash := ExtractCastTxHash(out)
 	if hash == "" {
 		raw, rpcErr := CastOutput(bin, rpcURL, append([]string{"rpc", "eth_sendRawTransaction"}, signedHex)...)
 		if rpcErr != nil {
 			return "", rpcErr
 		}
-		hash = extractCastTxHash(raw)
+		hash = ExtractCastTxHash(raw)
 		if hash == "" {
 			hash = strings.Trim(strings.Trim(raw, `"`), "\n")
 		}
@@ -137,7 +137,17 @@ func CastSendTx(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...s
 	}
 	args = append(args, "--confirmations", "1")
 	out, err := CastOutput(bin, rpcURL, args...)
-	return extractCastTxHash(out), err
+	hash := ExtractCastTxHash(out)
+	if st, ok := ParseCastSendMinedStatus(out); ok && st == 0 {
+		if reason := ExtractCastRevertReason(out); reason != "" {
+			return hash, fmt.Errorf("transaction reverted: %s", reason)
+		}
+		return hash, fmt.Errorf("transaction reverted on chain")
+	}
+	if hash == "" && err == nil {
+		err = fmt.Errorf("no transaction hash in cast output")
+	}
+	return hash, err
 }
 
 func castProgress(format string, args ...any) {
@@ -320,7 +330,7 @@ func castSendWithKeyAsync(bin, rpc, pk, contract, sig, valueWei, gasPrice, prior
 	cmd.Dir = castWorkingDir()
 	out, err := cmd.CombinedOutput()
 	s := strings.TrimSpace(string(out))
-	hash := extractCastTxHash(s)
+	hash := ExtractCastTxHash(s)
 	if err != nil {
 		if s != "" {
 			return hash, fmt.Errorf("%s", s)
@@ -386,6 +396,18 @@ func TryTxReceiptSuccessful(bin, rpc, txHash string) error {
 	return lookupTxReceiptOnce(bin, rpc, txHash)
 }
 
+func isLocalForkRPC(rpc string) bool {
+	lower := strings.ToLower(strings.TrimSpace(rpc))
+	return strings.Contains(lower, "127.0.0.1") || strings.Contains(lower, "localhost")
+}
+
+func maybeMineLocalFork(bin, rpc string) {
+	if !isLocalForkRPC(rpc) {
+		return
+	}
+	_ = CastRPC(bin, rpc, "anvil_mine")
+}
+
 func waitReceiptWithHeartbeat(bin, rpc, txHash string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	started := time.Now()
@@ -406,7 +428,11 @@ func waitReceiptWithHeartbeat(bin, rpc, txHash string, timeout time.Duration) er
 			}
 			return nil
 		}
-		if !strings.Contains(err.Error(), "pending") {
+		if strings.Contains(err.Error(), "pending") {
+			if i%3 == 2 {
+				maybeMineLocalFork(bin, rpc)
+			}
+		} else if !strings.Contains(err.Error(), "pending") {
 			return err
 		}
 		if time.Since(started) >= 4*time.Second && (i == 0 || i%3 == 0) {
@@ -473,12 +499,102 @@ func castSubprocessEnv() []string {
 	return out
 }
 
-func extractCastTxHash(output string) string {
-	all := castTxHashRE.FindAllString(output, -1)
-	if len(all) == 0 {
-		return ""
+// IsLikelyTxHash rejects ABI revert blobs that match the 32-byte hex pattern.
+func IsLikelyTxHash(hash string) bool {
+	if len(hash) != 66 || !strings.HasPrefix(hash, "0x") {
+		return false
 	}
-	return all[len(all)-1]
+	lower := strings.ToLower(hash)
+	switch {
+	case strings.HasPrefix(lower, "0x08c379a0"): // Error(string)
+	case strings.HasPrefix(lower, "0x4e487b71"): // Panic(uint256)
+	case strings.HasPrefix(lower, "0x00000000"):
+		return false
+	default:
+		return true
+	}
+	return false
+}
+
+// ExtractCastRevertReason returns the revertReason line from cast send output when present.
+func ExtractCastRevertReason(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		trim := strings.TrimSpace(line)
+		lower := strings.ToLower(trim)
+		if strings.HasPrefix(lower, "revertreason") {
+			if i := strings.Index(trim, "revertReason"); i >= 0 {
+				return strings.TrimSpace(trim[i+len("revertReason"):])
+			}
+			return trim
+		}
+	}
+	return ""
+}
+
+// ParseCastSendMinedStatus returns receipt status from cast send when already mined (1 ok, 0 reverted).
+func ParseCastSendMinedStatus(output string) (status int, ok bool) {
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) >= 2 && strings.EqualFold(fields[0], "status") {
+			if strings.HasPrefix(fields[1], "1") {
+				return 1, true
+			}
+			if strings.HasPrefix(fields[1], "0") {
+				return 0, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// ExtractCastTxHash prefers the transactionHash field; falls back to the last plausible 32-byte hash.
+func ExtractCastTxHash(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) >= 2 && strings.EqualFold(fields[0], "transactionHash") {
+			if IsLikelyTxHash(fields[1]) {
+				return fields[1]
+			}
+		}
+	}
+	all := castTxHashRE.FindAllString(output, -1)
+	for i := len(all) - 1; i >= 0; i-- {
+		if IsLikelyTxHash(all[i]) {
+			return all[i]
+		}
+	}
+	return ""
+}
+
+// CastSendUnlockedTx sends from an unlocked Anvil account and fails fast when cast reports a revert.
+func CastSendUnlockedTx(bin, rpcURL, from, contract, sig, valueWei string, gas uint64, callArgs ...string) (string, error) {
+	args := []string{
+		"send",
+		"--from", from,
+		"--unlocked",
+		"--gas-limit", strconv.FormatUint(gas, 10),
+		contract, sig,
+	}
+	args = append(args, callArgs...)
+	if valueWei != "" {
+		args = append(args, "--value", valueWei)
+	}
+	args = append(args, "--confirmations", "1")
+	out, err := CastOutput(bin, rpcURL, args...)
+	hash := ExtractCastTxHash(out)
+	if st, ok := ParseCastSendMinedStatus(out); ok && st == 0 {
+		if reason := ExtractCastRevertReason(out); reason != "" {
+			return hash, fmt.Errorf("transaction reverted: %s", reason)
+		}
+		return hash, fmt.Errorf("transaction reverted on chain")
+	}
+	if err != nil {
+		return hash, err
+	}
+	if hash == "" {
+		return "", fmt.Errorf("no transaction hash in cast output: %q", out)
+	}
+	return hash, nil
 }
 
 func RunAnvil(bin string, args ...string) error {

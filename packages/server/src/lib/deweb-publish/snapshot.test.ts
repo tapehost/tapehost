@@ -113,6 +113,25 @@ describe("buildDeploymentTapeAccess", () => {
 		expect(access?.containerViewerUrl).toContain("0xcc");
 	});
 
+	it("exposes mainnet fork tape URL when bound", () => {
+		const access = buildDeploymentTapeAccess("dep-fork", {
+			profile: "operator-mainnet-fork",
+			chainId: 196,
+			container: "0xcc",
+			tokenId: "11",
+			processor: "0xaa",
+			siteRegistry: "0xbb",
+			tapeUrlReady: true,
+			tapeBinding: {
+				bindingStatus: "bound",
+				tapeName: "11.2.0.tape",
+			},
+			websitePublished: true,
+		});
+		expect(access?.tapeUrlReady).toBe(true);
+		expect(access?.tapeUrl).toBe("/11.2.0.tape");
+	});
+
 	it("exposes tape URL for public testnet when bound", () => {
 		const access = buildDeploymentTapeAccess("dep-1", {
 			profile: "operator-testnet-1952",

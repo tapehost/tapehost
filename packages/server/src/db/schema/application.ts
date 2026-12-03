@@ -29,7 +29,9 @@ import { security } from "./security";
 import { server } from "./server";
 import {
 	applicationStatus,
+	buildType,
 	certificateType,
+	sourceType,
 	type EndpointSpecSwarm,
 	EndpointSpecSwarmSchema,
 	type HealthCheckSwarm,
@@ -64,25 +66,6 @@ import {
 
 const buildPath = z.string().refine(isSafeBuildPath, BUILD_PATH_MESSAGE);
 const buildToken = z.string().regex(BUILD_TOKEN_REGEX, BUILD_TOKEN_MESSAGE);
-export const sourceType = pgEnum("sourceType", [
-	"docker",
-	"git",
-	"github",
-	"gitlab",
-	"bitbucket",
-	"gitea",
-	"drop",
-]);
-
-export const buildType = pgEnum("buildType", [
-	"dockerfile",
-	"heroku_buildpacks",
-	"paketo_buildpacks",
-	"nixpacks",
-	"static",
-	"railpack",
-]);
-
 export const applications = pgTable("application", {
 	applicationId: text("applicationId")
 		.notNull()
@@ -359,7 +342,7 @@ const createSchema = createInsertSchema(applications, {
 	dockerBuildStage: buildToken.nullable().optional(),
 	environmentId: z.string(),
 	sourceType: z
-		.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop"])
+		.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli"])
 		.optional(),
 	triggerType: z.enum(["push", "tag"]).optional(),
 	applicationStatus: z.enum(["idle", "running", "done", "error"]),
@@ -432,6 +415,11 @@ const gasPreflightAckSchema = z
 	})
 	.optional();
 
+const deploymentNetworkProfileSchema = z.enum([
+	"operator-testnet-1952",
+	"operator-mainnet-fork",
+]);
+
 export const apiDeployApplication = createSchema
 	.pick({
 		applicationId: true,
@@ -441,6 +429,9 @@ export const apiDeployApplication = createSchema
 		title: z.string().optional(),
 		description: z.string().optional(),
 		gasPreflightAck: gasPreflightAckSchema,
+		networkProfile: deploymentNetworkProfileSchema
+			.optional()
+			.default("operator-testnet-1952"),
 	});
 
 export const apiRedeployApplication = createSchema
@@ -452,6 +443,9 @@ export const apiRedeployApplication = createSchema
 		title: z.string().optional(),
 		description: z.string().optional(),
 		gasPreflightAck: gasPreflightAckSchema,
+		networkProfile: deploymentNetworkProfileSchema
+			.optional()
+			.default("operator-testnet-1952"),
 	});
 
 export const apiReloadApplication = createSchema

@@ -34,19 +34,23 @@ async function loadFilesFromBundleDir(
 
 export async function assertDeploymentGasBeforePublish(input: {
 	applicationId: string;
+	projectId?: string;
 	deploymentId: string;
 	bundleDir: string;
 	customerUserId: string;
 	gasPreflightAck?: GasPreflightAck;
+	networkProfile?: string | null;
 }): Promise<void> {
 	const customerService = new OperatorWalletCustomerService();
 	const files = await loadFilesFromBundleDir(input.bundleDir);
 	const preflight = await runDeploymentGasPreflight({
 		applicationId: input.applicationId,
+		projectId: input.projectId,
 		deploymentId: input.deploymentId,
 		customerUserId: input.customerUserId,
 		customerService,
 		files: files.length ? files : undefined,
+		networkProfile: input.networkProfile,
 	});
 
 	if (preflight.estimate.status === "unavailable") {

@@ -7,6 +7,7 @@ import {
 	assertChainMatchesNetwork,
 	isDeWebNetworkProfile,
 	isLocalForkProfile,
+	isOperatorMainnetForkProfile,
 	resolveDeWebNetworkProfile,
 	type DeWebNetworkProfile,
 } from "./network";
@@ -214,7 +215,10 @@ export function isTapeUrlReadyForNetwork(
 	networkProfile: DeWebNetworkProfile | null,
 	snap: DewebPublishSnapshot,
 ): boolean {
-	if (isLocalForkProfile(networkProfile)) {
+	if (
+		isLocalForkProfile(networkProfile) &&
+		!isOperatorMainnetForkProfile(networkProfile)
+	) {
 		return false;
 	}
 	return snap.tapeUrlReady === true;

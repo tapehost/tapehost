@@ -1,0 +1,1 @@
+export type { AppRouter } from "../../apps/tapehost-api/server/api/root";

@@ -48,7 +48,9 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 	}
 
 	pk := strings.TrimSpace(spec.PrivateKey)
-	if profile == publish.ProfileOperatorTestnet1952 || profile == publish.ProfileOperatorDelegatedFork {
+	if profile == publish.ProfileOperatorTestnet1952 ||
+		profile == publish.ProfileOperatorMainnetFork ||
+		profile == publish.ProfileOperatorDelegatedFork {
 		pk = ""
 	}
 	if pk == "" && profile == publish.ProfilePublicTestnet1952 && legacyMigration {
@@ -86,7 +88,9 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 		req.DeploymentID = spec.DeploymentID
 		req.FallbackPath = fallback
 	}
-	if profile == publish.ProfileOperatorDelegatedFork || profile == publish.ProfileOperatorTestnet1952 {
+	if profile == publish.ProfileOperatorDelegatedFork ||
+		profile == publish.ProfileOperatorTestnet1952 ||
+		profile == publish.ProfileOperatorMainnetFork {
 		req.PrivateKey = ""
 		req.Container = strings.TrimSpace(spec.Container)
 		req.Processor = strings.TrimSpace(spec.Processor)

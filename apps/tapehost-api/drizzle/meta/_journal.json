@@ -1527,6 +1527,62 @@
       "when": 1795213100000,
       "tag": "0217_deployment_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1795213200000,
+      "tag": "0218_deployment_network_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1795213300000,
+      "tag": "0219_cli_device_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1795213400000,
+      "tag": "0220_deployment_log_and_queue_dispatch",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1795213500000,
+      "tag": "0221_cli_source_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1795213600000,
+      "tag": "0222_account_project_centric",
+      "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1795213700000,
+      "tag": "0223_org_required_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1795213800000,
+      "tag": "0224_deployment_project_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1795213900000,
+      "tag": "0225_backfill_project_owner_user",
+      "breakpoints": true
     }
   ]
 }

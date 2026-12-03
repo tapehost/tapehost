@@ -58,5 +58,14 @@ export const getPlatformGithubConfig = (): PlatformGithubConfig | null => {
 	};
 };
 
-export const githubAppInstallUrl = (appSlug: string, state: string) =>
-	`https://github.com/apps/${appSlug}/installations/new?state=${encodeURIComponent(state)}`;
+export const githubAppInstallUrl = (
+	appSlug: string,
+	state: string,
+	opts?: { viaAccountPicker?: boolean },
+) => {
+	const install = `https://github.com/apps/${appSlug}/installations/new?state=${encodeURIComponent(state)}`;
+	if (opts?.viaAccountPicker) {
+		return `https://github.com/login?return_to=${encodeURIComponent(install)}`;
+	}
+	return install;
+};

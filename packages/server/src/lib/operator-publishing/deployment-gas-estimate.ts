@@ -1,14 +1,17 @@
 import { createHash } from "node:crypto";
 import { resolveDeploymentGasRecommendMultiplierBps } from "../../constants/deployment-gas";
-import { resolveOperatorNetworkName } from "../../constants/operator-wallet";
 import { resolveDefaultOperatorWalletChainId } from "../../constants/operator-wallet";
-import { createTapekitPublicClient } from "../tapekit-operator-delegation/chain-client";
+import type { DeployableDeWebNetworkProfile } from "../deweb-publish/network";
+import { networkDisplayName } from "../deweb-publish/network";
+import { normalizeDeploymentNetworkProfile } from "../deweb-publish/deployment-networks";
+import { createTapekitPublicClientForProfile } from "../tapekit-operator-delegation/chain-client";
 import type { DeploymentGasPlan } from "./deployment-gas-plan";
 
 export type DeploymentGasEstimateStatus = "ok" | "unavailable";
 
 export type DeploymentGasEstimate = {
 	status: DeploymentGasEstimateStatus;
+	networkProfile: DeployableDeWebNetworkProfile;
 	chainId: number;
 	networkName: string;
 	nativeSymbol: "OKB";
@@ -34,9 +37,11 @@ export function deploymentGasEstimateDigest(
 	plan: DeploymentGasPlan,
 	gasPriceWei: bigint | null,
 	chainId: number,
+	networkProfile: DeployableDeWebNetworkProfile,
 ): string {
 	const payload = {
 		chainId,
+		networkProfile,
 		gasPriceWei: gasPriceWei?.toString() ?? null,
 		containerPolicy: plan.containerPolicy,
 		transactionCount: plan.transactionCount,
@@ -57,17 +62,20 @@ export function deploymentGasEstimateDigest(
 export async function estimateDeploymentGasCost(
 	plan: DeploymentGasPlan,
 	chainId: number = resolveDefaultOperatorWalletChainId(),
+	networkProfile?: DeployableDeWebNetworkProfile | string | null,
 ): Promise<DeploymentGasEstimate> {
+	const profile = normalizeDeploymentNetworkProfile(networkProfile);
 	const feesCheckedAt = new Date().toISOString();
-	const networkName = resolveOperatorNetworkName(chainId);
+	const networkName = networkDisplayName(profile);
 
 	let gasPriceWei: bigint | null = null;
 	try {
-		const client = createTapekitPublicClient(chainId);
+		const client = createTapekitPublicClientForProfile(profile, chainId);
 		gasPriceWei = await client.getGasPrice();
 	} catch {
 		return {
 			status: "unavailable",
+			networkProfile: profile,
 			chainId,
 			networkName,
 			nativeSymbol: "OKB",
@@ -78,7 +86,12 @@ export async function estimateDeploymentGasCost(
 			recommendedBalanceWei: null,
 			transactionCount: plan.transactionCount,
 			plan,
-			estimateDigest: deploymentGasEstimateDigest(plan, null, chainId),
+			estimateDigest: deploymentGasEstimateDigest(
+				plan,
+				null,
+				chainId,
+				profile,
+			),
 			feesCheckedAt,
 			confidence: "unavailable",
 		};
@@ -91,6 +104,7 @@ export async function estimateDeploymentGasCost(
 
 	return {
 		status: "ok",
+		networkProfile: profile,
 		chainId,
 		networkName,
 		nativeSymbol: "OKB",
@@ -101,7 +115,12 @@ export async function estimateDeploymentGasCost(
 		recommendedBalanceWei: recommendedBalanceWei.toString(),
 		transactionCount: plan.transactionCount,
 		plan,
-		estimateDigest: deploymentGasEstimateDigest(plan, gasPriceWei, chainId),
+		estimateDigest: deploymentGasEstimateDigest(
+			plan,
+			gasPriceWei,
+			chainId,
+			profile,
+		),
 		feesCheckedAt,
 		confidence: "profile",
 	};

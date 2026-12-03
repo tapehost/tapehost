@@ -8,6 +8,8 @@ import {
 	Users,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/router";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import {
 	BitbucketIcon,
@@ -32,6 +34,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { stripGithubInstallQuery } from "@/lib/github-connect-return";
 import { api } from "@/utils/api";
 import { DEFAULT_GITHUB_URL } from "@/utils/github-utils";
 import { AddBitbucketProvider } from "./bitbucket/add-bitbucket-provider";
@@ -44,7 +47,17 @@ import { AddGitlabProvider } from "./gitlab/add-gitlab-provider";
 import { EditGitlabProvider } from "./gitlab/edit-gitlab-provider";
 
 export const ShowGitProviders = () => {
+	const router = useRouter();
 	const { data, isFetching, refetch } = api.gitProvider.getAll.useQuery();
+
+	useEffect(() => {
+		if (router.query.github === "duplicate_installation") {
+			toast.error(
+				"That GitHub installation is already linked. Sign in as a different GitHub user, or choose another organization on the install screen.",
+			);
+			stripGithubInstallQuery(router);
+		}
+	}, [router.pathname, router.query.github, router]);
 	const syncInstallation = api.github.syncPlatformInstallation.useMutation({
 		onSuccess: () => {
 			toast.success("GitHub installation linked to Tapehost");

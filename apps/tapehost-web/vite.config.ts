@@ -58,8 +58,12 @@ const tapehostAtAlias = (): Plugin => ({
 const TAPE_LINK_PATH =
 	/^\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/.*)?$/i;
 const TAPE_CONTAINER_PATH = /^\/0x[0-9a-fA-F]{40}(?:\/.*)?$/;
+const TESTNET_TAPE_LINK_PATH =
+	/^\/testnet\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/.*)?$/i;
+const TESTNET_TAPE_CONTAINER_PATH =
+	/^\/testnet\/0x[0-9a-fA-F]{40}(?:\/.*)?$/;
 
-/** TapeOut-style links: `/1.2.0.tape` → testnet viewer shell (assets stay under /apps/deweb-viewer/…). */
+/** Tape viewer: mainnet at `/{name}.tape`, testnet at `/testnet/{name}.tape`. */
 const tapeLinkRoutes = (): Plugin => ({
 	name: "tape-link-routes",
 	configureServer(server) {
@@ -71,7 +75,9 @@ const tapeLinkRoutes = (): Plugin => ({
 			const url = req.url?.split("?")[0] ?? "";
 			if (
 				!TAPE_LINK_PATH.test(url) &&
-				!TAPE_CONTAINER_PATH.test(url)
+				!TAPE_CONTAINER_PATH.test(url) &&
+				!TESTNET_TAPE_LINK_PATH.test(url) &&
+				!TESTNET_TAPE_CONTAINER_PATH.test(url)
 			) {
 				next();
 				return;
@@ -120,6 +126,7 @@ const tapeViewerStatic = (): Plugin => ({
 		const prefixes = [
 			"/apps/deweb-viewer",
 			"/apps/testnet-contracts/config",
+			"/config",
 			"/vendor/TapeKit",
 		];
 		server.middlewares.use((req, res, next) => {
@@ -307,6 +314,10 @@ export default defineConfig(({ mode }) => {
 					ws: true,
 				},
 				"/testnet-rpc": {
+					target: process.env.VITE_API_PROXY ?? "http://127.0.0.1:4000",
+					changeOrigin: true,
+				},
+				"/mainnet-rpc": {
 					target: process.env.VITE_API_PROXY ?? "http://127.0.0.1:4000",
 					changeOrigin: true,
 				},

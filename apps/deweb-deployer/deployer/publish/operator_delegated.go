@@ -139,6 +139,8 @@ func (p *operatorDelegatedPublisher) putOne(ctx context.Context, container, regi
 		Size:        int64(len(data)),
 		SHA256:      art.SHA256Hex,
 	}
+	chunks := chunkCountForBytes(len(data))
+	publishLog("putFile %s (%s, %d chunk(s))", art.RelPath, fmtBytes(len(data)), chunks)
 	first := data
 	if len(first) > TestnetHarnessChunkBytes {
 		first = data[:TestnetHarnessChunkBytes]
@@ -156,67 +158,89 @@ func (p *operatorDelegatedPublisher) putOne(ctx context.Context, container, regi
 			return pf, fmt.Errorf("putFile %s: %w", art.RelPath, err)
 		}
 	}
-
 	for off, expect := TestnetHarnessChunkBytes, uint64(1); off < len(data); off, expect = off+TestnetHarnessChunkBytes, expect+1 {
 		end := off + TestnetHarnessChunkBytes
 		if end > len(data) {
 			end = len(data)
 		}
-		chunkHex := "0x" + hex.EncodeToString(data[off:end])
-		ctxTx, err := p.sendContractCall(ctx, registry,
-			"appendChunk(address,string,uint256,bytes)", "", container, art.RelPath, fmt.Sprintf("%d", expect), chunkHex)
+		chunkTx, err := p.sendContractCall(ctx, registry,
+			"appendChunk(address,string,uint256,bytes)", "", container, art.RelPath, fmt.Sprintf("%d", expect), "0x"+hex.EncodeToString(data[off:end]))
 		if err != nil {
 			if isBroadcastIndexerLag(err) {
 				receiptLag = true
-				publishLog("appendChunk %s@%d: tx %s broadcast; confirming via site registry (receipt/indexer lag)", art.RelPath, expect, ctxTx)
+				publishLog(
+					"appendChunk %s@%d: tx %s broadcast; confirming via site registry (receipt/indexer lag)",
+					art.RelPath,
+					expect,
+					chunkTx,
+				)
 			} else {
 				pf.PublishErr = err.Error()
 				return pf, fmt.Errorf("appendChunk %s@%d: %w", art.RelPath, expect, err)
 			}
 		}
 		if pf.TxHash == "" {
-			pf.TxHash = ctxTx
+			pf.TxHash = chunkTx
 		}
 	}
-
 	if receiptLag {
-		pf.Verified, err = p.waitVerifyFile(ctx, container, registry, art)
-	} else {
-		var info string
-		info, err = p.client.Call(ctx, registry,
-			"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, art.RelPath)
-		if err == nil {
-			pf.Verified = VerifyFileOnChain(art.SHA256Hex, int64(len(art.Bytes)), info, 3, 1)
+		var waitErr error
+		pf.Verified, waitErr = waitOperatorFileOnRegistry(ctx, p.client, registry, container, art)
+		if waitErr != nil {
+			pf.PublishErr = waitErr.Error()
+			return pf, waitErr
 		}
+		return pf, nil
 	}
+	info, err := p.client.Call(ctx, registry,
+		"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, art.RelPath)
 	if err != nil {
 		pf.PublishErr = err.Error()
 		return pf, err
 	}
+	pf.Verified = VerifyFileOnChain(art.SHA256Hex, int64(len(art.Bytes)), info, 3, 1)
 	return pf, nil
 }
 
-func (p *operatorDelegatedPublisher) waitVerifyFile(ctx context.Context, container, registry string, art Artifact) (bool, error) {
+func waitOperatorFileOnRegistry(
+	ctx context.Context,
+	client ChainClient,
+	registry, container string,
+	art Artifact,
+) (bool, error) {
 	const attempts = 48
+	var lastInfo string
 	var lastErr error
 	for i := 0; i < attempts; i++ {
 		if i > 0 {
 			time.Sleep(2 * time.Second)
 		}
-		info, err := p.client.Call(ctx, registry,
+		info, err := client.Call(ctx, registry,
 			"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, art.RelPath)
 		if err != nil {
 			lastErr = err
+			publishLog("waiting for %s on registry (%d/%d): %v", art.RelPath, i+1, attempts, err)
 			continue
 		}
+		lastInfo = info
 		if VerifyFileOnChain(art.SHA256Hex, int64(len(art.Bytes)), info, 3, 1) {
 			return true, nil
 		}
+		publishLog("waiting for %s indexed (%d/%d)", art.RelPath, i+1, attempts)
 	}
 	if lastErr != nil {
-		return false, fmt.Errorf("putFile %s: rpc fileInfo failed after upload: %w", art.RelPath, lastErr)
+		return false, fmt.Errorf(
+			"putFile %s: rpc fileInfo failed after upload: %w",
+			art.RelPath,
+			lastErr,
+		)
 	}
-	return false, fmt.Errorf("putFile %s: not visible on site registry after ~%ds (receipt/indexer lag)", art.RelPath, attempts*2)
+	_ = lastInfo
+	return false, fmt.Errorf(
+		"putFile %s: not visible on site registry after ~%ds (receipt/indexer lag)",
+		art.RelPath,
+		attempts*2,
+	)
 }
 
 func (p *operatorDelegatedPublisher) pruneStaleFiles(

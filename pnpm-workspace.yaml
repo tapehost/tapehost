@@ -1,6 +1,9 @@
 packages:
   - "apps/tapehost-api"
+  - "apps/tapehost-docs"
   - "apps/tapehost-web"
   - "apps/tapehost-studio"
   - "packages/server"
   - "packages/trpc-openapi"
+  - "packages/tapehost-cli"
+  - "packages/tapehost-cli-types"

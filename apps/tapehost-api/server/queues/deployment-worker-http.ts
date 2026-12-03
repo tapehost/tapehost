@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { updateApplicationStatus } from "@tapehost/server/services/application";
 import {
-	findApplicationById,
-	updateApplicationStatus,
-} from "@tapehost/server/services/application";
+	findProjectDeployUnit,
+	updateProjectStatus,
+} from "@tapehost/server/services/project";
 import {
 	findDeploymentById,
 	updateDeployment,
@@ -57,43 +58,45 @@ export const buildPlanForRemoteWorker = async (
 	};
 	existingPublish?: import("@tapehost/server/db/schema").DewebPublishSnapshot | null;
 }> => {
-	const application = await findApplicationById(job.applicationId);
-	if (application.buildType !== "static") {
-		throw new Error(`buildType must be static (got ${application.buildType})`);
+	const unit = await findProjectDeployUnit(job.projectId);
+	if (unit.buildType !== "static") {
+		throw new Error(`buildType must be static (got ${unit.buildType})`);
 	}
-	if (application.sourceType === "github") {
-		const spec = buildServerlessStaticSpec(
-			application,
-			deploymentId,
-			"",
-		);
-		const { resolveOperatorPublishPlan } = await import(
-			"../lib/operator-publishing/resolve-publish-plan.js"
-		);
-		const operatorPublish = await resolveOperatorPublishPlan({
-			applicationId: job.applicationId,
-			deploymentId,
-			queueId,
-		});
-		const existing = await findDeploymentById(deploymentId);
+	const spec = buildServerlessStaticSpec(
+		unit,
+		deploymentId,
+		"",
+		job.networkProfile,
+	);
+	const { resolveOperatorPublishPlan } = await import(
+		"../lib/operator-publishing/resolve-publish-plan.js"
+	);
+	const operatorPublish = await resolveOperatorPublishPlan({
+		projectId: job.projectId,
+		deploymentId,
+		queueId,
+		networkProfile: job.networkProfile,
+	});
+	const existing = await findDeploymentById(deploymentId);
+	if (unit.sourceType === "github") {
 		return {
 			spec: { ...spec, sourceDirPath: undefined, workspaceRoot: "", artifactRoot: "" },
 			operatorPublish,
 			existingPublish: existing.dewebPublish ?? null,
 			github: {
-				owner: application.owner ?? "",
-				repository: application.repository ?? "",
-				branch: application.branch ?? "main",
-				githubId: application.githubId ?? "",
-				buildPath: application.buildPath ?? "/",
-				publishDirectory: application.publishDirectory ?? "",
-				enableSubmodules: application.enableSubmodules ?? false,
-				appName: application.appName,
+				owner: unit.owner ?? "",
+				repository: unit.repository ?? "",
+				branch: unit.branch ?? "main",
+				githubId: unit.githubId ?? "",
+				buildPath: unit.buildPath ?? "/",
+				publishDirectory: "",
+				enableSubmodules: unit.enableSubmodules ?? false,
+				appName: unit.appName,
 			},
 		};
 	}
 	throw new Error(
-		`Remote worker supports GitHub source only (got ${application.sourceType})`,
+		`Remote worker supports GitHub source only (got ${unit.sourceType})`,
 	);
 };
 
@@ -129,7 +132,12 @@ export const completeDeploymentWorkerJob = async (input: {
 		);
 	}
 	await updateDeploymentStatus(input.deploymentId, "done");
-	await updateApplicationStatus(input.applicationId, "done");
+	const deployment = await findDeploymentById(input.deploymentId);
+	if (deployment.projectId) {
+		await updateProjectStatus(deployment.projectId, "done");
+	} else if (input.applicationId) {
+		await updateApplicationStatus(input.applicationId, "done");
+	}
 	try {
 		const { dewebPublishSnapshot } = await import(
 			"../utils/tapehost-build/deweb-snapshot"
@@ -162,7 +170,11 @@ export const failDeploymentWorkerJob = async (input: {
 	}
 	await writeDeploymentErrorLog(deployment, null, input.error);
 	await updateDeploymentStatus(input.deploymentId, "error");
-	await updateApplicationStatus(input.applicationId, "error");
+	if (deployment.projectId) {
+		await updateProjectStatus(deployment.projectId, "error");
+	} else if (input.applicationId) {
+		await updateApplicationStatus(input.applicationId, "error");
+	}
 	await failPostgresDeploymentJob(input.queueId, input.error);
 };
 

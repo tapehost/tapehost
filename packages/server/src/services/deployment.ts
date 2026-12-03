@@ -810,6 +810,13 @@ export const findAllDeploymentsByApplicationId = async (
 	return deploymentsList;
 };
 
+export const findAllDeploymentsByProjectId = async (projectId: string) => {
+	return db.query.deployments.findMany({
+		where: eq(deployments.projectId, projectId),
+		orderBy: desc(deployments.createdAt),
+	});
+};
+
 export const findAllDeploymentsByComposeId = async (composeId: string) => {
 	const deploymentsList = await db.query.deployments.findMany({
 		where: eq(deployments.composeId, composeId),
@@ -819,6 +826,9 @@ export const findAllDeploymentsByComposeId = async (composeId: string) => {
 };
 
 const centralizedDeploymentsWith = {
+	project: {
+		columns: { projectId: true, name: true },
+	},
 	application: {
 		columns: { applicationId: true, name: true, appName: true, icon: true },
 		with: {
@@ -866,6 +876,9 @@ async function getApplicationIdsInOrg(
 	orgId: string,
 	accessedServices: string[] | null,
 ): Promise<string[]> {
+	if (accessedServices !== null && accessedServices.length === 0) {
+		return [];
+	}
 	const rows = await db
 		.select({ applicationId: applications.applicationId })
 		.from(applications)
@@ -889,6 +902,9 @@ async function getComposeIdsInOrg(
 	orgId: string,
 	accessedServices: string[] | null,
 ): Promise<string[]> {
+	if (accessedServices !== null && accessedServices.length === 0) {
+		return [];
+	}
 	const rows = await db
 		.select({ composeId: compose.composeId })
 		.from(compose)
@@ -908,30 +924,67 @@ async function getComposeIdsInOrg(
 	return rows.map((r) => r.composeId);
 }
 
+async function getProjectIdsInOrg(
+	orgId: string,
+	accessedProjects: string[] | null,
+): Promise<string[]> {
+	if (accessedProjects !== null && accessedProjects.length === 0) {
+		return [];
+	}
+	const rows = await db
+		.select({ projectId: projects.projectId })
+		.from(projects)
+		.where(
+			accessedProjects !== null
+				? and(
+						eq(projects.organizationId, orgId),
+						inArray(projects.projectId, accessedProjects),
+					)
+				: eq(projects.organizationId, orgId),
+		);
+	return rows.map((r) => r.projectId);
+}
+
+export type CentralizedDeploymentAccess = {
+	accessedServices: string[] | null;
+	accessedProjects: string[] | null;
+};
+
 /**
- * All deployments for applications and compose in the org.
- * Pass accessedServices for members (only those services), null for owner/admin.
+ * All deployments for projects, applications, and compose in the org.
+ * Pass member access lists for non–owner/admin; null means full org access.
  */
 export const findAllDeploymentsCentralized = async (
 	orgId: string,
-	accessedServices: string[] | null,
+	access: CentralizedDeploymentAccess,
 ) => {
-	if (accessedServices !== null && accessedServices.length === 0) {
-		return [];
+	const { accessedServices, accessedProjects } = access;
+	const memberScoped =
+		accessedServices !== null || accessedProjects !== null;
+	if (memberScoped) {
+		const services = accessedServices ?? [];
+		const projects = accessedProjects ?? [];
+		if (services.length === 0 && projects.length === 0) {
+			return [];
+		}
 	}
 
-	const [appIds, compIds] = await Promise.all([
+	const [appIds, compIds, projectIds] = await Promise.all([
 		getApplicationIdsInOrg(orgId, accessedServices),
 		getComposeIdsInOrg(orgId, accessedServices),
+		getProjectIdsInOrg(orgId, accessedProjects),
 	]);
 
-	if (appIds.length === 0 && compIds.length === 0) {
+	if (appIds.length === 0 && compIds.length === 0 && projectIds.length === 0) {
 		return [];
 	}
 
 	const conditions = [
 		...(appIds.length > 0 ? [inArray(deployments.applicationId, appIds)] : []),
 		...(compIds.length > 0 ? [inArray(deployments.composeId, compIds)] : []),
+		...(projectIds.length > 0
+			? [inArray(deployments.projectId, projectIds)]
+			: []),
 	];
 	const whereClause =
 		conditions.length === 0
@@ -1109,8 +1162,9 @@ export const clearOldDeployments = async (
 };
 
 const deploymentOwnerQuery = {
-	columns: { applicationId: true, composeId: true },
+	columns: { applicationId: true, composeId: true, projectId: true },
 	with: {
+		project: { columns: { projectId: true, organizationId: true } },
 		server: { columns: { organizationId: true } },
 		schedule: {
 			columns: { organizationId: true, applicationId: true, composeId: true },

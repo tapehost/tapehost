@@ -188,7 +188,6 @@ Stage 0 touched:
 
 - Smart accounts, ERC-4337, session keys
 - TapeOut / DeWEB deployment auth changes
-- `apps/tapehost-platform`
 - Removing email/password
 - DB migrations in Stage 0
 

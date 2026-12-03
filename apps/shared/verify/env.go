@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -49,10 +50,19 @@ func Env(args []string) error {
 
 	allowEmpty := os.Getenv("ALLOW_EMPTY_PROTOCOL") == "1"
 
+	expectChainID := cfg.ChainID
+	if target == "local-fork" {
+		if s := strings.TrimSpace(os.Getenv("TAPEHOST_MAINNET_FORK_CHAIN_ID")); s != "" {
+			if n, err := strconv.ParseUint(s, 10, 64); err == nil && n > 0 {
+				expectChainID = n
+			}
+		}
+	}
+
 	fmt.Println("== verify-env ==")
 	fmt.Printf("target: %s\n", target)
 	fmt.Printf("rpc:    %s\n", rpc)
-	fmt.Printf("expect chainId: %d\n", cfg.ChainID)
+	fmt.Printf("expect chainId: %d\n", expectChainID)
 	fmt.Printf("fork source (for local): %s (mainnet chain 196)\n", cfg.AnvilForkURL)
 	fmt.Println()
 
@@ -74,10 +84,10 @@ func Env(args []string) error {
 	chainID, err := client.ChainID(ctx)
 	if err != nil {
 		failf("chain id: rpc error")
-	} else if chainID.Uint64() == cfg.ChainID {
-		pass(fmt.Sprintf("chain id == %d", cfg.ChainID))
+	} else if chainID.Uint64() == expectChainID {
+		pass(fmt.Sprintf("chain id == %d", expectChainID))
 	} else {
-		failf(fmt.Sprintf("chain id == %s, expected %d", chainID.String(), cfg.ChainID))
+		failf(fmt.Sprintf("chain id == %s, expected %d", chainID.String(), expectChainID))
 	}
 
 	block, err := client.BlockNumber(ctx)

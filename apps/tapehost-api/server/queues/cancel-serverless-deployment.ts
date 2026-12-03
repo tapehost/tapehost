@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import { db } from "@tapehost/server/db";
 import { deploymentQueue, deployments } from "@tapehost/server/db/schema";
-import { updateApplicationStatus } from "@tapehost/server/services/application";
+import { updateProjectStatus } from "@tapehost/server/services/project";
 import { findDeploymentById } from "@tapehost/server/services/deployment";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { killDeploymentChildren } from "./deployment-child-registry";
@@ -54,8 +54,8 @@ export const cancelServerlessDeployment = async (
 			),
 		);
 
-	if (deployment.applicationId) {
-		await updateApplicationStatus(deployment.applicationId, "idle");
+	if (deployment.projectId) {
+		await updateProjectStatus(deployment.projectId, "idle");
 	}
 
 	void nudgeDeploymentWorker();
@@ -75,17 +75,17 @@ export const cancelServerlessDeployment = async (
 	return true;
 };
 
-export const cancelServerlessDeploymentsForApplication = async (
-	applicationId: string,
+export const cancelServerlessDeploymentsForProject = async (
+	projectId: string,
 	reason = "Cancelled by user",
 ) => {
 	const partitionKey = queuePartitionKey({
-		applicationType: "application",
-		applicationId,
+		applicationType: "project",
+		projectId,
 		type: "deploy",
 		titleLog: "",
 		descriptionLog: "",
-	} as DeploymentJob);
+	});
 
 	const queueRows = await db
 		.select({ deploymentId: deploymentQueue.deploymentId })
@@ -102,7 +102,7 @@ export const cancelServerlessDeploymentsForApplication = async (
 		.from(deployments)
 		.where(
 			and(
-				eq(deployments.applicationId, applicationId),
+				eq(deployments.projectId, projectId),
 				or(
 					eq(deployments.status, "queued"),
 					eq(deployments.status, "running"),
@@ -122,3 +122,9 @@ export const cancelServerlessDeploymentsForApplication = async (
 	}
 	return cancelled;
 };
+
+/** @deprecated Use cancelServerlessDeploymentsForProject */
+export const cancelServerlessDeploymentsForApplication = async (
+	projectId: string,
+	reason = "Cancelled by user",
+) => cancelServerlessDeploymentsForProject(projectId, reason);

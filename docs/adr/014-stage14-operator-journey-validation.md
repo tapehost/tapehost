@@ -97,7 +97,6 @@ The **intended V1 operator architecture is implemented and covered by automated 
 | Item | Location | Risk |
 |------|----------|------|
 | Dead `operator-delegation.ts` router file | `apps/tapehost-api/server/api/routers/` | Low (unwired) — delete in cleanup |
-| **tapehost-platform** worker + UI | Still `public-testnet-1952`-centric | **Separate product**; not TapeOut serverless path |
 | Migration tool env | `TESTNET_PRIVATE_KEY` + `TAPEHOST_LEGACY_MIGRATION_TOOL=1` | Expected until migrations complete |
 | Historical DB tables | `operator_container_delegation` | Audit only |
 
@@ -173,7 +172,7 @@ Historical deployment rows are **not** deleted by design.
 1. E2E testnet playbook: two SIWE users, fund operators, deploy, redeploy, retrieve site.
 2. Admin report: applications where `deweb_site_migration.status != completed` and holder ≠ operator.
 3. Wire gas preflight into webhook/github deploy enqueue or document exclusion.
-4. Remove dead `operator-delegation.ts` router; narrow tapehost-platform legacy docs.
+4. Remove dead `operator-delegation.ts` router.
 5. Implement production KMS `KeyEncryptionProvider` and staging smoke before any mainnet approval.
 6. On-chain migration tool completion + operator-signed verification redeploy per ADR 009 §4.3.
 

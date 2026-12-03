@@ -5,8 +5,9 @@ import {
 	IS_CLOUD,
 	sendInvitationEmail,
 } from "@tapehost/server/index";
+import { notifyOwnerMemberLeft } from "@tapehost/server/lib/organization-owner-notify";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, exists } from "drizzle-orm";
+import { and, desc, eq, exists, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
@@ -19,15 +20,133 @@ import {
 	member,
 	organization,
 	organizationRole,
+	session as sessionTable,
 	user,
 } from "@/server/db/schema";
+import { slugify } from "@/lib/slug";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
+
+const organizationSlugSchema = z
+	.string()
+	.min(1)
+	.max(64)
+	.regex(
+		/^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+		"Use lowercase letters, numbers, and hyphens only",
+	);
+
+async function ensureOrganizationSlugAvailable(
+	slug: string,
+	exceptOrganizationId?: string,
+) {
+	const slugValue = slug.trim();
+	const taken = await db.query.organization.findFirst({
+		where: eq(organization.slug, slugValue),
+		columns: { id: true },
+	});
+	if (taken && taken.id !== exceptOrganizationId) {
+		throw new TRPCError({
+			code: "CONFLICT",
+			message: "Organization slug is already taken",
+		});
+	}
+	return slugValue;
+}
+
+async function resolveOrganizationSlug(
+	requestedSlug: string | undefined,
+	name: string,
+) {
+	const fromInput = requestedSlug?.trim();
+	const candidate = (fromInput || slugify(name) || "").slice(0, 64);
+	const slugValue = candidate || nanoid(10);
+	return ensureOrganizationSlugAvailable(slugValue);
+}
+
+async function insertOrganizationInvitation(input: {
+	organizationId: string;
+	organizationName: string;
+	email: string;
+	role: string;
+	inviterId: string;
+}) {
+	const email = input.email.toLowerCase();
+	const existingUser = await db.query.user.findFirst({
+		where: eq(user.email, email),
+	});
+	if (existingUser) {
+		const existingMember = await db.query.member.findFirst({
+			where: and(
+				eq(member.organizationId, input.organizationId),
+				eq(member.userId, existingUser.id),
+			),
+		});
+		if (existingMember) {
+			throw new TRPCError({
+				code: "CONFLICT",
+				message: "User is already a member of this organization",
+			});
+		}
+	}
+	const existingInvitation = await db.query.invitation.findFirst({
+		where: and(
+			eq(invitation.organizationId, input.organizationId),
+			eq(invitation.email, email),
+			eq(invitation.status, "pending"),
+		),
+	});
+	if (existingInvitation) {
+		throw new TRPCError({
+			code: "CONFLICT",
+			message: "An invitation has already been sent to this email",
+		});
+	}
+	if (input.role === "owner") {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Cannot invite a user with the owner role",
+		});
+	}
+	const [created] = await db
+		.insert(invitation)
+		.values({
+			id: nanoid(),
+			organizationId: input.organizationId,
+			email,
+			role: input.role as "admin" | "member",
+			status: "pending",
+			expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+			inviterId: input.inviterId,
+		})
+		.returning();
+	if (IS_CLOUD && created) {
+		const appOrigin = (
+			process.env.TAPEHOST_PUBLIC_URL?.trim() ||
+			process.env.BETTER_AUTH_URL?.trim() ||
+			(process.env.NODE_ENV === "development"
+				? "http://localhost:5173"
+				: "https://app.tapehost.com")
+		).replace(/\/$/, "");
+		const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
+		await sendInvitationEmail({
+			email,
+			inviteLink,
+			organizationName: input.organizationName,
+		}).catch((error) => {
+			console.error("Failed to send invitation email:", error);
+		});
+	}
+	return created;
+}
+
 export const organizationRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(
 			z.object({
 				name: z.string().min(1),
 				logo: z.string().optional(),
+				slug: organizationSlugSchema.optional(),
+				inviteEmails: z.array(z.string().email()).max(25).optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -42,11 +161,14 @@ export const organizationRouter = createTRPCRouter({
 				await assertOrganizationLimit(ctx.user.id);
 			}
 
+			const orgSlug = await resolveOrganizationSlug(input.slug, input.name);
+			const { inviteEmails: _inviteEmails, slug: _slug, ...orgFields } =
+				input;
 			const result = await db
 				.insert(organization)
 				.values({
-					...input,
-					slug: nanoid(),
+					...orgFields,
+					slug: orgSlug,
 					createdAt: new Date(),
 					ownerId: ctx.user.id,
 				})
@@ -77,6 +199,28 @@ export const organizationRouter = createTRPCRouter({
 				resourceId: result.id,
 				resourceName: result.name,
 			});
+
+			const invites = input.inviteEmails ?? [];
+			for (const inviteEmail of invites) {
+				try {
+					await insertOrganizationInvitation({
+						organizationId: result.id,
+						organizationName: result.name,
+						email: inviteEmail,
+						role: "member",
+						inviterId: ctx.user.id,
+					});
+				} catch (error) {
+					if (
+						error instanceof TRPCError &&
+						error.code === "CONFLICT"
+					) {
+						continue;
+					}
+					throw error;
+				}
+			}
+
 			return result;
 		}),
 	all: protectedProcedure.query(async ({ ctx }) => {
@@ -133,6 +277,7 @@ export const organizationRouter = createTRPCRouter({
 				organizationId: z.string(),
 				name: z.string().min(1),
 				logo: z.string().optional(),
+				slug: organizationSlugSchema.optional(),
 				defaultRole: z.string().min(1).nullable().optional(),
 			}),
 		)
@@ -209,11 +354,20 @@ export const organizationRouter = createTRPCRouter({
 				}
 			}
 
+			const slug =
+				input.slug === undefined
+					? undefined
+					: await ensureOrganizationSlugAvailable(
+							input.slug,
+							input.organizationId,
+						);
+
 			const result = await db
 				.update(organization)
 				.set({
 					name: input.name,
 					logo: input.logo,
+					...(slug !== undefined && { slug }),
 					...(input.defaultRole !== undefined && {
 						defaultRole: input.defaultRole,
 					}),
@@ -356,7 +510,15 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
+			if (IS_CLOUD && input.role !== "member") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: 'Invites must use the "member" role',
+				});
+			}
+
 			if (
+				!IS_CLOUD &&
 				input.role === "admin" &&
 				ctx.user.role !== "owner" &&
 				ctx.user.role !== "admin"
@@ -367,8 +529,7 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
-			// If assigning a custom role, verify it exists
-			if (!["owner", "admin", "member"].includes(input.role)) {
+			if (!IS_CLOUD && !["owner", "admin", "member"].includes(input.role)) {
 				const customRole = await db.query.organizationRole.findFirst({
 					where: and(
 						eq(organizationRole.organizationId, orgId),
@@ -398,11 +559,14 @@ export const organizationRouter = createTRPCRouter({
 				.returning();
 
 			if (IS_CLOUD && created) {
-				const host =
-					process.env.NODE_ENV === "development"
-						? "http://localhost:3000"
-						: "https://app.tapehost.com";
-				const inviteLink = `${host}/invitation?token=${created.id}`;
+				const appOrigin = (
+					process.env.TAPEHOST_PUBLIC_URL?.trim() ||
+					process.env.BETTER_AUTH_URL?.trim() ||
+					(process.env.NODE_ENV === "development"
+						? "http://localhost:5173"
+						: "https://app.tapehost.com")
+				).replace(/\/$/, "");
+				const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
 
 				const org = await db.query.organization.findFirst({
 					where: eq(organization.id, orgId),
@@ -412,6 +576,8 @@ export const organizationRouter = createTRPCRouter({
 					email,
 					inviteLink,
 					organizationName: org?.name || "organization",
+				}).catch((error) => {
+					console.error("Failed to send invitation email:", error);
 				});
 			}
 
@@ -427,8 +593,11 @@ export const organizationRouter = createTRPCRouter({
 
 	allInvitations: withPermission("member", "create").query(async ({ ctx }) => {
 		return await db.query.invitation.findMany({
-			where: eq(invitation.organizationId, ctx.session.activeOrganizationId),
-			orderBy: [desc(invitation.status), desc(invitation.expiresAt)],
+			where: and(
+				eq(invitation.organizationId, ctx.session.activeOrganizationId),
+				inArray(invitation.status, ["pending", "rejected"]),
+			),
+			orderBy: [desc(invitation.createdAt)],
 		});
 	}),
 	removeInvitation: withPermission("member", "create")
@@ -529,8 +698,19 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
+			if (IS_CLOUD && input.role !== "member") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: 'Only the "member" role is supported',
+				});
+			}
+
 			// If assigning a custom role (not admin/member), verify it exists
-			if (input.role !== "admin" && input.role !== "member") {
+			if (
+				!IS_CLOUD &&
+				input.role !== "admin" &&
+				input.role !== "member"
+			) {
 				const customRole = await db.query.organizationRole.findFirst({
 					where: and(
 						eq(
@@ -563,6 +743,88 @@ export const organizationRouter = createTRPCRouter({
 				metadata: { before: target.role, after: input.role },
 			});
 			return true;
+		}),
+	leave: protectedProcedure
+		.input(
+			z.object({
+				organizationId: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const org = await db.query.organization.findFirst({
+				where: eq(organization.id, input.organizationId),
+			});
+			if (!org) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Organization not found",
+				});
+			}
+
+			const membership = await db.query.member.findFirst({
+				where: and(
+					eq(member.organizationId, input.organizationId),
+					eq(member.userId, ctx.user.id),
+				),
+			});
+			if (!membership) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Member not found",
+				});
+			}
+
+			const isOwner =
+				org.ownerId === ctx.user.id ||
+				membership.role.split(",").map((r) => r.trim()).includes("owner");
+			if (isOwner) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Organization owners cannot leave; delete the org or transfer ownership",
+				});
+			}
+
+			await notifyOwnerMemberLeft({
+				organizationId: input.organizationId,
+				memberUserId: ctx.user.id,
+				memberRole: membership.role,
+			});
+
+			await db
+				.delete(member)
+				.where(
+					and(
+						eq(member.organizationId, input.organizationId),
+						eq(member.userId, ctx.user.id),
+					),
+				);
+
+			if (ctx.session.activeOrganizationId === input.organizationId) {
+				const fallback = await db.query.member.findFirst({
+					where: eq(member.userId, ctx.user.id),
+					orderBy: [desc(member.isDefault), desc(member.createdAt)],
+				});
+				await db
+					.update(sessionTable)
+					.set({
+						activeOrganizationId: fallback?.organizationId ?? null,
+					})
+					.where(eq(sessionTable.id, ctx.session.id));
+			}
+
+			await audit(ctx, {
+				action: "delete",
+				resourceType: "user",
+				resourceId: ctx.user.id,
+				resourceName: ctx.user.email,
+				metadata: {
+					type: "leaveOrganization",
+					organizationId: input.organizationId,
+					organizationName: org.name,
+				},
+			});
+
+			return { success: true as const };
 		}),
 	setDefault: protectedProcedure
 		.input(

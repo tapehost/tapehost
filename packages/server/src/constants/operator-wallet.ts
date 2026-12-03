@@ -55,6 +55,20 @@ export function isOperatorWalletChainAllowed(chainId: number): boolean {
 	return parseOperatorWalletChainIds().includes(chainId);
 }
 
+/** Custodied EOAs may sign publishes on any allowed operator chain (e.g. 1952 wallet → 196 fork). */
+export function operatorWalletAcceptsSigningChainId(
+	walletChainId: number,
+	txChainId: number,
+): boolean {
+	if (walletChainId === txChainId) {
+		return true;
+	}
+	return (
+		isOperatorWalletChainAllowed(walletChainId) &&
+		isOperatorWalletChainAllowed(txChainId)
+	);
+}
+
 export const OPERATOR_WALLET_LIFECYCLE_PROVISIONED = "provisioned" as const;
 export const OPERATOR_WALLET_LIFECYCLE_PROVISION_RETURNED =
 	"provision_returned_existing" as const;
@@ -140,6 +154,9 @@ export type OperatorSigningOperationType =
 export const OPERATOR_WALLET_LIFECYCLE_TRANSACTION_SIGNED =
 	"transaction_signed" as const;
 
+export const OPERATOR_WALLET_LIFECYCLE_FUNDS_TRANSFERRED =
+	"funds_transferred" as const;
+
 export type OperatorWalletLifecycleEventType =
 	| typeof OPERATOR_WALLET_LIFECYCLE_PROVISIONED
 	| typeof OPERATOR_WALLET_LIFECYCLE_PROVISION_RETURNED
@@ -152,4 +169,5 @@ export type OperatorWalletLifecycleEventType =
 	| typeof OPERATOR_WALLET_LIFECYCLE_REJECTED_ADDRESS_MISMATCH
 	| typeof OPERATOR_WALLET_LIFECYCLE_REJECTED_ENCRYPTION_UNAVAILABLE
 	| typeof OPERATOR_WALLET_LIFECYCLE_REJECTED_DUPLICATE_CONFLICT
-	| typeof OPERATOR_WALLET_LIFECYCLE_TRANSACTION_SIGNED;
+	| typeof OPERATOR_WALLET_LIFECYCLE_TRANSACTION_SIGNED
+	| typeof OPERATOR_WALLET_LIFECYCLE_FUNDS_TRANSFERRED;

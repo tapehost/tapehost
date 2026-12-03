@@ -10,6 +10,7 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
+import { DeploymentsTableSkeleton } from "@/components/shared/dashboard-skeletons";
 import {
 	ArrowUpDown,
 	ChevronLeft,
@@ -17,7 +18,6 @@ import {
 	CircuitBoard,
 	ExternalLink,
 	GlobeIcon,
-	Loader2,
 	Rocket,
 	Server,
 } from "lucide-react";
@@ -91,6 +91,19 @@ function getServiceInfo(d: DeploymentRow, isServerless: boolean) {
 			environmentName: comp.environment.name,
 			serviceId: comp.composeId,
 			href: `/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}?tab=deployments`,
+		};
+	}
+	if (d.project?.projectId) {
+		return {
+			type: "Project" as const,
+			name: d.project.name,
+			icon: null,
+			projectId: d.project.projectId,
+			environmentId: "",
+			projectName: d.project.name,
+			environmentName: "",
+			serviceId: d.project.projectId,
+			href: `/project/${d.project.projectId}?tab=deployments`,
 		};
 	}
 	return null;
@@ -465,10 +478,7 @@ export function ShowDeploymentsTable({
 	return (
 		<div className="px-0">
 			{isLoading ? (
-				<div className="flex gap-4 w-full items-center justify-center min-h-[45vh] text-muted-foreground">
-					<Loader2 className="size-4 animate-spin" />
-					<span>Loading deployments...</span>
-				</div>
+				<DeploymentsTableSkeleton />
 			) : (
 				<>
 					<div className="rounded-md border overflow-x-auto">

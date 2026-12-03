@@ -27,6 +27,8 @@ import {
 	findMemberByUserId,
 } from "@tapehost/server/services/permission";
 import { findServerById } from "@tapehost/server/services/server";
+import { assertUserCanAccessProject } from "@tapehost/server/services/project";
+import { findAllDeploymentsByProjectId } from "../../../../../packages/server/src/services/deployment";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
@@ -38,6 +40,7 @@ import {
 	apiFindAllByServer,
 	apiFindAllByType,
 	deployments,
+	projects,
 	server,
 } from "@/server/db/schema";
 import { myQueue } from "@/server/queues/queueSetup";
@@ -45,6 +48,29 @@ import { fetchDeployApiJobs, type QueueJobRow } from "@/server/utils/deploy";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
 
 export const deploymentRouter = createTRPCRouter({
+	allByProject: protectedProcedure
+		.input(z.object({ projectId: z.string().min(1) }))
+		.query(async ({ input, ctx }) => {
+			const project = await db.query.projects.findFirst({
+				where: eq(projects.projectId, input.projectId),
+			});
+			if (!project) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Project not found",
+				});
+			}
+			assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
+			const { normalizeDewebPublishSnapshot } = await import(
+				"@tapehost/server/lib/deweb-publish/snapshot"
+			);
+			const list = await findAllDeploymentsByProjectId(input.projectId);
+			return list.map((row) => ({
+				...row,
+				dewebPublish: normalizeDewebPublishSnapshot(row.dewebPublish),
+			}));
+		}),
+
 	all: protectedProcedure
 		.input(apiFindAllByApplication)
 		.query(async ({ input, ctx }) => {
@@ -62,13 +88,29 @@ export const deploymentRouter = createTRPCRouter({
 		}),
 
 	latestDewebPublish: protectedProcedure
-		.input(apiFindAllByApplication)
+		.input(
+			apiFindAllByApplication.extend({
+				networkProfile: z
+					.enum(["operator-testnet-1952", "operator-mainnet-fork"])
+					.optional(),
+			}),
+		)
 		.query(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				deployment: ["read"],
 			});
-			return await findLatestDewebPublishForApplication(input.applicationId);
+			return await findLatestDewebPublishForApplication(
+				input.applicationId,
+				input.networkProfile,
+			);
 		}),
+
+	listDeploymentNetworks: protectedProcedure.query(async () => {
+		const { listDeploymentNetworks } = await import(
+			"@tapehost/server/lib/deweb-publish/deployment-networks"
+		);
+		return listDeploymentNetworks();
+	}),
 
 	latestTapeAccess: protectedProcedure
 		.input(apiFindAllByApplication)
@@ -134,14 +176,28 @@ export const deploymentRouter = createTRPCRouter({
 	allCentralized: withPermission("deployment", "read").query(
 		async ({ ctx }) => {
 			const orgId = ctx.session.activeOrganizationId;
-			const accessedServices =
-				ctx.user.role !== "owner" && ctx.user.role !== "admin"
-					? (await findMemberByUserId(ctx.user.id, orgId)).accessedServices
-					: null;
-			if (accessedServices !== null && accessedServices.length === 0) {
-				return [];
+			const isPrivileged =
+				ctx.user.role === "owner" || ctx.user.role === "admin";
+			let accessedServices: string[] | null = null;
+			let accessedProjects: string[] | null = null;
+			if (IS_SERVERLESS) {
+				// Org membership grants visibility to all org project deploys.
+			} else if (!isPrivileged) {
+				const member = await findMemberByUserId(ctx.user.id, orgId);
+				accessedServices = member.accessedServices;
+				accessedProjects = member.accessedProjects;
 			}
-			return findAllDeploymentsCentralized(orgId, accessedServices);
+			const { normalizeDewebPublishSnapshot } = await import(
+				"@tapehost/server/lib/deweb-publish/snapshot"
+			);
+			const list = await findAllDeploymentsCentralized(orgId, {
+				accessedServices,
+				accessedProjects,
+			});
+			return list.map((row) => ({
+				...row,
+				dewebPublish: normalizeDewebPublishSnapshot(row.dewebPublish),
+			}));
 		},
 	),
 
@@ -207,6 +263,29 @@ export const deploymentRouter = createTRPCRouter({
 	allByType: protectedProcedure
 		.input(apiFindAllByType)
 		.query(async ({ input, ctx }) => {
+			if (input.type === "project") {
+				const project = await db.query.projects.findFirst({
+					where: eq(projects.projectId, input.id),
+				});
+				if (!project) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Project not found",
+					});
+				}
+				assertUserCanAccessProject(
+					project,
+					ctx.session.activeOrganizationId,
+				);
+				const { normalizeDewebPublishSnapshot } = await import(
+					"@tapehost/server/lib/deweb-publish/snapshot"
+				);
+				const list = await findAllDeploymentsByProjectId(input.id);
+				return list.map((row) => ({
+					...row,
+					dewebPublish: normalizeDewebPublishSnapshot(row.dewebPublish),
+				}));
+			}
 			if (input.type === "schedule") {
 				const schedule = await findScheduleById(input.id);
 				await assertHostScheduleAccess(

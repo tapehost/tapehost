@@ -6,12 +6,18 @@ import {
 } from "@tapehost/server";
 import { db } from "@tapehost/server/db";
 import { hasPermission } from "@tapehost/server/services/permission";
-import { eq } from "drizzle-orm";
+import { removeGitProvider } from "@/server/services/git-provider";
+import { and, eq, ne } from "drizzle-orm";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { Octokit } from "octokit";
 import { github } from "@/server/db/schema";
 import { IS_SERVERLESS } from "@/server/runtime/serverless";
 import { syncGitProviderNameFromInstallation } from "@/server/utils/github-installation-display";
+import {
+	githubSetupRedirectTarget,
+	parseGithubSetupState,
+} from "@tapehost/server/utils/github-setup-state";
+import { getPlatformGithubConfig } from "@/server/utils/platform-github";
 import { getPublicAppUrl } from "@/server/utils/public-app-url";
 
 type Query = {
@@ -28,16 +34,38 @@ export default async function handler(
 ) {
 	const { code, state, installation_id, githubUrl }: Query = req.query as Query;
 
-	const [action] = state?.split(":") ?? [];
+	const stateStr = typeof state === "string" ? state : undefined;
+	const parsedSetupState = parseGithubSetupState(stateStr);
+	let action: "gh_init" | "gh_setup" | null = null;
+
+	if (stateStr) {
+		const prefix = stateStr.split(":")[0];
+		if (prefix === "gh_init") {
+			action = "gh_init";
+		} else if (prefix === "gh_setup") {
+			action = "gh_setup";
+		}
+	}
+
+	const installationIdStr =
+		installation_id != null && String(installation_id).trim() !== ""
+			? String(installation_id)
+			: null;
+
+	// GitHub App Setup URL / post-install redirect often omits `state`.
+	if (!action && installationIdStr) {
+		action = "gh_setup";
+	}
+
+	if (!action) {
+		return res.status(400).json({ error: "Invalid state" });
+	}
 
 	if (action === "gh_init" && !code) {
 		return res.status(400).json({ error: "Missing code parameter" });
 	}
-	if (action === "gh_setup" && !installation_id) {
+	if (action === "gh_setup" && !installationIdStr) {
 		return res.status(400).json({ error: "Missing installation_id parameter" });
-	}
-	if (action !== "gh_init" && action !== "gh_setup") {
-		return res.status(400).json({ error: "Invalid state" });
 	}
 
 	const { user, session } = await validateRequest(req);
@@ -85,9 +113,42 @@ export default async function handler(
 			user.id,
 		);
 	} else if (action === "gh_setup") {
-		const githubId = state?.split(":")[1];
+		let githubId = parsedSetupState?.githubId ?? null;
+		let setupReturnTo = parsedSetupState?.returnTo ?? null;
+
 		if (!githubId) {
-			return res.status(400).json({ error: "Missing github provider id" });
+			if (!user || !session?.activeOrganizationId) {
+				return res.status(401).json({ error: "Unauthorized" });
+			}
+			const ctx = {
+				user: { id: user.id },
+				session: { activeOrganizationId: session.activeOrganizationId },
+			};
+			if (!(await hasPermission(ctx, { gitProviders: ["create"] }))) {
+				return res.status(403).json({ error: "Forbidden" });
+			}
+
+			const cfg = getPlatformGithubConfig();
+			if (!cfg) {
+				return res.status(400).json({
+					error: "Platform GitHub App is not configured",
+				});
+			}
+
+			const rows = await db.query.github.findMany({
+				where: eq(github.githubAppId, cfg.githubAppId),
+				with: { gitProvider: true },
+			});
+			const orgProvider = rows.find(
+				(row) =>
+					row.gitProvider.organizationId === session.activeOrganizationId,
+			);
+			if (!orgProvider) {
+				return res.status(404).json({
+					error: "GitHub provider not found for this organization",
+				});
+			}
+			githubId = orgProvider.githubId;
 		}
 
 		const provider = await db.query.github.findFirst({
@@ -105,17 +166,45 @@ export default async function handler(
 			return res.status(403).json({ error: "Forbidden" });
 		}
 
+		const duplicateInstallation = await db.query.github.findFirst({
+			where: and(
+				eq(github.githubInstallationId, installationIdStr),
+				ne(github.githubId, githubId),
+			),
+			with: { gitProvider: true },
+		});
+
+		if (
+			duplicateInstallation &&
+			duplicateInstallation.gitProvider.organizationId ===
+				provider.gitProvider.organizationId
+		) {
+			await removeGitProvider(provider.gitProvider.gitProviderId);
+
+			const base =
+				getPublicAppUrl()?.replace(/\/$/, "") ||
+				process.env.BETTER_AUTH_URL?.replace(/\/$/, "") ||
+				"";
+			const target = githubSetupRedirectTarget({
+				basePublicUrl: base,
+				serverless: IS_SERVERLESS,
+				returnTo: setupReturnTo,
+				outcome: "duplicate_installation",
+			});
+			return res.redirect(307, target);
+		}
+
 		await db
 			.update(github)
 			.set({
-				githubInstallationId: installation_id,
+				githubInstallationId: installationIdStr,
 			})
 			.where(eq(github.githubId, githubId))
 			.returning();
 
 		await syncGitProviderNameFromInstallation(
 			provider.gitProvider.gitProviderId,
-			String(installation_id),
+			installationIdStr,
 		);
 	}
 
@@ -123,8 +212,15 @@ export default async function handler(
 		getPublicAppUrl()?.replace(/\/$/, "") ||
 		process.env.BETTER_AUTH_URL?.replace(/\/$/, "") ||
 		"";
-	const path = IS_SERVERLESS ? "/projects/new" : "/git-providers";
-	const query = IS_SERVERLESS ? "?github=installed" : "";
-	const target = base ? `${base}${path}${query}` : `${path}${query}`;
+	const setupReturnTo =
+		action === "gh_setup"
+			? (parseGithubSetupState(stateStr)?.returnTo ?? null)
+			: null;
+	const target = githubSetupRedirectTarget({
+		basePublicUrl: base,
+		serverless: IS_SERVERLESS,
+		returnTo: setupReturnTo,
+		outcome: action === "gh_setup" ? "installed" : "none",
+	});
 	res.redirect(307, target);
 }

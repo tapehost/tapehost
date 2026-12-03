@@ -3,9 +3,19 @@ import os from "node:os";
 import path from "node:path";
 import { paths } from "@tapehost/server/constants";
 import { IS_SERVERLESS } from "@tapehost/server/runtime/serverless";
+import type { ProjectDeployUnit } from "@tapehost/server/types/deploy-unit";
 import type { ApplicationNested } from "@tapehost/server/utils/builders";
+
+type StaticBuildSource = ProjectDeployUnit & {
+	publishDirectory?: string | null;
+	projectIdForSpec: string;
+};
 import { cloneGithubRepository } from "@tapehost/server/utils/providers/github";
 import { execAsyncStream } from "@tapehost/server/utils/process/execAsync";
+import {
+	stagedCliZipExists,
+	stagedCliZipPath,
+} from "../../services/cli-source-staging";
 import { invokeTapehostBuild } from "./invoke";
 import { invokeDewebPublish } from "./publish-deweb";
 import type {
@@ -33,10 +43,53 @@ const dataRoots = () => {
 const usesRemoteTapehostBuildWorker = () =>
 	Boolean(process.env.TAPEHOST_BUILD_WORKER_URL?.trim());
 
+const toStaticSource = (
+	input: ProjectDeployUnit | ApplicationNested,
+): StaticBuildSource => {
+	if ("ownerUserId" in input) {
+		return {
+			...input,
+			projectIdForSpec: input.projectId,
+			publishDirectory: null,
+		};
+	}
+	return {
+		projectId: input.environment.projectId,
+		name: input.name,
+		appName: input.appName,
+		sourceType: input.sourceType,
+		buildType: input.buildType,
+		buildPath: input.buildPath,
+		owner: input.owner,
+		repository: input.repository,
+		branch: input.branch,
+		githubId: input.githubId,
+		enableSubmodules: input.enableSubmodules,
+		ownerUserId:
+			"ownerUserId" in input.environment.project
+				? (input.environment.project.ownerUserId ?? "")
+				: "",
+		organizationId: input.environment.project.organizationId,
+		projectIdForSpec: input.environment.projectId,
+		publishDirectory: input.publishDirectory,
+	};
+};
+
 export const prepareServerlessStaticSource = async (
-	application: ApplicationNested,
+	target: ProjectDeployUnit | ApplicationNested,
+	deploymentId: string,
 	log: (msg: string) => Promise<void>,
 ): Promise<string> => {
+	const application = toStaticSource(target);
+	if (application.sourceType === "cli") {
+		const zipPath = stagedCliZipPath(deploymentId);
+		if (!(await stagedCliZipExists(deploymentId))) {
+			throw new Error("CLI source upload missing for this deployment");
+		}
+		await log(`Using CLI upload ${zipPath}`);
+		return zipPath;
+	}
+
 	const outputPath = IS_SERVERLESS
 		? path.join(
 				os.tmpdir(),
@@ -74,22 +127,30 @@ export const prepareServerlessStaticSource = async (
 };
 
 export const buildServerlessStaticSpec = (
-	application: ApplicationNested,
+	target: ProjectDeployUnit | ApplicationNested,
 	deploymentId: string,
-	sourceDirPath: string,
+	sourcePath: string,
+	networkProfile?: string,
 ): TapehostBuildJobSpec => {
+	const application = toStaticSource(target);
 	const { workspaceRoot, artifactRoot } = dataRoots();
 	const rootDir =
 		application.buildPath && application.buildPath !== "/"
 			? application.buildPath.replace(/^\//, "")
 			: "";
+	const isCliZip = application.sourceType === "cli";
 	return {
 		deploymentId,
-		projectId: application.environment.projectId,
-		sourceDirPath,
+		projectId: application.projectIdForSpec,
+		...(isCliZip
+			? { sourceZipPath: sourcePath }
+			: { sourceDirPath: sourcePath }),
 		rootDirectory: rootDir || undefined,
 		outputDirectory: application.publishDirectory?.replace(/^\//, "") || undefined,
-		networkProfile: process.env.TAPEHOST_BUILD_NETWORK_PROFILE ?? "",
+		networkProfile:
+			networkProfile?.trim() ||
+			process.env.TAPEHOST_BUILD_NETWORK_PROFILE?.trim() ||
+			"operator-testnet-1952",
 		workspaceRoot,
 		artifactRoot,
 	};
@@ -122,9 +183,11 @@ export const publishStaticBundleToDeweb = async (
 	deploymentId: string,
 	log: (msg: string) => Promise<void>,
 	context?: {
-		applicationId: string;
+		applicationId?: string;
+		projectId?: string;
 		queueId?: string;
 		customerUserId?: string;
+		networkProfile?: string;
 		gasPreflightAck?: {
 			estimateDigest: string;
 			proceedDespiteLowBalance: boolean;
@@ -137,28 +200,33 @@ export const publishStaticBundleToDeweb = async (
 		);
 	}
 	await log("Publishing bundle to DeWEB…");
-	if (context?.applicationId && context.customerUserId) {
+	const deployUnitId = context?.projectId ?? context?.applicationId;
+	if (deployUnitId && context.customerUserId) {
 		const { assertDeploymentGasBeforePublish } = await import(
 			"@tapehost/server/lib/operator-publishing/assert-deployment-gas-before-publish"
 		);
 		await assertDeploymentGasBeforePublish({
-			applicationId: context.applicationId,
+			applicationId: deployUnitId,
+			projectId: context?.projectId,
 			deploymentId,
 			bundleDir,
 			customerUserId: context.customerUserId,
 			gasPreflightAck: context.gasPreflightAck,
+			networkProfile: context.networkProfile,
 		});
 		await log("Deployment gas preflight verified before publish");
 	}
 	let operatorFields: Partial<DewebPublishSpec> = {};
-	if (context?.applicationId) {
+	if (deployUnitId) {
 		const { resolveOperatorPublishPlan } = await import(
 			"../../lib/operator-publishing/resolve-publish-plan"
 		);
 		const plan = await resolveOperatorPublishPlan({
-			applicationId: context.applicationId,
+			applicationId: context?.projectId ? undefined : context?.applicationId,
+			projectId: context?.projectId,
 			deploymentId,
-			queueId: context.queueId ?? deploymentId,
+			queueId: context?.queueId ?? deploymentId,
+			networkProfile: context.networkProfile,
 		});
 		operatorFields = plan;
 	}

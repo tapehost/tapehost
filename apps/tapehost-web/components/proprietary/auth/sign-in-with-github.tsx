@@ -9,9 +9,13 @@ import { formatAuthError } from "@/lib/format-auth-error";
 
 type Props = {
 	lastUsed?: boolean;
+	redirectPath?: string;
 };
 
-export function SignInWithGithub({ lastUsed }: Props) {
+export function SignInWithGithub({
+	lastUsed,
+	redirectPath = "/home",
+}: Props) {
 	const [isLoading, setIsLoading] = useState(false);
 
 	const handleClick = async () => {
@@ -20,8 +24,10 @@ export function SignInWithGithub({ lastUsed }: Props) {
 		try {
 			const { error } = await authClient.signIn.social({
 				provider: "github",
-				callbackURL: "/home",
-				newUserCallbackURL: "/home?signup=github",
+				callbackURL: redirectPath,
+				newUserCallbackURL: redirectPath.includes("?")
+					? redirectPath
+					: `${redirectPath}?signup=github`,
 				errorCallbackURL: "/",
 			});
 			if (error) {

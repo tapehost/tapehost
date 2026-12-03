@@ -1,7 +1,6 @@
 import { render } from "@react-email/components";
 import { Resend } from "resend";
 import AccountDeletionCodeTemplate from "../emails/emails/account-deletion-code";
-import InvitationEmail from "../emails/emails/invitation";
 import VerifyEmailTemplate from "../emails/emails/verify-email";
 import { resolveAuthEmailFromAddress } from "../lib/auth-email-delivery";
 import { sendEmailNotification } from "../utils/notifications/utils";
@@ -96,13 +95,85 @@ export const renderInvitationEmail = async ({
 	inviteLink: string;
 	organizationName: string;
 }) => {
-	return render(
-		InvitationEmail({
-			inviteLink,
-			toEmail: email,
-			organizationName,
-		}),
-	);
+	// Plain HTML: react-email JSX needs React in scope in the API bundle.
+	return `
+		<p>You have been invited to join <strong>${organizationName}</strong> on Tapehost.</p>
+		<p>Sent to: ${email}</p>
+		<p><a href="${inviteLink}">Accept invitation</a></p>
+		<p>If you did not expect this email, you can ignore it.</p>
+	`;
+};
+
+const membersPageUrl = () => {
+	const appUrl =
+		process.env.TAPEHOST_PUBLIC_URL?.trim() ||
+		process.env.BETTER_AUTH_URL?.trim() ||
+		"http://localhost:5173";
+	return `${appUrl.replace(/\/$/, "")}/users`;
+};
+
+export const sendMemberJoinedNotificationEmail = async ({
+	ownerEmail,
+	organizationName,
+	memberName,
+	memberEmail,
+	memberRole,
+}: {
+	ownerEmail: string;
+	organizationName: string;
+	memberName: string;
+	memberEmail: string;
+	memberRole: string;
+}) => {
+	const subject = `${memberName} joined ${organizationName}`;
+	const text = `
+		<p><strong>${memberName}</strong> accepted your invitation and joined <strong>${organizationName}</strong> as <strong>${memberRole}</strong>.</p>
+		<p>Account: ${memberEmail}</p>
+		<p><a href="${membersPageUrl()}">View members</a></p>
+	`;
+	await sendEmail({ email: ownerEmail, subject, text });
+};
+
+export const sendInvitationDeclinedOwnerEmail = async ({
+	ownerEmail,
+	organizationName,
+	inviteeName,
+	invitationEmail,
+}: {
+	ownerEmail: string;
+	organizationName: string;
+	inviteeName: string;
+	invitationEmail: string;
+}) => {
+	const subject = `${inviteeName} declined your invitation to ${organizationName}`;
+	const text = `
+		<p><strong>${inviteeName}</strong> declined the invitation to join <strong>${organizationName}</strong>.</p>
+		<p>Invite was sent to: ${invitationEmail}</p>
+		<p><a href="${membersPageUrl()}">View invitations</a></p>
+	`;
+	await sendEmail({ email: ownerEmail, subject, text });
+};
+
+export const sendMemberLeftOwnerEmail = async ({
+	ownerEmail,
+	organizationName,
+	memberName,
+	memberEmail,
+	memberRole,
+}: {
+	ownerEmail: string;
+	organizationName: string;
+	memberName: string;
+	memberEmail: string;
+	memberRole: string;
+}) => {
+	const subject = `${memberName} left ${organizationName}`;
+	const text = `
+		<p><strong>${memberName}</strong> left <strong>${organizationName}</strong> (role: <strong>${memberRole}</strong>).</p>
+		<p>Account: ${memberEmail}</p>
+		<p><a href="${membersPageUrl()}">View members</a></p>
+	`;
+	await sendEmail({ email: ownerEmail, subject, text });
 };
 
 export const sendInvitationEmail = async ({

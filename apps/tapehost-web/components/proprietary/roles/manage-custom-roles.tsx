@@ -674,31 +674,29 @@ type CreateRoleSchema = z.infer<typeof createRoleSchema>;
 
 export const ManageCustomRoles = () => {
 	return (
-		<Card className="h-full bg-sidebar p-2.5 rounded-xl max-w-5xl mx-auto w-full">
-			<div className="rounded-xl bg-background shadow-md">
-				<CardHeader>
-					<CardTitle className="text-xl flex flex-row gap-2">
-						<ShieldCheck className="size-6 text-muted-foreground self-center" />
-						Custom Roles
-					</CardTitle>
-					<CardDescription>
-						Create and manage custom roles with fine-grained permissions
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="border-t pt-6">
-					<EnterpriseFeatureGate
-						lockedProps={{
-							title: "Custom Roles",
-							description:
-								"Custom roles with fine-grained permissions are part of Tapehost Enterprise. Add a valid license to create and assign custom roles.",
-							ctaLabel: "Go to License",
-						}}
-					>
-						<CustomRolesContent />
-					</EnterpriseFeatureGate>
-				</CardContent>
+		<section className="overflow-hidden rounded-xl border bg-background">
+			<header className="flex flex-col gap-1 border-b border-border/60 px-4 py-4 sm:px-5">
+				<h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+					<ShieldCheck className="size-5 text-muted-foreground" />
+					Custom roles
+				</h2>
+				<p className="text-sm text-muted-foreground">
+					Fine-grained permissions for enterprise teams.
+				</p>
+			</header>
+			<div className="px-4 py-4 sm:px-5 sm:py-5">
+				<EnterpriseFeatureGate
+					lockedProps={{
+						title: "Custom Roles",
+						description:
+							"Custom roles with fine-grained permissions are part of Tapehost Enterprise. Add a valid license to create and assign custom roles.",
+						ctaLabel: "Go to License",
+					}}
+				>
+					<CustomRolesContent />
+				</EnterpriseFeatureGate>
 			</div>
-		</Card>
+		</section>
 	);
 };
 

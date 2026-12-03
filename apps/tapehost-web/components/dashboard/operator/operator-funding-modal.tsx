@@ -1,5 +1,4 @@
 import copy from "copy-to-clipboard";
-import { formatDistanceToNow } from "date-fns";
 import { Copy, ExternalLink, Loader2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -80,12 +79,6 @@ export const OperatorFundingModal = ({
 							<p>
 								<span className="text-muted-foreground">Gas token </span>
 								{snapshot.nativeSymbol}
-							</p>
-							<p className="text-xs text-muted-foreground">
-								Last checked{" "}
-								{formatDistanceToNow(new Date(snapshot.checkedAt), {
-									addSuffix: true,
-								})}
 							</p>
 						</div>
 					</div>

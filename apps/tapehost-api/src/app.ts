@@ -12,6 +12,8 @@ import { auth } from "../server/lib/auth.js";
 import { IS_SERVERLESS } from "../server/runtime/serverless.js";
 import { registerDeploymentWorkerRoutes } from "../server/internal/deployment-worker-routes.js";
 import { registerOperatorSigningRoutes } from "../server/internal/operator-signing-routes.js";
+import { registerCliDeviceRoutes } from "../server/internal/cli-device-routes.js";
+import { registerCliDeployRoutes } from "../server/internal/cli-deploy-routes.js";
 import { registerStudioInternalRoutes } from "../server/internal/studio-routes.js";
 import { registerStudioDevUiProxy } from "../server/studio/studio-api-proxy.js";
 import { testnetRpcProxy } from "../server/utils/testnet-rpc-proxy.js";
@@ -72,9 +74,11 @@ let prepared: Promise<Express> | null = null;
 
 export const prepareApp = async (app: Express): Promise<Express> => {
 	await registerNextApiRoutes(app);
+	registerCliDeployRoutes(app);
 	app.use(express.json({ limit: "25mb" }));
 	registerDeploymentWorkerRoutes(app);
 	registerOperatorSigningRoutes(app);
+	registerCliDeviceRoutes(app);
 	registerStudioInternalRoutes(app);
 	if (process.env.TAPEHOST_STUDIO_EMBEDDED !== "0") {
 		try {

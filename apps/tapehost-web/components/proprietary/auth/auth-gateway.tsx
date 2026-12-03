@@ -165,10 +165,16 @@ const AuthGatewayContent = ({
 			{hasAuthMethods ? (
 				<div className="flex w-full flex-col gap-2.5">
 					{googleEnabled ? (
-						<SignInWithGoogle lastUsed={isLast("google")} />
+						<SignInWithGoogle
+							lastUsed={isLast("google")}
+							redirectPath={redirectPath}
+						/>
 					) : null}
 					{githubEnabled ? (
-						<SignInWithGithub lastUsed={isLast("github")} />
+						<SignInWithGithub
+							lastUsed={isLast("github")}
+							redirectPath={redirectPath}
+						/>
 					) : null}
 					{walletEnabled ? (
 						<ContinueWithWallet

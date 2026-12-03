@@ -28,3 +28,35 @@ export function getAvatarType(value?: string | null) {
 
 	return value;
 }
+
+/** Image URLs only — omit solid colors and invalid values (for `AvatarImage` src). */
+export function resolveAvatarImageSrc(value?: string | null): string | undefined {
+	if (!value?.trim()) return undefined;
+	const trimmed = value.trim();
+	if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
+		return trimmed;
+	}
+	if (trimmed.startsWith("//")) {
+		return `https:${trimmed}`;
+	}
+	if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+		return trimmed;
+	}
+	if (trimmed.startsWith("/")) {
+		return trimmed;
+	}
+	return undefined;
+}
+
+export function resolveSolidAvatarBackground(
+	value?: string | null,
+): string | undefined {
+	if (!isSolidColorAvatar(value) || !value?.trim()) {
+		return undefined;
+	}
+	const trimmed = value.trim();
+	if (trimmed.startsWith("color:")) {
+		return trimmed.slice("color:".length) || undefined;
+	}
+	return trimmed;
+}

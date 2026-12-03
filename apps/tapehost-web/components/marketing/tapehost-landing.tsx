@@ -1,18 +1,11 @@
-import copy from "copy-to-clipboard";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import Link from "next/link";
+import { CliInstallPanel } from "@/components/marketing/cli-install-panel";
 import { LandingNav, landingNav } from "@/components/marketing/landing-nav";
 import { MarketingSectionBackdrop } from "@/components/marketing/marketing-section-backdrop";
+import { CircuitBoard } from "@/components/marketing/circuit-board";
 import MagicBento from "@/components/marketing/magic-bento";
 import "@/styles/marketing.css";
-
-const HeroMark3D = lazy(() =>
-	import("@/components/marketing/hero-mark-3d").then((module) => ({
-		default: module.HeroMark3D,
-	})),
-);
-
-const installCommand = "curl -fsSL https://tapehost.cloud/install.sh | sh";
 
 const TAPEHOST_MARK_PATHS = [
 	"M31.6822 29H98.8822L82.2822 94H13.8822L31.6822 29Z",
@@ -66,10 +59,96 @@ function FooterMarqueeRow({ duplicate }: { duplicate?: boolean }) {
 	);
 }
 
+const footerMarqueeScrollFactor = 0.55;
+const footerMarqueeLoopSeconds = 90;
+// Decay rate k ≈ 2.3/s so e^(-k*2) ≈ 1% (~2s taper-off after scrolling stops).
+const footerMarqueeDecayRate = 2.3;
+
 function FooterMarquee() {
+	const containerRef = useRef<HTMLDivElement>(null);
+	const trackRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const container = containerRef.current;
+		const track = trackRef.current;
+		if (!container || !track) {
+			return;
+		}
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			return;
+		}
+
+		let halfWidth = track.scrollWidth / 2;
+		let offset = -halfWidth;
+		let scrollVelocity = 0;
+		let lastTime = performance.now();
+		let lastScrollY = window.scrollY;
+		let rafId = 0;
+		let visible = false;
+
+		const tick = (now: number) => {
+			const dt = Math.min((now - lastTime) / 1000, 0.1);
+			lastTime = now;
+
+			const scrollY = window.scrollY;
+			const scrollDelta = scrollY - lastScrollY;
+			lastScrollY = scrollY;
+
+			if (scrollDelta !== 0) {
+				scrollVelocity +=
+					scrollDelta * footerMarqueeScrollFactor * footerMarqueeDecayRate;
+			}
+
+			if (halfWidth > 0) {
+				const baseSpeed = halfWidth / footerMarqueeLoopSeconds;
+				offset += (baseSpeed + scrollVelocity) * dt;
+				// Wrap seamlessly into [-halfWidth, 0) across the duplicated row.
+				offset = (((offset % halfWidth) + halfWidth) % halfWidth) - halfWidth;
+				track.style.transform = `translate3d(${offset}px, 0, 0)`;
+			}
+
+			scrollVelocity *= Math.exp(-footerMarqueeDecayRate * dt);
+			if (Math.abs(scrollVelocity) < 0.1) {
+				scrollVelocity = 0;
+			}
+
+			if (visible) {
+				rafId = requestAnimationFrame(tick);
+			}
+		};
+
+		const resizeObserver = new ResizeObserver(() => {
+			halfWidth = track.scrollWidth / 2;
+		});
+		resizeObserver.observe(track);
+
+		const intersectionObserver = new IntersectionObserver((entries) => {
+			const isIntersecting = entries.some((entry) => entry.isIntersecting);
+			if (isIntersecting === visible) {
+				return;
+			}
+			visible = isIntersecting;
+			if (visible) {
+				lastTime = performance.now();
+				lastScrollY = window.scrollY;
+				rafId = requestAnimationFrame(tick);
+			} else {
+				scrollVelocity = 0;
+				cancelAnimationFrame(rafId);
+			}
+		});
+		intersectionObserver.observe(container);
+
+		return () => {
+			cancelAnimationFrame(rafId);
+			intersectionObserver.disconnect();
+			resizeObserver.disconnect();
+		};
+	}, []);
+
 	return (
-		<div className="th-footer-marquee" aria-hidden>
-			<div className="th-footer-marquee-track">
+		<div className="th-footer-marquee" ref={containerRef} aria-hidden>
+			<div className="th-footer-marquee-track" ref={trackRef}>
 				<FooterMarqueeRow />
 				<FooterMarqueeRow duplicate />
 			</div>
@@ -78,78 +157,48 @@ function FooterMarquee() {
 }
 
 function HeroMarkHero() {
-	const [cloth, setCloth] = useState(true);
-	const toggle = () => setCloth((value) => !value);
-
-	return (
-		<div
-			className="th-mark-3d th-mark-toggle"
-			role="button"
-			tabIndex={0}
-			onClick={toggle}
-			onKeyDown={(event) => {
-				if (event.key === "Enter" || event.key === " ") {
-					event.preventDefault();
-					toggle();
-				}
-			}}
-			aria-label={
-				cloth ? "Show classic Tapehost mark" : "Show cloth Tapehost mark"
-			}
-		>
-			{cloth ? (
-				<Suspense fallback={<HeroMarkClassic />}>
-					<HeroMark3D className="th-mark-3d-host" />
-				</Suspense>
-			) : (
-				<HeroMarkClassic />
-			)}
-		</div>
-	);
+	return <HeroMarkClassic />;
 }
 
 const bentoItems = [
 	{
-		title: "Deploy to TapeOut",
-		description:
-			"Connect a repo and publish. Your static site lands on DeWEB with a link you can open.",
+		title: "Connect a repo",
+		description: "Link GitHub and pick a branch. Pushes can deploy automatically.",
 		label: "Deploy",
 		visual: "analytics" as const,
 		href: "/register",
 	},
 	{
 		title: "One dashboard",
-		description: "Projects, builds, domains, and deployment history in one place.",
+		description: "Projects, build logs, domains, and deploy history.",
 		label: "Dashboard",
 		visual: "dashboard" as const,
 	},
 	{
 		title: "Branch previews",
-		description: "Share a preview URL before you promote a branch to production.",
+		description: "Share a preview URL before production.",
 		label: "Previews",
 		visual: "collaboration" as const,
 		colSpan: 2,
 		rowSpan: 2,
 	},
 	{
-		title: "Off-box builds",
-		description:
-			"Tapehost builds on a worker. You get the release without running compile jobs yourself.",
+		title: "Hosted builds",
+		description: "We run the build on push and publish when it passes.",
 		label: "Build",
 		visual: "automation" as const,
 		colSpan: 2,
 		rowSpan: 2,
 	},
 	{
-		title: "Connected on TapeOut",
-		description:
-			"Tapehost links your repo to GitHub, X Layer, and TapeOut so publish and read use the same stack.",
-		label: "Stack",
+		title: "Publish to DeWEB",
+		description: "The live site is published to DeWEB when the deploy finishes.",
+		label: "DeWEB",
 		visual: "integration" as const,
 	},
 	{
 		title: "Tape viewer",
-		description: "Open the live site the way the chain reads it on TapeOut.",
+		description: "Open the published release in the browser.",
 		label: "Viewer",
 		visual: "security" as const,
 	},
@@ -158,46 +207,195 @@ const bentoItems = [
 const steps = [
 	{
 		n: "01",
-		title: "Build",
-		body: "A worker clones the project and produces the static output.",
+		title: "Connect GitHub",
+		body: "App, repo, branch.",
 	},
 	{
 		n: "02",
-		title: "Publish",
-		body: "That output is published to DeWEB and receives an address.",
+		title: "Push to deploy",
+		body: "Each push builds and publishes.",
 	},
 	{
 		n: "03",
-		title: "Open",
-		body: "Domains, previews, and the tape viewer all point at the same release.",
+		title: "Go live",
+		body: "URL, previews, custom domain.",
 	},
 ];
 
+// Staggered/interlocking 6-column -15deg Tapehost parallelogram gate.
+const gateColumns = Array.from({ length: 6 }, (_, index) => index);
+
+// Exponential settle rate (~1.8–2s inertial taper-off after scrolling stops).
+const scrollSettleDecay = 2.6;
+const clamp01 = (value: number) => (value <= 0 ? 0 : value >= 1 ? 1 : value);
+const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
 export function TapehostLanding() {
 	const rootRef = useRef<HTMLDivElement>(null);
-	const [copied, setCopied] = useState(false);
+	const heroRef = useRef<HTMLElement>(null);
+	const productRef = useRef<HTMLElement>(null);
+	const howRef = useRef<HTMLElement>(null);
+	const lightRef = useRef<HTMLElement>(null);
+	const cliRef = useRef<HTMLElement>(null);
+	const ctaRef = useRef<HTMLElement>(null);
+	const stepRefs = useRef<Array<HTMLLIElement | null>>([]);
 
 	useEffect(() => {
 		const root = rootRef.current;
-		if (!root) {
+		const hero = heroRef.current;
+		const product = productRef.current;
+		const how = howRef.current;
+		const light = lightRef.current;
+		const cli = cliRef.current;
+		const cta = ctaRef.current;
+		if (!root || !hero || !product || !how || !light || !cli || !cta) {
 			return;
 		}
-		const nodes = root.querySelectorAll(".th-reveal");
-		const observer = new IntersectionObserver(
-			(entries) => {
-				for (const entry of entries) {
-					if (entry.isIntersecting) {
-						entry.target.classList.add("is-in");
-						observer.unobserve(entry.target);
-					}
-				}
-			},
-			{ threshold: 0.2 },
-		);
-		for (const node of nodes) {
-			observer.observe(node);
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			return;
 		}
-		return () => observer.disconnect();
+
+		let vh = 1;
+		let docMaxScroll = 1;
+		let heroHeight = 1;
+		let productTop = 0;
+		let howTop = 0;
+		let howHeight = 1;
+		let lightTop = 0;
+		let lightHeight = 1;
+		let cliTop = 0;
+		let ctaTop = 0;
+
+		const measure = () => {
+			const scrollY = window.scrollY;
+			vh = Math.max(window.innerHeight, 1);
+			docMaxScroll = Math.max(
+				document.documentElement.scrollHeight - vh,
+				1,
+			);
+			heroHeight = Math.max(hero.getBoundingClientRect().height, 1);
+			productTop = product.getBoundingClientRect().top + scrollY;
+			const howRect = how.getBoundingClientRect();
+			howTop = howRect.top + scrollY;
+			howHeight = Math.max(howRect.height, 1);
+			const lightRect = light.getBoundingClientRect();
+			lightTop = lightRect.top + scrollY;
+			lightHeight = Math.max(lightRect.height, 1);
+			cliTop = cli.getBoundingClientRect().top + scrollY;
+			ctaTop = cta.getBoundingClientRect().top + scrollY;
+		};
+
+		const sectionProgress = (
+			y: number,
+			top: number,
+			startRatio: number,
+			endRatio: number,
+		) => {
+			// Clamp endY to docMaxScroll so bottom sections reach 1.0 on tall viewports.
+			const endY = Math.min(top - vh * endRatio, docMaxScroll);
+			const startY = Math.min(
+				top - vh * startRatio,
+				endY - Math.max(vh * 0.25, 120),
+			);
+			return clamp01((y - startY) / Math.max(endY - startY, 1));
+		};
+
+		const updateGateTrigger = () => {
+			const lightMid = lightTop + lightHeight * 0.5;
+			light.classList.toggle("is-open", window.scrollY >= lightMid - vh * 0.75);
+		};
+
+		const apply = (y: number) => {
+			const style = root.style;
+			style.setProperty("--th-hero-p", clamp01(y / heroHeight).toFixed(4));
+
+			style.setProperty(
+				"--th-product-p",
+				easeOutCubic(sectionProgress(y, productTop, 0.92, 0.45)).toFixed(4),
+			);
+			style.setProperty(
+				"--th-bento-p",
+				easeOutCubic(sectionProgress(y, productTop, 0.82, 0.25)).toFixed(4),
+			);
+
+			const howParallax = clamp01((vh - (howTop - y)) / (vh + howHeight));
+			const howHeadP = easeOutCubic(sectionProgress(y, howTop, 0.92, 0.48));
+			const howStepsRaw = sectionProgress(y, howTop, 0.82, 0.18);
+			style.setProperty("--th-how-parallax", howParallax.toFixed(4));
+			style.setProperty("--th-how-head-p", howHeadP.toFixed(4));
+			for (let i = 0; i < stepRefs.current.length; i++) {
+				const stepEl = stepRefs.current[i];
+				if (!stepEl) {
+					continue;
+				}
+				const stepP = easeOutCubic(clamp01((howStepsRaw - i * 0.22) / 0.56));
+				stepEl.style.setProperty("--th-step-p", stepP.toFixed(4));
+			}
+
+			const cliRaw = sectionProgress(y, cliTop, 0.92, 0.36);
+			style.setProperty("--th-cli-p", easeOutCubic(cliRaw).toFixed(4));
+			style.setProperty(
+				"--th-cli-type",
+				clamp01((cliRaw - 0.1) / 0.78).toFixed(4),
+			);
+
+			style.setProperty(
+				"--th-cta-p",
+				easeOutCubic(sectionProgress(y, ctaTop, 0.94, 0.38)).toFixed(4),
+			);
+		};
+
+		let targetY = window.scrollY;
+		let currentY = targetY;
+		let lastTime = performance.now();
+		let rafId = 0;
+
+		const tick = (now: number) => {
+			const dt = Math.min((now - lastTime) / 1000, 0.1);
+			lastTime = now;
+			targetY = window.scrollY;
+
+			const diff = targetY - currentY;
+			if (Math.abs(diff) <= 0.15) {
+				currentY = targetY;
+				apply(currentY);
+				rafId = 0;
+				return;
+			}
+
+			currentY += diff * (1 - Math.exp(-scrollSettleDecay * dt));
+			apply(currentY);
+			rafId = requestAnimationFrame(tick);
+		};
+
+		const wake = () => {
+			targetY = window.scrollY;
+			updateGateTrigger();
+			if (rafId === 0) {
+				lastTime = performance.now();
+				rafId = requestAnimationFrame(tick);
+			}
+		};
+
+		measure();
+		updateGateTrigger();
+		apply(currentY);
+
+		const resizeObserver = new ResizeObserver(() => {
+			measure();
+			wake();
+		});
+		resizeObserver.observe(root);
+		window.addEventListener("scroll", wake, { passive: true });
+		window.addEventListener("resize", wake, { passive: true });
+
+		return () => {
+			cancelAnimationFrame(rafId);
+			resizeObserver.disconnect();
+			window.removeEventListener("scroll", wake);
+			window.removeEventListener("resize", wake);
+		};
 	}, []);
 
 	return (
@@ -205,18 +403,16 @@ export function TapehostLanding() {
 			<div className="th-ambient" aria-hidden />
 			<LandingNav />
 			<main className="th-main">
-				<section className="th-hero">
+				<section className="th-hero" ref={heroRef}>
 					<div className="th-wrap th-hero-grid">
 						<div className="th-hero-copy">
-							<p className="th-kicker">Static hosting on TapeOut</p>
+							<p className="th-kicker">Static hosting from GitHub</p>
 							<h1>
-								Deploy sites
-								<br />
-								to DeWEB
+								<span className="block">Ship your site</span>
+								<span className="mt-4 block">to DeWEB</span>
 							</h1>
 							<p className="th-lede">
-								Tapehost builds your site off-box, publishes it to DeWEB, and
-								keeps deployments, domains, and previews in one dashboard.
+								GitHub in, deploy on push, live on DeWEB.
 							</p>
 							<div className="th-actions">
 								<Link className="th-btn th-btn-primary" href="/register">
@@ -231,19 +427,13 @@ export function TapehostLanding() {
 					</div>
 				</section>
 
-				<section className="th-section" id="product">
+				<section className="th-section" id="product" ref={productRef}>
 					<div className="th-wrap">
-						<div className="th-split th-reveal">
-							<div>
-								<p className="th-kicker">Product</p>
-								<h2>Everything required to publish a static site</h2>
-							</div>
-							<p>
-								Build off-box. Publish to DeWEB. Manage the release from one
-								dashboard.
-							</p>
+						<div className="th-product-head">
+							<p className="th-kicker">Product</p>
+							<h2>Repo in, live URL out</h2>
 						</div>
-						<div className="mt-10">
+						<div className="mt-10 th-bento-stage">
 							<MagicBento
 								items={bentoItems}
 								radius={8}
@@ -253,19 +443,29 @@ export function TapehostLanding() {
 					</div>
 				</section>
 
-				<section className="th-section th-has-backdrop" id="how">
+				<section
+					className="th-section th-has-backdrop"
+					id="how"
+					ref={howRef}
+				>
 					<MarketingSectionBackdrop
 						kind="image"
 						src="/marketing/motion-track.jpg"
 					/>
 					<div className="th-wrap">
-						<div className="th-reveal">
+						<div className="th-how-head">
 							<p className="th-kicker">How it works</p>
 							<h2>From repo to live site</h2>
 						</div>
 						<ol className="th-steps">
-							{steps.map((step) => (
-								<li className="th-step" key={step.n}>
+							{steps.map((step, index) => (
+								<li
+									className="th-step"
+									key={step.n}
+									ref={(element) => {
+										stepRefs.current[index] = element;
+									}}
+								>
 									<b>{step.n}</b>
 									<div>
 										<h3>{step.title}</h3>
@@ -277,45 +477,61 @@ export function TapehostLanding() {
 					</div>
 				</section>
 
-				<section className="th-section th-band" id="cli">
+				<section className="th-section th-band" id="cli" ref={cliRef}>
 					<div className="th-wrap th-cli-grid">
-						<div className="th-reveal">
+						<div className="th-cli-copy">
 							<p className="th-kicker">CLI</p>
-							<h2>Install the Tapehost CLI</h2>
+							<h2>Deploy from your terminal</h2>
 							<p className="th-lede">
-								The CLI is not available yet. This is the command it will use.
+								Same deploys from terminal or CI. Node.js 22+.
 							</p>
 						</div>
-						<div className="th-term">
-							<div className="th-term-bar">
-								<i />
-								<i />
-								<i />
-								<em>tapehost</em>
-								<button
-									type="button"
-									className="th-copy"
-									onClick={() => {
-										copy(installCommand);
-										setCopied(true);
-									}}
-								>
-									{copied ? "Copied" : "Copy"}
-								</button>
-							</div>
-							<pre>
-								<span className="th-prompt">$</span>
-								{installCommand}
-							</pre>
-							<p className="th-soon">Not available yet</p>
-						</div>
+						<CliInstallPanel />
 					</div>
 				</section>
 
-				<section className="th-section th-cta">
-					<div className="th-wrap">
+				<section className="th-light-band" id="xlayer" ref={lightRef}>
+					<div className="th-gate-panel th-gate-panel-top" aria-hidden>
+						<div className="th-gate-curtain" />
+						<div className="th-gate-teeth">
+							{gateColumns.map((column) => (
+								<span
+									key={column}
+									className={
+										column % 2 === 0 ? "th-gate-tooth" : "th-gate-gap"
+									}
+								/>
+							))}
+						</div>
+					</div>
+
+					<div className="th-light-body">
+						<CircuitBoard />
+					</div>
+
+					<div className="th-xlayer-header">
+						<h2 className="th-xlayer-title">Powered by X Layer</h2>
+					</div>
+
+					<div className="th-gate-panel th-gate-panel-bottom" aria-hidden>
+						<div className="th-gate-teeth">
+							{gateColumns.map((column) => (
+								<span
+									key={column}
+									className={
+										column % 2 === 1 ? "th-gate-tooth" : "th-gate-gap"
+									}
+								/>
+							))}
+						</div>
+						<div className="th-gate-curtain" />
+					</div>
+				</section>
+
+				<section className="th-section th-cta" ref={ctaRef}>
+					<div className="th-wrap th-cta-inner">
 						<p className="th-kicker">Get started</p>
-						<h2>Publish your next site on DeWEB</h2>
+						<h2>Connect GitHub and publish to DeWEB</h2>
 						<div className="th-actions">
 							<Link className="th-btn th-btn-primary" href="/register">
 								Create an account
@@ -336,23 +552,19 @@ export function TapehostLanding() {
 								<img src="/logo.svg" alt="" />
 								tapehost
 							</a>
-							<h2>Sites on DeWEB.</h2>
-							<p>Build off-box. Publish to DeWEB. Manage the release in Tapehost.</p>
+							<h2>GitHub → DeWEB.</h2>
+							<p>Build, publish, manage.</p>
 						</div>
-						{landingNav
-							.filter((group) =>
-								["products", "developers", "support"].includes(group.id),
-							)
-							.map((group) => (
-								<div className="th-footer-col" key={group.id}>
-									<h3>{group.label}</h3>
-									{group.items.map((item) => (
-										<button key={item.title} type="button">
-											{item.title}
-										</button>
-									))}
-								</div>
-							))}
+						{landingNav.map((group) => (
+							<div className="th-footer-col" key={group.id}>
+								<h3>{group.label}</h3>
+								{group.items.map((item) => (
+									<a key={item.title} href={item.href}>
+										{item.title}
+									</a>
+								))}
+							</div>
+						))}
 					</div>
 					<div className="th-footer-legal">
 						<span>Tapehost</span>
