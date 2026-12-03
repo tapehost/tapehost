@@ -132,6 +132,15 @@
 	}
 }
 
+/* Same horizontal inset as marketing `.th-wrap` (landing nav). */
+@layer components {
+	.site-wrap,
+	.th-wrap {
+		width: min(76rem, calc(100% - 2.5rem));
+		margin-inline: auto;
+	}
+}
+
 body[data-scroll-locked] [data-slot="sidebar-inset"] {
 	overflow: hidden !important;
 }

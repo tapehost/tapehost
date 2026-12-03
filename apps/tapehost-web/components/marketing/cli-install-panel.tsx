@@ -7,7 +7,7 @@ const installCommand =
 const cliInstallTabs = [
 	{
 		id: "script",
-		label: "Install script",
+		label: "curl",
 		icon: "/marketing/cli/bash.svg",
 		command: installCommand,
 	},

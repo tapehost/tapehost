@@ -5,18 +5,22 @@ import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skel
 import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
 
 /** App entry: signed-in users → dashboard; signed-out → landing. */
+const isForcedLanding = (landing: string | string[] | undefined) =>
+	landing === "1" || landing === "true";
+
 export default function HomePage() {
 	const router = useRouter();
 	const { isAuthenticated, sessionKnown } = useTapehostSession();
+	const forceLanding = isForcedLanding(router.query.landing);
 
 	useEffect(() => {
-		if (!sessionKnown || !isAuthenticated) {
+		if (!sessionKnown || !isAuthenticated || forceLanding) {
 			return;
 		}
 		void router.replace("/home");
-	}, [isAuthenticated, sessionKnown, router]);
+	}, [forceLanding, isAuthenticated, sessionKnown, router]);
 
-	if (!sessionKnown || isAuthenticated) {
+	if (!sessionKnown || (isAuthenticated && !forceLanding)) {
 		return <DashboardShellSkeleton />;
 	}
 
