@@ -162,46 +162,43 @@ function HeroMarkHero() {
 
 const bentoItems = [
 	{
-		title: "Deploy to TapeOut",
-		description:
-			"Connect a repo and publish. Your static site lands on DeWEB with a link you can open.",
+		title: "Connect a repo",
+		description: "Link GitHub and pick a branch. Pushes can deploy automatically.",
 		label: "Deploy",
 		visual: "analytics" as const,
 		href: "/register",
 	},
 	{
 		title: "One dashboard",
-		description: "Projects, builds, domains, and deployment history in one place.",
+		description: "Projects, build logs, domains, and deploy history.",
 		label: "Dashboard",
 		visual: "dashboard" as const,
 	},
 	{
 		title: "Branch previews",
-		description: "Share a preview URL before you promote a branch to production.",
+		description: "Share a preview URL before production.",
 		label: "Previews",
 		visual: "collaboration" as const,
 		colSpan: 2,
 		rowSpan: 2,
 	},
 	{
-		title: "Off-box builds",
-		description:
-			"Tapehost builds on a worker. You get the release without running compile jobs yourself.",
+		title: "Hosted builds",
+		description: "We run the build on push and publish when it passes.",
 		label: "Build",
 		visual: "automation" as const,
 		colSpan: 2,
 		rowSpan: 2,
 	},
 	{
-		title: "Connected on TapeOut",
-		description:
-			"Tapehost links your repo to GitHub, X Layer, and TapeOut so publish and read use the same stack.",
-		label: "Stack",
+		title: "Publish to DeWEB",
+		description: "The live site is published to DeWEB when the deploy finishes.",
+		label: "DeWEB",
 		visual: "integration" as const,
 	},
 	{
 		title: "Tape viewer",
-		description: "Open the live site the way the chain reads it on TapeOut.",
+		description: "Open the published release in the browser.",
 		label: "Viewer",
 		visual: "security" as const,
 	},
@@ -210,18 +207,18 @@ const bentoItems = [
 const steps = [
 	{
 		n: "01",
-		title: "Build",
-		body: "A worker clones the project and produces the static output.",
+		title: "Connect GitHub",
+		body: "App, repo, branch.",
 	},
 	{
 		n: "02",
-		title: "Publish",
-		body: "That output is published to DeWEB and receives an address.",
+		title: "Push to deploy",
+		body: "Each push builds and publishes.",
 	},
 	{
 		n: "03",
-		title: "Open",
-		body: "Domains, previews, and the tape viewer all point at the same release.",
+		title: "Go live",
+		body: "URL, previews, custom domain.",
 	},
 ];
 
@@ -409,15 +406,13 @@ export function TapehostLanding() {
 				<section className="th-hero" ref={heroRef}>
 					<div className="th-wrap th-hero-grid">
 						<div className="th-hero-copy">
-							<p className="th-kicker">Static hosting on TapeOut</p>
+							<p className="th-kicker">Static hosting from GitHub</p>
 							<h1>
-								Deploy sites
-								<br />
-								to DeWEB
+								<span className="block">Ship your site</span>
+								<span className="mt-4 block">to DeWEB</span>
 							</h1>
 							<p className="th-lede">
-								Tapehost builds your site off-box, publishes it to DeWEB, and
-								keeps deployments, domains, and previews in one dashboard.
+								GitHub in, deploy on push, live on DeWEB.
 							</p>
 							<div className="th-actions">
 								<Link className="th-btn th-btn-primary" href="/register">
@@ -434,15 +429,9 @@ export function TapehostLanding() {
 
 				<section className="th-section" id="product" ref={productRef}>
 					<div className="th-wrap">
-						<div className="th-split th-product-head">
-							<div>
-								<p className="th-kicker">Product</p>
-								<h2>Everything required to publish a static site</h2>
-							</div>
-							<p>
-								Build off-box. Publish to DeWEB. Manage the release from one
-								dashboard.
-							</p>
+						<div className="th-product-head">
+							<p className="th-kicker">Product</p>
+							<h2>Repo in, live URL out</h2>
 						</div>
 						<div className="mt-10 th-bento-stage">
 							<MagicBento
@@ -492,10 +481,9 @@ export function TapehostLanding() {
 					<div className="th-wrap th-cli-grid">
 						<div className="th-cli-copy">
 							<p className="th-kicker">CLI</p>
-							<h2>Install the Tapehost CLI</h2>
+							<h2>Deploy from your terminal</h2>
 							<p className="th-lede">
-								Install globally, log in, and deploy from the terminal. Node.js
-								22+ required.
+								Same deploys from terminal or CI. Node.js 22+.
 							</p>
 						</div>
 						<CliInstallPanel />
@@ -543,7 +531,7 @@ export function TapehostLanding() {
 				<section className="th-section th-cta" ref={ctaRef}>
 					<div className="th-wrap th-cta-inner">
 						<p className="th-kicker">Get started</p>
-						<h2>Publish your next site on DeWEB</h2>
+						<h2>Connect GitHub and publish to DeWEB</h2>
 						<div className="th-actions">
 							<Link className="th-btn th-btn-primary" href="/register">
 								Create an account
@@ -564,23 +552,19 @@ export function TapehostLanding() {
 								<img src="/logo.svg" alt="" />
 								tapehost
 							</a>
-							<h2>Sites on DeWEB.</h2>
-							<p>Build off-box. Publish to DeWEB. Manage the release in Tapehost.</p>
+							<h2>GitHub → DeWEB.</h2>
+							<p>Build, publish, manage.</p>
 						</div>
-						{landingNav
-							.filter((group) =>
-								["products", "developers", "support"].includes(group.id),
-							)
-							.map((group) => (
-								<div className="th-footer-col" key={group.id}>
-									<h3>{group.label}</h3>
-									{group.items.map((item) => (
-										<button key={item.title} type="button">
-											{item.title}
-										</button>
-									))}
-								</div>
-							))}
+						{landingNav.map((group) => (
+							<div className="th-footer-col" key={group.id}>
+								<h3>{group.label}</h3>
+								{group.items.map((item) => (
+									<a key={item.title} href={item.href}>
+										{item.title}
+									</a>
+								))}
+							</div>
+						))}
 					</div>
 					<div className="th-footer-legal">
 						<span>Tapehost</span>

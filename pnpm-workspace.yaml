@@ -1,5 +1,6 @@
 packages:
   - "apps/tapehost-api"
+  - "apps/tapehost-docs"
   - "apps/tapehost-web"
   - "packages/server"
   - "packages/trpc-openapi"

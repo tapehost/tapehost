@@ -11,6 +11,7 @@ alwaysApply: true
 |-----------|------|
 | **tapehost-web** | Vercel (static + edge) |
 | **tapehost-api** | Vercel (HTTP, tRPC, auth, Postgres queue) |
+| **tapehost-docs** | Vercel (static VitePress build) at `docs.testnet.tapehost.com` |
 | **tapehost-build worker** | Go only — AWS Lambda, Cloud Run, Fly, Railway, Vercel Sandbox *for worker image tests*, etc. **Never** co-locate with tapehost-api on Vercel |
 
 ## Control plane vs worker

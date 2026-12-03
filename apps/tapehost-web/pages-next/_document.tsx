@@ -30,7 +30,7 @@ export default function Document({
 	const title = appName || "Tapehost";
 	const description =
 		appDescription ||
-		"Build off-box. Publish to DeWEB. Manage deployments, domains, and previews in one dashboard.";
+		"Ship static sites from GitHub to DeWEB on TapeOut. Auto deploy on push, previews, domains—no self-hosted publish stack.";
 
 	let ogImage = ogImageUrl || "/og.png";
 	if (ogImage.startsWith("/")) {

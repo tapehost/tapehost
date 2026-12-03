@@ -83,8 +83,7 @@
 .th-nav-btn,
 .th-login,
 .th-acc-btn,
-.th-menu-link,
-.th-footer button {
+.th-menu-link {
 	font: inherit;
 	color: inherit;
 	background: transparent;
@@ -227,11 +226,35 @@
 
 .th-menu-link {
 	display: grid;
-	gap: 0.15rem;
+	grid-template-columns: auto 1fr;
+	column-gap: 0.85rem;
+	row-gap: 0.15rem;
 	width: 100%;
 	text-align: left;
+	text-decoration: none;
 	padding: 0.7rem 0.75rem;
 	border-radius: 0.5rem;
+}
+
+.th-menu-icon {
+	grid-row: 1 / span 2;
+	box-sizing: content-box;
+	width: 1.1rem;
+	height: 1.1rem;
+	padding: 0.5rem;
+	border: 1px solid var(--th-line);
+	border-radius: 0.5rem;
+	background: rgba(255, 255, 255, 0.03);
+	color: #f4f4f5;
+	transition:
+		background 0.2s ease,
+		border-color 0.2s ease;
+}
+
+.th-menu-link:hover .th-menu-icon,
+.th-menu-link:focus-visible .th-menu-icon {
+	border-color: rgba(255, 255, 255, 0.3);
+	background: rgba(255, 255, 255, 0.08);
 }
 
 .th-menu-link:hover,
@@ -544,20 +567,10 @@
 	line-height: 1.6;
 }
 
-.th-product-head > div {
+.th-product-head {
 	opacity: var(--th-product-p, 1);
 	transform: translate3d(
 		calc((1 - var(--th-product-p, 1)) * -18px),
-		calc((1 - var(--th-product-p, 1)) * 20px),
-		0
-	);
-	will-change: transform, opacity;
-}
-
-.th-product-head > p {
-	opacity: var(--th-product-p, 1);
-	transform: translate3d(
-		calc((1 - var(--th-product-p, 1)) * 18px),
 		calc((1 - var(--th-product-p, 1)) * 20px),
 		0
 	);
@@ -590,6 +603,7 @@
 	border-top: 1px solid var(--th-line);
 	border-bottom: 1px solid var(--th-line);
 }
+
 
 .th-cli-grid {
 	display: grid;
@@ -1097,14 +1111,14 @@
 	text-transform: uppercase;
 }
 
-.th-footer-col button {
-	text-align: left;
+.th-footer-col a {
 	padding: 0;
 	color: var(--th-muted);
 	font-size: 0.9rem;
+	text-decoration: none;
 }
 
-.th-footer-col button:hover,
+.th-footer-col a:hover,
 .th-footer-legal a:hover {
 	color: white;
 }
@@ -1224,6 +1238,7 @@
 		gap: 3rem;
 	}
 
+
 	.th-steps {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 2rem;
@@ -1235,7 +1250,7 @@
 	}
 
 	.th-footer-grid {
-		grid-template-columns: 1.3fr repeat(3, 1fr);
+		grid-template-columns: 1.3fr repeat(2, 1fr);
 	}
 }
 
