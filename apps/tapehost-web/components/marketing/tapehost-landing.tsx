@@ -177,14 +177,6 @@ const bentoItems = [
 		visual: "dashboard" as const,
 	},
 	{
-		title: "Branch previews",
-		description: "Share a preview URL before production.",
-		label: "Previews",
-		visual: "collaboration" as const,
-		colSpan: 2,
-		rowSpan: 2,
-	},
-	{
 		title: "Hosted builds",
 		description: "We run the build on push and publish when it passes.",
 		label: "Build",
@@ -221,7 +213,7 @@ const steps = [
 	{
 		n: "03",
 		title: "Go live",
-		body: "URL, previews, custom domain.",
+		body: "URL and custom domain.",
 	},
 ];
 

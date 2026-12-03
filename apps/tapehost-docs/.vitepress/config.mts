@@ -1,12 +1,10 @@
 import { defineConfig } from "vitepress";
 
-const dashboardUrl = "https://testnet.tapehost.com";
-
 export default defineConfig({
 	title: "Tapehost Docs",
 	description: "Publish static sites from GitHub to DeWEB.",
 	cleanUrls: true,
-	appearance: "force-dark",
+	appearance: true,
 	outline: {
 		level: [2, 3],
 		label: "On this page",
@@ -38,15 +36,7 @@ export default defineConfig({
 	themeConfig: {
 		logo: "/logo.svg",
 		siteTitle: "Tapehost",
-		nav: [
-			{ text: "Documentation", link: "/" },
-			{
-				text: "Dashboard",
-				link: dashboardUrl,
-				target: "_blank",
-				rel: "noreferrer",
-			},
-		],
+		nav: [],
 		sidebar: [
 			{
 				text: "Start",
@@ -59,7 +49,6 @@ export default defineConfig({
 				text: "Platform",
 				items: [
 					{ text: "Deployments", link: "/deployments" },
-					{ text: "Previews", link: "/previews" },
 					{ text: "Domains", link: "/domains" },
 					{ text: "Build workers", link: "/build-workers" },
 					{ text: "Tape viewer", link: "/tape-viewer" },
@@ -70,16 +59,7 @@ export default defineConfig({
 				items: [{ text: "Organizations", link: "/teams" }],
 			},
 		],
-		socialLinks: [
-			{
-				icon: "github",
-				link: "https://github.com/tapehost/tapehost",
-			},
-			{
-				icon: "twitter",
-				link: "https://x.com/Tapehosthq",
-			},
-		],
+		socialLinks: [],
 		footer: {
 			message: "GitHub in. Live on DeWEB.",
 			copyright: "Tapehost",

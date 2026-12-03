@@ -39,5 +39,4 @@ Each deployment moves through **build**, then **publish**. Builds run on a [buil
 
 ## Next steps
 
-- [Previews](/previews) — deploy pull requests
 - [Tape viewer](/tape-viewer) — open a published site

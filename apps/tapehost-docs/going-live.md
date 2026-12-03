@@ -49,5 +49,4 @@ Tapehost publishes static files. If your framework needs server rendering at req
 ## Next steps
 
 - [Deployments](/deployments) — auto deploy, skip keywords, manual deploys
-- [Previews](/previews) — deploy pull requests before merge
 - [Organizations](/teams) — invite your team
