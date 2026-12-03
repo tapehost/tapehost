@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AuthHeaderBrand } from "@/components/shared/logo";
+import {
+	tapehostDocsUrl,
+	tapehostSocialLinks,
+} from "@/lib/tapehost-public-links";
 import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
 
-const docsUrl = "https://docs.testnet.tapehost.com";
-
 export const landingNavLinks = [
-	{ label: "Docs", href: docsUrl },
-	{ label: "Tape viewer", href: `${docsUrl}/tape-viewer` },
+	{ label: "Docs", href: tapehostDocsUrl },
+	{ label: "Tape viewer", href: `${tapehostDocsUrl}/tape-viewer` },
 ] as const;
 
 function IconMenu3Line() {
@@ -54,17 +56,17 @@ function IconX() {
 const landingSocials = [
 	{
 		label: "GitHub",
-		href: "https://github.com/TapeOutProtocol",
+		href: tapehostSocialLinks.github,
 		Icon: IconGithub,
 	},
 	{
 		label: "Telegram",
-		href: "https://t.me/tapehost",
+		href: tapehostSocialLinks.telegram,
 		Icon: IconTelegram,
 	},
 	{
 		label: "X",
-		href: "https://x.com/tapehost",
+		href: tapehostSocialLinks.twitter,
 		Icon: IconX,
 	},
 ] as const;
@@ -138,7 +140,12 @@ function MobileMenu({
 
 				<nav className="th-wrap th-mobile-nav" aria-label="Primary">
 					{landingNavLinks.map((item) => (
-						<a key={item.label} className="th-mobile-nav-link" href={item.href} onClick={onClose}>
+						<a
+							key={item.label}
+							className="th-mobile-nav-link"
+							href={item.href}
+							onClick={onClose}
+						>
 							{item.label}
 						</a>
 					))}

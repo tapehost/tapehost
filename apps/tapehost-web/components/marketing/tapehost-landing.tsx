@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useRef } from "react";
 import Link from "next/link";
 import { CliInstallPanel } from "@/components/marketing/cli-install-panel";
 import { LandingNav, landingNavLinks } from "@/components/marketing/landing-nav";
+import { tapehostDocsUrl } from "@/lib/tapehost-public-links";
 import { MarketingSectionBackdrop } from "@/components/marketing/marketing-section-backdrop";
 import { CircuitBoard } from "@/components/marketing/circuit-board";
 import MagicBento from "@/components/marketing/magic-bento";
@@ -202,6 +203,7 @@ const bentoItems = [
 		description: "Open the published release in the browser.",
 		label: "Viewer",
 		visual: "security" as const,
+		href: `${tapehostDocsUrl}/tape-viewer`,
 	},
 ];
 

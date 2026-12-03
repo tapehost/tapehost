@@ -1,10 +1,14 @@
+---
+description: Bind a .tape name to a published DeWEB container and open it in the browser.
+---
+
 # Domains
 
-A published site lives in an on-chain container. You can always open it by its container address, and you can bind a `.tape` name to it.
+A published site lives in an on-chain container. You can open it by container address or bind a **.tape** name.
 
 ## Tape names
 
-On X Layer testnet, names look like this:
+On testnet, names follow this pattern:
 
 ```
 {tokenId}.2.0.tape
@@ -14,8 +18,13 @@ On X Layer testnet, names look like this:
 
 ## Binding a name
 
-A name is bound with `DomainBinding.bind(name, container, months)`. The call must come from the NFT holder. If the Tapehost operator wallet holds the minted token, Tapehost can submit the binding.
+A name is bound with `DomainBinding.bind(name, container, months)`. The call must come from the NFT holder. If the Tapehost operator wallet holds the minted token, Tapehost can submit the binding on your behalf.
 
 ## Open a bound name
 
 Open `https://testnet.tapehost.com/{name}.tape` in the [Tape viewer](/tape-viewer).
+
+## Next steps
+
+- [Tape viewer](/tape-viewer) — open by address or name
+- [Deployments](/deployments) — publish a new container first
