@@ -20,10 +20,8 @@ export class VercelProvider {
   private sandboxInfo: SandboxInfo | null = null;
   private existingFiles: Set<string> = new Set();
 
-  async createSandbox(): Promise<SandboxInfo> {
+  async createSandbox(name: string): Promise<SandboxInfo & { created: boolean }> {
     try {
-      
-      // Kill existing sandbox if any
       if (this.sandbox) {
         try {
           await this.sandbox.stop();
@@ -32,44 +30,47 @@ export class VercelProvider {
         }
         this.sandbox = null;
       }
-      
-      // Clear existing files tracking
+
       this.existingFiles.clear();
 
-      // Create Vercel sandbox
-      
-      const sandboxConfig: any = {
-        timeout: 300000, // 5 minutes in ms
-        runtime: 'node22', // Use node22 runtime for Vercel sandboxes
-        ports: [5173] // Vite port
-      };
-
-      // Add authentication based on environment variables
+      const sandboxConfig: {
+        token?: string;
+        teamId?: string;
+        projectId?: string;
+      } = {};
       if (process.env.VERCEL_TOKEN && process.env.VERCEL_TEAM_ID && process.env.VERCEL_PROJECT_ID) {
         sandboxConfig.teamId = process.env.VERCEL_TEAM_ID;
         sandboxConfig.projectId = process.env.VERCEL_PROJECT_ID;
         sandboxConfig.token = process.env.VERCEL_TOKEN;
-      } else if (process.env.VERCEL_OIDC_TOKEN) {
-        sandboxConfig.oidcToken = process.env.VERCEL_OIDC_TOKEN;
       }
 
-      this.sandbox = await Sandbox.create(sandboxConfig);
-      
-      const sandboxId = this.sandbox.sandboxId;
-      // Sandbox created successfully
-      
-      // Get the sandbox URL using the correct Vercel Sandbox API
-      const sandboxUrl = this.sandbox.domain(5173);
+      let created = false;
+      this.sandbox = await Sandbox.getOrCreate({
+        ...sandboxConfig,
+        name,
+        timeout: 600000,
+        ports: [5173],
+        persistent: true,
+        resume: true,
+        onCreate: async (sandbox) => {
+          created = true;
+          this.sandbox = sandbox;
+          await this.setupViteApp();
+        },
+        onResume: async (sandbox) => {
+          this.sandbox = sandbox;
+          await this.restartViteServer();
+        },
+      });
 
       this.sandboxInfo = {
-        sandboxId,
-        url: sandboxUrl,
+        sandboxId: this.sandbox.name,
+        url: this.sandbox.domain(5173),
         provider: 'vercel',
         createdAt: new Date()
       };
 
-      return this.sandboxInfo;
-
+      return { ...this.sandboxInfo, created };
     } catch (error) {
       console.error('[VercelProvider] Error creating sandbox:', error);
       throw error;

@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRouter } from "next/router";
 import { formatDistanceToNow } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -696,6 +697,14 @@ function SidebarNavItems({
 	items: NavItem[];
 	pathname: string;
 }) {
+	const router = useRouter();
+	const studioProjectId =
+		typeof router.query.project === "string" ? router.query.project : null;
+	const [studioOpen, setStudioOpen] = useState(false);
+	useEffect(() => {
+		if (pathname === "/studio" && studioProjectId) setStudioOpen(true);
+	}, [pathname, studioProjectId]);
+
 	return (
 		<>
 			{items.map((item) => {
@@ -715,6 +724,8 @@ function SidebarNavItems({
 					<Collapsible
 						key={item.title}
 						asChild
+						open={isStudio ? studioOpen : undefined}
+						onOpenChange={isStudio ? setStudioOpen : undefined}
 						defaultOpen={isStudio ? false : isActive}
 						className="group/collapsible"
 					>

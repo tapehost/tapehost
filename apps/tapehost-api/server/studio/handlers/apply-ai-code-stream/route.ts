@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseMorphEdits, applyMorphEditToFile } from '../../lib/morph-fast-apply.js';
 import { getStudioRuntime } from '../../studio-runtime.js';
-import { getStudioActor } from '../../studio-actor.js';
-import { saveStudioProjectFiles } from '@/server/services/studio-vercel-sandbox';
 
 
 interface ParsedResponse {
@@ -526,19 +524,12 @@ export async function POST(request: NextRequest) {
 
             const isUpdate = runtime.existingFiles.has(normalizedPath);
 
-            // Strip non-index component CSS imports (Tailwind lives in ./index.css)
             let fileContent = file.content;
-            if (file.path.endsWith('.jsx') || file.path.endsWith('.js') || file.path.endsWith('.tsx') || file.path.endsWith('.ts')) {
-              fileContent = fileContent.replace(
-                /import\s+['"]\.\/(?!index\.css['"])[^'"]+\.css['"];?\s*\n?/g,
-                '',
-              );
-              if (
-                (normalizedPath === 'src/main.jsx' || normalizedPath === 'src/main.tsx') &&
-                !/import\s+['"]\.\/index\.css['"]/.test(fileContent)
-              ) {
-                fileContent = `import './index.css';\n${fileContent}`;
-              }
+            if (
+              (normalizedPath === 'src/main.jsx' || normalizedPath === 'src/main.tsx') &&
+              !/import\s+['"]\.\/index\.css['"]/.test(fileContent)
+            ) {
+              fileContent = `import './index.css';\n${fileContent}`;
             }
 
             // Ensure Tailwind v3 directives are always present in src/index.css
@@ -665,6 +656,36 @@ export async function POST(request: NextRequest) {
           }
         }
 
+        // Keep Tailwind wired to the preview, then restart Vite so it reloads the CSS.
+        for (const entry of ['src/main.jsx', 'src/main.tsx']) {
+          try {
+            const source = await providerInstance.readFile(entry);
+            if (!/import\s+['"]\.\/index\.css['"]/.test(source)) {
+              await providerInstance.writeFile(entry, `import './index.css';\n${source}`);
+            }
+            break;
+          } catch {
+            // This entry file is not in the sandbox.
+          }
+        }
+        try {
+          let css = await providerInstance.readFile('src/index.css');
+          css = css.replace(
+            /@import\s+['"]tailwindcss['"];?/g,
+            '@tailwind base;\n@tailwind components;\n@tailwind utilities;',
+          );
+          if (!/@tailwind\s+base\b/.test(css)) {
+            css = `@tailwind base;\n@tailwind components;\n@tailwind utilities;\n\n${css}`;
+          }
+          await providerInstance.writeFile('src/index.css', css);
+        } catch {
+          await providerInstance.writeFile(
+            'src/index.css',
+            '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n',
+          );
+        }
+        await providerInstance.restartViteServer();
+
         // Step 4: Verify the production build passes
         await sendProgress({
           type: 'build-start',
@@ -702,17 +723,6 @@ export async function POST(request: NextRequest) {
             message: 'Build failed'
           });
         }
-
-        // Persist the project files so a fresh sandbox can be restored after expiry
-        const fileCache = runtime.sandboxState.fileCache;
-        if (!fileCache) throw new Error('Studio file cache missing after apply');
-        const packageJson = await providerInstance.readFile('package.json');
-        await saveStudioProjectFiles(getStudioActor().projectId, {
-          ...Object.fromEntries(
-            Object.entries(fileCache.files).map(([path, file]) => [path, file.content]),
-          ),
-          'package.json': packageJson,
-        });
 
         // Send final results
         await sendProgress({

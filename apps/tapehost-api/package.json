@@ -63,7 +63,7 @@
 		"@tapehost/server": "link:./server",
 		"@tapehost/trpc-openapi": "workspace:*",
 		"@trpc/server": "11.10.0",
-		"@vercel/sandbox": "^0.0.17",
+		"@vercel/sandbox": "^5.1.0",
 		"adm-zip": "^0.6.1",
 		"ai": "^6.0.86",
 		"ai-sdk-ollama": "^3.7.0",

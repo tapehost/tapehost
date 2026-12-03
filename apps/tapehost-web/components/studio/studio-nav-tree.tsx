@@ -61,13 +61,15 @@ export function StudioNavTree() {
 					</SidebarMenuSubItem>
 					{(sessions ?? []).map((session) => {
 						const isCurrent = session.projectId === projectId;
-						const isExpanded = expanded[session.projectId] ?? false;
+						const activeChatId =
+							chatId ?? (isCurrent ? session.chats[0]?.id : undefined);
+						const isExpanded = expanded[session.projectId] ?? isCurrent;
 						return (
 							<SidebarMenuSubItem key={session.projectId}>
 								<div className="flex items-center gap-1">
 									<SidebarMenuSubButton
 										asChild
-										isActive={isCurrent && !chatId}
+										isActive={isCurrent}
 										className="min-w-0 flex-1"
 									>
 										<button
@@ -107,10 +109,7 @@ export function StudioNavTree() {
 									<SidebarMenuSub className="mx-0 border-l-0 px-0 pl-2">
 										{session.chats.length === 0 ? (
 											<SidebarMenuSubItem>
-												<SidebarMenuSubButton
-													asChild
-													isActive={isCurrent && !chatId}
-												>
+												<SidebarMenuSubButton asChild isActive={isCurrent}>
 													<button
 														type="button"
 														onClick={() => openStudio(session.projectId)}
@@ -123,10 +122,10 @@ export function StudioNavTree() {
 										) : (
 											session.chats.map((chat) => (
 												<SidebarMenuSubItem key={chat.id}>
-													<SidebarMenuSubButton
-														asChild
-														isActive={isCurrent && chat.id === chatId}
-													>
+											<SidebarMenuSubButton
+												asChild
+												isActive={isCurrent && chat.id === activeChatId}
+											>
 														<button
 															type="button"
 															onClick={() =>
