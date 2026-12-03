@@ -29,7 +29,8 @@ export default function Document({
 }: WhitelabelingDocumentProps) {
 	const title = appName || "Tapehost";
 	const description =
-		appDescription || "The Open Source alternative to Netlify, Vercel, Heroku.";
+		appDescription ||
+		"Ship static sites from GitHub to DeWEB on TapeOut. Auto deploy on push, previews, domains—no self-hosted publish stack.";
 
 	let ogImage = ogImageUrl || "/og.png";
 	if (ogImage.startsWith("/")) {
@@ -43,9 +44,17 @@ export default function Document({
 				    paint (and for social scrapers), avoiding a flash of / fallback to
 				    the default Tapehost branding. */}
 				<title>{title}</title>
+				<meta name="description" content={description} />
+				<meta property="og:type" content="website" />
 				<meta property="og:title" content={title} />
 				<meta property="og:description" content={description} />
 				<meta property="og:image" content={ogImage} />
+				<meta property="og:image:width" content="1200" />
+				<meta property="og:image:height" content="630" />
+				<meta name="twitter:card" content="summary_large_image" />
+				<meta name="twitter:title" content={title} />
+				<meta name="twitter:description" content={description} />
+				<meta name="twitter:image" content={ogImage} />
 				{faviconLightHref || !faviconHref ? (
 					<>
 						<link

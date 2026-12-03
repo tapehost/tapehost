@@ -8,6 +8,7 @@ const Page_dashboard_settings_ai = createLazyPage(() => import("../../pages-next
 const Page_dashboard_settings_audit_logs = createLazyPage(() => import("../../pages-next/dashboard/settings/audit-logs"));
 const Page_dashboard_settings_billing = createLazyPage(() => import("../../pages-next/dashboard/settings/billing"));
 const Page_dashboard_settings_certificates = createLazyPage(() => import("../../pages-next/dashboard/settings/certificates"));
+const Page_cli = createLazyPage(() => import("../../pages-next/cli"));
 const Page_cli_login = createLazyPage(() => import("../../pages-next/cli/login"));
 const Page_dashboard_deployments = createLazyPage(() => import("../../pages-next/dashboard/deployments"));
 const Page_dashboard_settings_destinations = createLazyPage(() => import("../../pages-next/dashboard/settings/destinations"));
@@ -54,6 +55,7 @@ export const NextPagesRoutes = () => (
     <Route path="/audit-logs" element={<NextPage Page={Page_dashboard_settings_audit_logs} />} />
     <Route path="/billing" element={<NextPage Page={Page_dashboard_settings_billing} />} />
     <Route path="/certificates" element={<NextPage Page={Page_dashboard_settings_certificates} />} />
+    <Route path="/cli" element={<NextPage Page={Page_cli} />} />
     <Route path="/cli/login" element={<NextPage Page={Page_cli_login} />} />
     <Route path="/deployments" element={<NextPage Page={Page_dashboard_deployments} />} />
     <Route path="/destinations" element={<NextPage Page={Page_dashboard_settings_destinations} />} />

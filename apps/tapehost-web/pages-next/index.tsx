@@ -1,22 +1,24 @@
 import { useRouter } from "next/router";
 import { useEffect } from "react";
+import { TapehostLanding } from "@/components/marketing/tapehost-landing";
 import { DashboardShellSkeleton } from "@/components/shared/dashboard-shell-skeleton";
 import { useTapehostSession } from "@/src/hooks/use-tapehost-session";
-/** App entry: signed-in users → dashboard; signed-out → sign-in. */
-export default function RootRedirect() {
+
+/** App entry: signed-in users → dashboard; signed-out → landing. */
+export default function HomePage() {
 	const router = useRouter();
 	const { isAuthenticated, sessionKnown } = useTapehostSession();
 
 	useEffect(() => {
-		if (!sessionKnown) {
+		if (!sessionKnown || !isAuthenticated) {
 			return;
 		}
-		if (isAuthenticated) {
-			void router.replace("/home");
-			return;
-		}
-		void router.replace("/login");
+		void router.replace("/home");
 	}, [isAuthenticated, sessionKnown, router]);
 
-	return <DashboardShellSkeleton />;
+	if (!sessionKnown || isAuthenticated) {
+		return <DashboardShellSkeleton />;
+	}
+
+	return <TapehostLanding />;
 }
