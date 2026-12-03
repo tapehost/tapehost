@@ -6,7 +6,7 @@ Requires Node.js 22 or newer.
 
 ## Install
 
-Install script:
+curl:
 
 ```sh
 curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash

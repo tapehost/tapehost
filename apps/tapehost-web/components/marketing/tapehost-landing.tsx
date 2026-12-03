@@ -5,6 +5,7 @@ import { LandingNav, landingNavLinks } from "@/components/marketing/landing-nav"
 import { MarketingSectionBackdrop } from "@/components/marketing/marketing-section-backdrop";
 import { CircuitBoard } from "@/components/marketing/circuit-board";
 import MagicBento from "@/components/marketing/magic-bento";
+import { TeamsMarketingSection } from "@/components/marketing/teams-marketing-section";
 import "@/styles/marketing.css";
 
 const TAPEHOST_MARK_PATHS = [
@@ -236,6 +237,7 @@ export function TapehostLanding() {
 	const heroRef = useRef<HTMLElement>(null);
 	const productRef = useRef<HTMLElement>(null);
 	const howRef = useRef<HTMLElement>(null);
+	const teamsRef = useRef<HTMLElement>(null);
 	const lightRef = useRef<HTMLElement>(null);
 	const cliRef = useRef<HTMLElement>(null);
 	const ctaRef = useRef<HTMLElement>(null);
@@ -246,10 +248,11 @@ export function TapehostLanding() {
 		const hero = heroRef.current;
 		const product = productRef.current;
 		const how = howRef.current;
+		const teams = teamsRef.current;
 		const light = lightRef.current;
 		const cli = cliRef.current;
 		const cta = ctaRef.current;
-		if (!root || !hero || !product || !how || !light || !cli || !cta) {
+		if (!root || !hero || !product || !how || !teams || !light || !cli || !cta) {
 			return;
 		}
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -262,6 +265,7 @@ export function TapehostLanding() {
 		let productTop = 0;
 		let howTop = 0;
 		let howHeight = 1;
+		let teamsTop = 0;
 		let lightTop = 0;
 		let lightHeight = 1;
 		let cliTop = 0;
@@ -279,6 +283,7 @@ export function TapehostLanding() {
 			const howRect = how.getBoundingClientRect();
 			howTop = howRect.top + scrollY;
 			howHeight = Math.max(howRect.height, 1);
+			teamsTop = teams.getBoundingClientRect().top + scrollY;
 			const lightRect = light.getBoundingClientRect();
 			lightTop = lightRect.top + scrollY;
 			lightHeight = Math.max(lightRect.height, 1);
@@ -332,6 +337,13 @@ export function TapehostLanding() {
 				const stepP = easeOutCubic(clamp01((howStepsRaw - i * 0.22) / 0.56));
 				stepEl.style.setProperty("--th-step-p", stepP.toFixed(4));
 			}
+
+			const teamsRaw = sectionProgress(y, teamsTop, 0.9, 0.38);
+			style.setProperty("--th-teams-p", easeOutCubic(teamsRaw).toFixed(4));
+			style.setProperty(
+				"--th-teams-console-p",
+				clamp01((teamsRaw - 0.08) / 0.85).toFixed(4),
+			);
 
 			const cliRaw = sectionProgress(y, cliTop, 0.92, 0.36);
 			style.setProperty("--th-cli-p", easeOutCubic(cliRaw).toFixed(4));
@@ -476,6 +488,8 @@ export function TapehostLanding() {
 						</ol>
 					</div>
 				</section>
+
+				<TeamsMarketingSection sectionRef={teamsRef} />
 
 				<section className="th-section th-band" id="cli" ref={cliRef}>
 					<div className="th-wrap th-cli-grid">
