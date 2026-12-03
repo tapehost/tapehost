@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useRef } from "react";
 import Link from "next/link";
 import { CliInstallPanel } from "@/components/marketing/cli-install-panel";
-import { LandingNav, landingNav } from "@/components/marketing/landing-nav";
+import { LandingNav, landingNavLinks } from "@/components/marketing/landing-nav";
 import { MarketingSectionBackdrop } from "@/components/marketing/marketing-section-backdrop";
 import { CircuitBoard } from "@/components/marketing/circuit-board";
 import MagicBento from "@/components/marketing/magic-bento";
@@ -555,16 +555,14 @@ export function TapehostLanding() {
 							<h2>GitHub → DeWEB.</h2>
 							<p>Build, publish, manage.</p>
 						</div>
-						{landingNav.map((group) => (
-							<div className="th-footer-col" key={group.id}>
-								<h3>{group.label}</h3>
-								{group.items.map((item) => (
-									<a key={item.title} href={item.href}>
-										{item.title}
-									</a>
-								))}
-							</div>
-						))}
+						<div className="th-footer-col">
+							<h3>Resources</h3>
+							{landingNavLinks.map((item) => (
+								<a key={item.label} href={item.href}>
+									{item.label}
+								</a>
+							))}
+						</div>
 					</div>
 					<div className="th-footer-legal">
 						<span>Tapehost</span>

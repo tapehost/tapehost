@@ -1,16 +1,4 @@
-import {
-	BookOpen,
-	Braces,
-	ChevronDown,
-	Cpu,
-	Eye,
-	GitBranch,
-	Globe,
-	Link2,
-	Rocket,
-	Terminal,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AuthHeaderBrand } from "@/components/shared/logo";
@@ -18,77 +6,9 @@ import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
 
 const docsUrl = "https://docs.testnet.tapehost.com";
 
-export const landingNav = [
-	{
-		id: "products",
-		label: "Products",
-		kicker: "Product",
-		blurb: "Connect GitHub, publish to DeWEB, manage releases in Tapehost.",
-		items: [
-			{
-				title: "DeWEB sites",
-				detail: "Publish a static site from GitHub.",
-				icon: Globe,
-				href: `${docsUrl}/getting-started`,
-			},
-			{
-				title: "Build workers",
-				detail: "Clone, build, and publish on workers.",
-				icon: Cpu,
-				href: `${docsUrl}/build-workers`,
-			},
-			{
-				title: "Deployments",
-				detail: "Auto deploy on push, or trigger releases yourself.",
-				icon: Rocket,
-				href: `${docsUrl}/deployments`,
-			},
-			{
-				title: "Domains",
-				detail: "Bind a name to a published site.",
-				icon: Link2,
-				href: `${docsUrl}/domains`,
-			},
-			{
-				title: "Previews",
-				detail: "Preview deploys for pull requests.",
-				icon: GitBranch,
-				href: `${docsUrl}/previews`,
-			},
-			{
-				title: "Tape viewer",
-				detail: "Open a published site from its address.",
-				icon: Eye,
-				href: `${docsUrl}/tape-viewer`,
-			},
-		],
-	},
-	{
-		id: "developers",
-		label: "Developers",
-		kicker: "Developers",
-		blurb: "Guides, API reference, and the CLI.",
-		items: [
-			{
-				title: "Documentation",
-				detail: "Connect a repo and publish a site.",
-				icon: BookOpen,
-				href: docsUrl,
-			},
-			{
-				title: "API",
-				detail: "OpenAPI reference for the Tapehost API.",
-				icon: Braces,
-				href: `${docsUrl}/api`,
-			},
-			{
-				title: "CLI",
-				detail: "Install and deploy from the terminal.",
-				icon: Terminal,
-				href: `${docsUrl}/cli`,
-			},
-		],
-	},
+export const landingNavLinks = [
+	{ label: "Docs", href: docsUrl },
+	{ label: "Tape viewer", href: `${docsUrl}/tape-viewer` },
 ] as const;
 
 function IconMenu3Line() {
@@ -178,44 +98,15 @@ function MarketingNavBrand({
 	);
 }
 
-function MenuLinks({
-	items,
-	onPick,
-}: {
-	items: (typeof landingNav)[number]["items"];
-	onPick: () => void;
-}) {
-	return (
-		<>
-			{items.map((item) => (
-				<a
-					key={item.title}
-					className="th-menu-link"
-					href={item.href}
-					onClick={onPick}
-				>
-					<item.icon className="th-menu-icon" aria-hidden />
-					<strong>{item.title}</strong>
-					<span>{item.detail}</span>
-				</a>
-			))}
-		</>
-	);
-}
-
 function MobileMenu({
 	open,
-	mobileSection,
 	onClose,
-	onToggleSection,
 	logoUrl,
 	logoLightUrl,
 	appName,
 }: {
 	open: boolean;
-	mobileSection: string | null;
 	onClose: () => void;
-	onToggleSection: (id: string) => void;
 	logoUrl?: string;
 	logoLightUrl?: string;
 	appName?: string | null;
@@ -246,39 +137,11 @@ function MobileMenu({
 				</div>
 
 				<nav className="th-wrap th-mobile-nav" aria-label="Primary">
-					{landingNav.map((group) => {
-						const sectionOpen = mobileSection === group.id;
-						return (
-							<div className="th-mobile-acc" key={group.id}>
-								<button
-									type="button"
-									className={
-										sectionOpen
-											? "th-mobile-acc-trigger is-open"
-											: "th-mobile-acc-trigger"
-									}
-									aria-expanded={sectionOpen}
-									onClick={() => onToggleSection(group.id)}
-								>
-									<span>{group.label}</span>
-									<ChevronDown aria-hidden />
-								</button>
-								<div
-									className={
-										sectionOpen ? "th-mobile-acc-panel is-open" : "th-mobile-acc-panel"
-									}
-								>
-									<div className="th-mobile-acc-links">
-										{group.items.map((item) => (
-											<a key={item.title} href={item.href} onClick={onClose}>
-												{item.title}
-											</a>
-										))}
-									</div>
-								</div>
-							</div>
-						);
-					})}
+					{landingNavLinks.map((item) => (
+						<a key={item.label} className="th-mobile-nav-link" href={item.href} onClick={onClose}>
+							{item.label}
+						</a>
+					))}
 				</nav>
 
 				<div className="th-wrap th-mobile-ctas">
@@ -322,16 +185,11 @@ export function LandingNav() {
 		undefined;
 	const appName = whitelabeling?.appName;
 
-	const [active, setActive] = useState<string | null>(null);
 	const [mobileOpen, setMobileOpen] = useState(false);
-	const [mobileSection, setMobileSection] = useState<string | null>(null);
-	const headerRef = useRef<HTMLElement>(null);
-	const openGroup = landingNav.find((group) => group.id === active);
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
-				setActive(null);
 				setMobileOpen(false);
 			}
 		};
@@ -340,23 +198,9 @@ export function LandingNav() {
 	}, []);
 
 	useEffect(() => {
-		if (!active) {
-			return;
-		}
-		const onPointer = (event: PointerEvent) => {
-			if (!headerRef.current?.contains(event.target as Node)) {
-				setActive(null);
-			}
-		};
-		document.addEventListener("pointerdown", onPointer);
-		return () => document.removeEventListener("pointerdown", onPointer);
-	}, [active]);
-
-	useEffect(() => {
 		if (!mobileOpen) {
 			return;
 		}
-		setMobileSection("products");
 		const previous = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
 		return () => {
@@ -364,17 +208,12 @@ export function LandingNav() {
 		};
 	}, [mobileOpen]);
 
-	const closeAll = () => {
-		setActive(null);
+	const closeMobile = () => {
 		setMobileOpen(false);
 	};
 
-	const toggleMobileSection = (id: string) => {
-		setMobileSection((current) => (current === id ? null : id));
-	};
-
 	return (
-		<header className="th-nav" ref={headerRef}>
+		<header className="th-nav">
 			<div className="th-wrap th-nav-bar">
 				<MarketingNavBrand
 					logoUrl={logoUrl}
@@ -383,18 +222,10 @@ export function LandingNav() {
 				/>
 
 				<nav className="th-desktop-nav" aria-label="Primary">
-					{landingNav.map((group) => (
-						<button
-							key={group.id}
-							type="button"
-							className="th-nav-btn"
-							aria-expanded={active === group.id}
-							aria-controls={`menu-${group.id}`}
-							onClick={() => setActive((current) => (current === group.id ? null : group.id))}
-						>
-							{group.label}
-							<ChevronDown aria-hidden />
-						</button>
+					{landingNavLinks.map((item) => (
+						<a key={item.label} className="th-nav-link" href={item.href}>
+							{item.label}
+						</a>
 					))}
 				</nav>
 
@@ -418,31 +249,9 @@ export function LandingNav() {
 				</button>
 			</div>
 
-			{landingNav.map((group) => (
-				<div
-					key={group.id}
-					id={`menu-${group.id}`}
-					className={openGroup?.id === group.id ? "th-panel is-open" : "th-panel"}
-					hidden={openGroup?.id !== group.id}
-				>
-					<div className="th-wrap th-panel-grid">
-						<div className="th-panel-feature">
-							<p className="th-panel-kicker">{group.kicker}</p>
-							<h2>{group.label}</h2>
-							<p>{group.blurb}</p>
-						</div>
-						<div className="th-panel-links">
-							<MenuLinks items={group.items} onPick={closeAll} />
-						</div>
-					</div>
-				</div>
-			))}
-
 			<MobileMenu
 				open={mobileOpen}
-				mobileSection={mobileSection}
-				onClose={closeAll}
-				onToggleSection={toggleMobileSection}
+				onClose={closeMobile}
 				logoUrl={logoUrl}
 				logoLightUrl={logoLightUrl}
 				appName={appName}

@@ -77,16 +77,15 @@
 .th-nav-actions {
 	display: none;
 	align-items: center;
-	gap: 0.25rem;
+	gap: 0.5rem;
 }
 
 .th-nav-actions {
 	gap: 0.75rem;
 }
 
-.th-nav-btn,
+.th-nav-link,
 .th-login,
-.th-acc-btn,
 .th-menu-link {
 	font: inherit;
 	color: inherit;
@@ -95,25 +94,20 @@
 	cursor: pointer;
 }
 
-.th-nav-btn {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.25rem;
+.th-nav-link {
 	color: var(--th-muted);
 	font-size: 0.9rem;
+	text-decoration: none;
 	padding: 0.4rem 0.65rem;
 	border-radius: 0.5rem;
+	transition:
+		color 0.15s ease,
+		background 0.15s ease;
 }
 
-.th-nav-btn:hover,
-.th-nav-btn[aria-expanded="true"] {
+.th-nav-link:hover {
 	color: white;
 	background: rgba(255, 255, 255, 0.04);
-}
-
-.th-nav-btn svg {
-	width: 0.9rem;
-	height: 0.9rem;
 }
 
 .th-login {
@@ -336,76 +330,21 @@
 	-webkit-overflow-scrolling: touch;
 }
 
-.th-mobile-acc {
-	border-bottom: 1px solid var(--th-line);
-}
-
-.th-mobile-acc-trigger {
-	display: flex;
+.th-mobile-nav-link {
+	display: block;
 	width: 100%;
-	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
 	padding: 1.125rem 0;
-	border: 0;
-	background: transparent;
+	border-bottom: 1px solid var(--th-line);
 	color: var(--th-fg);
-	font: inherit;
 	font-size: 1.125rem;
 	font-weight: 500;
 	letter-spacing: -0.02em;
-	text-align: left;
-	cursor: pointer;
-}
-
-.th-mobile-acc-trigger svg {
-	width: 1rem;
-	height: 1rem;
-	flex-shrink: 0;
-	color: var(--th-muted);
-	transition: transform 0.2s ease;
-}
-
-.th-mobile-acc-trigger.is-open svg {
-	transform: rotate(180deg);
-	color: var(--th-fg);
-}
-
-.th-mobile-acc-panel {
-	display: grid;
-	grid-template-rows: 0fr;
-	overflow: hidden;
-	transition: grid-template-rows 0.22s ease;
-}
-
-.th-mobile-acc-panel.is-open {
-	grid-template-rows: 1fr;
-}
-
-.th-mobile-acc-links {
-	overflow: hidden;
-	min-height: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 0.125rem;
-	padding-bottom: 0;
-}
-
-.th-mobile-acc-panel.is-open .th-mobile-acc-links {
-	padding-bottom: 1rem;
-}
-
-.th-mobile-acc-links a {
-	color: var(--th-muted);
-	font-size: 0.9375rem;
-	line-height: 1.45;
 	text-decoration: none;
-	padding: 0.55rem 0;
 	transition: color 0.15s ease;
 }
 
-.th-mobile-acc-links a:hover {
-	color: var(--th-fg);
+.th-mobile-nav-link:hover {
+	color: var(--th-accent);
 }
 
 .th-mobile-ctas {
@@ -1379,11 +1318,6 @@
 }
 
 @media (max-width: 63.99rem) {
-	.th-panel,
-	.th-panel.is-open {
-		display: none;
-	}
-
 	.th-nav-bar {
 		height: 5rem;
 	}
