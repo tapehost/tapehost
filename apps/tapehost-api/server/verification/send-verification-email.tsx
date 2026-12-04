@@ -154,6 +154,23 @@ export const sendInvitationDeclinedOwnerEmail = async ({
 	await sendEmail({ email: ownerEmail, subject, text });
 };
 
+export const sendOrganizationOwnershipTransferredEmail = async ({
+	newOwnerEmail,
+	organizationName,
+	previousOwnerName,
+}: {
+	newOwnerEmail: string;
+	organizationName: string;
+	previousOwnerName: string;
+}) => {
+	const subject = `You are now the owner of ${organizationName}`;
+	const text = `
+		<p><strong>${previousOwnerName}</strong> transferred ownership of <strong>${organizationName}</strong> to you.</p>
+		<p><a href="${membersPageUrl()}">Open organization settings</a></p>
+	`;
+	await sendEmail({ email: newOwnerEmail, subject, text });
+};
+
 export const sendMemberLeftOwnerEmail = async ({
 	ownerEmail,
 	organizationName,

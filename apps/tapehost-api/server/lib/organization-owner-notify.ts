@@ -6,6 +6,7 @@ import {
 	sendInvitationDeclinedOwnerEmail,
 	sendMemberJoinedNotificationEmail,
 	sendMemberLeftOwnerEmail,
+	sendOrganizationOwnershipTransferredEmail,
 } from "../verification/send-verification-email";
 import { auditUserEmailLabel, isDeliverableUserEmail } from "./wallet-auth/user-contact";
 
@@ -30,7 +31,8 @@ const displayNameFromUser = (user: {
 export type OrganizationTeamNotificationEvent =
 	| "invitationAccepted"
 	| "invitationDeclined"
-	| "memberLeft";
+	| "memberLeft"
+	| "ownershipTransferred";
 
 export async function recordOrganizationTeamEvent(input: {
 	organizationId: string;
@@ -79,6 +81,8 @@ const teamEventMessage = (
 			}`;
 		case "memberLeft":
 			return `${actorLabel} left ${organizationName}`;
+		case "ownershipTransferred":
+			return `${actorLabel} transferred ownership of ${organizationName} to you`;
 	}
 };
 
@@ -286,5 +290,48 @@ export async function notifyOwnerMemberLeft(input: {
 			memberEmail: auditUserEmailLabel(memberUser),
 			memberRole: input.memberRole,
 		});
+	});
+}
+
+export async function notifyNewOrganizationOwner(input: {
+	organizationId: string;
+	previousOwnerUserId: string;
+	newOwnerUserId: string;
+}) {
+	const org = await db.query.organization.findFirst({
+		where: eq(schema.organization.id, input.organizationId),
+	});
+	if (!org || org.ownerId !== input.newOwnerUserId) return;
+
+	const [previousOwner, newOwner] = await Promise.all([
+		db.query.user.findFirst({
+			where: eq(schema.user.id, input.previousOwnerUserId),
+		}),
+		db.query.user.findFirst({
+			where: eq(schema.user.id, input.newOwnerUserId),
+		}),
+	]);
+	if (!newOwner) return;
+
+	const actorLabel = previousOwner
+		? displayNameFromUser(previousOwner)
+		: "The previous owner";
+
+	await recordOrganizationTeamEvent({
+		organizationId: org.id,
+		organizationName: org.name,
+		event: "ownershipTransferred",
+		actorUserId: input.previousOwnerUserId,
+		actorLabel,
+	});
+
+	if (!isDeliverableUserEmail(newOwner.email)) return;
+
+	await sendOrganizationOwnershipTransferredEmail({
+		newOwnerEmail: newOwner.email,
+		organizationName: org.name,
+		previousOwnerName: actorLabel,
+	}).catch((error) => {
+		console.error("Failed to notify new organization owner:", error);
 	});
 }
