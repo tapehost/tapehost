@@ -60,14 +60,13 @@ type Props = {
 	appName: string;
 };
 
-const phaseToAiStatus = (phase: string): AiStatusState => {
+/** Icon for a phase that is actively doing work; null when nothing is running. */
+const phaseToAiStatus = (phase: string): AiStatusState | null => {
 	if (phase === "sandbox" || phase === "creating" || phase === "building") {
 		return "analyzing";
 	}
 	if (phase === "generating" || phase === "applying") return "writing";
-	if (phase === "error") return "error";
-	if (phase === "done") return "done";
-	return "thinking";
+	return null;
 };
 
 export function StudioAiShell({
@@ -170,6 +169,7 @@ export function StudioAiShell({
 	}, [rawStream]);
 
 	const effectivePreview = previewUrl ?? activePreviewUrl;
+	const activity = phaseToAiStatus(phase);
 	const busy =
 		bootstrapping ||
 		phase === "creating" ||
@@ -342,7 +342,7 @@ export function StudioAiShell({
 						<div className="mb-8 flex flex-col items-center text-center">
 							<MatrixOrb
 								size={64}
-								state={busy ? "thinking" : "idle"}
+								state={activity ? "thinking" : "idle"}
 								className="mb-5 h-16 w-16 shrink-0 gap-0 [&_[role=status]]:sr-only"
 							/>
 							<h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -353,17 +353,14 @@ export function StudioAiShell({
 							</p>
 						</div>
 
-						{busy ? (
-							<div className="mb-4 space-y-2">
+						{activity && statusLine ? (
+							<div className="mb-4">
 								<AiStatus
-									state={phaseToAiStatus(phase)}
+									state={activity}
+									label={statusLine}
+									timer={false}
 									className="justify-center"
 								/>
-								{statusLine ? (
-									<p className="text-center text-xs text-muted-foreground">
-										{statusLine}
-									</p>
-								) : null}
 							</div>
 						) : null}
 
@@ -401,16 +398,17 @@ export function StudioAiShell({
 										files={m.files}
 									/>
 								))}
-								{(busy || resumedGeneration || streamText || rawStream) && (
+								{(activity || resumedGeneration || streamText || rawStream) && (
 									<div className="space-y-2.5">
-										<div className="flex items-center gap-2">
-											<AiStatus state={phaseToAiStatus(phase)} />
-											{statusLine || resumedGeneration ? (
-												<span className="truncate text-xs text-muted-foreground">
-													{statusLine || "Still generating in the background…"}
-												</span>
-											) : null}
-										</div>
+										{activity && statusLine ? (
+											<AiStatus state={activity} label={statusLine} timer={false} />
+										) : resumedGeneration ? (
+											<AiStatus
+												state="writing"
+												label="Still generating in the background…"
+												timer={false}
+											/>
+										) : null}
 										{streamedFiles.length > 0 ? (
 											<div className="flex flex-wrap gap-1.5">
 												{streamedFiles.map((file) => (
@@ -475,7 +473,7 @@ export function StudioAiShell({
 							<div className="flex flex-col items-center gap-4 px-6 text-center">
 								<MatrixOrb
 									size={56}
-									state={busy ? "thinking" : "idle"}
+									state={activity ? "thinking" : "idle"}
 									className="h-14 w-14 gap-0 opacity-90 [&_[role=status]]:sr-only"
 								/>
 								<p className="max-w-xs text-sm text-muted-foreground">
