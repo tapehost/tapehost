@@ -110,6 +110,7 @@ export function StudioAiShell({
 		previewUrl,
 		setPreviewUrl,
 		messages,
+		toolCalls,
 		resetThread,
 		restoreSandbox,
 		runPrompt,
@@ -404,7 +405,7 @@ export function StudioAiShell({
 										No reply was saved for your last message. Send it again to retry.
 									</p>
 								) : null}
-								{(activity || awaitingReply || streamText || rawStream) && (
+								{(activity || awaitingReply || streamText || rawStream || toolCalls.length > 0) && (
 									<div className="space-y-2.5">
 										{activity && statusLine ? (
 											<AiStatus state={activity} label={statusLine} timer={false} />
@@ -414,6 +415,21 @@ export function StudioAiShell({
 												label="Waiting for the reply"
 												elapsed={awaitingSeconds ?? undefined}
 											/>
+										) : null}
+										{toolCalls.length > 0 ? (
+											<ul className="space-y-1 font-mono text-xs">
+												{toolCalls.map((call, index) => (
+													<li
+														key={`${call.name}-${index}`}
+														className={call.status === "failed" ? "text-destructive" : "text-muted-foreground"}
+													>
+														{call.status === "running" ? "▸" : call.status === "failed" ? "✕" : "✓"}{" "}
+														{call.name}
+														{Object.keys(call.args).length > 0 ? `(${JSON.stringify(call.args)})` : "()"}
+														{call.result ? ` → ${call.result}` : ""}
+													</li>
+												))}
+											</ul>
 										) : null}
 										{streamedFiles.length > 0 ? (
 											<div className="flex flex-wrap gap-1.5">

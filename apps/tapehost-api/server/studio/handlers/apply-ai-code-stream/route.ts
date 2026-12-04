@@ -436,7 +436,7 @@ export async function POST(request: NextRequest) {
         await sendProgress({
           type: 'step',
           step: 2,
-          message: `Creating ${filesArray.length} files...`
+          files: filesArray.flatMap((file) => (file && typeof file === 'object' && file.path ? [file.path] : [])),
         });
 
         // Filter out config files that shouldn't be created
@@ -595,7 +595,7 @@ export async function POST(request: NextRequest) {
           await sendProgress({
             type: 'step',
             step: 3,
-            message: `Executing ${commandsArray.length} commands...`
+            count: commandsArray.length,
           });
 
           for (const [index, cmd] of commandsArray.entries()) {

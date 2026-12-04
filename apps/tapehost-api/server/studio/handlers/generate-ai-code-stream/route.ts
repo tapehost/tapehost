@@ -181,9 +181,6 @@ export async function POST(request: NextRequest) {
     // Start processing in background
     (async () => {
       try {
-        // Send initial status
-        await sendProgress({ type: 'status', message: 'Initializing AI...' });
-        
         // No keep-alive needed - sandbox provisioned for 10 minutes
         
         // Check if we have a file manifest for edit mode
@@ -191,21 +188,21 @@ export async function POST(request: NextRequest) {
         let enhancedSystemPrompt = '';
         
         if (isEdit) {
-          await sendProgress({ type: 'status', message: '🔍 Reading project files...' });
+          await sendProgress({ type: 'tool', name: 'read_files', status: 'running' });
           const manifest = await refreshSandboxFiles();
           const fileContents = runtime.sandboxState.fileCache!.files;
           console.log('[generate-ai-code-stream] Files available for search:', Object.keys(fileContents).length);
 
-          await sendProgress({ type: 'status', message: '🔍 Creating search plan...' });
+          await sendProgress({ type: 'tool', name: 'read_files', status: 'done', args: { count: Object.keys(fileContents).length } });
+          await sendProgress({ type: 'tool', name: 'choose_files', status: 'running' });
+          let searchStage: 'choose_files' | 'locate_code' = 'choose_files';
 
           try {
             const searchPlan = await planEditSearch(prompt, manifest);
             console.log('[generate-ai-code-stream] Search plan received:', searchPlan);
-
-                await sendProgress({ 
-                  type: 'status', 
-                  message: `🔎 Searching for: "${searchPlan.searchTerms.join('", "')}"`
-                });
+            await sendProgress({ type: 'tool', name: 'choose_files', status: 'done', args: { editType: searchPlan.editType, searchTerms: searchPlan.searchTerms, reasoning: searchPlan.reasoning } });
+            searchStage = 'locate_code';
+            await sendProgress({ type: 'tool', name: 'locate_code', status: 'running', args: { searchTerms: searchPlan.searchTerms } });
                 
                 // STEP 2: Execute the search plan
                 const searchExecution = executeSearchPlan(searchPlan, 
@@ -217,6 +214,15 @@ export async function POST(request: NextRequest) {
                   )
                 );
                 
+                await sendProgress({
+                  type: 'tool',
+                  name: 'locate_code',
+                  status: 'done',
+                  args: { searchTerms: searchPlan.searchTerms },
+                  result: searchExecution.results.length > 0
+                    ? `${searchExecution.results.length} matching location(s)`
+                    : 'no matching code; using broader context',
+                });
                 console.log('[generate-ai-code-stream] Search execution:', {
                   success: searchExecution.success,
                   resultsCount: searchExecution.results.length,
@@ -229,11 +235,6 @@ export async function POST(request: NextRequest) {
                   const target = selectTargetFile(searchExecution.results, searchPlan.editType);
                   
                   if (target) {
-                    await sendProgress({ 
-                      type: 'status', 
-                      message: `✅ Found code in ${target.filePath.split('/').pop()} at line ${target.lineNumber}`
-                    });
-                    
                     console.log('[generate-ai-code-stream] Target selected:', target);
                     
                     // Create surgical edit context with exact location
@@ -273,27 +274,16 @@ User request: "${prompt}"`;
                 } else {
                   // Search failed - fall back to old behavior but inform user
                   console.warn('[generate-ai-code-stream] Search found no results, falling back to broader context');
-                  await sendProgress({ 
-                    type: 'status', 
-                    message: '⚠️ Could not find exact match, using broader search...'
-                  });
                 }
           } catch (error) {
             console.error('[generate-ai-code-stream] Error in agentic search workflow:', error);
-            await sendProgress({ 
-              type: 'status', 
-              message: '⚠️ Search workflow error, falling back to keyword method...'
-            });
+            await sendProgress({ type: 'tool', name: searchStage, status: 'failed', result: (error as Error).message });
             editContext = selectFilesForEdit(prompt, manifest);
           }
 
           if (editContext) {
             enhancedSystemPrompt = editContext.systemPrompt;
 
-            await sendProgress({ 
-              type: 'status', 
-              message: `Identified edit type: ${editContext.editIntent?.description || 'Code modification'}`
-            });
           }
         }
         
@@ -917,7 +907,6 @@ MORPH FAST APPLY MODE (EDIT-ONLY):
           }
         }
         
-        await sendProgress({ type: 'status', message: 'Planning application structure...' });
         
         console.log('\n[generate-ai-code-stream] Starting streaming response...\n');
         

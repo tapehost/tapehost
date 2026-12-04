@@ -76,6 +76,14 @@ export function useStudioCodegen(
 	const [streaming, setStreaming] = useState(false);
 	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 	const [messages, setMessages] = useState<StudioChatLine[]>([]);
+	const [toolCalls, setToolCalls] = useState(
+		[] as Array<{
+			name: string;
+			status: "running" | "done" | "failed";
+			args: Record<string, unknown>;
+			result?: string;
+		}>,
+	);
 	const appliedOnce = useRef(false);
 
 	const provisionSandbox = useCallback(
@@ -108,6 +116,41 @@ export function useStudioCodegen(
 		[ensureSandbox],
 	);
 
+	/** Logs one explicit tool call. A "running" call is closed by the next done/failed event with the same name. */
+	const recordTool = useCallback(
+		(
+			name: string,
+			status: "running" | "done" | "failed",
+			args: Record<string, unknown> = {},
+			result?: string,
+		) => {
+			setToolCalls((prev) => {
+				const open = prev
+					.map((t) => t.name === name && t.status === "running")
+					.lastIndexOf(true);
+				if (status !== "running" && open !== -1) {
+					return prev.map((t, i) =>
+						i === open ? { ...t, status, args: { ...t.args, ...args }, result } : t,
+					);
+				}
+				return [...prev, { name, status, args, result }];
+			});
+			if (status === "running") {
+				const labels: Record<string, string> = {
+					read_files: "Reading project files",
+					choose_files: "Choosing which files to change",
+					locate_code: "Locating the code to change",
+					install_packages: "Installing packages",
+					write_files: "Writing files",
+					run_commands: "Running setup commands",
+					"npm run build": "Running npm run build",
+				};
+				setStatusLine(labels[name] ?? name);
+			}
+		},
+		[],
+	);
+
 	const streamGeneration = useCallback(
 		async (
 			prompt: string,
@@ -118,7 +161,7 @@ export function useStudioCodegen(
 		) => {
 			setPhase("generating");
 			setStreaming(true);
-			setStatusLine("Generating…");
+			setStatusLine("Generating");
 
 			const response = await studioFetch(pid, "/generate-ai-code-stream", {
 				prompt,
@@ -148,6 +191,17 @@ export function useStudioCodegen(
 							: typeof data.message === "string"
 								? data.message
 								: "Generation failed";
+				}
+				if (type === "tool" && typeof data.name === "string") {
+					const status = data.status as "running" | "done" | "failed";
+					recordTool(
+						data.name,
+						status,
+						(data.args ?? {}) as Record<string, unknown>,
+						typeof data.result === "string" ? data.result : undefined,
+					);
+					// Lookup steps are finished once they report done or failed; the model is then generating.
+					if (status !== "running") setStatusLine("Generating");
 				}
 				if (type === "conversation" && typeof data.text === "string") {
 					const text = data.text
@@ -184,7 +238,7 @@ export function useStudioCodegen(
 			if (!completed) throw new Error("The model stopped before finishing. Please try again.");
 			return { generatedCode, conversational: conversational.trim() };
 		},
-		[],
+		[recordTool],
 	);
 
 	const applyCode = useCallback(async (code: string, pid: string) => {
@@ -199,12 +253,42 @@ export function useStudioCodegen(
 			throw new Error(`Apply failed: ${response.statusText}`);
 		}
 		const appliedFiles: string[] = [];
+		let installing = false;
+		let wroteFiles = false;
+		let ranCommands = false;
 		let buildPassed = true;
 		let buildError: string | undefined;
 
 		await readSseJson(response, (data) => {
-			if (typeof data.message === "string") {
-				setStatusLine(data.message);
+			if (data.type === "step" && Array.isArray(data.packages)) {
+				installing = true;
+				recordTool("install_packages", "running", { packages: data.packages });
+			}
+			if (data.type === "step" && data.step === 2) {
+				if (installing) recordTool("install_packages", "done");
+				const files = Array.isArray(data.files) ? data.files : [];
+				wroteFiles = files.length > 0;
+				recordTool(
+					"write_files",
+					wroteFiles ? "running" : "failed",
+					{ files },
+					wroteFiles ? undefined : "The model returned no files to write",
+				);
+			}
+			if (data.type === "step" && data.step === 3) {
+				ranCommands = true;
+				recordTool("run_commands", "running", { count: data.count });
+			}
+			if (data.type === "build-start" && ranCommands) {
+				recordTool("run_commands", "done");
+			}
+			if (data.type === "file-error") {
+				recordTool(
+					"write_file",
+					"failed",
+					{ path: data.fileName },
+					typeof data.error === "string" ? data.error : undefined,
+				);
 			}
 			if (
 				data.type === "file-complete" &&
@@ -214,23 +298,29 @@ export function useStudioCodegen(
 					appliedFiles.push(data.fileName);
 					setStreamedFiles([...appliedFiles]);
 				}
-				setStatusLine(`Updated ${data.fileName}`);
+				recordTool(
+					"write_file",
+					"done",
+					{ path: data.fileName },
+					typeof data.action === "string" ? data.action : undefined,
+				);
 			}
 			if (data.type === "build-start") {
 				setPhase("building");
-				setStatusLine("Running npm run build…");
+				recordTool("npm run build", "running");
 			}
 			if (data.type === "build-success") {
 				buildPassed = true;
-				setStatusLine("Build passed");
+				recordTool("npm run build", "done");
 			}
 			if (data.type === "build-error") {
 				buildPassed = false;
 				buildError =
 					typeof data.error === "string" ? data.error : "Build failed";
-				setStatusLine("Build failed — attempting fix…");
+				recordTool("npm run build", "failed", {}, buildError);
 			}
 			if (data.type === "complete") {
+				if (wroteFiles) recordTool("write_files", "done");
 				if (typeof data.buildPassed === "boolean") {
 					buildPassed = data.buildPassed;
 				}
@@ -242,7 +332,7 @@ export function useStudioCodegen(
 
 		appliedOnce.current = true;
 		return { appliedFiles, buildPassed, buildError };
-	}, []);
+	}, [recordTool]);
 
 	const runPrompt = useCallback(
 		async (
@@ -259,6 +349,7 @@ export function useStudioCodegen(
 			// Same id for the server's save and ours (upsert by id), so the reply is never duplicated.
 			const assistantMessageId = `a-${Date.now()}`;
 			setMessages((prev) => [...prev, userMsg]);
+			setToolCalls([]);
 			setStreamText("");
 			setRawStream("");
 			setStreamedFiles([]);
@@ -355,6 +446,7 @@ export function useStudioCodegen(
 			setStreamText("");
 			setRawStream("");
 			setStreamedFiles([]);
+			setToolCalls([]);
 			setStreaming(false);
 			setPhase("idle");
 			setStatusLine("");
@@ -373,6 +465,7 @@ export function useStudioCodegen(
 		previewUrl,
 		setPreviewUrl,
 		messages,
+		toolCalls,
 		resetThread,
 		restoreSandbox,
 		runPrompt,
