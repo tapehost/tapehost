@@ -6,7 +6,7 @@ Isolated static-site build worker for Tapehost. The control plane spawns `build-
 
 - `cmd/build-runner/` — CLI: spec JSON file → result JSON file
 - `cmd/build-service/` — HTTP: `POST /v1/build` with spec JSON body (Cloud Run / Lambda container / local docker)
-- `docker/Dockerfile.worker` — portable worker image (Go + Node 24 + pnpm, bundles `config/` + testnet address pins for DeWEB publish)
+- `docker/Dockerfile.worker` — portable worker image (Go + Node 24 + pnpm + Foundry `cast`, bundles `config/` + testnet address pins for DeWEB publish)
 - `internal/archive/` — safe ZIP inspect/extract
 - `internal/detect/` — Vite, React/Vite, Vue/Vite, Astro, plain static
 - `internal/build/` — `LocalExecutor` and `DockerExecutor` (host Docker only; not used in cloud image)

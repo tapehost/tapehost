@@ -7,6 +7,8 @@ COPY apps/deweb-deployer ./apps/deweb-deployer
 COPY apps/shared ./apps/shared
 RUN CGO_ENABLED=0 GOFLAGS=-mod=mod go build -ldflags="-s -w" -o /out/build-service ./apps/tapehost-build/cmd/build-service
 
+FROM ghcr.io/foundry-rs/foundry:stable AS foundry
+
 FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
 	&& rm -rf /var/lib/apt/lists/* \
@@ -14,6 +16,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 	&& mkdir -p /var/lib/tapehost-build/workspaces /var/lib/tapehost-build/artifacts \
 	&& chown -R node:node /var/lib/tapehost-build
 COPY --from=gobuild /out/build-service /usr/local/bin/build-service
+# DeWEB publish uses cast for on-chain reads/writes (operator testnet/mainnet).
+COPY --from=foundry /usr/local/bin/cast /usr/local/bin/cast
+COPY --from=foundry /usr/local/bin/forge /usr/local/bin/forge
 # DeWEB publish reads chain/contract pins from the monorepo config tree (not the customer clone).
 COPY config /tapehost/config
 COPY apps/testnet-contracts/config /tapehost/apps/testnet-contracts/config
@@ -21,7 +26,8 @@ ENV TAPEHOST_BUILD_EXECUTOR=local \
 	TAPEHOST_ALLOW_NODE_BUILD=1 \
 	TAPEHOST_BUILD_WORKSPACE_ROOT=/var/lib/tapehost-build/workspaces \
 	TAPEHOST_BUILD_ARTIFACT_ROOT=/var/lib/tapehost-build/artifacts \
-	TAPEHOST_REPO_ROOT=/tapehost
+	TAPEHOST_REPO_ROOT=/tapehost \
+	FOUNDRY_BIN=/usr/local/bin
 WORKDIR /tapehost
 USER node
 EXPOSE 8080
