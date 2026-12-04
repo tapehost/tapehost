@@ -5,8 +5,11 @@ import { toast } from "sonner";
 import { ExplorerAddress } from "@/components/wallet/explorer-address";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { deploymentNetworkBadge } from "@/lib/deployment-network-display";
 import { formatOkbBalanceWei } from "@/lib/operator-wallet/balance-display";
+import { cn } from "@/lib/utils";
 import {
 	canManageOrgOperatorWallet,
 	isOperatorBalanceTransferable,
@@ -41,7 +44,7 @@ export const ShowOperatorHub = () => {
 		enabled: !!wallet,
 		refetchOnWindowFocus: true,
 	});
-	const balance = balances?.snapshots?.[0] ?? null;
+	const snapshots = balances?.snapshots ?? [];
 	const canManageOperatorWallet = canManageOrgOperatorWallet({
 		isServerless: isServerless === true,
 		organizationOwnerId: activeOrganization?.ownerId,
@@ -77,7 +80,7 @@ export const ShowOperatorHub = () => {
 				</h1>
 				<p className="text-sm text-muted-foreground">
 					Send OKB to fund deployments on{" "}
-					{balance?.networkName ?? "your publishing network"}.
+					{snapshots[0]?.networkName ?? "your publishing network"}.
 				</p>
 			</div>
 
@@ -95,7 +98,7 @@ export const ShowOperatorHub = () => {
 						<>
 							<div className="flex flex-col gap-4 sm:flex-row sm:items-start">
 								<OperatorAddressQr address={wallet.operatorAddress} />
-								<div className="flex flex-1 flex-col gap-2">
+								<div className="flex min-w-0 flex-1 flex-col gap-2">
 									<div className="flex flex-wrap items-center gap-2">
 										<span className="text-sm font-medium">Address</span>
 										<ExplorerAddress
@@ -112,66 +115,99 @@ export const ShowOperatorHub = () => {
 											<Copy className="size-4" />
 										</Button>
 									</div>
-									<div className="flex flex-col gap-3">
-										{(balances?.snapshots ?? []).map((snap) => (
-											<div
-												key={snap.networkProfile ?? snap.networkName}
-												className="rounded-lg border bg-muted/30 p-4"
-											>
-												<p className="text-xl font-semibold tabular-nums">
-													{balanceLoading && !snap.balanceWei ? (
-														<span className="text-muted-foreground">…</span>
-													) : snap.status === "unavailable" ? (
-														<span className="text-muted-foreground text-base">
-															Unavailable
-														</span>
-													) : snap.balanceWei != null ? (
-														`${formatOkbBalanceWei(snap.balanceWei)} ${snap.nativeSymbol}`
-													) : (
-														"—"
+									<div
+										className={cn(
+											"grid gap-3",
+											snapshots.length > 1 && "sm:grid-cols-2",
+										)}
+									>
+										{snapshots.map((snap) => {
+											const isMainnet =
+												snap.networkProfile === "operator-mainnet-196";
+											const networkBadge = deploymentNetworkBadge(
+												snap.networkProfile,
+											);
+											return (
+												<div
+													key={snap.networkProfile ?? snap.networkName}
+													className={cn(
+														"min-w-0 overflow-hidden rounded-lg border p-4",
+														isMainnet
+															? "border-amber-500/35 bg-amber-500/5"
+															: "border-sky-500/25 bg-sky-500/5",
 													)}
-												</p>
-											</div>
-										))}
-										<div className="flex flex-row items-center gap-2">
+												>
+													<div className="flex items-start justify-between gap-2">
+														<div className="min-w-0 space-y-0.5">
+															<p className="text-sm font-medium leading-tight">
+																{snap.networkName}
+															</p>
+															<p className="text-xs text-muted-foreground">
+																Chain {snap.chainId} · {snap.nativeSymbol}
+															</p>
+														</div>
+														<Badge
+															variant={isMainnet ? "orange" : "blue"}
+															className="shrink-0"
+														>
+															{networkBadge}
+														</Badge>
+													</div>
+													<div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+														{balanceLoading && !snap.balanceWei ? (
+															<span className="text-lg font-semibold text-muted-foreground">
+																…
+															</span>
+														) : snap.status === "unavailable" ? (
+															<span className="text-base font-normal text-muted-foreground">
+																Unavailable
+															</span>
+														) : snap.balanceWei != null ? (
+															<>
+																<span className="min-w-0 break-all text-lg font-semibold leading-tight tabular-nums">
+																	{formatOkbBalanceWei(snap.balanceWei)}
+																</span>
+																<span className="shrink-0 text-sm font-medium text-muted-foreground">
+																	{snap.nativeSymbol}
+																</span>
+															</>
+														) : (
+															<span className="text-lg font-semibold">—</span>
+														)}
+													</div>
+												</div>
+											);
+										})}
+									</div>
+									<div className="flex flex-row items-center gap-2">
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											disabled={balanceFetching}
+											onClick={onRefreshBalance}
+										>
+											{balanceFetching ? (
+												<Loader2 className="size-4 animate-spin" />
+											) : (
+												<RefreshCw className="size-4" />
+											)}
+											Refresh
+										</Button>
+										{canTransferFunds ? (
 											<Button
 												type="button"
 												variant="outline"
 												size="sm"
-												disabled={balanceFetching}
-												onClick={onRefreshBalance}
+												onClick={() => setTransferOpen(true)}
 											>
-												{balanceFetching ? (
-													<Loader2 className="size-4 animate-spin" />
-												) : (
-													<RefreshCw className="size-4" />
-												)}
-												Refresh
+												<ArrowUpRight className="size-4" />
+												Transfer
 											</Button>
-											{canTransferFunds ? (
-												<Button
-													type="button"
-													variant="outline"
-													size="sm"
-													onClick={() => setTransferOpen(true)}
-												>
-													<ArrowUpRight className="size-4" />
-													Transfer
-												</Button>
-											) : null}
-										</div>
+										) : null}
 									</div>
 								</div>
 							</div>
-							{balance?.status === "ok" && balance.isLowBalance ? (
-								<Alert variant="destructive">
-									<AlertTitle>Low gas balance</AlertTitle>
-									<AlertDescription>
-										Add OKB on {balance.networkName} so publishes do not fail
-										mid-flight.
-									</AlertDescription>
-								</Alert>
-							) : null}
 						</>
 					)}
 				</CardContent>

@@ -11,7 +11,10 @@ export const OperatorHubSkeleton = () => (
 				<Skeleton className="size-36 shrink-0 rounded-lg" />
 				<div className="flex flex-1 flex-col gap-3">
 					<Skeleton className="h-5 w-full max-w-sm" />
-					<Skeleton className="h-28 w-full rounded-lg" />
+					<div className="grid gap-3 sm:grid-cols-2">
+						<Skeleton className="h-36 w-full rounded-lg" />
+						<Skeleton className="h-36 w-full rounded-lg" />
+					</div>
 					<div className="flex flex-wrap gap-2">
 						<Skeleton className="h-9 w-32 rounded-md" />
 						<Skeleton className="h-9 w-28 rounded-md" />
