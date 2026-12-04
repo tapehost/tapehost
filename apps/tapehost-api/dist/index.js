@@ -53,7 +53,7 @@ function dewebPublisherChildEnv(base = process.env) {
   };
 }
 function isOperatorPublishProfile(profile) {
-  return profile === "operator-testnet-1952" || profile === "operator-mainnet-fork" || profile === "operator-delegated-fork";
+  return profile === "operator-testnet-1952" || profile === "operator-mainnet-196" || profile === "operator-mainnet-fork";
 }
 function assertOperatorPublishEnvForProfile(profile, env = process.env) {
   if (!isOperatorPublishProfile(profile)) {
@@ -1161,7 +1161,7 @@ function resolveOperatorLowBalanceWarningThresholdWei() {
     return DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI;
   }
 }
-var TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV2, TAPEHOST_OPERATOR_WALLET_CHAIN_IDS_ENV2, OPERATOR_WALLET_PROVIDER_LOCAL2, OPERATOR_WALLET_KEY_ID_LOCAL2, OPERATOR_WALLET_FORMAT_VERSION2, OPERATOR_WALLET_ENCRYPTION_PURPOSE2, OPERATOR_WALLET_STATUS_ACTIVE2, OPERATOR_WALLET_STATUS_DISABLED2, OPERATOR_WALLET_FORBIDDEN_CHAIN_IDS2, DEFAULT_OPERATOR_WALLET_CHAIN_IDS2, OPERATOR_WALLET_LIFECYCLE_PROVISIONED2, OPERATOR_WALLET_LIFECYCLE_PROVISION_RETURNED2, OPERATOR_WALLET_LIFECYCLE_DISABLED2, OPERATOR_WALLET_LIFECYCLE_REENABLED2, TAPEHOST_OPERATOR_LOW_BALANCE_WARNING_WEI_ENV, TAPEHOST_OPERATOR_MIN_BALANCE_WEI_ENV, DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI, OPERATOR_NATIVE_SYMBOL;
+var TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV2, TAPEHOST_OPERATOR_WALLET_CHAIN_IDS_ENV2, OPERATOR_WALLET_PROVIDER_LOCAL2, OPERATOR_WALLET_KEY_ID_LOCAL2, OPERATOR_WALLET_FORMAT_VERSION2, OPERATOR_WALLET_ENCRYPTION_PURPOSE2, OPERATOR_WALLET_STATUS_ACTIVE2, OPERATOR_WALLET_STATUS_DISABLED2, OPERATOR_WALLET_FORBIDDEN_CHAIN_IDS2, DEFAULT_OPERATOR_WALLET_CHAIN_IDS2, OPERATOR_WALLET_LIFECYCLE_PROVISIONED2, OPERATOR_WALLET_LIFECYCLE_PROVISION_RETURNED2, OPERATOR_WALLET_LIFECYCLE_DISABLED2, OPERATOR_WALLET_LIFECYCLE_REENABLED2, TAPEHOST_OPERATOR_LOW_BALANCE_WARNING_WEI_ENV, TAPEHOST_OPERATOR_MIN_BALANCE_WEI_ENV, DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI, OPERATOR_NATIVE_SYMBOL, OPERATOR_WALLET_LIFECYCLE_FUNDS_TRANSFERRED;
 var init_operator_wallet2 = __esm({
   "../../packages/server/src/constants/operator-wallet.ts"() {
     "use strict";
@@ -1183,6 +1183,7 @@ var init_operator_wallet2 = __esm({
     TAPEHOST_OPERATOR_MIN_BALANCE_WEI_ENV = "TAPEHOST_OPERATOR_MIN_BALANCE_WEI";
     DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI = 10000000000000000n;
     OPERATOR_NATIVE_SYMBOL = "OKB";
+    OPERATOR_WALLET_LIFECYCLE_FUNDS_TRANSFERRED = "funds_transferred";
   }
 });
 
@@ -2065,7 +2066,7 @@ var init_project = __esm({
       projectId: z10.string().min(1),
       title: z10.string().optional(),
       description: z10.string().optional(),
-      networkProfile: z10.enum(["operator-testnet-1952", "operator-mainnet-fork"]).optional(),
+      networkProfile: z10.enum(["operator-testnet-1952", "operator-mainnet-196"]).optional(),
       gasPreflightAck: z10.object({
         estimateDigest: z10.string(),
         proceedDespiteLowBalance: z10.boolean()
@@ -8837,7 +8838,7 @@ var init_application = __esm({
     }).optional();
     deploymentNetworkProfileSchema = z52.enum([
       "operator-testnet-1952",
-      "operator-mainnet-fork"
+      "operator-mainnet-196"
     ]);
     apiDeployApplication = createSchema32.pick({
       applicationId: true
@@ -12890,7 +12891,7 @@ var init_application2 = __esm({
     }).optional();
     deploymentNetworkProfileSchema2 = z79.enum([
       "operator-testnet-1952",
-      "operator-mainnet-fork"
+      "operator-mainnet-196"
     ]);
     apiDeployApplication2 = createSchema53.pick({
       applicationId: true
@@ -16581,6 +16582,115 @@ var init_user_contact = __esm({
   }
 });
 
+// server/lib/cli-api-key-org.ts
+import { and as and5, desc as desc2, eq as eq7 } from "drizzle-orm";
+function parseMetadata(metadata) {
+  try {
+    return JSON.parse(metadata || "{}");
+  } catch {
+    return {};
+  }
+}
+function isCliDeviceApiKey(record) {
+  const meta = parseMetadata(record.metadata);
+  if (meta.cliDevice === true) {
+    return true;
+  }
+  if (record.prefix === TAPEHOST_CLI_API_KEY_PREFIX) {
+    return true;
+  }
+  if (record.start?.startsWith(TAPEHOST_CLI_API_KEY_PREFIX)) {
+    return true;
+  }
+  return (record.name?.trim() ?? "").startsWith("CLI ");
+}
+function headerValue(request3, name) {
+  const raw = request3.headers[name];
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.trim();
+  }
+  if (Array.isArray(raw) && raw[0]?.trim()) {
+    return raw[0].trim();
+  }
+  return void 0;
+}
+function parseApiKeyMetadataOrganizationId(metadata) {
+  return parseMetadata(metadata).organizationId?.trim() ?? "";
+}
+async function findOrganizationIdBySlugOrId(slugOrId) {
+  const bySlug = await db.query.organization.findFirst({
+    where: eq7(organization2.slug, slugOrId),
+    columns: { id: true }
+  });
+  if (bySlug) {
+    return bySlug.id;
+  }
+  const byId = await db.query.organization.findFirst({
+    where: eq7(organization2.id, slugOrId),
+    columns: { id: true }
+  });
+  return byId?.id ?? null;
+}
+async function resolveDefaultOrganizationIdForUser(userId) {
+  const row = await db.query.member.findFirst({
+    where: eq7(member2.userId, userId),
+    orderBy: [desc2(member2.isDefault), desc2(member2.createdAt)],
+    columns: { organizationId: true }
+  });
+  return row?.organizationId ?? null;
+}
+async function resolveOrganizationIdForApiKey(request3, userId, apiKeyRecord) {
+  const metadataOrgId = parseApiKeyMetadataOrganizationId(apiKeyRecord.metadata);
+  const slugHeader = headerValue(request3, TAPEHOST_ORG_SLUG_HEADER);
+  const idHeader = headerValue(request3, TAPEHOST_ORG_ID_HEADER);
+  const isCli = isCliDeviceApiKey(apiKeyRecord);
+  if (isCli) {
+    if (slugHeader || idHeader) {
+      let targetOrgId = idHeader ?? null;
+      if (!targetOrgId && slugHeader) {
+        targetOrgId = await findOrganizationIdBySlugOrId(slugHeader);
+      }
+      if (!targetOrgId) {
+        return null;
+      }
+      const membership = await db.query.member.findFirst({
+        where: and5(
+          eq7(member2.userId, userId),
+          eq7(member2.organizationId, targetOrgId)
+        ),
+        columns: { id: true }
+      });
+      return membership ? targetOrgId : null;
+    }
+    const defaultOrg = await resolveDefaultOrganizationIdForUser(userId);
+    if (defaultOrg) {
+      return defaultOrg;
+    }
+    return metadataOrgId || null;
+  }
+  if (!metadataOrgId) {
+    return null;
+  }
+  if (slugHeader || idHeader) {
+    const resolved = slugHeader ? await findOrganizationIdBySlugOrId(slugHeader) : idHeader;
+    if (resolved && resolved !== metadataOrgId) {
+      return null;
+    }
+  }
+  return metadataOrgId;
+}
+var TAPEHOST_CLI_API_KEY_PREFIX, TAPEHOST_ORG_SLUG_HEADER, TAPEHOST_ORG_ID_HEADER;
+var init_cli_api_key_org = __esm({
+  "server/lib/cli-api-key-org.ts"() {
+    "use strict";
+    init_db();
+    init_schema2();
+    TAPEHOST_CLI_API_KEY_PREFIX = "thcli";
+    TAPEHOST_ORG_SLUG_HEADER = "x-tapehost-org-slug";
+    TAPEHOST_ORG_ID_HEADER = "x-tapehost-organization-id";
+  }
+});
+
 // server/utils/tracking/hubspot.ts
 function getHubSpotUTK(cookieHeader) {
   if (!cookieHeader) return null;
@@ -16701,7 +16811,7 @@ var init_hubspot = __esm({
 
 // server/utils/tracking/posthog.ts
 import { createHash } from "node:crypto";
-import { eq as eq7 } from "drizzle-orm";
+import { eq as eq8 } from "drizzle-orm";
 var POSTHOG_HOST, POSTHOG_PROJECT_KEY, getPostHogKey, stableEventUuid, getPostHogSessionId, captureEvent, findOrganizationOwnerId, trackDeploymentResult;
 var init_posthog = __esm({
   "server/utils/tracking/posthog.ts"() {
@@ -16760,7 +16870,7 @@ var init_posthog = __esm({
     };
     findOrganizationOwnerId = async (organizationId) => {
       const org = await db.query.organization.findFirst({
-        where: eq7(organization2.id, organizationId),
+        where: eq8(organization2.id, organizationId),
         columns: { ownerId: true }
       });
       return org?.ownerId ?? null;
@@ -16768,7 +16878,7 @@ var init_posthog = __esm({
     trackDeploymentResult = async (deploymentId, status) => {
       if (!getPostHogKey()) return;
       const deployment = await db.query.deployments.findFirst({
-        where: eq7(deployments.deploymentId, deploymentId),
+        where: eq8(deployments.deploymentId, deploymentId),
         with: {
           application: {
             columns: { sourceType: true, buildType: true },
@@ -17710,7 +17820,7 @@ var init_access_control = __esm({
 
 // server/services/permission.ts
 import { TRPCError as TRPCError4 } from "@trpc/server";
-import { and as and5, eq as eq8 } from "drizzle-orm";
+import { and as and6, eq as eq9 } from "drizzle-orm";
 var memberByRequest, permissionsByRequest, roleByRequest, staticRoles, resolveRole, checkPermission, hasPermission, getLegacyOverrides, resolvePermissions, resolvePermissionsUncached, serviceTables, findServiceOrganizationId, findProjectOrganizationId, notFoundMessages, assertOrganizationOwns, assertServiceInOrganization, assertProjectInOrganization, checkProjectAccess, checkServicePermissionAndAccess, checkServiceAccess, addNewProject, resolveRoleCached, findMemberByUserIdCached, findMemberByUserId;
 var init_permission = __esm({
   "server/services/permission.ts"() {
@@ -17737,9 +17847,9 @@ var init_permission = __esm({
         return null;
       }
       const customRoles = await db.query.organizationRole.findMany({
-        where: and5(
-          eq8(organizationRole2.organizationId, organizationId),
-          eq8(organizationRole2.role, roleName)
+        where: and6(
+          eq9(organizationRole2.organizationId, organizationId),
+          eq9(organizationRole2.role, roleName)
         )
       });
       if (customRoles.length === 0) {
@@ -17904,8 +18014,8 @@ var init_permission = __esm({
       for (const [table, idColumn] of serviceTables) {
         const [row] = await db.select({ organizationId: projects.organizationId }).from(table).innerJoin(
           environments2,
-          eq8(table.environmentId, environments2.environmentId)
-        ).innerJoin(projects, eq8(environments2.projectId, projects.projectId)).where(eq8(idColumn, serviceId));
+          eq9(table.environmentId, environments2.environmentId)
+        ).innerJoin(projects, eq9(environments2.projectId, projects.projectId)).where(eq9(idColumn, serviceId));
         if (row) {
           return row.organizationId;
         }
@@ -17914,7 +18024,7 @@ var init_permission = __esm({
     };
     findProjectOrganizationId = async (projectId) => {
       const project = await db.query.projects.findFirst({
-        where: eq8(projects.projectId, projectId),
+        where: eq9(projects.projectId, projectId),
         columns: { organizationId: true }
       });
       return project?.organizationId;
@@ -18026,9 +18136,9 @@ var init_permission = __esm({
       await db.update(member2).set({
         accessedProjects: [...memberRecord.accessedProjects, projectId]
       }).where(
-        and5(
-          eq8(member2.id, memberRecord.id),
-          eq8(member2.organizationId, organizationId)
+        and6(
+          eq9(member2.id, memberRecord.id),
+          eq9(member2.organizationId, organizationId)
         )
       );
     };
@@ -18068,9 +18178,9 @@ var init_permission = __esm({
         });
       }
       const result = await db.query.member.findFirst({
-        where: and5(
-          eq8(member2.userId, userId),
-          eq8(member2.organizationId, organizationId)
+        where: and6(
+          eq9(member2.userId, userId),
+          eq9(member2.organizationId, organizationId)
         ),
         with: {
           user: true
@@ -18839,7 +18949,7 @@ var init_billing = __esm({
 
 // server/utils/account-deletion.ts
 import { TRPCError as TRPCError6 } from "@trpc/server";
-import { eq as eq9 } from "drizzle-orm";
+import { eq as eq10 } from "drizzle-orm";
 var assertSelfServiceAccountDeletionAllowed, deleteAccount;
 var init_account_deletion = __esm({
   "server/utils/account-deletion.ts"() {
@@ -18863,7 +18973,7 @@ var init_account_deletion = __esm({
         });
       }
       const ownedOrganization = await db.query.organization.findFirst({
-        where: eq9(organization2.ownerId, ctx.user.id),
+        where: eq10(organization2.ownerId, ctx.user.id),
         columns: { id: true }
       });
       if (!ownedOrganization) {
@@ -18899,7 +19009,7 @@ var init_account_deletion = __esm({
 });
 
 // server/lib/wallet-auth/link-accounts.ts
-import { and as and6, eq as eq10 } from "drizzle-orm";
+import { and as and7, eq as eq11 } from "drizzle-orm";
 var siweAccountId, parseSiweAccountId, findUserIdBySiweAccount, summarizeWalletLinkAuth, assertWalletLinkable;
 var init_link_accounts = __esm({
   "server/lib/wallet-auth/link-accounts.ts"() {
@@ -18918,9 +19028,9 @@ var init_link_accounts = __esm({
     };
     findUserIdBySiweAccount = async (walletAddress, chainId) => {
       const linked = await db.query.account.findFirst({
-        where: and6(
-          eq10(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
-          eq10(account2.accountId, siweAccountId(walletAddress, chainId))
+        where: and7(
+          eq11(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
+          eq11(account2.accountId, siweAccountId(walletAddress, chainId))
         ),
         columns: { userId: true }
       });
@@ -18928,11 +19038,11 @@ var init_link_accounts = __esm({
     };
     summarizeWalletLinkAuth = async (userId) => {
       const accounts = await db.query.account.findMany({
-        where: eq10(account2.userId, userId),
+        where: eq11(account2.userId, userId),
         columns: { id: true, providerId: true, password: true, accountId: true }
       });
       const passkeys = await db.query.passkey.findMany({
-        where: eq10(passkey2.userId, userId),
+        where: eq11(passkey2.userId, userId),
         columns: { id: true }
       });
       const walletAccounts = accounts.filter(
@@ -18965,7 +19075,7 @@ var init_link_accounts = __esm({
         );
       }
       const byPrimary = await db.query.user.findFirst({
-        where: eq10(user2.primaryWalletAddress, normalized),
+        where: eq11(user2.primaryWalletAddress, normalized),
         columns: { id: true }
       });
       if (byPrimary && byPrimary.id !== params.userId) {
@@ -18986,7 +19096,7 @@ var init_link_accounts = __esm({
         );
       }
       const currentUser = await db.query.user.findFirst({
-        where: eq10(user2.id, params.userId),
+        where: eq11(user2.id, params.userId),
         columns: { primaryWalletAddress: true }
       });
       if (currentUser?.primaryWalletAddress && currentUser.primaryWalletAddress !== normalized) {
@@ -19038,7 +19148,7 @@ import {
   getSessionFromCtx
 } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
-import { and as and7, eq as eq11, isNull as isNull2, sql as sql14 } from "drizzle-orm";
+import { and as and8, eq as eq12, isNull as isNull2, sql as sql14 } from "drizzle-orm";
 import { z as z95 } from "zod";
 var walletAddressSchema, challengeBodySchema, verifyBodySchema, resolveAllowedOrigins, findUserBySiweAccount, tapehostWalletAuthPlugin;
 var init_plugin = __esm({
@@ -19082,17 +19192,17 @@ var init_plugin = __esm({
     findUserBySiweAccount = async (walletAddress, chainId) => {
       const accountId = `${walletAddress}:${chainId}`;
       const linked = await db.query.account.findFirst({
-        where: and7(
-          eq11(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
-          eq11(account2.accountId, accountId)
+        where: and8(
+          eq12(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
+          eq12(account2.accountId, accountId)
         ),
         columns: { userId: true }
       });
       if (linked) {
-        return db.query.user.findFirst({ where: eq11(user2.id, linked.userId) });
+        return db.query.user.findFirst({ where: eq12(user2.id, linked.userId) });
       }
       const byPrimary = await db.query.user.findFirst({
-        where: eq11(
+        where: eq12(
           user2.primaryWalletAddress,
           normalizeWalletAddressLower(walletAddress)
         )
@@ -19203,8 +19313,8 @@ var init_plugin = __esm({
             const { challengeId, message, signature } = ctx.body;
             const verifyResult = await db.transaction(async (tx) => {
               const [locked] = await tx.select().from(walletAuthChallenge2).where(
-                and7(
-                  eq11(walletAuthChallenge2.id, challengeId),
+                and8(
+                  eq12(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt),
                   sql14`${walletAuthChallenge2.expiresAt} > now()`
                 )
@@ -19241,8 +19351,8 @@ var init_plugin = __esm({
                 signature
               });
               const consumed = await tx.update(walletAuthChallenge2).set({ consumedAt: /* @__PURE__ */ new Date() }).where(
-                and7(
-                  eq11(walletAuthChallenge2.id, challengeId),
+                and8(
+                  eq12(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt)
                 )
               ).returning({ id: walletAuthChallenge2.id });
@@ -19287,14 +19397,14 @@ var init_plugin = __esm({
                   verifyResult.walletAddress
                 ),
                 onboardingStep: TAPEHOST_WALLET_PROFILE_ONBOARDING_STEP
-              }).where(eq11(user2.id, created.id));
+              }).where(eq12(user2.id, created.id));
               await ctx.context.internalAdapter.createAccount({
                 userId: created.id,
                 providerId: TAPEHOST_WALLET_SIWE_PROVIDER_ID,
                 accountId: `${verifyResult.walletAddress}:${verifyResult.chainId}`
               });
               existingUser = await db.query.user.findFirst({
-                where: eq11(user2.id, created.id)
+                where: eq12(user2.id, created.id)
               });
             }
             if (!existingUser) {
@@ -19442,8 +19552,8 @@ var init_plugin = __esm({
             const { challengeId, message, signature } = ctx.body;
             const verifyResult = await db.transaction(async (tx) => {
               const [locked] = await tx.select().from(walletAuthChallenge2).where(
-                and7(
-                  eq11(walletAuthChallenge2.id, challengeId),
+                and8(
+                  eq12(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt),
                   sql14`${walletAuthChallenge2.expiresAt} > now()`
                 )
@@ -19474,8 +19584,8 @@ var init_plugin = __esm({
                 signature
               });
               const consumed = await tx.update(walletAuthChallenge2).set({ consumedAt: /* @__PURE__ */ new Date() }).where(
-                and7(
-                  eq11(walletAuthChallenge2.id, challengeId),
+                and8(
+                  eq12(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt)
                 )
               ).returning({ id: walletAuthChallenge2.id });
@@ -19513,13 +19623,13 @@ var init_plugin = __esm({
               primaryWalletAddress: normalizeWalletAddressLower(
                 verifyResult.walletAddress
               )
-            }).where(eq11(user2.id, session3.user.id));
+            }).where(eq12(user2.id, session3.user.id));
             const membership = await db.query.member.findFirst({
-              where: eq11(member2.userId, session3.user.id),
+              where: eq12(member2.userId, session3.user.id),
               columns: { organizationId: true, role: true }
             });
             const dbUser = await db.query.user.findFirst({
-              where: eq11(user2.id, session3.user.id),
+              where: eq12(user2.id, session3.user.id),
               columns: { email: true, primaryWalletAddress: true }
             });
             if (membership) {
@@ -19576,7 +19686,7 @@ var init_plugin = __esm({
               });
             }
             const dbUser = await db.query.user.findFirst({
-              where: eq11(user2.id, session3.user.id),
+              where: eq12(user2.id, session3.user.id),
               columns: { primaryWalletAddress: true }
             });
             const primary = dbUser?.primaryWalletAddress;
@@ -19684,8 +19794,8 @@ var init_plugin = __esm({
             const { challengeId, message, signature } = ctx.body;
             const verifyResult = await db.transaction(async (tx) => {
               const [locked] = await tx.select().from(walletAuthChallenge2).where(
-                and7(
-                  eq11(walletAuthChallenge2.id, challengeId),
+                and8(
+                  eq12(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt),
                   sql14`${walletAuthChallenge2.expiresAt} > now()`
                 )
@@ -19716,8 +19826,8 @@ var init_plugin = __esm({
                 signature
               });
               const consumed = await tx.update(walletAuthChallenge2).set({ consumedAt: /* @__PURE__ */ new Date() }).where(
-                and7(
-                  eq11(walletAuthChallenge2.id, challengeId),
+                and8(
+                  eq12(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt)
                 )
               ).returning({ id: walletAuthChallenge2.id });
@@ -19733,11 +19843,11 @@ var init_plugin = __esm({
               };
             });
             const membership = await db.query.member.findFirst({
-              where: eq11(member2.userId, session3.user.id),
+              where: eq12(member2.userId, session3.user.id),
               columns: { organizationId: true, role: true }
             });
             const dbUser = await db.query.user.findFirst({
-              where: eq11(user2.id, session3.user.id),
+              where: eq12(user2.id, session3.user.id),
               columns: { email: true, primaryWalletAddress: true }
             });
             if (membership) {
@@ -19780,7 +19890,7 @@ __export(organization_owner_notify_exports, {
   notifyOwnerMemberLeft: () => notifyOwnerMemberLeft,
   recordOrganizationTeamEvent: () => recordOrganizationTeamEvent
 });
-import { and as and8, desc as desc2, eq as eq12, inArray, like } from "drizzle-orm";
+import { and as and9, desc as desc3, eq as eq13, inArray, like } from "drizzle-orm";
 async function recordOrganizationTeamEvent(input) {
   try {
     await db.insert(auditLog2).values({
@@ -19807,15 +19917,15 @@ async function listTeamNotificationsForOrgOwner(ownerUserId) {
   const ownedOrgs = await db.select({
     id: organization2.id,
     name: organization2.name
-  }).from(organization2).where(eq12(organization2.ownerId, ownerUserId));
+  }).from(organization2).where(eq13(organization2.ownerId, ownerUserId));
   const orgIds = ownedOrgs.map((org) => org.id);
   if (orgIds.length === 0) return [];
   const rows = await db.select().from(auditLog2).where(
-    and8(
+    and9(
       inArray(auditLog2.organizationId, orgIds),
       like(auditLog2.metadata, '%"teamNotification":true%')
     )
-  ).orderBy(desc2(auditLog2.createdAt)).limit(40);
+  ).orderBy(desc3(auditLog2.createdAt)).limit(40);
   return rows.map((row) => {
     if (!row.metadata) return null;
     let parsed;
@@ -19846,11 +19956,11 @@ async function listTeamNotificationsForOrgOwner(ownerUserId) {
 }
 async function notifyOwnerInvitationAccepted(input) {
   const memberUser = await db.query.user.findFirst({
-    where: eq12(user2.id, input.memberUserId)
+    where: eq13(user2.id, input.memberUserId)
   });
   if (!memberUser) return;
   const org = await db.query.organization.findFirst({
-    where: eq12(organization2.id, input.organizationId)
+    where: eq13(organization2.id, input.organizationId)
   });
   if (!org || org.ownerId === input.memberUserId) return;
   const actorLabel = displayNameFromUser(memberUser);
@@ -19875,11 +19985,11 @@ async function notifyOwnerInvitationAccepted(input) {
 async function notifyOwnerInvitationDeclined(input) {
   const inviteeLabel = input.declinedByUser?.name?.trim() || input.declinedByUser?.email?.split("@")[0] || input.invitationEmail.split("@")[0] || "Someone";
   const org = await db.query.organization.findFirst({
-    where: eq12(organization2.id, input.organizationId)
+    where: eq13(organization2.id, input.organizationId)
   });
   if (!org) return;
   const actorId = input.declinedByUser?.email ? (await db.query.user.findFirst({
-    where: eq12(user2.email, input.declinedByUser.email.toLowerCase()),
+    where: eq13(user2.email, input.declinedByUser.email.toLowerCase()),
     columns: { id: true }
   }))?.id : void 0;
   await recordOrganizationTeamEvent({
@@ -19901,11 +20011,11 @@ async function notifyOwnerInvitationDeclined(input) {
 }
 async function notifyOwnerMemberLeft(input) {
   const memberUser = await db.query.user.findFirst({
-    where: eq12(user2.id, input.memberUserId)
+    where: eq13(user2.id, input.memberUserId)
   });
   if (!memberUser) return;
   const org = await db.query.organization.findFirst({
-    where: eq12(organization2.id, input.organizationId)
+    where: eq13(organization2.id, input.organizationId)
   });
   if (!org) return;
   await recordOrganizationTeamEvent({
@@ -19951,11 +20061,11 @@ var init_organization_owner_notify = __esm({
     };
     notifyOwner = async (organizationId, send2) => {
       const org = await db.query.organization.findFirst({
-        where: eq12(organization2.id, organizationId)
+        where: eq13(organization2.id, organizationId)
       });
       if (!org) return;
       const ownerUser = await db.query.user.findFirst({
-        where: eq12(user2.id, org.ownerId)
+        where: eq13(user2.id, org.ownerId)
       });
       if (!ownerUser || !isDeliverableUserEmail(ownerUser.email)) return;
       await send2({
@@ -19969,22 +20079,22 @@ var init_organization_owner_notify = __esm({
 });
 
 // server/lib/organization-member-on-create.ts
-import { and as and9, eq as eq13 } from "drizzle-orm";
+import { and as and10, eq as eq14 } from "drizzle-orm";
 async function onOrganizationMemberCreated(createdMember) {
   const org = await db.query.organization.findFirst({
-    where: eq13(organization2.id, createdMember.organizationId)
+    where: eq14(organization2.id, createdMember.organizationId)
   });
   if (!org) return;
   if (createdMember.userId === org.ownerId) return;
   if (!IS_SERVERLESS) return;
-  const orgProjects = await db.select({ projectId: projects.projectId }).from(projects).where(eq13(projects.organizationId, org.id));
+  const orgProjects = await db.select({ projectId: projects.projectId }).from(projects).where(eq14(projects.organizationId, org.id));
   if (orgProjects.length === 0) return;
   await db.update(member2).set({
     accessedProjects: orgProjects.map((p) => p.projectId)
   }).where(
-    and9(
-      eq13(member2.id, createdMember.id),
-      eq13(member2.organizationId, org.id)
+    and10(
+      eq14(member2.id, createdMember.id),
+      eq14(member2.organizationId, org.id)
     )
   );
 }
@@ -20020,7 +20130,7 @@ import {
   getSessionFromCtx as getSessionFromCtx2
 } from "better-auth/api";
 import { admin, emailOTP, organization as organization3, twoFactor as twoFactor3 } from "better-auth/plugins";
-import { and as and10, desc as desc3, eq as eq14 } from "drizzle-orm";
+import { and as and11, desc as desc4, eq as eq15 } from "drizzle-orm";
 var withLocalDevOrigins, resolveTrustedOrigins, rewriteToCanonicalOrigin, recordSessionActivity, WALLET_FIRST_LANE, createBetterAuth, globalForAuth, handler, api, _auth, auth, validatedRequests, validateRequest, pickActiveMembership, resolveRequest;
 var init_auth = __esm({
   "server/lib/auth.ts"() {
@@ -20032,6 +20142,7 @@ var init_auth = __esm({
     init_admin();
     init_audit_log3();
     init_user_contact();
+    init_cli_api_key_org();
     init_license_key();
     init_web_server_settings3();
     init_password_validation();
@@ -20117,7 +20228,7 @@ var init_auth = __esm({
     recordSessionActivity = async (session3) => {
       if (session3.impersonatedBy) return;
       try {
-        await db.update(user2).set({ lastSessionAt: /* @__PURE__ */ new Date() }).where(eq14(user2.id, session3.userId));
+        await db.update(user2).set({ lastSessionAt: /* @__PURE__ */ new Date() }).where(eq15(user2.id, session3.userId));
       } catch (error) {
         console.error("Failed to record session activity:", error);
       }
@@ -20196,7 +20307,7 @@ var init_auth = __esm({
           if (ctx.path === "/admin/impersonate-user") {
             const targetUserId = ctx.body?.userId;
             const target = targetUserId ? await db.query.user.findFirst({
-              where: eq14(user2.id, targetUserId),
+              where: eq15(user2.id, targetUserId),
               columns: { allowImpersonation: true }
             }) : void 0;
             if (!target?.allowImpersonation) {
@@ -20209,9 +20320,9 @@ var init_auth = __esm({
             const session3 = await getSessionFromCtx2(ctx);
             if (session3 && !session3.user.twoFactorEnabled) {
               await db.update(twoFactor2).set({ verified: false }).where(
-                and10(
-                  eq14(twoFactor2.userId, session3.user.id),
-                  eq14(twoFactor2.verified, true)
+                and11(
+                  eq15(twoFactor2.userId, session3.user.id),
+                  eq15(twoFactor2.verified, true)
                 )
               );
             }
@@ -20239,7 +20350,9 @@ var init_auth = __esm({
             }
           }
           if (WALLET_FIRST_LANE) {
-            const disabledCredentialPath = isBetterAuthPasswordEmailPath(ctx.path);
+            const disabledCredentialPath = isBetterAuthPasswordEmailPath(
+              ctx.path
+            );
             const allowScimOrInvitation = ctx.path.includes("/scim") || ctx.request?.headers?.get("x-tapehost-token");
             if (disabledCredentialPath && !allowScimOrInvitation) {
               throw new APIError4("FORBIDDEN", {
@@ -20349,7 +20462,7 @@ var init_auth = __esm({
                     return;
                   }
                   const isAdminPresent = await db.query.member.findFirst({
-                    where: eq14(member2.role, "owner")
+                    where: eq15(member2.role, "owner")
                   });
                   if (isAdminPresent) {
                     throw new APIError4("BAD_REQUEST", {
@@ -20363,7 +20476,7 @@ var init_auth = __esm({
               const isSSORequest = context?.path.includes("/sso");
               const isSCIMRequest = context?.path.includes("/scim");
               const isAdminPresent = await db.query.member.findFirst({
-                where: eq14(member2.role, "owner")
+                where: eq15(member2.role, "owner")
               });
               if (!IS_CLOUD && !isAdminPresent) {
                 await updateWebServerSettings({
@@ -20394,14 +20507,14 @@ var init_auth = __esm({
               }
               if (isSCIMRequest) {
                 const membership = await db.query.member.findFirst({
-                  where: eq14(member2.userId, user5.id)
+                  where: eq15(member2.userId, user5.id)
                 });
                 if (membership) {
                   const defaultRole = await resolveOrganizationDefaultRole(
                     membership.organizationId
                   );
                   if (defaultRole !== membership.role) {
-                    await db.update(member2).set({ role: defaultRole }).where(eq14(member2.id, membership.id));
+                    await db.update(member2).set({ role: defaultRole }).where(eq15(member2.id, membership.id));
                   }
                 }
                 return;
@@ -20458,7 +20571,7 @@ var init_auth = __esm({
                   });
                 }
                 const provider = await db.query.ssoProvider.findFirst({
-                  where: eq14(ssoProvider2.providerId, providerId)
+                  where: eq15(ssoProvider2.providerId, providerId)
                 });
                 if (!provider) {
                   throw new APIError4("BAD_REQUEST", {
@@ -20482,7 +20595,7 @@ var init_auth = __esm({
             before: async (session3) => {
               if (IS_CLOUD) {
                 const dbUser = await db.query.user.findFirst({
-                  where: eq14(user2.id, session3.userId),
+                  where: eq15(user2.id, session3.userId),
                   columns: { deactivatedAt: true }
                 });
                 if (dbUser?.deactivatedAt) {
@@ -20494,10 +20607,10 @@ var init_auth = __esm({
                 await recordSessionActivity(session3);
               }
               const member3 = await db.query.member.findFirst({
-                where: eq14(member2.userId, session3.userId),
+                where: eq15(member2.userId, session3.userId),
                 orderBy: [
-                  desc3(member2.isDefault),
-                  desc3(member2.createdAt)
+                  desc4(member2.isDefault),
+                  desc4(member2.createdAt)
                 ],
                 with: {
                   organization: true
@@ -20514,9 +20627,9 @@ var init_auth = __esm({
               const orgId = session3.activeOrganizationId;
               if (!orgId) return;
               const memberRecord = await db.query.member.findFirst({
-                where: and10(
-                  eq14(member2.userId, session3.userId),
-                  eq14(member2.organizationId, orgId)
+                where: and11(
+                  eq15(member2.userId, session3.userId),
+                  eq15(member2.organizationId, orgId)
                 ),
                 with: { user: true }
               });
@@ -20544,9 +20657,9 @@ var init_auth = __esm({
               const orgId = session3.activeOrganizationId;
               if (!orgId) return;
               const memberRecord = await db.query.member.findFirst({
-                where: and10(
-                  eq14(member2.userId, session3.userId),
-                  eq14(member2.organizationId, orgId)
+                where: and11(
+                  eq15(member2.userId, session3.userId),
+                  eq15(member2.organizationId, orgId)
                 ),
                 with: { user: true }
               });
@@ -20627,9 +20740,11 @@ var init_auth = __esm({
               );
               return;
             }
-            void sendAuthOtpEmail({ email: email3, otp, purpose: type }).catch((error) => {
-              console.error("Failed to send auth OTP email:", error);
-            });
+            void sendAuthOtpEmail({ email: email3, otp, purpose: type }).catch(
+              (error) => {
+                console.error("Failed to send auth OTP email:", error);
+              }
+            );
           }
         }),
         apiKey({
@@ -20640,7 +20755,7 @@ var init_auth = __esm({
         scim({
           beforeSCIMTokenGenerated: async ({ user: user5 }) => {
             const dbUser = await db.query.user.findFirst({
-              where: eq14(user2.id, user5.id),
+              where: eq15(user2.id, user5.id),
               columns: { enableEnterpriseFeatures: true }
             });
             if (!dbUser?.enableEnterpriseFeatures) {
@@ -20718,9 +20833,9 @@ var init_auth = __esm({
     pickActiveMembership = async (userId, preferredOrganizationId) => {
       if (preferredOrganizationId) {
         const preferred = await db.query.member.findFirst({
-          where: and10(
-            eq14(member2.userId, userId),
-            eq14(member2.organizationId, preferredOrganizationId)
+          where: and11(
+            eq15(member2.userId, userId),
+            eq15(member2.organizationId, preferredOrganizationId)
           ),
           with: {
             organization: true,
@@ -20732,8 +20847,8 @@ var init_auth = __esm({
         }
       }
       return await db.query.member.findFirst({
-        where: eq14(member2.userId, userId),
-        orderBy: [desc3(member2.isDefault), desc3(member2.createdAt)],
+        where: eq15(member2.userId, userId),
+        orderBy: [desc4(member2.isDefault), desc4(member2.createdAt)],
         with: {
           organization: true,
           user: true
@@ -20769,7 +20884,7 @@ var init_auth = __esm({
             };
           }
           const apiKeyRecord = await db.query.apikey.findFirst({
-            where: eq14(apikey2.id, key.id),
+            where: eq15(apikey2.id, key.id),
             with: {
               user: true
             }
@@ -20780,8 +20895,12 @@ var init_auth = __esm({
               user: null
             };
           }
-          const organizationId = JSON.parse(apiKeyRecord.metadata || "{}").organizationId?.trim() ?? "";
           const userFromDb = apiKeyRecord.user;
+          const organizationId = await resolveOrganizationIdForApiKey(
+            request3,
+            apiKeyRecord.user.id,
+            apiKeyRecord
+          );
           if (!organizationId) {
             return {
               session: null,
@@ -20789,9 +20908,9 @@ var init_auth = __esm({
             };
           }
           const member3 = await db.query.member.findFirst({
-            where: and10(
-              eq14(member2.userId, apiKeyRecord.user.id),
-              eq14(member2.organizationId, organizationId)
+            where: and11(
+              eq15(member2.userId, apiKeyRecord.user.id),
+              eq15(member2.organizationId, organizationId)
             ),
             with: {
               organization: true
@@ -20858,7 +20977,7 @@ var init_auth = __esm({
           };
         }
         if (preferredOrgId !== member3.organizationId) {
-          await db.update(session2).set({ activeOrganizationId: member3.organizationId }).where(eq14(session2.id, session3.session.id));
+          await db.update(session2).set({ activeOrganizationId: member3.organizationId }).where(eq15(session2.id, session3.session.id));
         }
         session3.user.role = member3.role;
         session3.user.primaryWalletAddress = member3.user.primaryWalletAddress ?? null;
@@ -21094,7 +21213,7 @@ var init_utils5 = __esm({
 
 // server/services/server.ts
 import { TRPCError as TRPCError7 } from "@trpc/server";
-import { and as and11, desc as desc4, eq as eq15, isNotNull as isNotNull2 } from "drizzle-orm";
+import { and as and12, desc as desc5, eq as eq16, isNotNull as isNotNull2 } from "drizzle-orm";
 var createServer, findServerById, findServersByUserId, findServersByOrganizationForVectorAgent, updateServerById, getAccessibleServerIds, assertServerAccess, toOrigin, getMetricsOrigin;
 var init_server3 = __esm({
   "server/services/server.ts"() {
@@ -21121,7 +21240,7 @@ var init_server3 = __esm({
     };
     findServerById = async (serverId) => {
       const currentServer = await db.query.server.findFirst({
-        where: eq15(server2.serverId, serverId),
+        where: eq16(server2.serverId, serverId),
         with: {
           deployments: true,
           sshKey: true
@@ -21137,7 +21256,7 @@ var init_server3 = __esm({
     };
     findServersByUserId = async (userId) => {
       const orgs = await db.query.organization.findMany({
-        where: eq15(organization2.ownerId, userId),
+        where: eq16(organization2.ownerId, userId),
         with: {
           servers: true
         }
@@ -21147,10 +21266,10 @@ var init_server3 = __esm({
     };
     findServersByOrganizationForVectorAgent = async (organizationId) => {
       return await db.query.server.findMany({
-        where: and11(
-          eq15(server2.organizationId, organizationId),
+        where: and12(
+          eq16(server2.organizationId, organizationId),
           isNotNull2(server2.sshKeyId),
-          eq15(server2.serverType, "deploy")
+          eq16(server2.serverType, "deploy")
         ),
         columns: {
           serverId: true,
@@ -21158,27 +21277,27 @@ var init_server3 = __esm({
           ipAddress: true,
           telemetryProviderIds: true
         },
-        orderBy: [desc4(server2.createdAt)]
+        orderBy: [desc5(server2.createdAt)]
       });
     };
     updateServerById = async (serverId, serverData) => {
       const result = await db.update(server2).set({
         ...serverData
-      }).where(eq15(server2.serverId, serverId)).returning().then((res) => res[0]);
+      }).where(eq16(server2.serverId, serverId)).returning().then((res) => res[0]);
       return result;
     };
     getAccessibleServerIds = async (session3) => {
       const { userId, activeOrganizationId } = session3;
       const allOrgServers = await db.query.server.findMany({
-        where: eq15(server2.organizationId, activeOrganizationId),
+        where: eq16(server2.organizationId, activeOrganizationId),
         columns: {
           serverId: true
         }
       });
       const memberRecord = await db.query.member.findFirst({
-        where: and11(
-          eq15(member2.userId, userId),
-          eq15(member2.organizationId, activeOrganizationId)
+        where: and12(
+          eq16(member2.userId, userId),
+          eq16(member2.organizationId, activeOrganizationId)
         ),
         columns: { accessedServers: true, role: true }
       });
@@ -21213,7 +21332,7 @@ var init_server3 = __esm({
     getMetricsOrigin = async (session3, url) => {
       const accessible = await getAccessibleServerIds(session3);
       const servers = await db.query.server.findMany({
-        where: eq15(server2.organizationId, session3.activeOrganizationId)
+        where: eq16(server2.organizationId, session3.activeOrganizationId)
       });
       const allowed = servers.filter((s) => accessible.has(s.serverId)).map((s) => toOrigin(s.ipAddress, s.metricsConfig?.server?.port));
       if (!IS_CLOUD) {
@@ -21516,7 +21635,7 @@ var init_registry3 = __esm({
 
 // server/services/logs-and-metrics/service.ts
 import { TRPCError as TRPCError8 } from "@trpc/server";
-import { and as and12, arrayContains, eq as eq16, sql as sql15 } from "drizzle-orm";
+import { and as and13, arrayContains, eq as eq17, sql as sql15 } from "drizzle-orm";
 var init_service = __esm({
   "server/services/logs-and-metrics/service.ts"() {
     "use strict";
@@ -22708,7 +22827,7 @@ var init_vector_setup = __esm({
 });
 
 // server/services/organization.ts
-import { eq as eq17 } from "drizzle-orm";
+import { eq as eq18 } from "drizzle-orm";
 var removeVectorAgents, deleteOrganization;
 var init_organization = __esm({
   "server/services/organization.ts"() {
@@ -22749,7 +22868,7 @@ var init_organization = __esm({
     };
     deleteOrganization = async (organizationId) => {
       await removeVectorAgents(organizationId);
-      return await db.delete(organization2).where(eq17(organization2.id, organizationId));
+      return await db.delete(organization2).where(eq18(organization2.id, organizationId));
     };
   }
 });
@@ -22757,7 +22876,7 @@ var init_organization = __esm({
 // server/services/account-deletion.ts
 import { createHash as createHash2, randomInt, timingSafeEqual } from "node:crypto";
 import { TRPCError as TRPCError9 } from "@trpc/server";
-import { eq as eq18, inArray as inArray2 } from "drizzle-orm";
+import { eq as eq19, inArray as inArray2 } from "drizzle-orm";
 import { nanoid as nanoid104 } from "nanoid";
 var ANONYMIZED_EMAIL, ACCOUNT_DELETION_CODE_TTL_MINUTES, ACCOUNT_DELETION_CODE_RESEND_SECONDS, ACCOUNT_DELETION_CODE_MAX_ATTEMPTS, codeIdentifier, hashCode, generateDeletionCode, serializeDeletionCode, checkDeletionCode, createAccountDeletionCode, consumeAccountDeletionCode, deleteUserAccountData;
 var init_account_deletion2 = __esm({
@@ -22791,7 +22910,7 @@ var init_account_deletion2 = __esm({
     createAccountDeletionCode = async (userId) => {
       const identifier = codeIdentifier(userId);
       const existing = await db.query.verification.findFirst({
-        where: eq18(verification2.identifier, identifier)
+        where: eq19(verification2.identifier, identifier)
       });
       if (existing?.createdAt && Date.now() - existing.createdAt.getTime() < ACCOUNT_DELETION_CODE_RESEND_SECONDS * 1e3) {
         throw new TRPCError9({
@@ -22799,7 +22918,7 @@ var init_account_deletion2 = __esm({
           message: `Wait ${ACCOUNT_DELETION_CODE_RESEND_SECONDS} seconds before requesting a new code`
         });
       }
-      await db.delete(verification2).where(eq18(verification2.identifier, identifier));
+      await db.delete(verification2).where(eq19(verification2.identifier, identifier));
       const code = generateDeletionCode();
       const now = /* @__PURE__ */ new Date();
       await db.insert(verification2).values({
@@ -22816,7 +22935,7 @@ var init_account_deletion2 = __esm({
     };
     consumeAccountDeletionCode = async (userId, code) => {
       const row = await db.query.verification.findFirst({
-        where: eq18(verification2.identifier, codeIdentifier(userId))
+        where: eq19(verification2.identifier, codeIdentifier(userId))
       });
       if (!row) {
         throw new TRPCError9({
@@ -22825,7 +22944,7 @@ var init_account_deletion2 = __esm({
         });
       }
       if (row.expiresAt.getTime() < Date.now()) {
-        await db.delete(verification2).where(eq18(verification2.id, row.id));
+        await db.delete(verification2).where(eq19(verification2.id, row.id));
         throw new TRPCError9({
           code: "BAD_REQUEST",
           message: "The code has expired, request a new one"
@@ -22834,24 +22953,24 @@ var init_account_deletion2 = __esm({
       const result = checkDeletionCode(row.value, code);
       if (!result.valid) {
         if (result.attempts >= ACCOUNT_DELETION_CODE_MAX_ATTEMPTS) {
-          await db.delete(verification2).where(eq18(verification2.id, row.id));
+          await db.delete(verification2).where(eq19(verification2.id, row.id));
           throw new TRPCError9({
             code: "BAD_REQUEST",
             message: "Too many incorrect attempts, request a new code"
           });
         }
-        await db.update(verification2).set({ value: result.nextValue, updatedAt: /* @__PURE__ */ new Date() }).where(eq18(verification2.id, row.id));
+        await db.update(verification2).set({ value: result.nextValue, updatedAt: /* @__PURE__ */ new Date() }).where(eq19(verification2.id, row.id));
         throw new TRPCError9({
           code: "BAD_REQUEST",
           message: "The code is incorrect"
         });
       }
-      await db.delete(verification2).where(eq18(verification2.id, row.id));
+      await db.delete(verification2).where(eq19(verification2.id, row.id));
       return { requestedAt: row.createdAt };
     };
     deleteUserAccountData = async (userId) => {
       const ownedOrganizations = await db.query.organization.findMany({
-        where: eq18(organization2.ownerId, userId),
+        where: eq19(organization2.ownerId, userId),
         columns: { id: true }
       });
       for (const org of ownedOrganizations) {
@@ -22859,7 +22978,7 @@ var init_account_deletion2 = __esm({
       }
       return db.transaction(async (tx) => {
         const target = await tx.query.user.findFirst({
-          where: eq18(user2.id, userId),
+          where: eq19(user2.id, userId),
           columns: { id: true, email: true }
         });
         if (!target) {
@@ -22869,17 +22988,17 @@ var init_account_deletion2 = __esm({
           });
         }
         const ownedOrganizations2 = await tx.query.organization.findMany({
-          where: eq18(organization2.ownerId, userId),
+          where: eq19(organization2.ownerId, userId),
           columns: { id: true }
         });
         const organizationIds = ownedOrganizations2.map((org) => org.id);
         if (organizationIds.length > 0) {
           await tx.delete(auditLog2).where(inArray2(auditLog2.organizationId, organizationIds));
         }
-        await tx.update(auditLog2).set({ userEmail: ANONYMIZED_EMAIL }).where(eq18(auditLog2.userId, userId));
-        await tx.delete(invitation2).where(eq18(invitation2.email, target.email));
-        await tx.update(backups2).set({ userId: null }).where(eq18(backups2.userId, userId));
-        await tx.delete(user2).where(eq18(user2.id, userId));
+        await tx.update(auditLog2).set({ userEmail: ANONYMIZED_EMAIL }).where(eq19(auditLog2.userId, userId));
+        await tx.delete(invitation2).where(eq19(invitation2.email, target.email));
+        await tx.update(backups2).set({ userId: null }).where(eq19(backups2.userId, userId));
+        await tx.delete(user2).where(eq19(user2.id, userId));
         return {
           email: target.email,
           organizationsDeleted: organizationIds.length
@@ -22891,7 +23010,7 @@ var init_account_deletion2 = __esm({
 
 // server/services/network.ts
 import { TRPCError as TRPCError10 } from "@trpc/server";
-import { and as and13, eq as eq19, inArray as inArray3, isNull as isNull3 } from "drizzle-orm";
+import { and as and14, eq as eq20, inArray as inArray3, isNull as isNull3 } from "drizzle-orm";
 var resolveServiceNetworks;
 var init_network3 = __esm({
   "server/services/network.ts"() {
@@ -22906,9 +23025,9 @@ var init_network3 = __esm({
       }
       const { networkIds, detachTapehostNetwork } = application;
       const rows = networkIds && networkIds.length > 0 ? await db.query.network.findMany({
-        where: and13(
+        where: and14(
           inArray3(network2.networkId, networkIds),
-          eq19(network2.driver, "overlay")
+          eq20(network2.driver, "overlay")
         ),
         columns: { name: true }
       }) : [];
@@ -22923,7 +23042,7 @@ var init_network3 = __esm({
 
 // server/services/registry.ts
 import { TRPCError as TRPCError11 } from "@trpc/server";
-import { eq as eq20 } from "drizzle-orm";
+import { eq as eq21 } from "drizzle-orm";
 function shEscape(s) {
   if (!s) return "''";
   return `'${s.replace(/'/g, `'\\''`)}'`;
@@ -22944,7 +23063,7 @@ var init_registry4 = __esm({
     init_constants();
     findRegistryById = async (registryId) => {
       const registryResponse = await db.query.registry.findFirst({
-        where: eq20(registry2.registryId, registryId),
+        where: eq21(registry2.registryId, registryId),
         columns: {
           password: false
         }
@@ -22959,7 +23078,7 @@ var init_registry4 = __esm({
     };
     findRegistryByIdWithCredentials = async (registryId) => {
       const registryResponse = await db.query.registry.findFirst({
-        where: eq20(registry2.registryId, registryId)
+        where: eq21(registry2.registryId, registryId)
       });
       if (!registryResponse) {
         throw new TRPCError11({
@@ -23051,7 +23170,7 @@ var init_directory = __esm({
 
 // server/services/backup.ts
 import { TRPCError as TRPCError12 } from "@trpc/server";
-import { eq as eq21 } from "drizzle-orm";
+import { eq as eq22 } from "drizzle-orm";
 var findBackupById;
 var init_backup = __esm({
   "server/services/backup.ts"() {
@@ -23060,7 +23179,7 @@ var init_backup = __esm({
     init_schema2();
     findBackupById = async (backupId) => {
       const backup = await db.query.backups.findFirst({
-        where: eq21(backups2.backupId, backupId),
+        where: eq22(backups2.backupId, backupId),
         with: {
           postgres: true,
           mysql: true,
@@ -23089,7 +23208,7 @@ var init_backup = __esm({
 
 // server/services/bitbucket.ts
 import { TRPCError as TRPCError13 } from "@trpc/server";
-import { eq as eq22 } from "drizzle-orm";
+import { eq as eq23 } from "drizzle-orm";
 var createBitbucket, findBitbucketById, updateBitbucket;
 var init_bitbucket3 = __esm({
   "server/services/bitbucket.ts"() {
@@ -23118,7 +23237,7 @@ var init_bitbucket3 = __esm({
     };
     findBitbucketById = async (bitbucketId) => {
       const bitbucketProviderResult = await db.query.bitbucket.findFirst({
-        where: eq22(bitbucket2.bitbucketId, bitbucketId),
+        where: eq23(bitbucket2.bitbucketId, bitbucketId),
         with: {
           gitProvider: true
         }
@@ -23134,7 +23253,7 @@ var init_bitbucket3 = __esm({
     updateBitbucket = async (bitbucketId, input) => {
       return await db.transaction(async (tx) => {
         const currentProvider = await tx.query.bitbucket.findFirst({
-          where: eq22(bitbucket2.bitbucketId, bitbucketId)
+          where: eq23(bitbucket2.bitbucketId, bitbucketId)
         });
         if (!currentProvider) {
           throw new TRPCError13({
@@ -23148,12 +23267,12 @@ var init_bitbucket3 = __esm({
           appPassword: input.appPassword,
           apiToken: input.apiToken,
           bitbucketWorkspaceName: input.bitbucketWorkspaceName
-        }).where(eq22(bitbucket2.bitbucketId, bitbucketId)).returning();
+        }).where(eq23(bitbucket2.bitbucketId, bitbucketId)).returning();
         if (input.name || input.organizationId) {
           await tx.update(gitProvider).set({
             name: input.name,
             organizationId: input.organizationId
-          }).where(eq22(gitProvider.gitProviderId, currentProvider.gitProviderId)).returning();
+          }).where(eq23(gitProvider.gitProviderId, currentProvider.gitProviderId)).returning();
         }
         return result[0];
       });
@@ -23354,7 +23473,7 @@ var init_bitbucket4 = __esm({
 
 // server/services/ssh-key.ts
 import { TRPCError as TRPCError15 } from "@trpc/server";
-import { eq as eq23 } from "drizzle-orm";
+import { eq as eq24 } from "drizzle-orm";
 var updateSSHKeyById, findSSHKeyById;
 var init_ssh_key3 = __esm({
   "server/services/ssh-key.ts"() {
@@ -23365,12 +23484,12 @@ var init_ssh_key3 = __esm({
       sshKeyId,
       ...input
     }) => {
-      const result = await db.update(sshKeys2).set(input).where(eq23(sshKeys2.sshKeyId, sshKeyId)).returning();
+      const result = await db.update(sshKeys2).set(input).where(eq24(sshKeys2.sshKeyId, sshKeyId)).returning();
       return result[0];
     };
     findSSHKeyById = async (sshKeyId) => {
       const sshKey = await db.query.sshKeys.findFirst({
-        where: eq23(sshKeys2.sshKeyId, sshKeyId)
+        where: eq24(sshKeys2.sshKeyId, sshKeyId)
       });
       if (!sshKey) {
         throw new TRPCError15({
@@ -23551,7 +23670,7 @@ var init_git = __esm({
 
 // server/services/gitea.ts
 import { TRPCError as TRPCError16 } from "@trpc/server";
-import { eq as eq24 } from "drizzle-orm";
+import { eq as eq25 } from "drizzle-orm";
 var createGitea, findGiteaById, updateGitea;
 var init_gitea3 = __esm({
   "server/services/gitea.ts"() {
@@ -23592,7 +23711,7 @@ var init_gitea3 = __esm({
     findGiteaById = async (giteaId) => {
       try {
         const giteaProviderResult = await db.query.gitea.findFirst({
-          where: eq24(gitea.giteaId, giteaId),
+          where: eq25(gitea.giteaId, giteaId),
           with: {
             gitProvider: true
           }
@@ -23610,7 +23729,7 @@ var init_gitea3 = __esm({
     };
     updateGitea = async (giteaId, input) => {
       try {
-        const updateResult = await db.update(gitea).set(input).where(eq24(gitea.giteaId, giteaId)).returning();
+        const updateResult = await db.update(gitea).set(input).where(eq25(gitea.giteaId, giteaId)).returning();
         const result = updateResult[0];
         if (!result) {
           throw new Error(`Failed to update Gitea provider with ID ${giteaId}`);
@@ -24244,7 +24363,7 @@ var init_middleware = __esm({
 });
 
 // server/utils/traefik/forward-auth.ts
-import { eq as eq25, isNull as isNull4 } from "drizzle-orm";
+import { eq as eq26, isNull as isNull4 } from "drizzle-orm";
 var TRAEFIK_SERVICE, forwardAuthMiddlewareName, loadOrEmptyMiddlewares, persistMiddlewares, loadAuthGateDomain, buildForwardAuthMiddlewares, createForwardAuthMiddleware, removeForwardAuthMiddleware;
 var init_forward_auth3 = __esm({
   "server/utils/traefik/forward-auth.ts"() {
@@ -24272,7 +24391,7 @@ var init_forward_auth3 = __esm({
     };
     loadAuthGateDomain = async (serverId) => {
       return db.query.forwardAuthSettings.findFirst({
-        where: serverId ? eq25(forwardAuthSettings2.serverId, serverId) : isNull4(forwardAuthSettings2.serverId),
+        where: serverId ? eq26(forwardAuthSettings2.serverId, serverId) : isNull4(forwardAuthSettings2.serverId),
         columns: { authDomain: true, https: true }
       });
     };
@@ -24535,7 +24654,7 @@ var init_cdn = __esm({
 import dns from "node:dns";
 import { promisify } from "node:util";
 import { TRPCError as TRPCError18 } from "@trpc/server";
-import { eq as eq26 } from "drizzle-orm";
+import { eq as eq27 } from "drizzle-orm";
 var createDomain, findDomainById, updateDomainById, getDomainHost, resolveDns4, resolveDns6;
 var init_domain6 = __esm({
   "server/services/domain.ts"() {
@@ -24572,7 +24691,7 @@ var init_domain6 = __esm({
     };
     findDomainById = async (domainId) => {
       const domain3 = await db.query.domains.findFirst({
-        where: eq26(domains2.domainId, domainId),
+        where: eq27(domains2.domainId, domainId),
         with: {
           application: {
             columns: { applicationId: true, appName: true, name: true }
@@ -24591,7 +24710,7 @@ var init_domain6 = __esm({
       const domain3 = await db.update(domains2).set({
         ...domainData,
         ...domainData.host && { host: domainData.host.trim() }
-      }).where(eq26(domains2.domainId, domainId)).returning();
+      }).where(eq27(domains2.domainId, domainId)).returning();
       return domain3[0];
     };
     getDomainHost = (domain3) => {
@@ -24604,7 +24723,7 @@ var init_domain6 = __esm({
 
 // server/services/preview-deployment.ts
 import { TRPCError as TRPCError19 } from "@trpc/server";
-import { and as and14, desc as desc5, eq as eq27 } from "drizzle-orm";
+import { and as and15, desc as desc6, eq as eq28 } from "drizzle-orm";
 var findPreviewDeploymentById, removePreviewDeployment, updatePreviewDeployment, createPreviewDeployment, applyPreviewForwardAuth, findPreviewDeploymentsByPullRequestIdForGithub, findPreviewDeploymentByApplicationId, generateWildcardDomain;
 var init_preview_deployment = __esm({
   "server/services/preview-deployment.ts"() {
@@ -24625,7 +24744,7 @@ var init_preview_deployment = __esm({
     init_web_server_settings3();
     findPreviewDeploymentById = async (previewDeploymentId) => {
       const application = await db.query.previewDeployments.findFirst({
-        where: eq27(previewDeployments2.previewDeploymentId, previewDeploymentId),
+        where: eq28(previewDeployments2.previewDeploymentId, previewDeploymentId),
         with: {
           domain: true,
           application: {
@@ -24685,7 +24804,7 @@ var init_preview_deployment = __esm({
             }
           },
           async () => await db.delete(previewDeployments2).where(
-            eq27(previewDeployments2.previewDeploymentId, previewDeploymentId)
+            eq28(previewDeployments2.previewDeploymentId, previewDeploymentId)
           ).returning()
         ];
         for (const operation of cleanupOperations) {
@@ -24707,14 +24826,14 @@ var init_preview_deployment = __esm({
     updatePreviewDeployment = async (previewDeploymentId, previewDeploymentData) => {
       const application = await db.update(previewDeployments2).set({
         ...previewDeploymentData
-      }).where(eq27(previewDeployments2.previewDeploymentId, previewDeploymentId)).returning();
+      }).where(eq28(previewDeployments2.previewDeploymentId, previewDeploymentId)).returning();
       return application;
     };
     createPreviewDeployment = async (schema2) => {
       const application = await findApplicationById(schema2.applicationId);
       const appName = `preview-${application.appName}-${generatePassword2(6)}`;
       const org = await db.query.organization.findFirst({
-        where: eq27(organization2.id, application.environment.project.organizationId)
+        where: eq28(organization2.id, application.environment.project.organizationId)
       });
       const generateDomain = await generateWildcardDomain(
         application.previewWildcard || "*.sslip.io",
@@ -24770,13 +24889,13 @@ ${runningComment}`
       await db.update(previewDeployments2).set({
         domainId: newDomain.domainId
       }).where(
-        eq27(
+        eq28(
           previewDeployments2.previewDeploymentId,
           previewDeployment.previewDeploymentId
         )
       );
       const current = await db.query.applications.findFirst({
-        where: eq27(applications2.applicationId, schema2.applicationId),
+        where: eq28(applications2.applicationId, schema2.applicationId),
         columns: {
           previewForwardAuthEnabled: true,
           ssoAllowedEmails: true,
@@ -24815,16 +24934,16 @@ ${runningComment}`
     };
     findPreviewDeploymentsByPullRequestIdForGithub = async (pullRequestId, githubId) => {
       const rows = await db.query.previewDeployments.findMany({
-        where: eq27(previewDeployments2.pullRequestId, pullRequestId),
+        where: eq28(previewDeployments2.pullRequestId, pullRequestId),
         with: { application: { columns: { githubId: true } } }
       });
       return rows.filter((row) => row.application?.githubId === githubId);
     };
     findPreviewDeploymentByApplicationId = async (applicationId, pullRequestId) => {
       const previewDeploymentResult = await db.query.previewDeployments.findFirst({
-        where: and14(
-          eq27(previewDeployments2.applicationId, applicationId),
-          eq27(previewDeployments2.pullRequestId, pullRequestId)
+        where: and15(
+          eq28(previewDeployments2.applicationId, applicationId),
+          eq28(previewDeployments2.pullRequestId, pullRequestId)
         )
       });
       return previewDeploymentResult;
@@ -24859,7 +24978,7 @@ ${runningComment}`
 
 // server/services/github.ts
 import { TRPCError as TRPCError20 } from "@trpc/server";
-import { eq as eq28 } from "drizzle-orm";
+import { eq as eq29 } from "drizzle-orm";
 var createGithub, findGithubById, updateGithub, getIssueComment, issueCommentExists, updateIssueComment, createPreviewDeploymentComment, getSecurityBlockedMessage, hasExistingSecurityComment, createSecurityBlockedComment;
 var init_github5 = __esm({
   "server/services/github.ts"() {
@@ -24890,7 +25009,7 @@ var init_github5 = __esm({
     };
     findGithubById = async (githubId) => {
       const githubProviderResult = await db.query.github.findFirst({
-        where: eq28(github.githubId, githubId),
+        where: eq29(github.githubId, githubId),
         with: {
           gitProvider: true
         }
@@ -24906,7 +25025,7 @@ var init_github5 = __esm({
     updateGithub = async (githubId, input) => {
       return await db.update(github).set({
         ...input
-      }).where(eq28(github.githubId, githubId)).returning().then((response) => response[0]);
+      }).where(eq29(github.githubId, githubId)).returning().then((response) => response[0]);
     };
     getIssueComment = (appName, status, previewDomain) => {
       let statusMessage = "";
@@ -25345,7 +25464,7 @@ var init_github6 = __esm({
 
 // server/services/gitlab.ts
 import { TRPCError as TRPCError22 } from "@trpc/server";
-import { eq as eq29 } from "drizzle-orm";
+import { eq as eq30 } from "drizzle-orm";
 var createGitlab, findGitlabById, updateGitlab;
 var init_gitlab3 = __esm({
   "server/services/gitlab.ts"() {
@@ -25374,7 +25493,7 @@ var init_gitlab3 = __esm({
     };
     findGitlabById = async (gitlabId) => {
       const gitlabProviderResult = await db.query.gitlab.findFirst({
-        where: eq29(gitlab.gitlabId, gitlabId),
+        where: eq30(gitlab.gitlabId, gitlabId),
         with: {
           gitProvider: true
         }
@@ -25390,7 +25509,7 @@ var init_gitlab3 = __esm({
     updateGitlab = async (gitlabId, input) => {
       return await db.update(gitlab).set({
         ...input
-      }).where(eq29(gitlab.gitlabId, gitlabId)).returning().then((response) => response[0]);
+      }).where(eq30(gitlab.gitlabId, gitlabId)).returning().then((response) => response[0]);
     };
   }
 });
@@ -26091,7 +26210,7 @@ var init_tapehost_labels = __esm({
 // server/utils/docker/domain.ts
 import fs8, { existsSync as existsSync4, readFileSync as readFileSync6 } from "node:fs";
 import { join as join10 } from "node:path";
-import { eq as eq30, inArray as inArray4 } from "drizzle-orm";
+import { eq as eq31, inArray as inArray4 } from "drizzle-orm";
 import { quote as quote9 } from "shell-quote";
 import { parse as parse7, stringify as stringify6 } from "yaml";
 var getComposePath, loadDockerCompose, loadDockerComposeRemote, writeDomainsToCompose, applyComposeFilePatch, removeDomainLabels, applyTapehostLabelsToCompose, mergeTapehostLabels, addDomainToCompose, applyServiceNetworks, declareUsedNetworksInRoot, createDomainLabels, addTapehostNetworkToService, removeNetworkFromService, removeTapehostNetworkLabel, addTapehostNetworkToRoot;
@@ -26188,7 +26307,7 @@ exit 1;
         return null;
       }
       const composePatches = await db.query.patch.findMany({
-        where: eq30(patch2.composeId, compose3.composeId)
+        where: eq31(patch2.composeId, compose3.composeId)
       });
       const composeFilePatch = composePatches.find(
         (p) => p.enabled && p.type !== "delete" && join10(p.filePath) === join10(compose3.composePath)
@@ -27458,7 +27577,7 @@ var init_scaleway = __esm({
 });
 
 // server/utils/vault/index.ts
-import { eq as eq31 } from "drizzle-orm";
+import { eq as eq32 } from "drizzle-orm";
 var VAULT_REF_REGEX, clients, refKey, isVaultProviderAssigned, resolveVaultReferences, withResolvedVaultRefs;
 var init_vault = __esm({
   "server/utils/vault/index.ts"() {
@@ -27510,7 +27629,7 @@ var init_vault = __esm({
         refsByProvider.set(providerName, refs);
       }
       const providers = await db.query.vaultProvider.findMany({
-        where: eq31(vaultProvider2.organizationId, scope.organizationId)
+        where: eq32(vaultProvider2.organizationId, scope.organizationId)
       });
       const resolved = /* @__PURE__ */ new Map();
       await Promise.all(
@@ -27783,7 +27902,7 @@ var init_build_failed = __esm({
 // server/utils/notifications/build-error.ts
 import { render as render2 } from "@react-email/components";
 import { format } from "date-fns";
-import { and as and15, eq as eq32 } from "drizzle-orm";
+import { and as and16, eq as eq33 } from "drizzle-orm";
 var sendBuildErrorNotifications;
 var init_build_error = __esm({
   "server/utils/notifications/build-error.ts"() {
@@ -27803,9 +27922,9 @@ var init_build_error = __esm({
       const date = /* @__PURE__ */ new Date();
       const unixDate = ~~(Number(date) / 1e3);
       const notificationList = await db.query.notifications.findMany({
-        where: and15(
-          eq32(notifications2.appBuildError, true),
-          eq32(notifications2.organizationId, organizationId)
+        where: and16(
+          eq33(notifications2.appBuildError, true),
+          eq33(notifications2.organizationId, organizationId)
         ),
         with: {
           email: true,
@@ -28284,7 +28403,7 @@ var init_build_success = __esm({
 // server/utils/notifications/build-success.ts
 import { render as render3 } from "@react-email/components";
 import { format as format2 } from "date-fns";
-import { and as and16, eq as eq33 } from "drizzle-orm";
+import { and as and17, eq as eq34 } from "drizzle-orm";
 var sendBuildSuccessNotifications;
 var init_build_success2 = __esm({
   "server/utils/notifications/build-success.ts"() {
@@ -28305,9 +28424,9 @@ var init_build_success2 = __esm({
       const date = /* @__PURE__ */ new Date();
       const unixDate = ~~(Number(date) / 1e3);
       const notificationList = await db.query.notifications.findMany({
-        where: and16(
-          eq33(notifications2.appDeploy, true),
-          eq33(notifications2.organizationId, organizationId)
+        where: and17(
+          eq34(notifications2.appDeploy, true),
+          eq34(notifications2.organizationId, organizationId)
         ),
         with: {
           email: true,
@@ -28704,7 +28823,7 @@ Date: ${date.toLocaleString()}`
 // server/services/patch.ts
 import { join as join12, resolve, sep } from "node:path";
 import { TRPCError as TRPCError24 } from "@trpc/server";
-import { and as and17, eq as eq34 } from "drizzle-orm";
+import { and as and18, eq as eq35 } from "drizzle-orm";
 import { quote as quote12 } from "shell-quote";
 var findPatchesByEntityId, generateApplyPatchesCommand;
 var init_patch3 = __esm({
@@ -28718,7 +28837,7 @@ var init_patch3 = __esm({
     init_compose5();
     findPatchesByEntityId = async (id, type) => {
       return await db.query.patch.findMany({
-        where: eq34(
+        where: eq35(
           type === "application" ? patch2.applicationId : patch2.composeId,
           id
         ),
@@ -28803,7 +28922,7 @@ var init_postgres_connect2 = __esm({
 });
 
 // ../../packages/server/src/db/index.ts
-import { and as and18, eq as eq35 } from "drizzle-orm";
+import { and as and19, eq as eq36 } from "drizzle-orm";
 import { drizzle as drizzle2 } from "drizzle-orm/postgres-js";
 import postgres4 from "postgres";
 var globalForDb2, db2;
@@ -28833,7 +28952,7 @@ var init_db2 = __esm({
 
 // ../../packages/server/src/services/project.ts
 import { TRPCError as TRPCError25 } from "@trpc/server";
-import { desc as desc6, eq as eq36 } from "drizzle-orm";
+import { desc as desc7, eq as eq37 } from "drizzle-orm";
 var tapeoutDefaults, createProject, findProjectById, findProjectDeployUnit, updateProjectStatus, assertUserCanAccessProject, listProjectsForAccount, deleteProject, validUniqueServerAppName, updateProjectById;
 var init_project3 = __esm({
   "../../packages/server/src/services/project.ts"() {
@@ -28885,7 +29004,7 @@ var init_project3 = __esm({
     };
     findProjectById = async (projectId) => {
       const project = await db2.query.projects.findFirst({
-        where: eq36(projects.projectId, projectId)
+        where: eq37(projects.projectId, projectId)
       });
       if (!project) {
         throw new TRPCError25({
@@ -28894,13 +29013,13 @@ var init_project3 = __esm({
         });
       }
       const [projectDeployments, tagsForProject, githubProvider] = await Promise.all([
-        db2.select().from(deployments).where(eq36(deployments.projectId, projectId)).orderBy(desc6(deployments.createdAt)).limit(20),
+        db2.select().from(deployments).where(eq37(deployments.projectId, projectId)).orderBy(desc7(deployments.createdAt)).limit(20),
         db2.query.projectTags.findMany({
-          where: eq36(projectTags.projectId, projectId),
+          where: eq37(projectTags.projectId, projectId),
           with: { tag: true }
         }),
         project.githubId ? db2.query.github.findFirst({
-          where: eq36(github2.githubId, project.githubId)
+          where: eq37(github2.githubId, project.githubId)
         }) : Promise.resolve(null)
       ]);
       return {
@@ -28912,7 +29031,7 @@ var init_project3 = __esm({
     };
     findProjectDeployUnit = async (projectId) => {
       const project = await db2.query.projects.findFirst({
-        where: eq36(projects.projectId, projectId)
+        where: eq37(projects.projectId, projectId)
       });
       if (!project) {
         throw new TRPCError25({
@@ -28937,7 +29056,7 @@ var init_project3 = __esm({
       };
     };
     updateProjectStatus = async (projectId, status) => {
-      await db2.update(projects).set({ deployStatus: status }).where(eq36(projects.projectId, projectId));
+      await db2.update(projects).set({ deployStatus: status }).where(eq37(projects.projectId, projectId));
     };
     assertUserCanAccessProject = (project, activeOrganizationId) => {
       if (!activeOrganizationId?.trim()) {
@@ -28961,12 +29080,12 @@ var init_project3 = __esm({
         });
       }
       return db2.query.projects.findMany({
-        where: eq36(projects.organizationId, activeOrganizationId),
-        orderBy: [desc6(projects.createdAt)]
+        where: eq37(projects.organizationId, activeOrganizationId),
+        orderBy: [desc7(projects.createdAt)]
       });
     };
     deleteProject = async (projectId) => {
-      const project = await db2.delete(projects).where(eq36(projects.projectId, projectId)).returning().then((res) => res[0]);
+      const project = await db2.delete(projects).where(eq37(projects.projectId, projectId)).returning().then((res) => res[0]);
       if (!project) {
         throw new TRPCError25({
           code: "NOT_FOUND",
@@ -28977,13 +29096,13 @@ var init_project3 = __esm({
     };
     validUniqueServerAppName = async (appName) => {
       const existing = await db2.query.projects.findFirst({
-        where: eq36(projects.appName, appName),
+        where: eq37(projects.appName, appName),
         columns: { projectId: true }
       });
       return !existing;
     };
     updateProjectById = async (projectId, data) => {
-      const updated = await db2.update(projects).set(data).where(eq36(projects.projectId, projectId)).returning().then((res) => res[0]);
+      const updated = await db2.update(projects).set(data).where(eq37(projects.projectId, projectId)).returning().then((res) => res[0]);
       if (!updated) {
         throw new TRPCError25({
           code: "NOT_FOUND",
@@ -29027,7 +29146,7 @@ var init_project4 = __esm({
 
 // server/services/compose.ts
 import { TRPCError as TRPCError26 } from "@trpc/server";
-import { eq as eq37 } from "drizzle-orm";
+import { eq as eq38 } from "drizzle-orm";
 var findComposeById, updateCompose, deployCompose, rebuildCompose;
 var init_compose5 = __esm({
   "server/services/compose.ts"() {
@@ -29054,7 +29173,7 @@ var init_compose5 = __esm({
     init_project4();
     findComposeById = async (composeId) => {
       const result = await db.query.compose.findFirst({
-        where: eq37(compose2.composeId, composeId),
+        where: eq38(compose2.composeId, composeId),
         with: {
           environment: {
             with: {
@@ -29108,7 +29227,7 @@ var init_compose5 = __esm({
       const { appName, ...rest } = composeData;
       const composeResult = await db.update(compose2).set({
         ...rest
-      }).where(eq37(compose2.composeId, composeId)).returning();
+      }).where(eq38(compose2.composeId, composeId)).returning();
       return composeResult[0];
     };
     deployCompose = async ({
@@ -29304,7 +29423,7 @@ var init_compose5 = __esm({
 });
 
 // server/services/rollbacks.ts
-import { eq as eq38 } from "drizzle-orm";
+import { eq as eq39 } from "drizzle-orm";
 var createRollback, findRollbackById, deleteRollbackImage, removeRollbackById;
 var init_rollbacks3 = __esm({
   "server/services/rollbacks.ts"() {
@@ -29353,19 +29472,19 @@ var init_rollbacks3 = __esm({
           image: tagImage,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           fullContext: fullContextWithCredentials
-        }).where(eq38(rollbacks2.rollbackId, rollback.rollbackId));
+        }).where(eq39(rollbacks2.rollbackId, rollback.rollbackId));
         await tx.update(deployments).set({
           rollbackId: rollback.rollbackId
-        }).where(eq38(deployments.deploymentId, rollback.deploymentId));
+        }).where(eq39(deployments.deploymentId, rollback.deploymentId));
         const updatedRollback = await tx.query.rollbacks.findFirst({
-          where: eq38(rollbacks2.rollbackId, rollback.rollbackId)
+          where: eq39(rollbacks2.rollbackId, rollback.rollbackId)
         });
         return updatedRollback;
       });
     };
     findRollbackById = async (rollbackId) => {
       const result = await db.query.rollbacks.findFirst({
-        where: eq38(rollbacks2.rollbackId, rollbackId),
+        where: eq39(rollbacks2.rollbackId, rollbackId),
         with: {
           deployment: true
         }
@@ -29396,7 +29515,7 @@ var init_rollbacks3 = __esm({
           }
           const application = await findApplicationById(deployment.applicationId);
           await deleteRollbackImage(rollback.image, application.serverId);
-          await db.delete(rollbacks2).where(eq38(rollbacks2.rollbackId, rollbackId)).returning().then((res) => res[0]);
+          await db.delete(rollbacks2).where(eq39(rollbacks2.rollbackId, rollbackId)).returning().then((res) => res[0]);
         } catch (error) {
           console.error(error);
         }
@@ -29408,7 +29527,7 @@ var init_rollbacks3 = __esm({
 
 // server/services/schedule.ts
 import { TRPCError as TRPCError27 } from "@trpc/server";
-import { eq as eq39 } from "drizzle-orm";
+import { eq as eq40 } from "drizzle-orm";
 import { quote as quote13 } from "shell-quote";
 var assertHostScheduleAccess, findScheduleById;
 var init_schedule3 = __esm({
@@ -29451,7 +29570,7 @@ var init_schedule3 = __esm({
     };
     findScheduleById = async (scheduleId) => {
       const schedule2 = await db.query.schedules.findFirst({
-        where: eq39(schedules2.scheduleId, scheduleId),
+        where: eq40(schedules2.scheduleId, scheduleId),
         with: {
           application: {
             columns: {
@@ -29496,7 +29615,7 @@ var init_schedule3 = __esm({
 
 // server/services/volume-backups.ts
 import { TRPCError as TRPCError28 } from "@trpc/server";
-import { and as and19, eq as eq40 } from "drizzle-orm";
+import { and as and20, eq as eq41 } from "drizzle-orm";
 var findVolumeBackupById;
 var init_volume_backups3 = __esm({
   "server/services/volume-backups.ts"() {
@@ -29509,7 +29628,7 @@ var init_volume_backups3 = __esm({
     init_compose5();
     findVolumeBackupById = async (volumeBackupId) => {
       const volumeBackup = await db.query.volumeBackups.findFirst({
-        where: eq40(volumeBackups2.volumeBackupId, volumeBackupId),
+        where: eq41(volumeBackups2.volumeBackupId, volumeBackupId),
         with: {
           application: {
             columns: {
@@ -29618,7 +29737,7 @@ __export(deployment_logs_exports, {
 });
 import fs9 from "node:fs/promises";
 import path10 from "node:path";
-import { and as and20, asc, eq as eq41, gt, sql as sql16 } from "drizzle-orm";
+import { and as and21, asc, eq as eq42, gt, sql as sql16 } from "drizzle-orm";
 var useDbDeploymentLogs, usesDbDeploymentLogPath, appendDeploymentLogLine, appendDeploymentLogChunks, listDeploymentLogsAfter;
 var init_deployment_logs = __esm({
   "server/queues/deployment-logs.ts"() {
@@ -29645,7 +29764,7 @@ var init_deployment_logs = __esm({
       if (lines.length === 0) return;
       if (!useDbDeploymentLogs()) {
         const row = await db.query.deployments.findFirst({
-          where: eq41(deployments.deploymentId, deploymentId),
+          where: eq42(deployments.deploymentId, deploymentId),
           columns: { logPath: true }
         });
         if (!row?.logPath || row.logPath.startsWith("db://")) return;
@@ -29660,7 +29779,7 @@ var init_deployment_logs = __esm({
         );
         const [{ maxSeq }] = await tx.select({
           maxSeq: sql16`coalesce(max(${deploymentLog.seq}), 0)`
-        }).from(deploymentLog).where(eq41(deploymentLog.deploymentId, deploymentId));
+        }).from(deploymentLog).where(eq42(deploymentLog.deploymentId, deploymentId));
         let seq = Number(maxSeq) || 0;
         const now = (/* @__PURE__ */ new Date()).toISOString();
         await tx.insert(deploymentLog).values(
@@ -29682,15 +29801,15 @@ var init_deployment_logs = __esm({
         chunk: deploymentLog.chunk,
         createdAt: deploymentLog.createdAt
       }).from(deploymentLog).where(
-        and20(
-          eq41(deploymentLog.deploymentId, deploymentId),
+        and21(
+          eq42(deploymentLog.deploymentId, deploymentId),
           gt(deploymentLog.seq, afterSeq)
         )
       ).orderBy(asc(deploymentLog.seq)).limit(limit);
       const [deployment] = await db.select({
         status: deployments.status,
         errorMessage: deployments.errorMessage
-      }).from(deployments).where(eq41(deployments.deploymentId, deploymentId)).limit(1);
+      }).from(deployments).where(eq42(deployments.deploymentId, deploymentId)).limit(1);
       const lastSeq = rows.at(-1)?.seq ?? afterSeq;
       return {
         lines: rows,
@@ -29704,10 +29823,26 @@ var init_deployment_logs = __esm({
 
 // ../../packages/server/src/lib/deweb-publish/network.ts
 function isDeWebNetworkProfile(value) {
-  return typeof value === "string" && PROFILE_SET.has(value);
+  if (typeof value !== "string") {
+    return false;
+  }
+  if (value === "operator-mainnet-fork") {
+    return true;
+  }
+  return PROFILE_SET.has(value);
+}
+function legacyMainnetProfileAlias(profile) {
+  if (profile === "operator-mainnet-fork") {
+    return "operator-mainnet-196";
+  }
+  return null;
 }
 function resolveDeWebNetworkProfile(snap) {
   const raw = snap.networkProfile ?? snap.profile;
+  const aliased = legacyMainnetProfileAlias(raw);
+  if (aliased) {
+    return aliased;
+  }
   if (isDeWebNetworkProfile(raw)) {
     return raw;
   }
@@ -29727,29 +29862,23 @@ function assertChainMatchesNetwork(input) {
 function isPublicXLayerTestnetProfile(profile) {
   return profile === "operator-testnet-1952" || profile === "public-testnet-1952";
 }
-function isLocalForkProfile(profile) {
-  return profile === "local-fork" || profile === "operator-delegated-fork" || profile === "operator-mainnet-fork";
-}
-function isOperatorMainnetForkProfile(profile) {
-  return profile === "operator-mainnet-fork";
+function isOperatorMainnet196Profile(profile) {
+  return profile === "operator-mainnet-196" || profile === "operator-mainnet-fork";
 }
 function isTestnetTapeViewerProfile(profile) {
-  if (!profile || isOperatorMainnetForkProfile(profile)) {
+  if (!profile || isOperatorMainnet196Profile(profile)) {
     return false;
   }
-  return profile === "operator-testnet-1952" || profile === "public-testnet-1952" || profile === "local-fork" || profile === "operator-delegated-fork";
+  return profile === "operator-testnet-1952" || profile === "public-testnet-1952";
 }
 function networkDisplayName(profile) {
   switch (profile) {
     case "operator-testnet-1952":
     case "public-testnet-1952":
       return "X Layer Testnet";
-    case "local-fork":
-      return "Local fork (1952)";
-    case "operator-delegated-fork":
-      return "Operator delegated fork";
+    case "operator-mainnet-196":
     case "operator-mainnet-fork":
-      return "Mainnet (local fork)";
+      return "X Layer Mainnet";
     default:
       return "unknown";
   }
@@ -29760,14 +29889,13 @@ var init_network5 = __esm({
     "use strict";
     DEWEB_NETWORK_PROFILES = [
       "operator-testnet-1952",
+      "operator-mainnet-196",
       "operator-mainnet-fork",
-      "public-testnet-1952",
-      "local-fork",
-      "operator-delegated-fork"
+      "public-testnet-1952"
     ];
     DEPLOYABLE_DEWEB_NETWORK_PROFILES = [
       "operator-testnet-1952",
-      "operator-mainnet-fork"
+      "operator-mainnet-196"
     ];
     DEFAULT_DEPLOYMENT_NETWORK_PROFILE = "operator-testnet-1952";
     DEPLOYABLE_SET = new Set(DEPLOYABLE_DEWEB_NETWORK_PROFILES);
@@ -29775,26 +29903,23 @@ var init_network5 = __esm({
     NETWORK_PROFILE_CHAIN_ID = {
       "operator-testnet-1952": 1952,
       "public-testnet-1952": 1952,
-      "local-fork": 1952,
-      "operator-delegated-fork": 1952,
+      "operator-mainnet-196": 196,
       "operator-mainnet-fork": 196
     };
   }
 });
 
 // ../../packages/server/src/lib/deweb-publish/deployment-networks.ts
-function isMainnetForkEnabled(env = process.env) {
-  return env.TAPEHOST_ENABLE_MAINNET_FORK?.trim() === "1";
+function listDeploymentNetworks() {
+  return [...DEPLOYMENT_NETWORK_OPTIONS];
 }
-function listDeploymentNetworks(env = process.env) {
-  const options = DEPLOYMENT_NETWORK_OPTIONS.filter(
-    (opt) => opt.networkProfile !== "operator-mainnet-fork" || isMainnetForkEnabled(env)
-  );
-  return options.length > 0 ? options : [DEPLOYMENT_NETWORK_OPTIONS[0]];
-}
-function normalizeDeploymentNetworkProfile(value, env = process.env) {
+function normalizeDeploymentNetworkProfile(value) {
+  const aliased = legacyMainnetProfileAlias(value);
+  if (aliased) {
+    return aliased;
+  }
   const allowed = new Set(
-    listDeploymentNetworks(env).map((o) => o.networkProfile)
+    listDeploymentNetworks().map((o) => o.networkProfile)
   );
   const raw = value?.trim();
   if (raw && allowed.has(raw)) {
@@ -29822,10 +29947,10 @@ var init_deployment_networks = __esm({
         default: true
       },
       {
-        networkProfile: "operator-mainnet-fork",
+        networkProfile: "operator-mainnet-196",
         label: "Mainnet",
-        description: "X Layer Mainnet \xB7 Local fork (same contracts, no live OKB)",
-        chainId: 1952
+        description: "X Layer Mainnet \xB7 Live OKB",
+        chainId: 196
       }
     ];
   }
@@ -29953,10 +30078,7 @@ function bindingRetryAvailable(snap) {
   const status = snap.tapeBinding?.bindingStatus;
   return status === "binding_failed" || status === "skipped";
 }
-function isTapeUrlReadyForNetwork(networkProfile, snap) {
-  if (isLocalForkProfile(networkProfile) && !isOperatorMainnetForkProfile(networkProfile)) {
-    return false;
-  }
+function isTapeUrlReadyForNetwork(_networkProfile, snap) {
   return snap.tapeUrlReady === true;
 }
 var DEWEB_PUBLISH_SCHEMA_VERSION, BINDING_VERIFIED_STATUSES;
@@ -29973,12 +30095,12 @@ var init_snapshot = __esm({
 });
 
 // ../../packages/server/src/lib/deweb-publish/find-latest-publish.ts
-import { and as and21, desc as desc7, eq as eq42, isNotNull as isNotNull3, or as or2, sql as sql17 } from "drizzle-orm";
+import { and as and22, desc as desc8, eq as eq43, isNotNull as isNotNull3, or as or2, sql as sql17 } from "drizzle-orm";
 function profileMatchSql(profile) {
   return or2(
     sql17`COALESCE(${deployments.dewebPublish}->>'networkProfile', ${deployments.dewebPublish}->>'profile') = ${profile}`,
-    and21(
-      eq42(deployments.targetNetworkProfile, profile),
+    and22(
+      eq43(deployments.targetNetworkProfile, profile),
       isNotNull3(deployments.dewebPublish)
     )
   );
@@ -29988,13 +30110,13 @@ async function findLatestDewebPublishForProjectNetwork(projectId, networkProfile
     networkProfile ?? DEFAULT_DEPLOYMENT_NETWORK_PROFILE
   );
   const row = await db2.query.deployments.findFirst({
-    where: and21(
-      eq42(deployments.projectId, projectId),
-      eq42(deployments.status, "done"),
+    where: and22(
+      eq43(deployments.projectId, projectId),
+      eq43(deployments.status, "done"),
       isNotNull3(deployments.dewebPublish),
       profileMatchSql(profile)
     ),
-    orderBy: desc7(deployments.finishedAt)
+    orderBy: desc8(deployments.finishedAt)
   });
   return normalizeDewebPublishSnapshot(row?.dewebPublish) ?? null;
 }
@@ -30003,26 +30125,26 @@ async function findLatestDewebPublishForNetwork(applicationId, networkProfile) {
     networkProfile ?? DEFAULT_DEPLOYMENT_NETWORK_PROFILE
   );
   const row = await db2.query.deployments.findFirst({
-    where: and21(
-      eq42(deployments.applicationId, applicationId),
-      eq42(deployments.status, "done"),
+    where: and22(
+      eq43(deployments.applicationId, applicationId),
+      eq43(deployments.status, "done"),
       isNotNull3(deployments.dewebPublish),
       profileMatchSql(profile)
     ),
-    orderBy: desc7(deployments.finishedAt)
+    orderBy: desc8(deployments.finishedAt)
   });
   return normalizeDewebPublishSnapshot(row?.dewebPublish) ?? null;
 }
 async function findLatestDoneDeploymentForNetwork(applicationId, networkProfile) {
   const profile = normalizeDeploymentNetworkProfile(networkProfile);
   return db2.query.deployments.findFirst({
-    where: and21(
-      eq42(deployments.applicationId, applicationId),
-      eq42(deployments.status, "done"),
+    where: and22(
+      eq43(deployments.applicationId, applicationId),
+      eq43(deployments.status, "done"),
       isNotNull3(deployments.dewebPublish),
       profileMatchSql(profile)
     ),
-    orderBy: desc7(deployments.finishedAt)
+    orderBy: desc8(deployments.finishedAt)
   });
 }
 var init_find_latest_publish = __esm({
@@ -30121,7 +30243,7 @@ import { nanoid as nanoid105 } from "nanoid";
 import path11 from "node:path";
 import { TRPCError as TRPCError29 } from "@trpc/server";
 import { format as format3 } from "date-fns";
-import { and as and22, desc as desc8, eq as eq43, inArray as inArray5, or as or3, sql as sql18 } from "drizzle-orm";
+import { and as and23, desc as desc9, eq as eq44, inArray as inArray5, or as or3, sql as sql18 } from "drizzle-orm";
 import { quote as quote14 } from "shell-quote";
 async function resolveServicePath(orgId, data) {
   try {
@@ -30157,12 +30279,12 @@ async function getApplicationIdsInOrg(orgId, accessedServices) {
   }
   const rows = await db.select({ applicationId: applications2.applicationId }).from(applications2).innerJoin(
     environments2,
-    eq43(applications2.environmentId, environments2.environmentId)
-  ).innerJoin(projects, eq43(environments2.projectId, projects.projectId)).where(
-    accessedServices !== null ? and22(
-      eq43(projects.organizationId, orgId),
+    eq44(applications2.environmentId, environments2.environmentId)
+  ).innerJoin(projects, eq44(environments2.projectId, projects.projectId)).where(
+    accessedServices !== null ? and23(
+      eq44(projects.organizationId, orgId),
       inArray5(applications2.applicationId, accessedServices)
-    ) : eq43(projects.organizationId, orgId)
+    ) : eq44(projects.organizationId, orgId)
   );
   return rows.map((r) => r.applicationId);
 }
@@ -30172,12 +30294,12 @@ async function getComposeIdsInOrg(orgId, accessedServices) {
   }
   const rows = await db.select({ composeId: compose2.composeId }).from(compose2).innerJoin(
     environments2,
-    eq43(compose2.environmentId, environments2.environmentId)
-  ).innerJoin(projects, eq43(environments2.projectId, projects.projectId)).where(
-    accessedServices !== null ? and22(
-      eq43(projects.organizationId, orgId),
+    eq44(compose2.environmentId, environments2.environmentId)
+  ).innerJoin(projects, eq44(environments2.projectId, projects.projectId)).where(
+    accessedServices !== null ? and23(
+      eq44(projects.organizationId, orgId),
       inArray5(compose2.composeId, accessedServices)
-    ) : eq43(projects.organizationId, orgId)
+    ) : eq44(projects.organizationId, orgId)
   );
   return rows.map((r) => r.composeId);
 }
@@ -30186,10 +30308,10 @@ async function getProjectIdsInOrg(orgId, accessedProjects) {
     return [];
   }
   const rows = await db.select({ projectId: projects.projectId }).from(projects).where(
-    accessedProjects !== null ? and22(
-      eq43(projects.organizationId, orgId),
+    accessedProjects !== null ? and23(
+      eq44(projects.organizationId, orgId),
       inArray5(projects.projectId, accessedProjects)
-    ) : eq43(projects.organizationId, orgId)
+    ) : eq44(projects.organizationId, orgId)
   );
   return rows.map((r) => r.projectId);
 }
@@ -30216,7 +30338,7 @@ var init_deployment3 = __esm({
     init_project4();
     findDeploymentById = async (deploymentId) => {
       const deployment = await db.query.deployments.findFirst({
-        where: eq43(deployments.deploymentId, deploymentId),
+        where: eq44(deployments.deploymentId, deploymentId),
         with: {
           application: {
             columns: {
@@ -30242,7 +30364,7 @@ var init_deployment3 = __esm({
     };
     findDeploymentByApplicationId = async (applicationId) => {
       const deployment = await db.query.deployments.findFirst({
-        where: eq43(deployments.applicationId, applicationId)
+        where: eq44(deployments.applicationId, applicationId)
       });
       if (!deployment) {
         throw new TRPCError29({
@@ -30563,9 +30685,9 @@ echo "Initializing backup
         errorMessage: "Superseded by a new run of this schedule.",
         finishedAt: (/* @__PURE__ */ new Date()).toISOString()
       }).where(
-        and22(
-          eq43(deployments.scheduleId, deployment.scheduleId),
-          eq43(deployments.status, "running")
+        and23(
+          eq44(deployments.scheduleId, deployment.scheduleId),
+          eq44(deployments.status, "running")
         )
       );
       try {
@@ -30687,7 +30809,7 @@ echo "Initializing backup
     };
     removeDeployment = async (deploymentId) => {
       try {
-        const deployment = await db.delete(deployments).where(eq43(deployments.deploymentId, deploymentId)).returning().then((result) => result[0]);
+        const deployment = await db.delete(deployments).where(eq44(deployments.deploymentId, deploymentId)).returning().then((result) => result[0]);
         if (!deployment) {
           return null;
         }
@@ -30710,12 +30832,12 @@ echo "Initializing backup
       }
     };
     removeDeploymentsByApplicationId = async (applicationId) => {
-      await db.delete(deployments).where(eq43(deployments.applicationId, applicationId)).returning();
+      await db.delete(deployments).where(eq44(deployments.applicationId, applicationId)).returning();
     };
     getDeploymentsByType = async (id, type) => {
       const deploymentList = await db.query.deployments.findMany({
-        where: type === "project" ? eq43(deployments.projectId, id) : eq43(deployments[`${type}Id`], id),
-        orderBy: desc8(deployments.createdAt),
+        where: type === "project" ? eq44(deployments.projectId, id) : eq44(deployments[`${type}Id`], id),
+        orderBy: desc9(deployments.createdAt),
         with: {
           rollback: { columns: { fullContext: false } }
         }
@@ -30790,7 +30912,7 @@ echo "Initializing backup
         await removeDirectoryIfExistsContent(logsPath);
       }
       await db.delete(deployments).where(
-        eq43(
+        eq44(
           deployments.previewDeploymentId,
           previewDeployment.previewDeploymentId
         )
@@ -30805,12 +30927,12 @@ echo "Initializing backup
       } else {
         await removeDirectoryIfExistsContent(logsPath);
       }
-      await db.delete(deployments).where(eq43(deployments.composeId, compose3.composeId)).returning();
+      await db.delete(deployments).where(eq44(deployments.composeId, compose3.composeId)).returning();
     };
     findAllDeploymentsByApplicationId = async (applicationId) => {
       const deploymentsList = await db.query.deployments.findMany({
-        where: eq43(deployments.applicationId, applicationId),
-        orderBy: desc8(deployments.createdAt)
+        where: eq44(deployments.applicationId, applicationId),
+        orderBy: desc9(deployments.createdAt)
       });
       return deploymentsList;
     };
@@ -30820,8 +30942,8 @@ echo "Initializing backup
     };
     findAllDeploymentsByComposeId = async (composeId) => {
       const deploymentsList = await db.query.deployments.findMany({
-        where: eq43(deployments.composeId, composeId),
-        orderBy: desc8(deployments.createdAt)
+        where: eq44(deployments.composeId, composeId),
+        orderBy: desc9(deployments.createdAt)
       });
       return deploymentsList;
     };
@@ -30897,21 +31019,21 @@ echo "Initializing backup
       const whereClause = conditions.length === 0 ? sql18`1 = 0` : conditions.length === 1 ? conditions[0] : or3(...conditions);
       return db.query.deployments.findMany({
         where: whereClause,
-        orderBy: desc8(deployments.createdAt),
+        orderBy: desc9(deployments.createdAt),
         with: centralizedDeploymentsWith
       });
     };
     updateDeployment = async (deploymentId, deploymentData) => {
       const application = await db.update(deployments).set({
         ...deploymentData
-      }).where(eq43(deployments.deploymentId, deploymentId)).returning();
+      }).where(eq44(deployments.deploymentId, deploymentId)).returning();
       return application;
     };
     updateDeploymentStatus = async (deploymentId, deploymentStatus2) => {
       const application = await db.update(deployments).set({
         status: deploymentStatus2,
         finishedAt: deploymentStatus2 === "done" || deploymentStatus2 === "error" ? (/* @__PURE__ */ new Date()).toISOString() : null
-      }).where(eq43(deployments.deploymentId, deploymentId)).returning();
+      }).where(eq44(deployments.deploymentId, deploymentId)).returning();
       if (deploymentStatus2 === "done" || deploymentStatus2 === "error") {
         trackDeploymentResult(deploymentId, deploymentStatus2).catch(
           (error) => console.error("Failed to track deployment result", error)
@@ -30977,8 +31099,8 @@ echo "Initializing backup
     };
     removeLastFiveDeployments = async (serverId) => {
       const deploymentList = await db.query.deployments.findMany({
-        where: eq43(deployments.serverId, serverId),
-        orderBy: desc8(deployments.createdAt)
+        where: eq44(deployments.serverId, serverId),
+        orderBy: desc9(deployments.createdAt)
       });
       if (deploymentList.length >= 5) {
         const deploymentsToDelete = deploymentList.slice(4);
@@ -30996,12 +31118,12 @@ echo "Initializing backup
       const { appName } = server3;
       const logsPath = path11.join(LOGS_PATH, appName);
       await removeDirectoryIfExistsContent(logsPath);
-      await db.delete(deployments).where(eq43(deployments.serverId, server3.serverId)).returning();
+      await db.delete(deployments).where(eq44(deployments.serverId, server3.serverId)).returning();
     };
     findAllDeploymentsByServerId = async (serverId) => {
       const deploymentsList = await db.query.deployments.findMany({
-        where: eq43(deployments.serverId, serverId),
-        orderBy: desc8(deployments.createdAt)
+        where: eq44(deployments.serverId, serverId),
+        orderBy: desc9(deployments.createdAt)
       });
       return deploymentsList;
     };
@@ -31054,13 +31176,13 @@ echo "Initializing backup
     };
     findDeploymentByLogPath = async (logPath) => {
       return db.query.deployments.findFirst({
-        where: (fields, { eq: eq150 }) => eq150(fields.logPath, logPath),
+        where: (fields, { eq: eq151 }) => eq151(fields.logPath, logPath),
         ...deploymentOwnerQuery
       });
     };
     findDeploymentOwnerById = async (deploymentId) => {
       return db.query.deployments.findFirst({
-        where: (fields, { eq: eq150 }) => eq150(fields.deploymentId, deploymentId),
+        where: (fields, { eq: eq151 }) => eq151(fields.deploymentId, deploymentId),
         ...deploymentOwnerQuery
       });
     };
@@ -31925,7 +32047,6 @@ echo "\u2705 Pulling image completed.";
 var deployment_networks_exports = {};
 __export(deployment_networks_exports, {
   deploymentNetworkShortLabel: () => deploymentNetworkShortLabel,
-  isMainnetForkEnabled: () => isMainnetForkEnabled,
   listDeploymentNetworks: () => listDeploymentNetworks,
   normalizeDeploymentNetworkProfile: () => normalizeDeploymentNetworkProfile
 });
@@ -32404,7 +32525,7 @@ var init_publish_deweb = __esm({
         }
         if (tail.includes("publish: invalid network profile")) {
           throw new Error(
-            "DeWEB publish failed: bin/deweb-deployer is outdated (rebuild with pnpm build:go). Operator publishing needs profile operator-testnet-1952 or operator-mainnet-fork.\n" + logTail
+            "DeWEB publish failed: bin/deweb-deployer is outdated (rebuild with pnpm build:go). Operator publishing needs profile operator-testnet-1952 or operator-mainnet-196.\n" + logTail
           );
         }
         if (summary) {
@@ -32474,7 +32595,7 @@ var init_encryption_context = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/errors.ts
-var OperatorWalletLifecycleError, OperatorWalletProvisionError, OperatorWalletUnsupportedChainError, OperatorWalletChainMismatchError, OperatorWalletDisabledRecoveryError, OperatorWalletCorruptedError, OperatorWalletAddressMismatchError, OperatorWalletNotFoundError;
+var OperatorWalletLifecycleError, OperatorWalletProvisionError, OperatorWalletUnsupportedChainError, OperatorWalletChainMismatchError, OperatorWalletDisabledRecoveryError, OperatorWalletCorruptedError, OperatorWalletAddressMismatchError, OperatorWalletNotFoundError, OperatorWalletTransferError;
 var init_errors = __esm({
   "../../packages/server/src/lib/operator-wallet/errors.ts"() {
     "use strict";
@@ -32536,6 +32657,12 @@ var init_errors = __esm({
       constructor() {
         super("no active operator wallet for customer");
         this.name = "OperatorWalletNotFoundError";
+      }
+    };
+    OperatorWalletTransferError = class extends OperatorWalletLifecycleError {
+      constructor(message) {
+        super(message);
+        this.name = "OperatorWalletTransferError";
       }
     };
   }
@@ -32927,7 +33054,7 @@ var init_legacy_transaction = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/manager.ts
-import { and as and23, desc as desc9, eq as eq44, sql as sql19 } from "drizzle-orm";
+import { and as and24, desc as desc10, eq as eq45, sql as sql19 } from "drizzle-orm";
 import { nanoid as nanoid109 } from "nanoid";
 import { privateKeyToAccount as privateKeyToAccount2 } from "viem/accounts";
 function assertEncryptionAvailable(encryption) {
@@ -32966,18 +33093,18 @@ var init_manager = __esm({
       }
       async hasActiveOperatorWallet(customerUserId) {
         const rows = await this.database.select({ id: operatorWallets.id }).from(operatorWallets).where(
-          and23(
-            eq44(operatorWallets.customerUserId, customerUserId),
-            eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+          and24(
+            eq45(operatorWallets.customerUserId, customerUserId),
+            eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
           )
         ).limit(1);
         return rows.length > 0;
       }
       async getOperatorWalletPublicMetadata(customerUserId) {
         const rows = await this.database.select().from(operatorWallets).where(
-          and23(
-            eq44(operatorWallets.customerUserId, customerUserId),
-            eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+          and24(
+            eq45(operatorWallets.customerUserId, customerUserId),
+            eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
           )
         ).limit(1);
         const row = rows[0];
@@ -33000,9 +33127,9 @@ var init_manager = __esm({
             sql19`SELECT pg_advisory_xact_lock(hashtext(${`operator-wallet:${customerUserId}`}))`
           );
           const existing = await tx.select().from(operatorWallets).where(
-            and23(
-              eq44(operatorWallets.customerUserId, customerUserId),
-              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+            and24(
+              eq45(operatorWallets.customerUserId, customerUserId),
+              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
             )
           ).limit(1);
           if (existing[0]) {
@@ -33022,11 +33149,11 @@ var init_manager = __esm({
             return toOperatorWalletPublicMetadata(existing[0]);
           }
           const disabledRows = await tx.select({ id: operatorWallets.id }).from(operatorWallets).where(
-            and23(
-              eq44(operatorWallets.customerUserId, customerUserId),
-              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_DISABLED2)
+            and24(
+              eq45(operatorWallets.customerUserId, customerUserId),
+              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_DISABLED2)
             )
-          ).orderBy(desc9(operatorWallets.updatedAt)).limit(1);
+          ).orderBy(desc10(operatorWallets.updatedAt)).limit(1);
           if (disabledRows[0]) {
             throw new OperatorWalletDisabledRecoveryError();
           }
@@ -33090,9 +33217,9 @@ var init_manager = __esm({
             status: OPERATOR_WALLET_STATUS_DISABLED2,
             updatedAt: /* @__PURE__ */ new Date()
           }).where(
-            and23(
-              eq44(operatorWallets.customerUserId, customerUserId),
-              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+            and24(
+              eq45(operatorWallets.customerUserId, customerUserId),
+              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
             )
           ).returning({ id: operatorWallets.id });
           if (!rows[0]) {
@@ -33116,9 +33243,9 @@ var init_manager = __esm({
             sql19`SELECT pg_advisory_xact_lock(hashtext(${`operator-wallet:${customerUserId}`}))`
           );
           const active = await tx.select({ id: operatorWallets.id }).from(operatorWallets).where(
-            and23(
-              eq44(operatorWallets.customerUserId, customerUserId),
-              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+            and24(
+              eq45(operatorWallets.customerUserId, customerUserId),
+              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
             )
           ).limit(1);
           if (active[0]) {
@@ -33127,10 +33254,10 @@ var init_manager = __esm({
             );
           }
           const rows = await tx.select().from(operatorWallets).where(
-            and23(
-              eq44(operatorWallets.id, walletId),
-              eq44(operatorWallets.customerUserId, customerUserId),
-              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_DISABLED2)
+            and24(
+              eq45(operatorWallets.id, walletId),
+              eq45(operatorWallets.customerUserId, customerUserId),
+              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_DISABLED2)
             )
           ).limit(1);
           const row = rows[0];
@@ -33141,7 +33268,7 @@ var init_manager = __esm({
           const updated = await tx.update(operatorWallets).set({
             status: OPERATOR_WALLET_STATUS_ACTIVE2,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq44(operatorWallets.id, walletId)).returning();
+          }).where(eq45(operatorWallets.id, walletId)).returning();
           if (!updated[0]) {
             throw new OperatorWalletProvisionError("failed to re-enable operator wallet");
           }
@@ -33188,10 +33315,10 @@ var init_manager = __esm({
        */
       async signPublishingTransactionForWallet(customerUserId, walletId, tx) {
         const rows = await this.database.select().from(operatorWallets).where(
-          and23(
-            eq44(operatorWallets.id, walletId),
-            eq44(operatorWallets.customerUserId, customerUserId),
-            eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+          and24(
+            eq45(operatorWallets.id, walletId),
+            eq45(operatorWallets.customerUserId, customerUserId),
+            eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
           )
         ).limit(1);
         const row = rows[0];
@@ -33398,9 +33525,8 @@ function resolveRpcUrlForNetworkProfile(profile, chainId) {
   if (override && normalized === "operator-testnet-1952") {
     return override;
   }
-  const forkOverride = process.env.TAPEHOST_MAINNET_FORK_RPC?.trim();
-  if (isDeWebNetworkProfile(normalized) && isOperatorMainnetForkProfile(normalized)) {
-    return forkOverride || LOCAL_FORK_RPC;
+  if (isOperatorMainnet196Profile(normalized)) {
+    return XLAYER_MAINNET_RPC;
   }
   return resolveTapekitOperatorRpcUrl(chainId);
 }
@@ -33431,16 +33557,15 @@ function createTapekitPublicClientForProfile(profile, chainId) {
     transport: http(rpc, { timeout: TAPEKIT_RPC_TIMEOUT_MS })
   });
 }
-var XLAYER_TESTNET_RPC, XLAYER_MAINNET_RPC, LOCAL_FORK_RPC, TAPEKIT_RPC_TIMEOUT_MS;
+var XLAYER_TESTNET_RPC, XLAYER_MAINNET_RPC, TAPEKIT_RPC_TIMEOUT_MS;
 var init_chain_client = __esm({
   "../../packages/server/src/lib/tapekit-operator-delegation/chain-client.ts"() {
     "use strict";
     init_tapekit_operator_delegation();
     init_network5();
     init_deployment_networks();
-    XLAYER_TESTNET_RPC = process.env.XLAYER_TESTNET_RPC?.trim() ?? "https://testrpc.xlayer.tech/terigon";
+    XLAYER_TESTNET_RPC = process.env.X_LAYER_TESTNET_RPC?.trim() ?? "https://testrpc.xlayer.tech/terigon";
     XLAYER_MAINNET_RPC = process.env.X_LAYER_MAINNET_RPC?.trim() ?? "https://rpc.xlayer.tech";
-    LOCAL_FORK_RPC = process.env.LOCAL_RPC?.trim() ?? `http://${process.env.ANVIL_HOST?.trim() || "127.0.0.1"}:${process.env.ANVIL_PORT?.trim() || "8545"}`;
     TAPEKIT_RPC_TIMEOUT_MS = Number(
       process.env.TAPEHOST_TAPEKIT_RPC_TIMEOUT_MS ?? "12_000"
     );
@@ -33520,19 +33645,19 @@ var init_balance_snapshot = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/customer-resolution.ts
-import { and as and24, eq as eq45 } from "drizzle-orm";
+import { and as and25, eq as eq46 } from "drizzle-orm";
 async function resolveCustomerUserIdForOrganization(organizationId, database = db2) {
   const org = await database.query.organization.findFirst({
-    where: eq45(organization.id, organizationId),
+    where: eq46(organization.id, organizationId),
     columns: { ownerId: true }
   });
   if (org?.ownerId?.trim()) {
     return org.ownerId;
   }
   const orgOwnerMember = await database.query.member.findFirst({
-    where: and24(
-      eq45(member.organizationId, organizationId),
-      eq45(member.role, "owner")
+    where: and25(
+      eq46(member.organizationId, organizationId),
+      eq46(member.role, "owner")
     ),
     columns: { userId: true }
   });
@@ -33545,7 +33670,7 @@ async function resolveCustomerUserIdForOrganization(organizationId, database = d
 }
 async function resolveCustomerUserIdForProject(projectId, database = db2) {
   const row = await database.query.projects.findFirst({
-    where: eq45(projects.projectId, projectId),
+    where: eq46(projects.projectId, projectId),
     columns: { ownerUserId: true, organizationId: true }
   });
   if (!row) {
@@ -33557,16 +33682,16 @@ async function resolveCustomerUserIdForProject(projectId, database = db2) {
   }
   if (row.organizationId) {
     const org = await database.query.organization.findFirst({
-      where: eq45(organization.id, row.organizationId),
+      where: eq46(organization.id, row.organizationId),
       columns: { ownerId: true }
     });
     if (org?.ownerId?.trim()) {
       return org.ownerId;
     }
     const orgOwnerMember = await database.query.member.findFirst({
-      where: and24(
-        eq45(member.organizationId, row.organizationId),
-        eq45(member.role, "owner")
+      where: and25(
+        eq46(member.organizationId, row.organizationId),
+        eq46(member.role, "owner")
       ),
       columns: { userId: true }
     });
@@ -33580,7 +33705,7 @@ async function resolveCustomerUserIdForApplication(applicationId, database = db2
   const rows = await database.select({
     ownerUserId: projects.ownerUserId,
     orgOwnerId: organization.ownerId
-  }).from(applications).innerJoin(environments, eq45(applications.environmentId, environments.environmentId)).innerJoin(projects, eq45(environments.projectId, projects.projectId)).leftJoin(organization, eq45(projects.organizationId, organization.id)).where(eq45(applications.applicationId, applicationId)).limit(1);
+  }).from(applications).innerJoin(environments, eq46(applications.environmentId, environments.environmentId)).innerJoin(projects, eq46(environments.projectId, projects.projectId)).leftJoin(organization, eq46(projects.organizationId, organization.id)).where(eq46(applications.applicationId, applicationId)).limit(1);
   const row = rows[0];
   const ownerId = row?.orgOwnerId ?? row?.ownerUserId;
   if (!ownerId?.trim()) {
@@ -33590,7 +33715,7 @@ async function resolveCustomerUserIdForApplication(applicationId, database = db2
 }
 async function resolveCustomerUserIdForDeployUnit(deployUnitId, database = db2) {
   const project = await database.query.projects.findFirst({
-    where: eq45(projects.projectId, deployUnitId),
+    where: eq46(projects.projectId, deployUnitId),
     columns: { projectId: true }
   });
   if (project) {
@@ -33612,7 +33737,7 @@ var init_customer_resolution = __esm({
 });
 
 // ../../packages/server/src/lib/operator-publishing/resolve-publish-plan.ts
-import { eq as eq46, and as and25 } from "drizzle-orm";
+import { eq as eq47, and as and26 } from "drizzle-orm";
 async function resolveOperatorPublishPlan(input) {
   const deployUnitId = input.projectId ?? input.applicationId;
   if (!deployUnitId) {
@@ -33621,9 +33746,9 @@ async function resolveOperatorPublishPlan(input) {
   const profile = normalizeDeploymentNetworkProfile(input.networkProfile);
   const customerUserId = input.projectId ? await resolveCustomerUserIdForProject(input.projectId) : await resolveCustomerUserIdForApplication(input.applicationId);
   const walletRows = await db2.select().from(operatorWallets).where(
-    and25(
-      eq46(operatorWallets.customerUserId, customerUserId),
-      eq46(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+    and26(
+      eq47(operatorWallets.customerUserId, customerUserId),
+      eq47(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
     )
   ).limit(1);
   const wallet = walletRows[0];
@@ -33762,11 +33887,13 @@ function buildDeploymentGasPlan(input) {
   const lines = [];
   let totalGasUnits = 0n;
   let transactionCount = 0;
-  const skipHarnessMintOpen = input.networkProfile === "operator-mainnet-fork" && input.containerPolicy === "new-per-deployment";
-  if (input.containerPolicy === "new-per-deployment" && !skipHarnessMintOpen) {
+  const isMainnet196 = input.networkProfile === "operator-mainnet-196" || input.networkProfile === "operator-mainnet-fork";
+  const mintGas = isMainnet196 ? 3500000n : DEPLOYMENT_GAS_PROFILE.mint;
+  const openGas = isMainnet196 ? 600000n : DEPLOYMENT_GAS_PROFILE.open;
+  if (input.containerPolicy === "new-per-deployment") {
     for (const step of [
-      { operation: "mint", gas: DEPLOYMENT_GAS_PROFILE.mint },
-      { operation: "open", gas: DEPLOYMENT_GAS_PROFILE.open }
+      { operation: "mint", gas: mintGas },
+      { operation: "open", gas: openGas }
     ]) {
       lines.push({
         operation: step.operation,
@@ -33964,8 +34091,35 @@ var init_load_build_manifest = __esm({
   }
 });
 
+// ../../packages/server/src/lib/operator-publishing/resolve-protocol-fee-wei.ts
+import { createPublicClient as createPublicClient2, http as http2, parseAbi } from "viem";
+async function resolveProtocolFeeWeiForProfile(profile, chainId) {
+  if (!isOperatorMainnet196Profile(profile) || chainId !== 196) {
+    return domainBindingProtocolFeeWei();
+  }
+  const rpc = process.env.X_LAYER_MAINNET_RPC?.trim() ?? "https://rpc.xlayer.tech";
+  const client = createPublicClient2({
+    transport: http2(rpc)
+  });
+  return client.readContract({
+    address: XLAYER_MAINNET_DOMAIN_BINDING,
+    abi: DOMAIN_BINDING_ABI,
+    functionName: "monthlyFee"
+  });
+}
+var XLAYER_MAINNET_DOMAIN_BINDING, DOMAIN_BINDING_ABI;
+var init_resolve_protocol_fee_wei = __esm({
+  "../../packages/server/src/lib/operator-publishing/resolve-protocol-fee-wei.ts"() {
+    "use strict";
+    init_deployment_gas();
+    init_network5();
+    XLAYER_MAINNET_DOMAIN_BINDING = "0x68809fd2fb343aa57d0aeb7f33defe477c9666f9";
+    DOMAIN_BINDING_ABI = parseAbi(["function monthlyFee() view returns (uint256)"]);
+  }
+});
+
 // ../../packages/server/src/lib/operator-publishing/deployment-gas-preflight.ts
-import { and as and26, desc as desc10, eq as eq47 } from "drizzle-orm";
+import { and as and27, desc as desc11, eq as eq48 } from "drizzle-orm";
 function compareWei(a, b) {
   const aa = BigInt(a);
   const bb = BigInt(b);
@@ -33977,10 +34131,10 @@ async function resolveArtifactFiles(deployUnit, explicit) {
   if (explicit?.length) {
     return { files: explicit, source: "provided" };
   }
-  const unitFilter = deployUnit.projectId ? eq47(deployments.projectId, deployUnit.projectId) : eq47(deployments.applicationId, deployUnit.applicationId);
+  const unitFilter = deployUnit.projectId ? eq48(deployments.projectId, deployUnit.projectId) : eq48(deployments.applicationId, deployUnit.applicationId);
   const last = await db2.query.deployments.findFirst({
-    where: and26(unitFilter, eq47(deployments.status, "done")),
-    orderBy: desc10(deployments.finishedAt)
+    where: and27(unitFilter, eq48(deployments.status, "done")),
+    orderBy: desc11(deployments.finishedAt)
   });
   if (last?.deploymentId) {
     const fromManifest = await loadArtifactFilesFromDeploymentManifest(
@@ -34010,6 +34164,10 @@ async function runDeploymentGasPreflight(input) {
     },
     input.files
   );
+  const protocolFeeWei = await resolveProtocolFeeWeiForProfile(
+    publishPlan.profile,
+    publishPlan.chainId
+  );
   const plan = buildDeploymentGasPlan({
     containerPolicy: publishPlan.containerPolicy,
     tapeBindOnly: publishPlan.tapeBindOnly === true,
@@ -34017,7 +34175,8 @@ async function runDeploymentGasPreflight(input) {
     includeSetFallback: !publishPlan.tapeBindOnly && artifact.files.length > 0,
     includeDomainBinding: true,
     artifactSource: artifact.source,
-    networkProfile: publishPlan.profile
+    networkProfile: publishPlan.profile,
+    protocolFeeWei
   });
   const estimate = await estimateDeploymentGasCost(
     plan,
@@ -34070,6 +34229,7 @@ var init_deployment_gas_preflight = __esm({
     init_deployment_gas_plan();
     init_deployment_gas_estimate();
     init_load_build_manifest();
+    init_resolve_protocol_fee_wei();
   }
 });
 
@@ -34459,7 +34619,7 @@ var init_encryption_context2 = __esm({
 });
 
 // server/lib/operator-wallet/errors.ts
-var OperatorWalletLifecycleError2, OperatorWalletProvisionError2, OperatorWalletUnsupportedChainError2, OperatorWalletChainMismatchError2, OperatorWalletDisabledRecoveryError2, OperatorWalletCorruptedError2, OperatorWalletAddressMismatchError2, OperatorWalletEncryptionConfigError, OperatorWalletNotFoundError2;
+var OperatorWalletLifecycleError2, OperatorWalletProvisionError2, OperatorWalletUnsupportedChainError2, OperatorWalletChainMismatchError2, OperatorWalletDisabledRecoveryError2, OperatorWalletCorruptedError2, OperatorWalletAddressMismatchError2, OperatorWalletEncryptionConfigError, OperatorWalletNotFoundError2, OperatorWalletTransferError2;
 var init_errors2 = __esm({
   "server/lib/operator-wallet/errors.ts"() {
     "use strict";
@@ -34527,6 +34687,12 @@ var init_errors2 = __esm({
       constructor() {
         super("no active operator wallet for customer");
         this.name = "OperatorWalletNotFoundError";
+      }
+    };
+    OperatorWalletTransferError2 = class extends OperatorWalletLifecycleError2 {
+      constructor(message) {
+        super(message);
+        this.name = "OperatorWalletTransferError";
       }
     };
   }
@@ -34924,7 +35090,7 @@ var init_legacy_transaction2 = __esm({
 });
 
 // server/lib/operator-wallet/manager.ts
-import { and as and27, desc as desc11, eq as eq48, sql as sql20 } from "drizzle-orm";
+import { and as and28, desc as desc12, eq as eq49, sql as sql20 } from "drizzle-orm";
 import { nanoid as nanoid111 } from "nanoid";
 import { privateKeyToAccount as privateKeyToAccount4 } from "viem/accounts";
 function assertEncryptionAvailable2(encryption) {
@@ -34963,18 +35129,18 @@ var init_manager2 = __esm({
       }
       async hasActiveOperatorWallet(customerUserId) {
         const rows = await this.database.select({ id: operatorWallets2.id }).from(operatorWallets2).where(
-          and27(
-            eq48(operatorWallets2.customerUserId, customerUserId),
-            eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+          and28(
+            eq49(operatorWallets2.customerUserId, customerUserId),
+            eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
           )
         ).limit(1);
         return rows.length > 0;
       }
       async getOperatorWalletPublicMetadata(customerUserId) {
         const rows = await this.database.select().from(operatorWallets2).where(
-          and27(
-            eq48(operatorWallets2.customerUserId, customerUserId),
-            eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+          and28(
+            eq49(operatorWallets2.customerUserId, customerUserId),
+            eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
           )
         ).limit(1);
         const row = rows[0];
@@ -34997,9 +35163,9 @@ var init_manager2 = __esm({
             sql20`SELECT pg_advisory_xact_lock(hashtext(${`operator-wallet:${customerUserId}`}))`
           );
           const existing = await tx.select().from(operatorWallets2).where(
-            and27(
-              eq48(operatorWallets2.customerUserId, customerUserId),
-              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+            and28(
+              eq49(operatorWallets2.customerUserId, customerUserId),
+              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
             )
           ).limit(1);
           if (existing[0]) {
@@ -35019,11 +35185,11 @@ var init_manager2 = __esm({
             return toOperatorWalletPublicMetadata2(existing[0]);
           }
           const disabledRows = await tx.select({ id: operatorWallets2.id }).from(operatorWallets2).where(
-            and27(
-              eq48(operatorWallets2.customerUserId, customerUserId),
-              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_DISABLED)
+            and28(
+              eq49(operatorWallets2.customerUserId, customerUserId),
+              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_DISABLED)
             )
-          ).orderBy(desc11(operatorWallets2.updatedAt)).limit(1);
+          ).orderBy(desc12(operatorWallets2.updatedAt)).limit(1);
           if (disabledRows[0]) {
             throw new OperatorWalletDisabledRecoveryError2();
           }
@@ -35087,9 +35253,9 @@ var init_manager2 = __esm({
             status: OPERATOR_WALLET_STATUS_DISABLED,
             updatedAt: /* @__PURE__ */ new Date()
           }).where(
-            and27(
-              eq48(operatorWallets2.customerUserId, customerUserId),
-              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+            and28(
+              eq49(operatorWallets2.customerUserId, customerUserId),
+              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
             )
           ).returning({ id: operatorWallets2.id });
           if (!rows[0]) {
@@ -35113,9 +35279,9 @@ var init_manager2 = __esm({
             sql20`SELECT pg_advisory_xact_lock(hashtext(${`operator-wallet:${customerUserId}`}))`
           );
           const active = await tx.select({ id: operatorWallets2.id }).from(operatorWallets2).where(
-            and27(
-              eq48(operatorWallets2.customerUserId, customerUserId),
-              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+            and28(
+              eq49(operatorWallets2.customerUserId, customerUserId),
+              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
             )
           ).limit(1);
           if (active[0]) {
@@ -35124,10 +35290,10 @@ var init_manager2 = __esm({
             );
           }
           const rows = await tx.select().from(operatorWallets2).where(
-            and27(
-              eq48(operatorWallets2.id, walletId),
-              eq48(operatorWallets2.customerUserId, customerUserId),
-              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_DISABLED)
+            and28(
+              eq49(operatorWallets2.id, walletId),
+              eq49(operatorWallets2.customerUserId, customerUserId),
+              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_DISABLED)
             )
           ).limit(1);
           const row = rows[0];
@@ -35138,7 +35304,7 @@ var init_manager2 = __esm({
           const updated = await tx.update(operatorWallets2).set({
             status: OPERATOR_WALLET_STATUS_ACTIVE,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq48(operatorWallets2.id, walletId)).returning();
+          }).where(eq49(operatorWallets2.id, walletId)).returning();
           if (!updated[0]) {
             throw new OperatorWalletProvisionError2("failed to re-enable operator wallet");
           }
@@ -35185,10 +35351,10 @@ var init_manager2 = __esm({
        */
       async signPublishingTransactionForWallet(customerUserId, walletId, tx) {
         const rows = await this.database.select().from(operatorWallets2).where(
-          and27(
-            eq48(operatorWallets2.id, walletId),
-            eq48(operatorWallets2.customerUserId, customerUserId),
-            eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+          and28(
+            eq49(operatorWallets2.id, walletId),
+            eq49(operatorWallets2.customerUserId, customerUserId),
+            eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
           )
         ).limit(1);
         const row = rows[0];
@@ -35384,7 +35550,7 @@ var init_deweb_snapshot = __esm({
 
 // server/services/application.ts
 import { TRPCError as TRPCError30 } from "@trpc/server";
-import { eq as eq49 } from "drizzle-orm";
+import { eq as eq50 } from "drizzle-orm";
 var findApplicationById, updateApplicationStatus, executeServerlessProjectStaticBuild, deployApplication, rebuildApplication, deployPreviewApplication, rebuildPreviewApplication;
 var init_application4 = __esm({
   "server/services/application.ts"() {
@@ -35419,7 +35585,7 @@ var init_application4 = __esm({
     init_project4();
     findApplicationById = async (applicationId) => {
       const application = await db.query.applications.findFirst({
-        where: eq49(applications2.applicationId, applicationId),
+        where: eq50(applications2.applicationId, applicationId),
         with: {
           environment: { with: { project: true } },
           domains: true,
@@ -35466,7 +35632,7 @@ var init_application4 = __esm({
     updateApplicationStatus = async (applicationId, applicationStatus3) => {
       const application = await db.update(applications2).set({
         applicationStatus: applicationStatus3
-      }).where(eq49(applications2.applicationId, applicationId)).returning();
+      }).where(eq50(applications2.applicationId, applicationId)).returning();
       return application;
     };
     executeServerlessProjectStaticBuild = async ({
@@ -36006,7 +36172,7 @@ ${comment}`
 
 // server/services/certificate.ts
 import { TRPCError as TRPCError31 } from "@trpc/server";
-import { eq as eq50 } from "drizzle-orm";
+import { eq as eq51 } from "drizzle-orm";
 import { quote as quote20 } from "shell-quote";
 import { stringify as stringify7 } from "yaml";
 var init_certificate3 = __esm({
@@ -36030,7 +36196,7 @@ var init_cluster = __esm({
 
 // server/services/destination.ts
 import { TRPCError as TRPCError32 } from "@trpc/server";
-import { and as and28, eq as eq51 } from "drizzle-orm";
+import { and as and29, eq as eq52 } from "drizzle-orm";
 var init_destination5 = __esm({
   "server/services/destination.ts"() {
     "use strict";
@@ -36109,7 +36275,7 @@ var init_dns = __esm({
 
 // server/services/dns-provider.ts
 import { TRPCError as TRPCError33 } from "@trpc/server";
-import { eq as eq52 } from "drizzle-orm";
+import { eq as eq53 } from "drizzle-orm";
 var init_dns_provider3 = __esm({
   "server/services/dns-provider.ts"() {
     "use strict";
@@ -36152,7 +36318,7 @@ var init_docker_volume = __esm({
 
 // server/services/environment.ts
 import { TRPCError as TRPCError34 } from "@trpc/server";
-import { asc as asc2, eq as eq53 } from "drizzle-orm";
+import { asc as asc2, eq as eq54 } from "drizzle-orm";
 var init_environment3 = __esm({
   "server/services/environment.ts"() {
     "use strict";
@@ -36163,7 +36329,7 @@ var init_environment3 = __esm({
 
 // server/services/git-provider.ts
 import { TRPCError as TRPCError35 } from "@trpc/server";
-import { and as and29, eq as eq54 } from "drizzle-orm";
+import { and as and30, eq as eq55 } from "drizzle-orm";
 var removeGitProvider, findGitProviderById, updateGitProvider, getAccessibleGitProviderIds, assertGitProviderAccess, canViewGitProviderSecrets;
 var init_git_provider3 = __esm({
   "server/services/git-provider.ts"() {
@@ -36172,12 +36338,12 @@ var init_git_provider3 = __esm({
     init_schema2();
     init_license_key();
     removeGitProvider = async (gitProviderId) => {
-      const result = await db.delete(gitProvider).where(eq54(gitProvider.gitProviderId, gitProviderId)).returning();
+      const result = await db.delete(gitProvider).where(eq55(gitProvider.gitProviderId, gitProviderId)).returning();
       return result[0];
     };
     findGitProviderById = async (gitProviderId) => {
       const result = await db.query.gitProvider.findFirst({
-        where: eq54(gitProvider.gitProviderId, gitProviderId)
+        where: eq55(gitProvider.gitProviderId, gitProviderId)
       });
       if (!result) {
         throw new TRPCError35({
@@ -36190,12 +36356,12 @@ var init_git_provider3 = __esm({
     updateGitProvider = async (gitProviderId, input) => {
       return await db.update(gitProvider).set({
         ...input
-      }).where(eq54(gitProvider.gitProviderId, gitProviderId)).returning().then((response) => response[0]);
+      }).where(eq55(gitProvider.gitProviderId, gitProviderId)).returning().then((response) => response[0]);
     };
     getAccessibleGitProviderIds = async (session3) => {
       const { userId, activeOrganizationId } = session3;
       const allOrgProviders = await db.query.gitProvider.findMany({
-        where: eq54(gitProvider.organizationId, activeOrganizationId),
+        where: eq55(gitProvider.organizationId, activeOrganizationId),
         columns: {
           gitProviderId: true,
           userId: true,
@@ -36203,9 +36369,9 @@ var init_git_provider3 = __esm({
         }
       });
       const memberRecord = await db.query.member.findFirst({
-        where: and29(
-          eq54(member2.userId, userId),
-          eq54(member2.organizationId, activeOrganizationId)
+        where: and30(
+          eq55(member2.userId, userId),
+          eq55(member2.organizationId, activeOrganizationId)
         ),
         columns: { accessedGitProviders: true, role: true }
       });
@@ -36241,9 +36407,9 @@ var init_git_provider3 = __esm({
       if (provider.organizationId !== session3.activeOrganizationId) return false;
       if (provider.userId === session3.userId) return true;
       const memberRecord = await db.query.member.findFirst({
-        where: and29(
-          eq54(member2.userId, session3.userId),
-          eq54(member2.organizationId, session3.activeOrganizationId)
+        where: and30(
+          eq55(member2.userId, session3.userId),
+          eq55(member2.organizationId, session3.activeOrganizationId)
         ),
         columns: { role: true }
       });
@@ -36266,7 +36432,7 @@ var init_libsql3 = __esm({
 
 // server/services/libsql.ts
 import { TRPCError as TRPCError36 } from "@trpc/server";
-import { eq as eq55, getTableColumns } from "drizzle-orm";
+import { eq as eq56, getTableColumns } from "drizzle-orm";
 import { quote as quote24 } from "shell-quote";
 var init_libsql4 = __esm({
   "server/services/libsql.ts"() {
@@ -36308,7 +36474,7 @@ var init_mariadb3 = __esm({
 
 // server/services/mariadb.ts
 import { TRPCError as TRPCError38 } from "@trpc/server";
-import { eq as eq56, getTableColumns as getTableColumns2 } from "drizzle-orm";
+import { eq as eq57, getTableColumns as getTableColumns2 } from "drizzle-orm";
 import { quote as quote25 } from "shell-quote";
 var init_mariadb4 = __esm({
   "server/services/mariadb.ts"() {
@@ -36337,7 +36503,7 @@ var init_mongo3 = __esm({
 
 // server/services/mongo.ts
 import { TRPCError as TRPCError39 } from "@trpc/server";
-import { eq as eq57, getTableColumns as getTableColumns3 } from "drizzle-orm";
+import { eq as eq58, getTableColumns as getTableColumns3 } from "drizzle-orm";
 import { quote as quote26 } from "shell-quote";
 var init_mongo4 = __esm({
   "server/services/mongo.ts"() {
@@ -36366,7 +36532,7 @@ var init_mysql3 = __esm({
 
 // server/services/mysql.ts
 import { TRPCError as TRPCError40 } from "@trpc/server";
-import { eq as eq58, getTableColumns as getTableColumns4 } from "drizzle-orm";
+import { eq as eq59, getTableColumns as getTableColumns4 } from "drizzle-orm";
 import { quote as quote27 } from "shell-quote";
 var init_mysql4 = __esm({
   "server/services/mysql.ts"() {
@@ -36395,7 +36561,7 @@ var init_postgres3 = __esm({
 
 // server/services/postgres.ts
 import { TRPCError as TRPCError41 } from "@trpc/server";
-import { eq as eq59, getTableColumns as getTableColumns5 } from "drizzle-orm";
+import { eq as eq60, getTableColumns as getTableColumns5 } from "drizzle-orm";
 import { quote as quote28 } from "shell-quote";
 var init_postgres4 = __esm({
   "server/services/postgres.ts"() {
@@ -36424,7 +36590,7 @@ var init_redis3 = __esm({
 
 // server/services/redis.ts
 import { TRPCError as TRPCError42 } from "@trpc/server";
-import { eq as eq60 } from "drizzle-orm";
+import { eq as eq61 } from "drizzle-orm";
 import { quote as quote29 } from "shell-quote";
 var init_redis4 = __esm({
   "server/services/redis.ts"() {
@@ -36441,7 +36607,7 @@ var init_redis4 = __esm({
 
 // server/services/mount.ts
 import { TRPCError as TRPCError43 } from "@trpc/server";
-import { and as and30, eq as eq61, sql as sql21 } from "drizzle-orm";
+import { and as and31, eq as eq62, sql as sql21 } from "drizzle-orm";
 import { quote as quote30 } from "shell-quote";
 var init_mount3 = __esm({
   "server/services/mount.ts"() {
@@ -36467,7 +36633,7 @@ var init_mount3 = __esm({
 
 // server/services/notification.ts
 import { TRPCError as TRPCError44 } from "@trpc/server";
-import { eq as eq62 } from "drizzle-orm";
+import { eq as eq63 } from "drizzle-orm";
 var findNotificationById;
 var init_notification3 = __esm({
   "server/services/notification.ts"() {
@@ -36476,7 +36642,7 @@ var init_notification3 = __esm({
     init_schema2();
     findNotificationById = async (notificationId) => {
       const notification = await db.query.notifications.findFirst({
-        where: eq62(notifications2.notificationId, notificationId),
+        where: eq63(notifications2.notificationId, notificationId),
         with: {
           slack: true,
           telegram: true,
@@ -36511,7 +36677,7 @@ var init_overview_shared = __esm({
 });
 
 // server/services/overview.ts
-import { and as and31, desc as desc12, eq as eq63, inArray as inArray6, isNull as isNull5, max, or as or4 } from "drizzle-orm";
+import { and as and32, desc as desc13, eq as eq64, inArray as inArray6, isNull as isNull5, max, or as or4 } from "drizzle-orm";
 var init_overview = __esm({
   "server/services/overview.ts"() {
     "use strict";
@@ -36541,7 +36707,7 @@ var init_patch_repo = __esm({
 
 // server/services/port.ts
 import { TRPCError as TRPCError46 } from "@trpc/server";
-import { eq as eq64 } from "drizzle-orm";
+import { eq as eq65 } from "drizzle-orm";
 var init_port3 = __esm({
   "server/services/port.ts"() {
     "use strict";
@@ -36708,7 +36874,7 @@ var init_security3 = __esm({
 });
 
 // server/services/project-export-import/import.ts
-import { eq as eq65 } from "drizzle-orm";
+import { eq as eq66 } from "drizzle-orm";
 var DB_TYPES, PARENT_FIELDS;
 var init_import = __esm({
   "server/services/project-export-import/import.ts"() {
@@ -36757,7 +36923,7 @@ var init_project_export_import = __esm({
 
 // server/services/proprietary/forward-auth.ts
 import { TRPCError as TRPCError49 } from "@trpc/server";
-import { and as and32, asc as asc3, desc as desc13, eq as eq66, isNotNull as isNotNull6, isNull as isNull6 } from "drizzle-orm";
+import { and as and33, asc as asc3, desc as desc14, eq as eq67, isNotNull as isNotNull6, isNull as isNull6 } from "drizzle-orm";
 var init_forward_auth4 = __esm({
   "server/services/proprietary/forward-auth.ts"() {
     "use strict";
@@ -36824,7 +36990,7 @@ var init_whitelabeling = __esm({
 
 // server/services/redirect.ts
 import { TRPCError as TRPCError50 } from "@trpc/server";
-import { eq as eq67 } from "drizzle-orm";
+import { eq as eq68 } from "drizzle-orm";
 var init_redirect2 = __esm({
   "server/services/redirect.ts"() {
     "use strict";
@@ -37238,7 +37404,7 @@ var init_templates3 = __esm({
 
 // server/services/sandbox.ts
 import { TRPCError as TRPCError51 } from "@trpc/server";
-import { and as and33, desc as desc14, eq as eq68, isNull as isNull7, sql as sql22 } from "drizzle-orm";
+import { and as and34, desc as desc15, eq as eq69, isNull as isNull7, sql as sql22 } from "drizzle-orm";
 import { quote as quote34 } from "shell-quote";
 var SANDBOX_MAX_FILE_BYTES, STUCK_CREATING_MS, statusCodeOf, isNotFound, isContainerGone, runContainerExec, sandboxEndsAt, sandboxExpiryFrom, expireSandbox, settleSandboxStatus, markSandboxGone, withLiveContainer, findSandboxById, findAccessibleSandbox, updateSandboxById, assertSandboxRunning, touchSandbox, sandboxExecUser, execInSandbox, removeSandboxContainer;
 var init_sandbox3 = __esm({
@@ -37267,15 +37433,15 @@ var init_sandbox3 = __esm({
     sandboxExpiryFrom = (timeoutMs) => sql22`LEAST(now() + ${timeoutMs} * interval '1 millisecond', ${sandboxes2.deadlineAt})`;
     expireSandbox = async (sandbox) => {
       const [expired] = await db.update(sandboxes2).set({ status: "killed", killedAt: sandboxEndsAt }).where(
-        and33(
-          eq68(sandboxes2.sandboxId, sandbox.sandboxId),
-          eq68(sandboxes2.status, "running"),
+        and34(
+          eq69(sandboxes2.sandboxId, sandbox.sandboxId),
+          eq69(sandboxes2.status, "running"),
           sql22`${sandboxEndsAt} <= now()`
         )
       ).returning();
       if (!expired) {
         const current = await db.query.sandboxes.findFirst({
-          where: eq68(sandboxes2.sandboxId, sandbox.sandboxId)
+          where: eq69(sandboxes2.sandboxId, sandbox.sandboxId)
         });
         return { ...sandbox, ...current };
       }
@@ -37326,9 +37492,9 @@ var init_sandbox3 = __esm({
     };
     findSandboxById = async (sandboxId, organizationId) => {
       const result = await db.query.sandboxes.findFirst({
-        where: and33(
-          eq68(sandboxes2.sandboxId, sandboxId),
-          organizationId ? eq68(sandboxes2.organizationId, organizationId) : void 0
+        where: and34(
+          eq69(sandboxes2.sandboxId, sandboxId),
+          organizationId ? eq69(sandboxes2.organizationId, organizationId) : void 0
         ),
         with: {
           server: { columns: { serverId: true, name: true, serverStatus: true } }
@@ -37356,7 +37522,7 @@ var init_sandbox3 = __esm({
       return sandbox;
     };
     updateSandboxById = async (sandboxId, data) => {
-      const [result] = await db.update(sandboxes2).set(data).where(eq68(sandboxes2.sandboxId, sandboxId)).returning();
+      const [result] = await db.update(sandboxes2).set(data).where(eq69(sandboxes2.sandboxId, sandboxId)).returning();
       return result;
     };
     assertSandboxRunning = (sandbox) => {
@@ -37371,7 +37537,7 @@ var init_sandbox3 = __esm({
       const [result] = await db.update(sandboxes2).set({
         lastActivityAt: sql22`now()`,
         expiresAt: sandboxExpiryFrom(sandboxes2.timeoutMs)
-      }).where(eq68(sandboxes2.sandboxId, sandbox.sandboxId)).returning();
+      }).where(eq69(sandboxes2.sandboxId, sandbox.sandboxId)).returning();
       return result;
     };
     sandboxExecUser = (sandbox) => sandbox.user ?? SANDBOX_DEFAULT_USER;
@@ -37414,7 +37580,7 @@ var init_sandbox3 = __esm({
 
 // server/services/security.ts
 import { TRPCError as TRPCError52 } from "@trpc/server";
-import { eq as eq69 } from "drizzle-orm";
+import { eq as eq70 } from "drizzle-orm";
 var init_security4 = __esm({
   "server/services/security.ts"() {
     "use strict";
@@ -37529,7 +37695,7 @@ exit 1
 
 // server/services/server-health.ts
 import { TRPCError as TRPCError53 } from "@trpc/server";
-import { and as and34, eq as eq70, isNull as isNull8 } from "drizzle-orm";
+import { and as and35, eq as eq71, isNull as isNull8 } from "drizzle-orm";
 var init_server_health = __esm({
   "server/services/server-health.ts"() {
     "use strict";
@@ -38012,7 +38178,7 @@ var init_traefik_setup = __esm({
 // server/services/settings.ts
 import { readdirSync } from "node:fs";
 import { join as join14 } from "node:path";
-import { and as and35, eq as eq71 } from "drizzle-orm";
+import { and as and36, eq as eq72 } from "drizzle-orm";
 import semver from "semver";
 var DEFAULT_UPDATE_DATA, getTapehostImageTag, getServiceImageDigest, getUpdateData, readDirectory, getDockerResourceType, reloadDockerResource, readEnvironmentVariables, readEnvironmentVariableList, readPorts, TAPEHOST_PANEL_PORT, PANEL_PORT_RECOVERY_COMMAND, isPanelPortPublished, isRequestFromPanelHost, togglePanelPort, checkPortInUse, writeTraefikSetup, splitImageReference, parseTraefikImageVersion, rejectAfter, OFFICIAL_TRAEFIK_REPOSITORIES, getTraefikOverview, pullTraefikImage, reconnectServicesToTraefik;
 var init_settings = __esm({
@@ -38497,9 +38663,9 @@ fi`;
     );
     reconnectServicesToTraefik = async (serverId) => {
       const composeResult = await db.query.compose.findMany({
-        where: and35(
-          ...serverId ? [eq71(compose2.serverId, serverId)] : [],
-          eq71(compose2.isolatedDeployment, true)
+        where: and36(
+          ...serverId ? [eq72(compose2.serverId, serverId)] : [],
+          eq72(compose2.isolatedDeployment, true)
         )
       });
       if (composeResult.length === 0) {
@@ -38531,7 +38697,7 @@ var init_remoteStream = __esm({
 
 // server/services/transfer.ts
 import { TRPCError as TRPCError55 } from "@trpc/server";
-import { eq as eq72, inArray as inArray7, sql as sql23 } from "drizzle-orm";
+import { eq as eq73, inArray as inArray7, sql as sql23 } from "drizzle-orm";
 import { quote as quote36 } from "shell-quote";
 var PROGRESS_STEP;
 var init_transfer3 = __esm({
@@ -38567,7 +38733,7 @@ var init_transfer3 = __esm({
 // server/services/user.ts
 import { TRPCError as TRPCError56 } from "@trpc/server";
 import * as bcrypt4 from "bcrypt";
-import { and as and36, desc as desc15, eq as eq73, gt as gt2, ne, sql as sql24 } from "drizzle-orm";
+import { and as and37, desc as desc16, eq as eq74, gt as gt2, ne, sql as sql24 } from "drizzle-orm";
 var findPasskeysByUserId, createOrganizationUserWithCredentials, updateUser, CLOUD_API_KEY_RATE_LIMIT, resolveApiKeyRateLimit, createApiKey, findCredentialAccount;
 var init_user3 = __esm({
   "server/services/user.ts"() {
@@ -38579,7 +38745,7 @@ var init_user3 = __esm({
     init_synthetic_email();
     findPasskeysByUserId = async (userId) => {
       return db.query.passkey.findMany({
-        where: eq73(passkey2.userId, userId),
+        where: eq74(passkey2.userId, userId),
         columns: {
           id: true,
           name: true,
@@ -38588,7 +38754,7 @@ var init_user3 = __esm({
           createdAt: true,
           aaguid: true
         },
-        orderBy: [desc15(passkey2.createdAt)]
+        orderBy: [desc16(passkey2.createdAt)]
       });
     };
     createOrganizationUserWithCredentials = async ({
@@ -38601,7 +38767,7 @@ var init_user3 = __esm({
       const now = /* @__PURE__ */ new Date();
       return await db.transaction(async (tx) => {
         const existingUser = await tx.query.user.findFirst({
-          where: eq73(user2.email, normalizedEmail),
+          where: eq74(user2.email, normalizedEmail),
           columns: {
             id: true
           }
@@ -38643,10 +38809,10 @@ var init_user3 = __esm({
         await tx.update(invitation2).set({
           status: "canceled"
         }).where(
-          and36(
-            eq73(invitation2.organizationId, organizationId),
-            eq73(invitation2.email, normalizedEmail),
-            eq73(invitation2.status, "pending")
+          and37(
+            eq74(invitation2.organizationId, organizationId),
+            eq74(invitation2.email, normalizedEmail),
+            eq74(invitation2.status, "pending")
           )
         );
         return {
@@ -38669,14 +38835,14 @@ var init_user3 = __esm({
           }
           const normalized = trimmed.toLowerCase();
           const current = await db.query.user.findFirst({
-            where: eq73(user2.id, userId),
+            where: eq74(user2.id, userId),
             columns: { email: true }
           });
           if (current?.email.toLowerCase() !== normalized) {
             const pendingInvitation = await db.query.invitation.findFirst({
-              where: and36(
-                eq73(sql24`lower(${invitation2.email})`, normalized),
-                eq73(invitation2.status, "pending"),
+              where: and37(
+                eq74(sql24`lower(${invitation2.email})`, normalized),
+                eq74(invitation2.status, "pending"),
                 gt2(invitation2.expiresAt, /* @__PURE__ */ new Date())
               )
             });
@@ -38684,7 +38850,7 @@ var init_user3 = __esm({
               throw new Error("This email address can't be used");
             }
             const duplicate = await db.query.user.findFirst({
-              where: and36(
+              where: and37(
                 sql24`lower(${user2.email}) = ${normalized}`,
                 ne(user2.id, userId)
               ),
@@ -38704,7 +38870,7 @@ var init_user3 = __esm({
       }
       const userResult = await db.update(user2).set({
         ...payload
-      }).where(eq73(user2.id, userId)).returning().then((res) => res[0]);
+      }).where(eq74(user2.id, userId)).returning().then((res) => res[0]);
       return userResult;
     };
     CLOUD_API_KEY_RATE_LIMIT = {
@@ -38736,15 +38902,15 @@ var init_user3 = __esm({
         }
       });
       if (input.metadata) {
-        await db.update(apikey2).set({ metadata: JSON.stringify(input.metadata) }).where(eq73(apikey2.id, result.id));
+        await db.update(apikey2).set({ metadata: JSON.stringify(input.metadata) }).where(eq74(apikey2.id, result.id));
       }
       return result;
     };
     findCredentialAccount = async (userId) => {
       return db.query.account.findFirst({
-        where: and36(
-          eq73(account2.userId, userId),
-          eq73(account2.providerId, "credential")
+        where: and37(
+          eq74(account2.userId, userId),
+          eq74(account2.providerId, "credential")
         ),
         columns: { id: true, password: true }
       });
@@ -38754,7 +38920,7 @@ var init_user3 = __esm({
 
 // server/services/vault-provider.ts
 import { TRPCError as TRPCError57 } from "@trpc/server";
-import { eq as eq74 } from "drizzle-orm";
+import { eq as eq75 } from "drizzle-orm";
 var init_vault_provider3 = __esm({
   "server/services/vault-provider.ts"() {
     "use strict";
@@ -39993,7 +40159,7 @@ var init_database_backup = __esm({
 // server/utils/notifications/database-backup.ts
 import { render as render4 } from "@react-email/components";
 import { format as format4 } from "date-fns";
-import { and as and37, eq as eq75 } from "drizzle-orm";
+import { and as and38, eq as eq76 } from "drizzle-orm";
 var init_database_backup2 = __esm({
   "server/utils/notifications/database-backup.ts"() {
     "use strict";
@@ -40045,7 +40211,7 @@ var init_docker_cleanup = __esm({
 // server/utils/notifications/docker-cleanup.ts
 import { render as render5 } from "@react-email/components";
 import { format as format5 } from "date-fns";
-import { and as and38, eq as eq76 } from "drizzle-orm";
+import { and as and39, eq as eq77 } from "drizzle-orm";
 var sendDockerCleanupNotifications;
 var init_docker_cleanup2 = __esm({
   "server/utils/notifications/docker-cleanup.ts"() {
@@ -40058,9 +40224,9 @@ var init_docker_cleanup2 = __esm({
       const date = /* @__PURE__ */ new Date();
       const unixDate = ~~(Number(date) / 1e3);
       const notificationList = await db.query.notifications.findMany({
-        where: and38(
-          eq76(notifications2.dockerCleanup, true),
-          eq76(notifications2.organizationId, organizationId)
+        where: and39(
+          eq77(notifications2.dockerCleanup, true),
+          eq77(notifications2.organizationId, organizationId)
         ),
         with: {
           email: true,
@@ -40342,7 +40508,7 @@ var init_redact = __esm({
 });
 
 // server/utils/backups/index.ts
-import { eq as eq77 } from "drizzle-orm";
+import { eq as eq78 } from "drizzle-orm";
 import { scheduleJob as scheduleJob2 } from "node-schedule";
 import { quote as quote37 } from "shell-quote";
 var init_backups3 = __esm({
@@ -40456,7 +40622,7 @@ var init_tapehost_backup = __esm({
 // server/utils/notifications/tapehost-backup.ts
 import { render as render6 } from "@react-email/components";
 import { format as format6 } from "date-fns";
-import { eq as eq78 } from "drizzle-orm";
+import { eq as eq79 } from "drizzle-orm";
 var init_tapehost_backup2 = __esm({
   "server/utils/notifications/tapehost-backup.ts"() {
     "use strict";
@@ -40548,7 +40714,7 @@ var init_drop = __esm({
 });
 
 // server/utils/crons/enterprise.ts
-import { and as and39, eq as eq79, isNotNull as isNotNull7 } from "drizzle-orm";
+import { and as and40, eq as eq80, isNotNull as isNotNull7 } from "drizzle-orm";
 import { scheduleJob as scheduleJob4 } from "node-schedule";
 var init_enterprise = __esm({
   "server/utils/crons/enterprise.ts"() {
@@ -40560,7 +40726,7 @@ var init_enterprise = __esm({
 });
 
 // server/utils/databases/rebuild.ts
-import { eq as eq80 } from "drizzle-orm";
+import { eq as eq81 } from "drizzle-orm";
 import { quote as quote41 } from "shell-quote";
 var init_rebuild = __esm({
   "server/utils/databases/rebuild.ts"() {
@@ -40869,7 +41035,7 @@ var init_tapehost_restart = __esm({
 // server/utils/notifications/tapehost-restart.ts
 import { render as render7 } from "@react-email/components";
 import { format as format7 } from "date-fns";
-import { eq as eq81 } from "drizzle-orm";
+import { eq as eq82 } from "drizzle-orm";
 var init_tapehost_restart2 = __esm({
   "server/utils/notifications/tapehost-restart.ts"() {
     "use strict";
@@ -40902,7 +41068,7 @@ var init_server_threshold = __esm({
 
 // server/utils/notifications/server-threshold.ts
 import { render as render8 } from "@react-email/components";
-import { and as and40, eq as eq82 } from "drizzle-orm";
+import { and as and41, eq as eq83 } from "drizzle-orm";
 var init_server_threshold2 = __esm({
   "server/utils/notifications/server-threshold.ts"() {
     "use strict";
@@ -40929,7 +41095,7 @@ var init_utils10 = __esm({
 });
 
 // server/utils/schedules/index.ts
-import { eq as eq83 } from "drizzle-orm";
+import { eq as eq84 } from "drizzle-orm";
 var init_schedules = __esm({
   "server/utils/schedules/index.ts"() {
     "use strict";
@@ -40940,7 +41106,7 @@ var init_schedules = __esm({
 });
 
 // server/utils/startup/cancel-deployments.ts
-import { eq as eq84, inArray as inArray8 } from "drizzle-orm";
+import { eq as eq85, inArray as inArray8 } from "drizzle-orm";
 var init_cancel_deployments = __esm({
   "server/utils/startup/cancel-deployments.ts"() {
     "use strict";
@@ -41111,7 +41277,7 @@ var init_volume_backup = __esm({
 // server/utils/notifications/volume-backup.ts
 import { render as render9 } from "@react-email/components";
 import { format as format8 } from "date-fns";
-import { and as and41, eq as eq85 } from "drizzle-orm";
+import { and as and42, eq as eq86 } from "drizzle-orm";
 var init_volume_backup2 = __esm({
   "server/utils/notifications/volume-backup.ts"() {
     "use strict";
@@ -41140,7 +41306,7 @@ var init_utils11 = __esm({
 });
 
 // server/utils/volume-backups/index.ts
-import { eq as eq86 } from "drizzle-orm";
+import { eq as eq87 } from "drizzle-orm";
 var init_volume_backups4 = __esm({
   "server/utils/volume-backups/index.ts"() {
     "use strict";
@@ -41647,7 +41813,7 @@ var init_bitbucket5 = __esm({
 
 // server/services/cli-device-auth.ts
 import { createHash as createHash7, randomBytes as randomBytes6 } from "node:crypto";
-import { and as and42, eq as eq87, lt } from "drizzle-orm";
+import { and as and43, eq as eq88, lt } from "drizzle-orm";
 function hashDeviceCode(code) {
   return createHash7("sha256").update(code).digest("hex");
 }
@@ -41678,8 +41844,8 @@ async function createCliDeviceSession(webBaseUrl) {
 async function expireStaleDevices() {
   const now = (/* @__PURE__ */ new Date()).toISOString();
   await db.update(cliDeviceAuth).set({ status: "expired" }).where(
-    and42(
-      eq87(cliDeviceAuth.status, "pending"),
+    and43(
+      eq88(cliDeviceAuth.status, "pending"),
       lt(cliDeviceAuth.expiresAt, now)
     )
   );
@@ -41688,7 +41854,7 @@ async function pollCliDevice(code) {
   await expireStaleDevices();
   const codeHash = hashDeviceCode(code);
   const row = await db.query.cliDeviceAuth.findFirst({
-    where: eq87(cliDeviceAuth.codeHash, codeHash)
+    where: eq88(cliDeviceAuth.codeHash, codeHash)
   });
   if (!row) {
     return { status: "expired" };
@@ -41705,7 +41871,7 @@ async function pollCliDevice(code) {
     await db.update(cliDeviceAuth).set({
       consumedAt: (/* @__PURE__ */ new Date()).toISOString(),
       apiKey: null
-    }).where(eq87(cliDeviceAuth.id, row.id));
+    }).where(eq88(cliDeviceAuth.id, row.id));
   }
   return {
     status: "completed",
@@ -41718,7 +41884,7 @@ async function confirmCliDevice(code, userId, organizationId) {
   await expireStaleDevices();
   const codeHash = hashDeviceCode(code);
   const row = await db.query.cliDeviceAuth.findFirst({
-    where: eq87(cliDeviceAuth.codeHash, codeHash)
+    where: eq88(cliDeviceAuth.codeHash, codeHash)
   });
   if (!row) {
     throw new Error("Invalid or expired CLI login code");
@@ -41733,14 +41899,15 @@ async function confirmCliDevice(code, userId, organizationId) {
     throw new Error("Invalid or expired CLI login code");
   }
   if (row.expiresAt < (/* @__PURE__ */ new Date()).toISOString()) {
-    await db.update(cliDeviceAuth).set({ status: "expired" }).where(eq87(cliDeviceAuth.id, row.id));
+    await db.update(cliDeviceAuth).set({ status: "expired" }).where(eq88(cliDeviceAuth.id, row.id));
     throw new Error("CLI login code expired");
   }
   const created = await createApiKey(userId, {
     name: `CLI ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}`,
     prefix: "thcli",
     metadata: {
-      organizationId: organizationId || ""
+      organizationId: organizationId || "",
+      cliDevice: true
     },
     rateLimitEnabled: false
   });
@@ -41749,7 +41916,7 @@ async function confirmCliDevice(code, userId, organizationId) {
     userId,
     organizationId,
     apiKey: created.key
-  }).where(eq87(cliDeviceAuth.id, row.id));
+  }).where(eq88(cliDeviceAuth.id, row.id));
   return true;
 }
 var DEVICE_TTL_MS;
@@ -41771,18 +41938,11 @@ var cliDeviceRouter;
 var init_cli_device = __esm({
   "server/api/routers/cli-device.ts"() {
     "use strict";
-    init_serverless();
     init_cli_device_auth2();
     init_trpc();
     cliDeviceRouter = createTRPCRouter({
       confirm: protectedProcedure.input(z98.object({ code: z98.string().min(4).max(64) })).mutation(async ({ input, ctx }) => {
         const organizationId = ctx.session.activeOrganizationId?.trim() ?? "";
-        if (!organizationId && !IS_SERVERLESS) {
-          throw new TRPCError62({
-            code: "PRECONDITION_FAILED",
-            message: "No active organization"
-          });
-        }
         try {
           await confirmCliDevice(input.code.trim(), ctx.user.id, organizationId);
           return { ok: true };
@@ -41798,7 +41958,7 @@ var init_cli_device = __esm({
 });
 
 // ../../packages/server/src/services/proprietary/sso.ts
-import { eq as eq88 } from "drizzle-orm";
+import { eq as eq89 } from "drizzle-orm";
 var init_sso4 = __esm({
   "../../packages/server/src/services/proprietary/sso.ts"() {
     "use strict";
@@ -41808,7 +41968,7 @@ var init_sso4 = __esm({
 });
 
 // ../../packages/server/src/services/proprietary/license-key.ts
-import { and as and43, eq as eq89 } from "drizzle-orm";
+import { and as and44, eq as eq90 } from "drizzle-orm";
 var init_license_key2 = __esm({
   "../../packages/server/src/services/proprietary/license-key.ts"() {
     "use strict";
@@ -41819,7 +41979,7 @@ var init_license_key2 = __esm({
 });
 
 // ../../packages/server/src/services/web-server-settings.ts
-import { and as and44, eq as eq90, isNull as isNull9, or as or5 } from "drizzle-orm";
+import { and as and45, eq as eq91, isNull as isNull9, or as or5 } from "drizzle-orm";
 var init_web_server_settings4 = __esm({
   "../../packages/server/src/services/web-server-settings.ts"() {
     "use strict";
@@ -41830,7 +41990,7 @@ var init_web_server_settings4 = __esm({
 
 // ../../packages/server/src/services/server.ts
 import { TRPCError as TRPCError63 } from "@trpc/server";
-import { and as and45, desc as desc16, eq as eq91, isNotNull as isNotNull8 } from "drizzle-orm";
+import { and as and46, desc as desc17, eq as eq92, isNotNull as isNotNull8 } from "drizzle-orm";
 var init_server5 = __esm({
   "../../packages/server/src/services/server.ts"() {
     "use strict";
@@ -41932,7 +42092,7 @@ var init_directory2 = __esm({
 });
 
 // ../../packages/server/src/utils/tracking/posthog.ts
-import { eq as eq92 } from "drizzle-orm";
+import { eq as eq93 } from "drizzle-orm";
 var init_posthog2 = __esm({
   "../../packages/server/src/utils/tracking/posthog.ts"() {
     "use strict";
@@ -41974,7 +42134,7 @@ var init_utils13 = __esm({
 
 // ../../packages/server/src/services/network.ts
 import { TRPCError as TRPCError64 } from "@trpc/server";
-import { and as and46, eq as eq93, inArray as inArray9, isNull as isNull10 } from "drizzle-orm";
+import { and as and47, eq as eq94, inArray as inArray9, isNull as isNull10 } from "drizzle-orm";
 var init_network6 = __esm({
   "../../packages/server/src/services/network.ts"() {
     "use strict";
@@ -41987,7 +42147,7 @@ var init_network6 = __esm({
 
 // ../../packages/server/src/services/registry.ts
 import { TRPCError as TRPCError65 } from "@trpc/server";
-import { eq as eq94 } from "drizzle-orm";
+import { eq as eq95 } from "drizzle-orm";
 var init_registry5 = __esm({
   "../../packages/server/src/services/registry.ts"() {
     "use strict";
@@ -42079,7 +42239,7 @@ var init_scaleway2 = __esm({
 });
 
 // ../../packages/server/src/utils/vault/index.ts
-import { eq as eq95 } from "drizzle-orm";
+import { eq as eq96 } from "drizzle-orm";
 var init_vault2 = __esm({
   "../../packages/server/src/utils/vault/index.ts"() {
     "use strict";
@@ -42097,7 +42257,7 @@ var init_vault2 = __esm({
 });
 
 // ../../packages/server/src/services/rollbacks.ts
-import { eq as eq96 } from "drizzle-orm";
+import { eq as eq97 } from "drizzle-orm";
 var init_rollbacks4 = __esm({
   "../../packages/server/src/services/rollbacks.ts"() {
     "use strict";
@@ -42267,7 +42427,7 @@ var init_utils15 = __esm({
 // ../../packages/server/src/utils/notifications/build-error.ts
 import { render as render10 } from "@react-email/components";
 import { format as format9 } from "date-fns";
-import { and as and47, eq as eq97 } from "drizzle-orm";
+import { and as and48, eq as eq98 } from "drizzle-orm";
 var init_build_error2 = __esm({
   "../../packages/server/src/utils/notifications/build-error.ts"() {
     "use strict";
@@ -42313,7 +42473,7 @@ var init_build_success3 = __esm({
 // ../../packages/server/src/utils/notifications/build-success.ts
 import { render as render11 } from "@react-email/components";
 import { format as format10 } from "date-fns";
-import { and as and48, eq as eq98 } from "drizzle-orm";
+import { and as and49, eq as eq99 } from "drizzle-orm";
 var init_build_success4 = __esm({
   "../../packages/server/src/utils/notifications/build-success.ts"() {
     "use strict";
@@ -42326,7 +42486,7 @@ var init_build_success4 = __esm({
 
 // ../../packages/server/src/services/bitbucket.ts
 import { TRPCError as TRPCError66 } from "@trpc/server";
-import { eq as eq99 } from "drizzle-orm";
+import { eq as eq100 } from "drizzle-orm";
 var init_bitbucket6 = __esm({
   "../../packages/server/src/services/bitbucket.ts"() {
     "use strict";
@@ -42357,7 +42517,7 @@ var init_docker4 = __esm({
 
 // ../../packages/server/src/services/ssh-key.ts
 import { TRPCError as TRPCError68 } from "@trpc/server";
-import { eq as eq100 } from "drizzle-orm";
+import { eq as eq101 } from "drizzle-orm";
 var init_ssh_key4 = __esm({
   "../../packages/server/src/services/ssh-key.ts"() {
     "use strict";
@@ -42379,7 +42539,7 @@ var init_git2 = __esm({
 
 // ../../packages/server/src/services/gitea.ts
 import { TRPCError as TRPCError69 } from "@trpc/server";
-import { eq as eq101 } from "drizzle-orm";
+import { eq as eq102 } from "drizzle-orm";
 var init_gitea5 = __esm({
   "../../packages/server/src/services/gitea.ts"() {
     "use strict";
@@ -42432,7 +42592,7 @@ var init_middleware2 = __esm({
 });
 
 // ../../packages/server/src/utils/traefik/forward-auth.ts
-import { eq as eq102, isNull as isNull11 } from "drizzle-orm";
+import { eq as eq103, isNull as isNull11 } from "drizzle-orm";
 var init_forward_auth5 = __esm({
   "../../packages/server/src/utils/traefik/forward-auth.ts"() {
     "use strict";
@@ -42474,7 +42634,7 @@ var init_cdn2 = __esm({
 import dns2 from "node:dns";
 import { promisify as promisify2 } from "node:util";
 import { TRPCError as TRPCError71 } from "@trpc/server";
-import { eq as eq103 } from "drizzle-orm";
+import { eq as eq104 } from "drizzle-orm";
 var resolveDns42, resolveDns62;
 var init_domain9 = __esm({
   "../../packages/server/src/services/domain.ts"() {
@@ -42496,7 +42656,7 @@ var init_domain9 = __esm({
 
 // ../../packages/server/src/services/preview-deployment.ts
 import { TRPCError as TRPCError72 } from "@trpc/server";
-import { and as and49, desc as desc17, eq as eq104 } from "drizzle-orm";
+import { and as and50, desc as desc18, eq as eq105 } from "drizzle-orm";
 var init_preview_deployment2 = __esm({
   "../../packages/server/src/services/preview-deployment.ts"() {
     "use strict";
@@ -42519,7 +42679,7 @@ var init_preview_deployment2 = __esm({
 
 // ../../packages/server/src/services/github.ts
 import { TRPCError as TRPCError73 } from "@trpc/server";
-import { eq as eq105 } from "drizzle-orm";
+import { eq as eq106 } from "drizzle-orm";
 var init_github7 = __esm({
   "../../packages/server/src/services/github.ts"() {
     "use strict";
@@ -42546,7 +42706,7 @@ var init_github8 = __esm({
 
 // ../../packages/server/src/services/gitlab.ts
 import { TRPCError as TRPCError75 } from "@trpc/server";
-import { eq as eq106 } from "drizzle-orm";
+import { eq as eq107 } from "drizzle-orm";
 var init_gitlab5 = __esm({
   "../../packages/server/src/services/gitlab.ts"() {
     "use strict";
@@ -42569,7 +42729,7 @@ var init_gitlab6 = __esm({
 
 // ../../packages/server/src/services/admin.ts
 import { TRPCError as TRPCError77 } from "@trpc/server";
-import { eq as eq107, isNotNull as isNotNull9 } from "drizzle-orm";
+import { eq as eq108, isNotNull as isNotNull9 } from "drizzle-orm";
 var TRUSTED_ORIGINS_CACHE_TTL_MS2;
 var init_admin3 = __esm({
   "../../packages/server/src/services/admin.ts"() {
@@ -42669,7 +42829,7 @@ var init_collision2 = __esm({
 });
 
 // ../../packages/server/src/utils/docker/domain.ts
-import { eq as eq108, inArray as inArray10 } from "drizzle-orm";
+import { eq as eq109, inArray as inArray10 } from "drizzle-orm";
 import { quote as quote60 } from "shell-quote";
 import { parse as parse14, stringify as stringify14 } from "yaml";
 var init_domain10 = __esm({
@@ -42707,7 +42867,7 @@ var init_compose8 = __esm({
 
 // ../../packages/server/src/services/compose.ts
 import { TRPCError as TRPCError78 } from "@trpc/server";
-import { eq as eq109 } from "drizzle-orm";
+import { eq as eq110 } from "drizzle-orm";
 var init_compose9 = __esm({
   "../../packages/server/src/services/compose.ts"() {
     "use strict";
@@ -42736,7 +42896,7 @@ var init_compose9 = __esm({
 
 // ../../packages/server/src/services/patch.ts
 import { TRPCError as TRPCError79 } from "@trpc/server";
-import { and as and50, eq as eq110 } from "drizzle-orm";
+import { and as and51, eq as eq111 } from "drizzle-orm";
 import { quote as quote62 } from "shell-quote";
 var init_patch4 = __esm({
   "../../packages/server/src/services/patch.ts"() {
@@ -42752,7 +42912,7 @@ var init_patch4 = __esm({
 
 // ../../packages/server/src/services/application.ts
 import { TRPCError as TRPCError80 } from "@trpc/server";
-import { eq as eq111 } from "drizzle-orm";
+import { eq as eq112 } from "drizzle-orm";
 var init_application6 = __esm({
   "../../packages/server/src/services/application.ts"() {
     "use strict";
@@ -42785,7 +42945,7 @@ var init_application6 = __esm({
 
 // ../../packages/server/src/services/backup.ts
 import { TRPCError as TRPCError81 } from "@trpc/server";
-import { eq as eq112 } from "drizzle-orm";
+import { eq as eq113 } from "drizzle-orm";
 var init_backup3 = __esm({
   "../../packages/server/src/services/backup.ts"() {
     "use strict";
@@ -42961,7 +43121,7 @@ var init_access_control2 = __esm({
 
 // ../../packages/server/src/services/permission.ts
 import { TRPCError as TRPCError82 } from "@trpc/server";
-import { and as and51, eq as eq113 } from "drizzle-orm";
+import { and as and52, eq as eq114 } from "drizzle-orm";
 var serviceTables2;
 var init_permission3 = __esm({
   "../../packages/server/src/services/permission.ts"() {
@@ -42986,7 +43146,7 @@ var init_permission3 = __esm({
 
 // ../../packages/server/src/services/schedule.ts
 import { TRPCError as TRPCError83 } from "@trpc/server";
-import { eq as eq114 } from "drizzle-orm";
+import { eq as eq115 } from "drizzle-orm";
 import { quote as quote63 } from "shell-quote";
 var init_schedule4 = __esm({
   "../../packages/server/src/services/schedule.ts"() {
@@ -43003,7 +43163,7 @@ var init_schedule4 = __esm({
 
 // ../../packages/server/src/services/volume-backups.ts
 import { TRPCError as TRPCError84 } from "@trpc/server";
-import { and as and52, eq as eq115 } from "drizzle-orm";
+import { and as and53, eq as eq116 } from "drizzle-orm";
 var init_volume_backups5 = __esm({
   "../../packages/server/src/services/volume-backups.ts"() {
     "use strict";
@@ -43019,7 +43179,7 @@ var init_volume_backups5 = __esm({
 // ../../packages/server/src/services/deployment.ts
 import { TRPCError as TRPCError85 } from "@trpc/server";
 import { format as format11 } from "date-fns";
-import { and as and53, desc as desc18, eq as eq116, inArray as inArray11, or as or6, sql as sql25 } from "drizzle-orm";
+import { and as and54, desc as desc19, eq as eq117, inArray as inArray11, or as or6, sql as sql25 } from "drizzle-orm";
 import { quote as quote64 } from "shell-quote";
 var findAllDeploymentsByProjectId;
 var init_deployment4 = __esm({
@@ -43042,8 +43202,8 @@ var init_deployment4 = __esm({
     init_volume_backups5();
     findAllDeploymentsByProjectId = async (projectId) => {
       return db2.query.deployments.findMany({
-        where: eq116(deployments.projectId, projectId),
-        orderBy: desc18(deployments.createdAt)
+        where: eq117(deployments.projectId, projectId),
+        orderBy: desc19(deployments.createdAt)
       });
     };
   }
@@ -43262,7 +43422,7 @@ var init_in_memory_queue = __esm({
 });
 
 // server/queues/concurrency.ts
-import { eq as eq117 } from "drizzle-orm";
+import { eq as eq118 } from "drizzle-orm";
 var resolveBuildsConcurrency, normalize;
 var init_concurrency = __esm({
   "server/queues/concurrency.ts"() {
@@ -43278,7 +43438,7 @@ var init_concurrency = __esm({
           return normalize(settings?.buildsConcurrency ?? 1);
         }
         const currentServer = await db.query.server.findFirst({
-          where: eq117(server2.serverId, partition),
+          where: eq118(server2.serverId, partition),
           columns: { buildsConcurrency: true }
         });
         return normalize(currentServer?.buildsConcurrency ?? 1);
@@ -43368,7 +43528,7 @@ var reconcile_queue_partitions_exports = {};
 __export(reconcile_queue_partitions_exports, {
   reconcileOrphanedQueueRows: () => reconcileOrphanedQueueRows
 });
-import { and as and54, eq as eq118, inArray as inArray12, sql as sql26 } from "drizzle-orm";
+import { and as and55, eq as eq119, inArray as inArray12, sql as sql26 } from "drizzle-orm";
 var reconcileOrphanedQueueRows;
 var init_reconcile_queue_partitions = __esm({
   "server/queues/reconcile-queue-partitions.ts"() {
@@ -43384,9 +43544,9 @@ var init_reconcile_queue_partitions = __esm({
         deployStatus: deployments.status
       }).from(deploymentQueue2).innerJoin(
         deployments,
-        eq118(deployments.deploymentId, deploymentQueue2.deploymentId)
+        eq119(deployments.deploymentId, deploymentQueue2.deploymentId)
       ).where(
-        and54(
+        and55(
           inArray12(deploymentQueue2.status, ["queued", "claimed"]),
           inArray12(deployments.status, ["cancelled", "done", "error"])
         )
@@ -43402,7 +43562,7 @@ var init_reconcile_queue_partitions = __esm({
           leaseExpiresAt: null,
           workerId: null,
           claimedAt: null
-        }).where(eq118(deploymentQueue2.queueId, row.queueId));
+        }).where(eq119(deploymentQueue2.queueId, row.queueId));
         console.log(
           `reconciled queue ${row.queueId} (${row.queueStatus}) for deployment ${row.deploymentId} (${row.deployStatus})`
         );
@@ -43412,11 +43572,11 @@ var init_reconcile_queue_partitions = __esm({
         deploymentId: deploymentQueue2.deploymentId
       }).from(deploymentQueue2).innerJoin(
         deployments,
-        eq118(deployments.deploymentId, deploymentQueue2.deploymentId)
+        eq119(deployments.deploymentId, deploymentQueue2.deploymentId)
       ).where(
-        and54(
-          eq118(deploymentQueue2.status, "claimed"),
-          eq118(deployments.status, "queued"),
+        and55(
+          eq119(deploymentQueue2.status, "claimed"),
+          eq119(deployments.status, "queued"),
           sql26`${deploymentQueue2.leaseExpiresAt} < ${now}`
         )
       ).limit(limit);
@@ -43427,7 +43587,7 @@ var init_reconcile_queue_partitions = __esm({
           workerId: null,
           claimedAt: null,
           lastError: null
-        }).where(eq118(deploymentQueue2.queueId, row.queueId));
+        }).where(eq119(deploymentQueue2.queueId, row.queueId));
         console.log(`re-queued stale claim ${row.queueId}`);
       }
       const staleRunningMs = Number(
@@ -43439,11 +43599,11 @@ var init_reconcile_queue_partitions = __esm({
         deploymentId: deploymentQueue2.deploymentId
       }).from(deploymentQueue2).innerJoin(
         deployments,
-        eq118(deployments.deploymentId, deploymentQueue2.deploymentId)
+        eq119(deployments.deploymentId, deploymentQueue2.deploymentId)
       ).where(
-        and54(
-          eq118(deploymentQueue2.status, "claimed"),
-          eq118(deployments.status, "running"),
+        and55(
+          eq119(deploymentQueue2.status, "claimed"),
+          eq119(deployments.status, "running"),
           sql26`${deployments.startedAt} < ${staleBefore}`
         )
       ).limit(limit);
@@ -43468,7 +43628,7 @@ var init_reconcile_queue_partitions = __esm({
 
 // server/queues/reconcile-stuck-deployments.ts
 import fs19 from "node:fs/promises";
-import { desc as desc19, eq as eq119 } from "drizzle-orm";
+import { desc as desc20, eq as eq120 } from "drizzle-orm";
 var successMarkers, reconcileStuckRunningDeployments;
 var init_reconcile_stuck_deployments = __esm({
   "server/queues/reconcile-stuck-deployments.ts"() {
@@ -43486,7 +43646,7 @@ var init_reconcile_stuck_deployments = __esm({
         deploymentId: deployments.deploymentId,
         applicationId: deployments.applicationId,
         logPath: deployments.logPath
-      }).from(deployments).where(eq119(deployments.status, "running")).orderBy(desc19(deployments.startedAt)).limit(limit);
+      }).from(deployments).where(eq120(deployments.status, "running")).orderBy(desc20(deployments.startedAt)).limit(limit);
       for (const row of rows) {
         if (!row.logPath || !row.applicationId) continue;
         let log = "";
@@ -43620,7 +43780,7 @@ __export(postgres_deployment_queue_exports, {
   queuePartitionKey: () => queuePartitionKey,
   releaseExpiredDeploymentLeases: () => releaseExpiredDeploymentLeases
 });
-import { and as and55, asc as asc4, eq as eq120, inArray as inArray13, sql as sql27 } from "drizzle-orm";
+import { and as and56, asc as asc4, eq as eq121, inArray as inArray13, sql as sql27 } from "drizzle-orm";
 var LEASE_MS, queuePartitionKey, enqueuePostgresDeploymentJob, claimNextPostgresDeploymentJob, completePostgresDeploymentJob, failPostgresDeploymentJob, releaseExpiredDeploymentLeases;
 var init_postgres_deployment_queue = __esm({
   "server/queues/postgres-deployment-queue.ts"() {
@@ -43650,9 +43810,9 @@ var init_postgres_deployment_queue = __esm({
     };
     claimNextPostgresDeploymentJob = async (workerId) => {
       return db.transaction(async (tx) => {
-        const waiting = await tx.select().from(deploymentQueue2).where(eq120(deploymentQueue2.status, "queued")).orderBy(asc4(deploymentQueue2.createdAt)).limit(50).for("update", { skipLocked: true });
+        const waiting = await tx.select().from(deploymentQueue2).where(eq121(deploymentQueue2.status, "queued")).orderBy(asc4(deploymentQueue2.createdAt)).limit(50).for("update", { skipLocked: true });
         const activePartitions = new Set(
-          (await tx.select({ partitionKey: deploymentQueue2.partitionKey }).from(deploymentQueue2).where(eq120(deploymentQueue2.status, "claimed"))).map((r) => r.partitionKey)
+          (await tx.select({ partitionKey: deploymentQueue2.partitionKey }).from(deploymentQueue2).where(eq121(deploymentQueue2.status, "claimed"))).map((r) => r.partitionKey)
         );
         const waitingIds = waiting.map((w) => w.deploymentId);
         const deployStatus = /* @__PURE__ */ new Map();
@@ -43679,11 +43839,11 @@ var init_postgres_deployment_queue = __esm({
           leaseExpiresAt: leaseUntil,
           workerId,
           attempt: row.attempt + 1
-        }).where(eq120(deploymentQueue2.queueId, row.queueId));
+        }).where(eq121(deploymentQueue2.queueId, row.queueId));
         await tx.update(deployments).set({
           status: "running",
           startedAt: claimedAt
-        }).where(eq120(deployments.deploymentId, row.deploymentId));
+        }).where(eq121(deployments.deploymentId, row.deploymentId));
         let job;
         try {
           job = JSON.parse(row.payload);
@@ -43691,12 +43851,12 @@ var init_postgres_deployment_queue = __esm({
           await tx.update(deploymentQueue2).set({
             status: "failed",
             lastError: "invalid payload json"
-          }).where(eq120(deploymentQueue2.queueId, row.queueId));
+          }).where(eq121(deploymentQueue2.queueId, row.queueId));
           await tx.update(deployments).set({
             status: "error",
             errorMessage: "invalid queue payload",
             finishedAt: claimedAt
-          }).where(eq120(deployments.deploymentId, row.deploymentId));
+          }).where(eq121(deployments.deploymentId, row.deploymentId));
           return null;
         }
         return {
@@ -43707,7 +43867,7 @@ var init_postgres_deployment_queue = __esm({
       });
     };
     completePostgresDeploymentJob = async (queueId) => {
-      await db.update(deploymentQueue2).set({ status: "done", leaseExpiresAt: null }).where(eq120(deploymentQueue2.queueId, queueId));
+      await db.update(deploymentQueue2).set({ status: "done", leaseExpiresAt: null }).where(eq121(deploymentQueue2.queueId, queueId));
     };
     failPostgresDeploymentJob = async (queueId, error) => {
       const message = error instanceof Error ? error.message : String(error);
@@ -43715,7 +43875,7 @@ var init_postgres_deployment_queue = __esm({
         status: "failed",
         lastError: message,
         leaseExpiresAt: null
-      }).where(eq120(deploymentQueue2.queueId, queueId));
+      }).where(eq121(deploymentQueue2.queueId, queueId));
     };
     releaseExpiredDeploymentLeases = async () => {
       const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -43723,8 +43883,8 @@ var init_postgres_deployment_queue = __esm({
         queueId: deploymentQueue2.queueId,
         deploymentId: deploymentQueue2.deploymentId
       }).from(deploymentQueue2).where(
-        and55(
-          eq120(deploymentQueue2.status, "claimed"),
+        and56(
+          eq121(deploymentQueue2.status, "claimed"),
           sql27`${deploymentQueue2.leaseExpiresAt} < ${now}`
         )
       );
@@ -43734,9 +43894,9 @@ var init_postgres_deployment_queue = __esm({
           errorMessage: "Build worker lease expired (hung, crashed, or API restarted). Check the deployment log.",
           finishedAt: now
         }).where(
-          and55(
-            eq120(deployments.deploymentId, row.deploymentId),
-            eq120(deployments.status, "running")
+          and56(
+            eq121(deployments.deploymentId, row.deploymentId),
+            eq121(deployments.status, "running")
           )
         );
         await db.update(deploymentQueue2).set({
@@ -43745,7 +43905,7 @@ var init_postgres_deployment_queue = __esm({
           leaseExpiresAt: null,
           workerId: null,
           lastError: "lease expired"
-        }).where(eq120(deploymentQueue2.queueId, row.queueId));
+        }).where(eq121(deploymentQueue2.queueId, row.queueId));
       }
     };
   }
@@ -43759,7 +43919,7 @@ __export(cancel_serverless_deployment_exports, {
   cancelServerlessDeploymentsForProject: () => cancelServerlessDeploymentsForProject
 });
 import fs20 from "node:fs/promises";
-import { and as and56, eq as eq121, inArray as inArray14, or as or7 } from "drizzle-orm";
+import { and as and57, eq as eq122, inArray as inArray14, or as or7 } from "drizzle-orm";
 var terminalDeployStatuses, cancelServerlessDeployment, cancelServerlessDeploymentsForProject, cancelServerlessDeploymentsForApplication;
 var init_cancel_serverless_deployment = __esm({
   "server/queues/cancel-serverless-deployment.ts"() {
@@ -43786,7 +43946,7 @@ var init_cancel_serverless_deployment = __esm({
         finishedAt,
         errorMessage: reason,
         pid: null
-      }).where(eq121(deployments.deploymentId, deploymentId));
+      }).where(eq122(deployments.deploymentId, deploymentId));
       await db.update(deploymentQueue2).set({
         status: "failed",
         lastError: reason,
@@ -43794,8 +43954,8 @@ var init_cancel_serverless_deployment = __esm({
         workerId: null,
         claimedAt: null
       }).where(
-        and56(
-          eq121(deploymentQueue2.deploymentId, deploymentId),
+        and57(
+          eq122(deploymentQueue2.deploymentId, deploymentId),
           inArray14(deploymentQueue2.status, ["queued", "claimed"])
         )
       );
@@ -43827,17 +43987,17 @@ ${reason}
         descriptionLog: ""
       });
       const queueRows = await db.select({ deploymentId: deploymentQueue2.deploymentId }).from(deploymentQueue2).where(
-        and56(
-          eq121(deploymentQueue2.partitionKey, partitionKey),
+        and57(
+          eq122(deploymentQueue2.partitionKey, partitionKey),
           inArray14(deploymentQueue2.status, ["queued", "claimed"])
         )
       );
       const activeDeployments = await db.select({ deploymentId: deployments.deploymentId }).from(deployments).where(
-        and56(
-          eq121(deployments.projectId, projectId),
+        and57(
+          eq122(deployments.projectId, projectId),
           or7(
-            eq121(deployments.status, "queued"),
-            eq121(deployments.status, "running")
+            eq122(deployments.status, "queued"),
+            eq122(deployments.status, "running")
           )
         )
       );
@@ -44162,7 +44322,7 @@ var init_tape_access2 = __esm({
 
 // server/api/routers/deployment.ts
 import { TRPCError as TRPCError87 } from "@trpc/server";
-import { and as and57, desc as desc20, eq as eq122, isNotNull as isNotNull10 } from "drizzle-orm";
+import { and as and58, desc as desc21, eq as eq123, isNotNull as isNotNull10 } from "drizzle-orm";
 import { z as z99 } from "zod";
 var deploymentRouter;
 var init_deployment5 = __esm({
@@ -44184,7 +44344,7 @@ var init_deployment5 = __esm({
     deploymentRouter = createTRPCRouter({
       allByProject: protectedProcedure.input(z99.object({ projectId: z99.string().min(1) })).query(async ({ input, ctx }) => {
         const project = await db.query.projects.findFirst({
-          where: eq122(projects.projectId, input.projectId)
+          where: eq123(projects.projectId, input.projectId)
         });
         if (!project) {
           throw new TRPCError87({
@@ -44213,7 +44373,7 @@ var init_deployment5 = __esm({
       }),
       latestDewebPublish: protectedProcedure.input(
         apiFindAllByApplication.extend({
-          networkProfile: z99.enum(["operator-testnet-1952", "operator-mainnet-fork"]).optional()
+          networkProfile: z99.enum(["operator-testnet-1952", "operator-mainnet-196"]).optional()
         })
       ).query(async ({ input, ctx }) => {
         await checkServicePermissionAndAccess(ctx, input.applicationId, {
@@ -44233,12 +44393,12 @@ var init_deployment5 = __esm({
           deployment: ["read"]
         });
         const row = await db.query.deployments.findFirst({
-          where: and57(
-            eq122(deployments.applicationId, input.applicationId),
-            eq122(deployments.status, "done"),
+          where: and58(
+            eq123(deployments.applicationId, input.applicationId),
+            eq123(deployments.status, "done"),
             isNotNull10(deployments.dewebPublish)
           ),
-          orderBy: desc20(deployments.finishedAt)
+          orderBy: desc21(deployments.finishedAt)
         });
         if (!row) {
           return null;
@@ -44303,7 +44463,7 @@ var init_deployment5 = __esm({
         let rows;
         if (IS_CLOUD) {
           const servers = await db.query.server.findMany({
-            where: eq122(server2.organizationId, orgId),
+            where: eq123(server2.organizationId, orgId),
             columns: { serverId: true }
           });
           const serverRowsArrays = await Promise.all(
@@ -44351,7 +44511,7 @@ var init_deployment5 = __esm({
       allByType: protectedProcedure.input(apiFindAllByType).query(async ({ input, ctx }) => {
         if (input.type === "project") {
           const project = await db.query.projects.findFirst({
-            where: eq122(projects.projectId, input.id)
+            where: eq123(projects.projectId, input.id)
           });
           if (!project) {
             throw new TRPCError87({
@@ -44421,8 +44581,8 @@ var init_deployment5 = __esm({
           }
         }
         const deploymentsList = await db.query.deployments.findMany({
-          where: eq122(deployments[`${input.type}Id`], input.id),
-          orderBy: desc20(deployments.createdAt),
+          where: eq123(deployments[`${input.type}Id`], input.id),
+          orderBy: desc21(deployments.createdAt),
           with: {
             rollback: { columns: { fullContext: false } }
           }
@@ -44543,7 +44703,7 @@ var init_deployment5 = __esm({
 });
 
 // server/api/routers/deployment-gas.ts
-import { eq as eq123 } from "drizzle-orm";
+import { eq as eq124 } from "drizzle-orm";
 import { TRPCError as TRPCError88 } from "@trpc/server";
 import { z as z100 } from "zod";
 var customerService, fileInput, deploymentGasRouter;
@@ -44569,11 +44729,11 @@ var init_deployment_gas2 = __esm({
           deploymentId: z100.string().min(1).optional(),
           files: z100.array(fileInput).optional(),
           proceedDespiteLowBalance: z100.boolean().optional(),
-          networkProfile: z100.enum(["operator-testnet-1952", "operator-mainnet-fork"]).optional()
+          networkProfile: z100.enum(["operator-testnet-1952", "operator-mainnet-196"]).optional()
         })
       ).mutation(async ({ ctx, input }) => {
         const project = await db.query.projects.findFirst({
-          where: eq123(projects.projectId, input.projectId)
+          where: eq124(projects.projectId, input.projectId)
         });
         if (!project) {
           throw new TRPCError88({
@@ -44640,7 +44800,7 @@ var init_on_chain = __esm({
 });
 
 // ../../packages/server/src/lib/operator-migration/service.ts
-import { and as and58, desc as desc21, eq as eq124, inArray as inArray15, isNotNull as isNotNull11, isNull as isNull12, or as or8, lt as lt2 } from "drizzle-orm";
+import { and as and59, desc as desc22, eq as eq125, inArray as inArray15, isNotNull as isNotNull11, isNull as isNull12, or as or8, lt as lt2 } from "drizzle-orm";
 import { randomUUID as randomUUID3 } from "node:crypto";
 import { getAddress as getAddress7 } from "viem";
 function addressesEqual(a, b) {
@@ -44648,16 +44808,16 @@ function addressesEqual(a, b) {
 }
 async function latestDoneDewebDeployment(applicationId) {
   return db2.query.deployments.findFirst({
-    where: and58(
-      eq124(deployments.applicationId, applicationId),
-      eq124(deployments.status, "done"),
+    where: and59(
+      eq125(deployments.applicationId, applicationId),
+      eq125(deployments.status, "done"),
       isNotNull11(deployments.dewebPublish)
     ),
-    orderBy: desc21(deployments.finishedAt)
+    orderBy: desc22(deployments.finishedAt)
   });
 }
 async function ensureDewebSiteMigrationRecord(applicationId) {
-  const existing = await db2.select().from(dewebSiteMigrations).where(eq124(dewebSiteMigrations.applicationId, applicationId)).limit(1);
+  const existing = await db2.select().from(dewebSiteMigrations).where(eq125(dewebSiteMigrations.applicationId, applicationId)).limit(1);
   if (existing[0]) {
     return existing[0];
   }
@@ -44667,9 +44827,9 @@ async function ensureDewebSiteMigrationRecord(applicationId) {
   }
   const customerUserId = await resolveCustomerUserIdForApplication(applicationId);
   const wallet = await db2.select().from(operatorWallets).where(
-    and58(
-      eq124(operatorWallets.customerUserId, customerUserId),
-      eq124(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+    and59(
+      eq125(operatorWallets.customerUserId, customerUserId),
+      eq125(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
     )
   ).limit(1);
   if (!wallet[0]) {
@@ -44700,7 +44860,7 @@ async function ensureDewebSiteMigrationRecord(applicationId) {
 }
 async function reconcileDewebSiteMigration(applicationId) {
   const row = await ensureDewebSiteMigrationRecord(applicationId);
-  const wallet = await db2.select().from(operatorWallets).where(eq124(operatorWallets.id, row.operatorWalletId)).limit(1);
+  const wallet = await db2.select().from(operatorWallets).where(eq125(operatorWallets.id, row.operatorWalletId)).limit(1);
   if (!wallet[0]) {
     throw new Error("operator wallet missing for migration row");
   }
@@ -44719,7 +44879,7 @@ async function reconcileDewebSiteMigration(applicationId) {
     completedAt: migrated ? row.completedAt ?? /* @__PURE__ */ new Date() : null,
     lockedAt: migrated ? null : row.lockedAt,
     updatedAt: /* @__PURE__ */ new Date()
-  }).where(eq124(dewebSiteMigrations.id, row.id)).returning();
+  }).where(eq125(dewebSiteMigrations.id, row.id)).returning();
   return updated;
 }
 async function listDewebSiteMigrationStatuses() {
@@ -44727,14 +44887,14 @@ async function listDewebSiteMigrationStatuses() {
 }
 async function backfillDewebSiteMigrationRecords() {
   const apps = await db2.selectDistinct({ applicationId: deployments.applicationId }).from(deployments).where(
-    and58(
-      eq124(deployments.status, "done"),
+    and59(
+      eq125(deployments.status, "done"),
       isNotNull11(deployments.dewebPublish)
     )
   );
   let created = 0;
   for (const { applicationId } of apps) {
-    const before = await db2.select({ id: dewebSiteMigrations.id }).from(dewebSiteMigrations).where(eq124(dewebSiteMigrations.applicationId, applicationId)).limit(1);
+    const before = await db2.select({ id: dewebSiteMigrations.id }).from(dewebSiteMigrations).where(eq125(dewebSiteMigrations.applicationId, applicationId)).limit(1);
     if (before[0]) {
       continue;
     }
@@ -44799,7 +44959,7 @@ var init_deweb_site_migration3 = __esm({
 
 // server/api/routers/git-provider.ts
 import { TRPCError as TRPCError90 } from "@trpc/server";
-import { desc as desc22, eq as eq125, inArray as inArray16 } from "drizzle-orm";
+import { desc as desc23, eq as eq126, inArray as inArray16 } from "drizzle-orm";
 var gitProviderRouter;
 var init_git_provider4 = __esm({
   "server/api/routers/git-provider.ts"() {
@@ -44825,7 +44985,7 @@ var init_git_provider4 = __esm({
             github: true,
             gitea: true
           },
-          orderBy: desc22(gitProvider.createdAt),
+          orderBy: desc23(gitProvider.createdAt),
           where: inArray16(gitProvider.gitProviderId, [...accessibleIds])
         });
         const platformGithub = getPlatformGithubConfig();
@@ -44904,8 +45064,8 @@ var init_git_provider4 = __esm({
             name: true,
             providerType: true
           },
-          orderBy: desc22(gitProvider.createdAt),
-          where: eq125(gitProvider.organizationId, ctx.session.activeOrganizationId)
+          orderBy: desc23(gitProvider.createdAt),
+          where: eq126(gitProvider.organizationId, ctx.session.activeOrganizationId)
         });
       }),
       remove: withPermission("gitProviders", "delete").input(apiRemoveGitProvider2).mutation(async ({ input, ctx }) => {
@@ -45217,7 +45377,7 @@ var init_github_installation_display = __esm({
 // server/api/routers/github.ts
 import { createAppAuth as createAppAuth4 } from "@octokit/auth-app";
 import { TRPCError as TRPCError92 } from "@trpc/server";
-import { eq as eq126 } from "drizzle-orm";
+import { eq as eq127 } from "drizzle-orm";
 import { Octokit as Octokit4 } from "octokit";
 import { z as z102 } from "zod";
 var githubRouter;
@@ -45258,7 +45418,7 @@ var init_github9 = __esm({
         let connected = false;
         if (cfg) {
           const rows = await db.query.github.findMany({
-            where: eq126(github.githubAppId, cfg.githubAppId),
+            where: eq127(github.githubAppId, cfg.githubAppId),
             with: { gitProvider: true }
           });
           const orgRows = rows.filter(
@@ -45308,7 +45468,7 @@ var init_github9 = __esm({
           });
         }
         const rows = await db.query.github.findMany({
-          where: eq126(github.githubAppId, cfg.githubAppId),
+          where: eq127(github.githubAppId, cfg.githubAppId),
           with: { gitProvider: true }
         });
         const orgProvider = rows.find(
@@ -45397,7 +45557,7 @@ var init_github9 = __esm({
             });
           }
           const rows = await db.query.github.findMany({
-            where: eq126(github.githubAppId, cfg.githubAppId),
+            where: eq127(github.githubAppId, cfg.githubAppId),
             with: { gitProvider: true }
           });
           const orgProvider = rows.find(
@@ -45658,7 +45818,7 @@ var init_gitlab7 = __esm({
 });
 
 // server/api/routers/notification.ts
-import { eq as eq127 } from "drizzle-orm";
+import { eq as eq128 } from "drizzle-orm";
 var notificationRouter;
 var init_notification4 = __esm({
   "server/api/routers/notification.ts"() {
@@ -45670,7 +45830,7 @@ var init_notification4 = __esm({
       getEmailProviders: withPermission("notification", "read").query(
         async ({ ctx }) => {
           return await db.query.notifications.findMany({
-            where: eq127(
+            where: eq128(
               notifications2.organizationId,
               ctx.session.activeOrganizationId
             ),
@@ -45682,6 +45842,112 @@ var init_notification4 = __esm({
         }
       )
     });
+  }
+});
+
+// ../../packages/server/src/lib/operator-wallet/transfer-funds.ts
+import { getAddress as getAddress8, isAddress as isAddress4 } from "viem";
+async function transferOperatorFunds(input) {
+  if (input.amountWei <= 0n) {
+    throw new OperatorWalletTransferError("transfer amount must be greater than zero");
+  }
+  if (!isAddress4(input.to)) {
+    throw new OperatorWalletTransferError("invalid recipient address");
+  }
+  const networkProfile = normalizeDeploymentNetworkProfile(input.networkProfile);
+  const chainId = NETWORK_PROFILE_CHAIN_ID[networkProfile] ?? input.wallet.chainId;
+  if (!isOperatorWalletChainAllowed2(chainId)) {
+    throw new OperatorWalletTransferError(`chain ${chainId} is not supported`);
+  }
+  const recipient = getAddress8(input.to);
+  const operatorAddress = getAddress8(input.wallet.operatorAddress);
+  if (recipient.toLowerCase() === operatorAddress.toLowerCase()) {
+    throw new OperatorWalletTransferError(
+      "recipient must differ from the operator wallet address"
+    );
+  }
+  const client = createTapekitPublicClientForProfile(networkProfile, chainId);
+  const [balanceWei, nonce, gasPrice] = await Promise.all([
+    client.getBalance({ address: operatorAddress }),
+    client.getTransactionCount({ address: operatorAddress }),
+    client.getGasPrice()
+  ]);
+  const gasCostWei = NATIVE_TRANSFER_GAS_UNITS * gasPrice;
+  const totalCostWei = input.amountWei + gasCostWei;
+  if (balanceWei < totalCostWei) {
+    throw new OperatorWalletTransferError(
+      "operator balance is insufficient for this transfer and network fee"
+    );
+  }
+  const manager = input.manager ?? new OperatorWalletManager();
+  const { signedTransaction, signerAddress } = await manager.signPublishingTransactionForWallet(
+    input.customerUserId,
+    input.wallet.id,
+    {
+      type: "legacy",
+      chainId,
+      nonce,
+      to: recipient,
+      data: "0x",
+      value: input.amountWei,
+      gas: NATIVE_TRANSFER_GAS_UNITS,
+      gasPrice
+    }
+  );
+  const transactionHash = await client.sendRawTransaction({
+    serializedTransaction: signedTransaction
+  });
+  await recordOperatorWalletLifecycleEvent(db2, {
+    operatorWalletId: input.wallet.id,
+    customerUserId: input.customerUserId,
+    eventType: OPERATOR_WALLET_LIFECYCLE_FUNDS_TRANSFERRED,
+    actorUserId: input.actorUserId,
+    detail: JSON.stringify({
+      to: recipient,
+      amountWei: input.amountWei.toString(),
+      chainId,
+      networkProfile,
+      transactionHash
+    })
+  });
+  return {
+    transactionHash,
+    from: signerAddress,
+    to: recipient,
+    amountWei: input.amountWei.toString(),
+    chainId,
+    networkProfile
+  };
+}
+var NATIVE_TRANSFER_GAS_UNITS;
+var init_transfer_funds = __esm({
+  "../../packages/server/src/lib/operator-wallet/transfer-funds.ts"() {
+    "use strict";
+    init_operator_wallet2();
+    init_db2();
+    init_deployment_networks();
+    init_network5();
+    init_chain_client();
+    init_errors();
+    init_lifecycle_events();
+    init_manager();
+    NATIVE_TRANSFER_GAS_UNITS = 21000n;
+  }
+});
+
+// server/lib/operator-wallet/transfer-funds.ts
+var init_transfer_funds2 = __esm({
+  "server/lib/operator-wallet/transfer-funds.ts"() {
+    "use strict";
+    init_transfer_funds();
+  }
+});
+
+// server/lib/deweb-publish/network.ts
+var init_network8 = __esm({
+  "server/lib/deweb-publish/network.ts"() {
+    "use strict";
+    init_network5();
   }
 });
 
@@ -45758,6 +46024,12 @@ function mapOperatorWalletError(err) {
       message: "operator wallet encryption is not configured"
     });
   }
+  if (err instanceof OperatorWalletTransferError2 || err instanceof Error && err.name === "OperatorWalletTransferError") {
+    throw new TRPCError94({
+      code: "BAD_REQUEST",
+      message: err.message
+    });
+  }
   if (err instanceof OperatorWalletLifecycleError2) {
     throw new TRPCError94({
       code: "BAD_REQUEST",
@@ -45788,6 +46060,8 @@ var init_operator_wallet5 = __esm({
     "use strict";
     init_customer_service2();
     init_errors2();
+    init_transfer_funds2();
+    init_network8();
     init_balance_snapshot2();
     init_customer_resolution2();
     init_serverless();
@@ -45843,6 +46117,35 @@ var init_operator_wallet5 = __esm({
             customerUserId,
             customerService2
           );
+        } catch (err) {
+          mapOperatorWalletError(err);
+        }
+      }),
+      transfer: protectedProcedure.input(
+        z103.object({
+          to: z103.string().trim().min(1),
+          amountWei: z103.string().trim().regex(/^\d+$/, "amount must be a wei integer"),
+          networkProfile: z103.enum(DEPLOYABLE_DEWEB_NETWORK_PROFILES).optional()
+        })
+      ).mutation(async ({ ctx, input }) => {
+        try {
+          const customerUserId = await resolveOperatorCustomerUserId(ctx);
+          assertOperatorWalletMutationAllowed(ctx, customerUserId);
+          const wallet = await customerService2.getForAuthenticatedCustomer(customerUserId);
+          if (!wallet) {
+            throw new TRPCError94({
+              code: "NOT_FOUND",
+              message: "no active operator wallet"
+            });
+          }
+          return await transferOperatorFunds({
+            customerUserId,
+            actorUserId: ctx.user.id,
+            wallet,
+            to: input.to,
+            amountWei: BigInt(input.amountWei),
+            networkProfile: input.networkProfile
+          });
         } catch (err) {
           mapOperatorWalletError(err);
         }
@@ -45904,7 +46207,7 @@ var init_operator_wallet5 = __esm({
 
 // server/api/utils/plan-limits.ts
 import { TRPCError as TRPCError95 } from "@trpc/server";
-import { eq as eq128 } from "drizzle-orm";
+import { eq as eq129 } from "drizzle-orm";
 var UNLIMITED, PLAN_LIMITS, resourceLabels, assertLimitForPlan, assertOrganizationLimit, assertMemberLimit;
 var init_plan_limits = __esm({
   "server/api/utils/plan-limits.ts"() {
@@ -45959,14 +46262,14 @@ var init_plan_limits = __esm({
     assertOrganizationLimit = async (userId) => {
       const plan = await getCurrentPlanForUser(userId);
       const organizations = await db.query.organization.findMany({
-        where: eq128(organization2.ownerId, userId)
+        where: eq129(organization2.ownerId, userId)
       });
       assertLimitForPlan(plan, "organization", organizations.length);
     };
     assertMemberLimit = async (organizationId) => {
       const plan = await getCurrentPlan(organizationId);
       const members = await db.query.member.findMany({
-        where: eq128(member2.organizationId, organizationId)
+        where: eq129(member2.organizationId, organizationId)
       });
       assertLimitForPlan(plan, "member", members.length);
     };
@@ -45995,13 +46298,13 @@ var init_slug = __esm({
 
 // server/api/routers/organization.ts
 import { TRPCError as TRPCError96 } from "@trpc/server";
-import { and as and59, desc as desc23, eq as eq129, exists, inArray as inArray17 } from "drizzle-orm";
+import { and as and60, desc as desc24, eq as eq130, exists, inArray as inArray17 } from "drizzle-orm";
 import { nanoid as nanoid116 } from "nanoid";
 import { z as z104 } from "zod";
 async function ensureOrganizationSlugAvailable(slug4, exceptOrganizationId) {
   const slugValue = slug4.trim();
   const taken = await db.query.organization.findFirst({
-    where: eq129(organization2.slug, slugValue),
+    where: eq130(organization2.slug, slugValue),
     columns: { id: true }
   });
   if (taken && taken.id !== exceptOrganizationId) {
@@ -46021,13 +46324,13 @@ async function resolveOrganizationSlug(requestedSlug, name) {
 async function insertOrganizationInvitation(input) {
   const email3 = input.email.toLowerCase();
   const existingUser = await db.query.user.findFirst({
-    where: eq129(user2.email, email3)
+    where: eq130(user2.email, email3)
   });
   if (existingUser) {
     const existingMember = await db.query.member.findFirst({
-      where: and59(
-        eq129(member2.organizationId, input.organizationId),
-        eq129(member2.userId, existingUser.id)
+      where: and60(
+        eq130(member2.organizationId, input.organizationId),
+        eq130(member2.userId, existingUser.id)
       )
     });
     if (existingMember) {
@@ -46038,10 +46341,10 @@ async function insertOrganizationInvitation(input) {
     }
   }
   const existingInvitation = await db.query.invitation.findFirst({
-    where: and59(
-      eq129(invitation2.organizationId, input.organizationId),
-      eq129(invitation2.email, email3),
-      eq129(invitation2.status, "pending")
+    where: and60(
+      eq130(invitation2.organizationId, input.organizationId),
+      eq130(invitation2.email, email3),
+      eq130(invitation2.status, "pending")
     )
   });
   if (existingInvitation) {
@@ -46127,7 +46430,7 @@ var init_organization2 = __esm({
           });
         }
         const existingMemberships = await db.query.member.findMany({
-          where: eq129(member2.userId, ctx.user.id)
+          where: eq130(member2.userId, ctx.user.id)
         });
         await db.insert(member2).values({
           organizationId: result.id,
@@ -46164,15 +46467,15 @@ var init_organization2 = __esm({
         const memberResult = await db.query.organization.findMany({
           where: (organization5) => exists(
             db.select().from(member2).where(
-              and59(
-                eq129(member2.organizationId, organization5.id),
-                eq129(member2.userId, ctx.user.id)
+              and60(
+                eq130(member2.organizationId, organization5.id),
+                eq130(member2.userId, ctx.user.id)
               )
             )
           ),
           with: {
             members: {
-              where: eq129(member2.userId, ctx.user.id)
+              where: eq130(member2.userId, ctx.user.id)
             }
           }
         });
@@ -46184,9 +46487,9 @@ var init_organization2 = __esm({
         })
       ).query(async ({ ctx, input }) => {
         const userMember = await db.query.member.findFirst({
-          where: and59(
-            eq129(member2.organizationId, input.organizationId),
-            eq129(member2.userId, ctx.user.id)
+          where: and60(
+            eq130(member2.organizationId, input.organizationId),
+            eq130(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46196,7 +46499,7 @@ var init_organization2 = __esm({
           });
         }
         return await db.query.organization.findFirst({
-          where: eq129(organization2.id, input.organizationId)
+          where: eq130(organization2.id, input.organizationId)
         });
       }),
       update: protectedProcedure.input(
@@ -46209,7 +46512,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq129(organization2.id, input.organizationId)
+          where: eq130(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -46218,9 +46521,9 @@ var init_organization2 = __esm({
           });
         }
         const userMember = await db.query.member.findFirst({
-          where: and59(
-            eq129(member2.organizationId, input.organizationId),
-            eq129(member2.userId, ctx.user.id)
+          where: and60(
+            eq130(member2.organizationId, input.organizationId),
+            eq130(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46245,9 +46548,9 @@ var init_organization2 = __esm({
           }
           if (!["admin", "member"].includes(input.defaultRole)) {
             const customRole = await db.query.organizationRole.findFirst({
-              where: and59(
-                eq129(organizationRole2.organizationId, input.organizationId),
-                eq129(organizationRole2.role, input.defaultRole)
+              where: and60(
+                eq130(organizationRole2.organizationId, input.organizationId),
+                eq130(organizationRole2.role, input.defaultRole)
               )
             });
             if (!customRole) {
@@ -46275,7 +46578,7 @@ var init_organization2 = __esm({
           ...input.defaultRole !== void 0 && {
             defaultRole: input.defaultRole
           }
-        }).where(eq129(organization2.id, input.organizationId)).returning();
+        }).where(eq130(organization2.id, input.organizationId)).returning();
         await audit(ctx, {
           action: "update",
           resourceType: "organization",
@@ -46290,7 +46593,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq129(organization2.id, input.organizationId)
+          where: eq130(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -46299,9 +46602,9 @@ var init_organization2 = __esm({
           });
         }
         const userMember = await db.query.member.findFirst({
-          where: and59(
-            eq129(member2.organizationId, input.organizationId),
-            eq129(member2.userId, ctx.user.id)
+          where: and60(
+            eq130(member2.organizationId, input.organizationId),
+            eq130(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46318,7 +46621,7 @@ var init_organization2 = __esm({
           });
         }
         const ownerOrgs = await db.query.organization.findMany({
-          where: eq129(organization2.ownerId, ctx.user.id)
+          where: eq130(organization2.ownerId, ctx.user.id)
         });
         if (ownerOrgs.length <= 1) {
           throw new TRPCError96({
@@ -46347,13 +46650,13 @@ var init_organization2 = __esm({
           await assertMemberLimit(orgId);
         }
         const existingUser = await db.query.user.findFirst({
-          where: eq129(user2.email, email3)
+          where: eq130(user2.email, email3)
         });
         if (existingUser) {
           const existingMember = await db.query.member.findFirst({
-            where: and59(
-              eq129(member2.organizationId, orgId),
-              eq129(member2.userId, existingUser.id)
+            where: and60(
+              eq130(member2.organizationId, orgId),
+              eq130(member2.userId, existingUser.id)
             )
           });
           if (existingMember) {
@@ -46364,10 +46667,10 @@ var init_organization2 = __esm({
           }
         }
         const existingInvitation = await db.query.invitation.findFirst({
-          where: and59(
-            eq129(invitation2.organizationId, orgId),
-            eq129(invitation2.email, email3),
-            eq129(invitation2.status, "pending")
+          where: and60(
+            eq130(invitation2.organizationId, orgId),
+            eq130(invitation2.email, email3),
+            eq130(invitation2.status, "pending")
           )
         });
         if (existingInvitation) {
@@ -46396,9 +46699,9 @@ var init_organization2 = __esm({
         }
         if (!IS_CLOUD && !["owner", "admin", "member"].includes(input.role)) {
           const customRole = await db.query.organizationRole.findFirst({
-            where: and59(
-              eq129(organizationRole2.organizationId, orgId),
-              eq129(organizationRole2.role, input.role)
+            where: and60(
+              eq130(organizationRole2.organizationId, orgId),
+              eq130(organizationRole2.role, input.role)
             )
           });
           if (!customRole) {
@@ -46421,7 +46724,7 @@ var init_organization2 = __esm({
           const appOrigin = (process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || (process.env.NODE_ENV === "development" ? "http://localhost:5173" : "https://app.tapehost.com")).replace(/\/$/, "");
           const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
           const org = await db.query.organization.findFirst({
-            where: eq129(organization2.id, orgId)
+            where: eq130(organization2.id, orgId)
           });
           await sendInvitationEmail({
             email: email3,
@@ -46442,16 +46745,16 @@ var init_organization2 = __esm({
       }),
       allInvitations: withPermission("member", "create").query(async ({ ctx }) => {
         return await db.query.invitation.findMany({
-          where: and59(
-            eq129(invitation2.organizationId, ctx.session.activeOrganizationId),
+          where: and60(
+            eq130(invitation2.organizationId, ctx.session.activeOrganizationId),
             inArray17(invitation2.status, ["pending", "rejected"])
           ),
-          orderBy: [desc23(invitation2.createdAt)]
+          orderBy: [desc24(invitation2.createdAt)]
         });
       }),
       removeInvitation: withPermission("member", "create").input(z104.object({ invitationId: z104.string() })).mutation(async ({ ctx, input }) => {
         const invitationResult = await db.query.invitation.findFirst({
-          where: eq129(invitation2.id, input.invitationId)
+          where: eq130(invitation2.id, input.invitationId)
         });
         if (!invitationResult) {
           throw new TRPCError96({
@@ -46465,7 +46768,7 @@ var init_organization2 = __esm({
             message: "You are not allowed to remove this invitation"
           });
         }
-        const result = await db.delete(invitation2).where(eq129(invitation2.id, input.invitationId));
+        const result = await db.delete(invitation2).where(eq130(invitation2.id, input.invitationId));
         await audit(ctx, {
           action: "delete",
           resourceType: "organization",
@@ -46482,7 +46785,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const target = await db.query.member.findFirst({
-          where: eq129(member2.id, input.memberId),
+          where: eq130(member2.id, input.memberId),
           with: { user: true }
         });
         if (!target) {
@@ -46527,12 +46830,12 @@ var init_organization2 = __esm({
         }
         if (!IS_CLOUD && input.role !== "admin" && input.role !== "member") {
           const customRole = await db.query.organizationRole.findFirst({
-            where: and59(
-              eq129(
+            where: and60(
+              eq130(
                 organizationRole2.organizationId,
                 ctx.session.activeOrganizationId
               ),
-              eq129(organizationRole2.role, input.role)
+              eq130(organizationRole2.role, input.role)
             )
           });
           if (!customRole) {
@@ -46542,7 +46845,7 @@ var init_organization2 = __esm({
             });
           }
         }
-        await db.update(member2).set({ role: input.role }).where(eq129(member2.id, input.memberId));
+        await db.update(member2).set({ role: input.role }).where(eq130(member2.id, input.memberId));
         await audit(ctx, {
           action: "update",
           resourceType: "user",
@@ -46558,7 +46861,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq129(organization2.id, input.organizationId)
+          where: eq130(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -46567,9 +46870,9 @@ var init_organization2 = __esm({
           });
         }
         const membership = await db.query.member.findFirst({
-          where: and59(
-            eq129(member2.organizationId, input.organizationId),
-            eq129(member2.userId, ctx.user.id)
+          where: and60(
+            eq130(member2.organizationId, input.organizationId),
+            eq130(member2.userId, ctx.user.id)
           )
         });
         if (!membership) {
@@ -46591,19 +46894,19 @@ var init_organization2 = __esm({
           memberRole: membership.role
         });
         await db.delete(member2).where(
-          and59(
-            eq129(member2.organizationId, input.organizationId),
-            eq129(member2.userId, ctx.user.id)
+          and60(
+            eq130(member2.organizationId, input.organizationId),
+            eq130(member2.userId, ctx.user.id)
           )
         );
         if (ctx.session.activeOrganizationId === input.organizationId) {
           const fallback = await db.query.member.findFirst({
-            where: eq129(member2.userId, ctx.user.id),
-            orderBy: [desc23(member2.isDefault), desc23(member2.createdAt)]
+            where: eq130(member2.userId, ctx.user.id),
+            orderBy: [desc24(member2.isDefault), desc24(member2.createdAt)]
           });
           await db.update(session2).set({
             activeOrganizationId: fallback?.organizationId ?? null
-          }).where(eq129(session2.id, ctx.session.id));
+          }).where(eq130(session2.id, ctx.session.id));
         }
         await audit(ctx, {
           action: "delete",
@@ -46624,9 +46927,9 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const userMember = await db.query.member.findFirst({
-          where: and59(
-            eq129(member2.organizationId, input.organizationId),
-            eq129(member2.userId, ctx.user.id)
+          where: and60(
+            eq130(member2.organizationId, input.organizationId),
+            eq130(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46635,11 +46938,11 @@ var init_organization2 = __esm({
             message: "You are not a member of this organization"
           });
         }
-        await db.update(member2).set({ isDefault: false }).where(eq129(member2.userId, ctx.user.id));
+        await db.update(member2).set({ isDefault: false }).where(eq130(member2.userId, ctx.user.id));
         await db.update(member2).set({ isDefault: true }).where(
-          and59(
-            eq129(member2.organizationId, input.organizationId),
-            eq129(member2.userId, ctx.user.id)
+          and60(
+            eq130(member2.organizationId, input.organizationId),
+            eq130(member2.userId, ctx.user.id)
           )
         );
         await audit(ctx, {
@@ -46655,7 +46958,7 @@ var init_organization2 = __esm({
           return null;
         }
         return await db.query.organization.findFirst({
-          where: eq129(organization2.id, ctx.session.activeOrganizationId)
+          where: eq130(organization2.id, ctx.session.activeOrganizationId)
         });
       })
     });
@@ -46706,7 +47009,7 @@ var init_whitelabeling2 = __esm({
 
 // server/services/ensure-cli-project.ts
 import { TRPCError as TRPCError97 } from "@trpc/server";
-import { and as and60, eq as eq130 } from "drizzle-orm";
+import { and as and61, eq as eq131 } from "drizzle-orm";
 async function ensureCliProject(ctx, input) {
   if (!IS_SERVERLESS) {
     throw new TRPCError97({
@@ -46732,11 +47035,11 @@ async function ensureCliProject(ctx, input) {
     ownerUserId: ctx.user.id,
     organizationId
   };
-  const orgFilter = eq130(projects.organizationId, organizationId);
+  const orgFilter = eq131(projects.organizationId, organizationId);
   const existing = await db.query.projects.findFirst({
-    where: and60(
-      eq130(projects.ownerUserId, scope.ownerUserId),
-      eq130(projects.name, projectName),
+    where: and61(
+      eq131(projects.ownerUserId, scope.ownerUserId),
+      eq131(projects.name, projectName),
       orgFilter
     ),
     columns: { projectId: true, sourceType: true }
@@ -46785,7 +47088,7 @@ var init_ensure_cli_project = __esm({
 });
 
 // ../../packages/server/src/lib/operator-publishing/validate-deployment-gas-enqueue.ts
-import { eq as eq131 } from "drizzle-orm";
+import { eq as eq132 } from "drizzle-orm";
 async function validateDeploymentGasEnqueue(input) {
   const deployUnitId = input.projectId ?? input.applicationId;
   if (!deployUnitId) {
@@ -46793,7 +47096,7 @@ async function validateDeploymentGasEnqueue(input) {
   }
   if (input.projectId) {
     const project = await db2.query.projects.findFirst({
-      where: eq131(projects.projectId, input.projectId),
+      where: eq132(projects.projectId, input.projectId),
       columns: { buildType: true }
     });
     if (!project || project.buildType !== "static") {
@@ -46801,7 +47104,7 @@ async function validateDeploymentGasEnqueue(input) {
     }
   } else if (input.applicationId) {
     const app = await db2.query.applications.findFirst({
-      where: eq131(applications.applicationId, input.applicationId),
+      where: eq132(applications.applicationId, input.applicationId),
       columns: { buildType: true }
     });
     if (!app || app.buildType !== "static") {
@@ -46861,8 +47164,15 @@ var init_validate_deployment_gas_enqueue2 = __esm({
 
 // server/api/routers/project.ts
 import { TRPCError as TRPCError98 } from "@trpc/server";
-import { and as and61, desc as desc24, eq as eq132, ilike as ilike2, or as or9, sql as sql28 } from "drizzle-orm";
+import { and as and62, desc as desc25, eq as eq133, ilike as ilike2, or as or9, sql as sql28 } from "drizzle-orm";
 import { z as z105 } from "zod";
+function throwDeploymentGasValidationError(error) {
+  const message = error instanceof Error ? error.message : "deployment gas preflight failed";
+  throw new TRPCError98({
+    code: "PRECONDITION_FAILED",
+    message
+  });
+}
 function buildServiceFilter(fieldName, accessedServices) {
   return accessedServices.length === 0 ? sql28`false` : sql28`${fieldName} IN (${sql28.join(
     accessedServices.map((serviceId) => sql28`${serviceId}`),
@@ -46949,9 +47259,9 @@ var init_project5 = __esm({
             });
           }
           const project2 = await db.query.projects.findFirst({
-            where: and61(
-              eq132(projects.projectId, input.projectId),
-              eq132(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq133(projects.projectId, input.projectId),
+              eq133(projects.organizationId, ctx.session.activeOrganizationId)
             ),
             with: {
               environments: {
@@ -47051,12 +47361,12 @@ var init_project5 = __esm({
             sql28`, `
           )})`;
           return await db.query.projects.findMany({
-            where: and61(
+            where: and62(
               sql28`${projects.projectId} IN (${sql28.join(
                 accessedProjects.map((projectId) => sql28`${projectId}`),
                 sql28`, `
               )})`,
-              eq132(projects.organizationId, ctx.session.activeOrganizationId)
+              eq133(projects.organizationId, ctx.session.activeOrganizationId)
             ),
             with: {
               environments: {
@@ -47150,7 +47460,7 @@ var init_project5 = __esm({
                 }
               }
             },
-            orderBy: desc24(projects.createdAt)
+            orderBy: desc25(projects.createdAt)
           });
         }
         return await db.query.projects.findMany({
@@ -47225,15 +47535,15 @@ var init_project5 = __esm({
               }
             }
           },
-          where: eq132(projects.organizationId, ctx.session.activeOrganizationId),
-          orderBy: desc24(projects.createdAt)
+          where: eq133(projects.organizationId, ctx.session.activeOrganizationId),
+          orderBy: desc25(projects.createdAt)
         });
       }),
       allForPermissions: withPermission("member", "update").query(
         async ({ ctx }) => {
           return await db.query.projects.findMany({
-            where: eq132(projects.organizationId, ctx.session.activeOrganizationId),
-            orderBy: desc24(projects.createdAt),
+            where: eq133(projects.organizationId, ctx.session.activeOrganizationId),
+            orderBy: desc25(projects.createdAt),
             columns: {
               projectId: true,
               name: true
@@ -47383,12 +47693,12 @@ var init_project5 = __esm({
             };
           }
         }
-        const projectIdFilter = isPrivileged ? eq132(projects.organizationId, ctx.session.activeOrganizationId) : and61(
+        const projectIdFilter = isPrivileged ? eq133(projects.organizationId, ctx.session.activeOrganizationId) : and62(
           sql28`${projects.projectId} IN (${sql28.join(
             accessedProjects.map((id) => sql28`${id}`),
             sql28`, `
           )})`,
-          eq132(projects.organizationId, ctx.session.activeOrganizationId)
+          eq133(projects.organizationId, ctx.session.activeOrganizationId)
         );
         const environmentFilter = isPrivileged ? void 0 : accessedEnvironments.length === 0 ? sql28`false` : sql28`${environments2.environmentId} IN (${sql28.join(
           accessedEnvironments.map((envId) => sql28`${envId}`),
@@ -47482,7 +47792,7 @@ var init_project5 = __esm({
             message: "No active organization"
           });
         }
-        const projectWhere = eq132(
+        const projectWhere = eq133(
           projects.organizationId,
           ctx.session.activeOrganizationId
         );
@@ -47524,7 +47834,7 @@ var init_project5 = __esm({
         })
       ).query(async ({ ctx, input }) => {
         const baseConditions = [
-          eq132(projects.organizationId, ctx.session.activeOrganizationId)
+          eq133(projects.organizationId, ctx.session.activeOrganizationId)
         ];
         if (input.q?.trim()) {
           const term = `%${input.q.trim()}%`;
@@ -47556,13 +47866,13 @@ var init_project5 = __esm({
             )})`
           );
         }
-        const where = and61(...baseConditions);
+        const where = and62(...baseConditions);
         const [items, countResult] = await Promise.all([
           db.query.projects.findMany({
             where,
             limit: input.limit,
             offset: input.offset,
-            orderBy: desc24(projects.createdAt),
+            orderBy: desc25(projects.createdAt),
             columns: {
               projectId: true,
               name: true,
@@ -47687,10 +47997,7 @@ var init_project5 = __esm({
             networkProfile: input.networkProfile
           });
         } catch (error) {
-          throw new TRPCError98({
-            code: "PRECONDITION_FAILED",
-            message: error instanceof Error ? error.message : "deployment gas preflight failed"
-          });
+          throwDeploymentGasValidationError(error);
         }
         const jobData = {
           projectId: input.projectId,
@@ -47727,10 +48034,7 @@ var init_project5 = __esm({
             networkProfile: input.networkProfile
           });
         } catch (error) {
-          throw new TRPCError98({
-            code: "PRECONDITION_FAILED",
-            message: error instanceof Error ? error.message : "deployment gas preflight failed"
-          });
+          throwDeploymentGasValidationError(error);
         }
         const jobData = {
           projectId: input.projectId,
@@ -47777,10 +48081,7 @@ var init_project5 = __esm({
             networkProfile: input.networkProfile
           });
         } catch (error) {
-          throw new TRPCError98({
-            code: "PRECONDITION_FAILED",
-            message: error instanceof Error ? error.message : "deployment gas preflight failed"
-          });
+          throwDeploymentGasValidationError(error);
         }
         const deployment = await createQueuedDeployment({
           projectId: input.projectId,
@@ -48020,7 +48321,7 @@ var init_package = __esm({
 import path22 from "node:path";
 import { generateOpenApiDocument } from "@tapehost/trpc-openapi";
 import { TRPCError as TRPCError99 } from "@trpc/server";
-import { eq as eq133, sql as sql29 } from "drizzle-orm";
+import { eq as eq134, sql as sql29 } from "drizzle-orm";
 import { scheduledJobs as scheduledJobs5, scheduleJob as scheduleJob7 } from "node-schedule";
 import { parse as parse15, stringify as stringify15 } from "yaml";
 import { z as z106 } from "zod";
@@ -48861,10 +49162,10 @@ var init_settings2 = __esm({
       }),
       isUserSubscribed: protectedProcedure.query(async ({ ctx }) => {
         const haveServers = await db.query.server.findMany({
-          where: eq133(server2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: eq134(server2.organizationId, ctx.session?.activeOrganizationId || "")
         });
         const haveProjects = await db.query.projects.findMany({
-          where: eq133(
+          where: eq134(
             projects.organizationId,
             ctx.session?.activeOrganizationId || ""
           )
@@ -49157,7 +49458,7 @@ var init_stripe2 = __esm({
 
 // server/api/routers/tag.ts
 import { TRPCError as TRPCError100 } from "@trpc/server";
-import { and as and62, eq as eq134 } from "drizzle-orm";
+import { and as and63, eq as eq135 } from "drizzle-orm";
 import { z as z107 } from "zod";
 var tagRouter;
 var init_tag3 = __esm({
@@ -49193,7 +49494,7 @@ var init_tag3 = __esm({
       all: protectedProcedure.query(async ({ ctx }) => {
         try {
           const organizationTags = await db.query.tags.findMany({
-            where: eq134(tags2.organizationId, ctx.session.activeOrganizationId),
+            where: eq135(tags2.organizationId, ctx.session.activeOrganizationId),
             orderBy: (tags3, { asc: asc8 }) => [asc8(tags3.name)]
           });
           return organizationTags;
@@ -49208,9 +49509,9 @@ var init_tag3 = __esm({
       one: protectedProcedure.input(apiFindOneTag2).query(async ({ input, ctx }) => {
         try {
           const tag = await db.query.tags.findFirst({
-            where: and62(
-              eq134(tags2.tagId, input.tagId),
-              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(tags2.tagId, input.tagId),
+              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
@@ -49234,9 +49535,9 @@ var init_tag3 = __esm({
       update: withPermission("tag", "update").input(apiUpdateTag2).mutation(async ({ input, ctx }) => {
         try {
           const existingTag = await db.query.tags.findFirst({
-            where: and62(
-              eq134(tags2.tagId, input.tagId),
-              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(tags2.tagId, input.tagId),
+              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!existingTag) {
@@ -49248,7 +49549,7 @@ var init_tag3 = __esm({
           const updatedTag = await db.update(tags2).set({
             ...input.name !== void 0 && { name: input.name },
             ...input.color !== void 0 && { color: input.color }
-          }).where(eq134(tags2.tagId, input.tagId)).returning();
+          }).where(eq135(tags2.tagId, input.tagId)).returning();
           return updatedTag[0];
         } catch (error) {
           if (error instanceof TRPCError100) {
@@ -49270,9 +49571,9 @@ var init_tag3 = __esm({
       remove: withPermission("tag", "delete").input(apiRemoveTag2).mutation(async ({ input, ctx }) => {
         try {
           const existingTag = await db.query.tags.findFirst({
-            where: and62(
-              eq134(tags2.tagId, input.tagId),
-              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(tags2.tagId, input.tagId),
+              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!existingTag) {
@@ -49281,7 +49582,7 @@ var init_tag3 = __esm({
               message: "Tag not found or you don't have permission to delete it"
             });
           }
-          await db.delete(tags2).where(eq134(tags2.tagId, input.tagId));
+          await db.delete(tags2).where(eq135(tags2.tagId, input.tagId));
           return { success: true };
         } catch (error) {
           if (error instanceof TRPCError100) {
@@ -49306,9 +49607,9 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and62(
-              eq134(projects.projectId, input.projectId),
-              eq134(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(projects.projectId, input.projectId),
+              eq135(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
@@ -49324,9 +49625,9 @@ var init_tag3 = __esm({
             });
           }
           const tag = await db.query.tags.findFirst({
-            where: and62(
-              eq134(tags2.tagId, input.tagId),
-              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(tags2.tagId, input.tagId),
+              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
@@ -49369,9 +49670,9 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and62(
-              eq134(projects.projectId, input.projectId),
-              eq134(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(projects.projectId, input.projectId),
+              eq135(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
@@ -49387,9 +49688,9 @@ var init_tag3 = __esm({
             });
           }
           const tag = await db.query.tags.findFirst({
-            where: and62(
-              eq134(tags2.tagId, input.tagId),
-              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(tags2.tagId, input.tagId),
+              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
@@ -49399,9 +49700,9 @@ var init_tag3 = __esm({
             });
           }
           await db.delete(projectTags2).where(
-            and62(
-              eq134(projectTags2.projectId, input.projectId),
-              eq134(projectTags2.tagId, input.tagId)
+            and63(
+              eq135(projectTags2.projectId, input.projectId),
+              eq135(projectTags2.tagId, input.tagId)
             )
           );
           return { success: true };
@@ -49428,9 +49729,9 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and62(
-              eq134(projects.projectId, input.projectId),
-              eq134(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(projects.projectId, input.projectId),
+              eq135(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
@@ -49447,8 +49748,8 @@ var init_tag3 = __esm({
           }
           if (input.tagIds.length > 0) {
             const tagCount = await db.query.tags.findMany({
-              where: and62(
-                eq134(tags2.organizationId, ctx.session.activeOrganizationId)
+              where: and63(
+                eq135(tags2.organizationId, ctx.session.activeOrganizationId)
               )
             });
             const validTagIds = tagCount.map((tag) => tag.tagId);
@@ -49462,7 +49763,7 @@ var init_tag3 = __esm({
               });
             }
           }
-          await db.delete(projectTags2).where(eq134(projectTags2.projectId, input.projectId));
+          await db.delete(projectTags2).where(eq135(projectTags2.projectId, input.projectId));
           if (input.tagIds.length > 0) {
             await db.insert(projectTags2).values(
               input.tagIds.map((tagId) => ({
@@ -49504,7 +49805,7 @@ var init_api_keys = __esm({
 // server/api/routers/user.ts
 import { TRPCError as TRPCError101 } from "@trpc/server";
 import * as bcrypt5 from "bcrypt";
-import { and as and63, asc as asc5, desc as desc25, eq as eq135, gt as gt3, ne as ne2 } from "drizzle-orm";
+import { and as and64, asc as asc5, desc as desc26, eq as eq136, gt as gt3, ne as ne2 } from "drizzle-orm";
 import { z as z109 } from "zod";
 var apiCreateApiKey, hasRootAccess, userRouter;
 var init_user4 = __esm({
@@ -49551,7 +49852,7 @@ var init_user4 = __esm({
     userRouter = createTRPCRouter({
       all: withPermission("member", "read").query(async ({ ctx }) => {
         return await db.query.member.findMany({
-          where: eq135(member2.organizationId, ctx.session.activeOrganizationId),
+          where: eq136(member2.organizationId, ctx.session.activeOrganizationId),
           with: {
             user: true
           },
@@ -49564,9 +49865,9 @@ var init_user4 = __esm({
         })
       ).query(async ({ input, ctx }) => {
         const memberResult = await db.query.member.findFirst({
-          where: and63(
-            eq135(member2.userId, input.userId),
-            eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: and64(
+            eq136(member2.userId, input.userId),
+            eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
           ),
           with: {
             user: true
@@ -49637,7 +49938,7 @@ var init_user4 = __esm({
         if (IS_SERVERLESS && !organizationId) {
           const base = await findMemberByUserId(ctx.user.id, organizationId);
           const userRow = await db.query.user.findFirst({
-            where: eq135(user2.id, ctx.user.id),
+            where: eq136(user2.id, ctx.user.id),
             ...userProfileWith
           });
           if (!userRow) {
@@ -49649,9 +49950,9 @@ var init_user4 = __esm({
           return { ...base, user: userRow };
         }
         return await db.query.member.findFirst({
-          where: and63(
-            eq135(member2.userId, ctx.user.id),
-            eq135(member2.organizationId, organizationId)
+          where: and64(
+            eq136(member2.userId, ctx.user.id),
+            eq136(member2.organizationId, organizationId)
           ),
           with: {
             user: userProfileWith
@@ -49670,9 +49971,9 @@ var init_user4 = __esm({
       getBackups: adminProcedure.query(async ({ ctx }) => {
         try {
           const memberResult = await db.query.member.findFirst({
-            where: and63(
-              eq135(member2.userId, ctx.user.id),
-              eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and64(
+              eq136(member2.userId, ctx.user.id),
+              eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
             ),
             with: {
               user: {
@@ -49700,9 +50001,9 @@ var init_user4 = __esm({
       getServerMetrics: withPermission("monitoring", "read").query(
         async ({ ctx }) => {
           const memberResult = await db.query.member.findFirst({
-            where: and63(
-              eq135(member2.userId, ctx.user.id),
-              eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and64(
+              eq136(member2.userId, ctx.user.id),
+              eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
             ),
             with: {
               user: true
@@ -49714,7 +50015,7 @@ var init_user4 = __esm({
       update: protectedProcedure.input(apiUpdateUser2).mutation(async ({ input, ctx }) => {
         if (input.password || input.currentPassword) {
           const currentAuth = await db.query.account.findFirst({
-            where: eq135(account2.userId, ctx.user.id)
+            where: eq136(account2.userId, ctx.user.id)
           });
           const correctPassword = bcrypt5.compareSync(
             input.currentPassword || "",
@@ -49734,10 +50035,10 @@ var init_user4 = __esm({
           }
           await db.update(account2).set({
             password: bcrypt5.hashSync(input.password, 10)
-          }).where(eq135(account2.userId, ctx.user.id));
+          }).where(eq136(account2.userId, ctx.user.id));
           await db.delete(session2).where(
-            and63(
-              eq135(session2.userId, ctx.user.id),
+            and64(
+              eq136(session2.userId, ctx.user.id),
               ne2(session2.id, ctx.session.id)
             )
           );
@@ -49770,13 +50071,13 @@ var init_user4 = __esm({
           userAgent: session2.userAgent,
           createdAt: session2.createdAt,
           expiresAt: session2.expiresAt
-        }).from(session2).innerJoin(user2, eq135(session2.userId, user2.id)).innerJoin(
+        }).from(session2).innerJoin(user2, eq136(session2.userId, user2.id)).innerJoin(
           member2,
-          and63(
-            eq135(member2.userId, session2.userId),
-            eq135(member2.organizationId, ctx.session.activeOrganizationId)
+          and64(
+            eq136(member2.userId, session2.userId),
+            eq136(member2.organizationId, ctx.session.activeOrganizationId)
           )
-        ).where(isOwner ? void 0 : eq135(session2.userId, ctx.user.id)).orderBy(desc25(session2.createdAt));
+        ).where(isOwner ? void 0 : eq136(session2.userId, ctx.user.id)).orderBy(desc26(session2.createdAt));
         return sessions.map((s) => ({
           ...s,
           isCurrent: s.id === ctx.session.id
@@ -49792,13 +50093,13 @@ var init_user4 = __esm({
           id: session2.id,
           userId: session2.userId,
           userEmail: user2.email
-        }).from(session2).innerJoin(user2, eq135(session2.userId, user2.id)).innerJoin(
+        }).from(session2).innerJoin(user2, eq136(session2.userId, user2.id)).innerJoin(
           member2,
-          and63(
-            eq135(member2.userId, session2.userId),
-            eq135(member2.organizationId, ctx.session.activeOrganizationId)
+          and64(
+            eq136(member2.userId, session2.userId),
+            eq136(member2.organizationId, ctx.session.activeOrganizationId)
           )
-        ).where(eq135(session2.id, input.sessionId));
+        ).where(eq136(session2.id, input.sessionId));
         if (!targetSession) {
           throw new TRPCError101({
             code: "NOT_FOUND",
@@ -49817,7 +50118,7 @@ var init_user4 = __esm({
             message: "You can only revoke your own sessions"
           });
         }
-        await db.delete(session2).where(eq135(session2.id, input.sessionId));
+        await db.delete(session2).where(eq136(session2.id, input.sessionId));
         await audit(ctx, {
           action: "logout",
           resourceType: "session",
@@ -49855,9 +50156,9 @@ var init_user4 = __esm({
           });
         }
         const targetMember = await db.query.member.findFirst({
-          where: and63(
-            eq135(member2.userId, input.userId),
-            eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: and64(
+            eq136(member2.userId, input.userId),
+            eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
           )
         });
         if (!targetMember) {
@@ -49900,7 +50201,7 @@ var init_user4 = __esm({
         await assertSelfServiceAccountDeletionAllowed(ctx);
         if (!isDeliverableUserEmail(ctx.user.email)) {
           const primary = (await db.query.user.findFirst({
-            where: eq135(user2.id, ctx.user.id),
+            where: eq136(user2.id, ctx.user.id),
             columns: { primaryWalletAddress: true }
           }))?.primaryWalletAddress;
           throw new TRPCError101({
@@ -49954,7 +50255,7 @@ var init_user4 = __esm({
           });
         }
         const target = await db.query.user.findFirst({
-          where: eq135(user2.email, input.email.trim().toLowerCase()),
+          where: eq136(user2.email, input.email.trim().toLowerCase()),
           columns: { id: true }
         });
         if (!target) {
@@ -49994,9 +50295,9 @@ var init_user4 = __esm({
             ...licensed && accessedGitProviders !== void 0 ? { accessedGitProviders } : {},
             ...licensed && accessedServers !== void 0 ? { accessedServers } : {}
           }).where(
-            and63(
-              eq135(member2.userId, input.id),
-              eq135(
+            and64(
+              eq136(member2.userId, input.id),
+              eq136(
                 member2.organizationId,
                 ctx.session?.activeOrganizationId || ""
               )
@@ -50017,10 +50318,10 @@ var init_user4 = __esm({
           return [];
         }
         return await db.query.invitation.findMany({
-          where: and63(
-            eq135(invitation2.email, ctx.user.email),
+          where: and64(
+            eq136(invitation2.email, ctx.user.email),
             gt3(invitation2.expiresAt, /* @__PURE__ */ new Date()),
-            eq135(invitation2.status, "pending")
+            eq136(invitation2.status, "pending")
           ),
           with: {
             organization: true
@@ -50090,7 +50391,7 @@ var init_user4 = __esm({
       ).mutation(async ({ input, ctx }) => {
         try {
           const apiKeyToDelete = await db.query.apikey.findFirst({
-            where: eq135(apikey2.id, input.apiKeyId)
+            where: eq136(apikey2.id, input.apiKeyId)
           });
           if (!apiKeyToDelete) {
             throw new TRPCError101({
@@ -50104,7 +50405,7 @@ var init_user4 = __esm({
               message: "You are not authorized to delete this API key"
             });
           }
-          await db.delete(apikey2).where(eq135(apikey2.id, input.apiKeyId));
+          await db.delete(apikey2).where(eq136(apikey2.id, input.apiKeyId));
           await audit(ctx, {
             action: "delete",
             resourceType: "user",
@@ -50119,9 +50420,9 @@ var init_user4 = __esm({
       createApiKey: protectedProcedure.input(apiCreateApiKey).mutation(async ({ input, ctx }) => {
         if (input.metadata?.organizationId) {
           const userMember = await db.query.member.findFirst({
-            where: and63(
-              eq135(member2.organizationId, input.metadata.organizationId),
-              eq135(member2.userId, ctx.user.id)
+            where: and64(
+              eq136(member2.organizationId, input.metadata.organizationId),
+              eq136(member2.userId, ctx.user.id)
             )
           });
           if (!userMember) {
@@ -50152,9 +50453,9 @@ var init_user4 = __esm({
       ).query(async ({ input, ctx }) => {
         if (input.userId !== ctx.user.id) {
           const targetMember = await db.query.member.findFirst({
-            where: and63(
-              eq135(member2.userId, input.userId),
-              eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and64(
+              eq136(member2.userId, input.userId),
+              eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
             )
           });
           if (!targetMember) {
@@ -50171,7 +50472,7 @@ var init_user4 = __esm({
           }
         }
         const organizations = await db.query.member.findMany({
-          where: eq135(member2.userId, input.userId)
+          where: eq136(member2.userId, input.userId)
         });
         return organizations.length;
       }),
@@ -50214,7 +50515,7 @@ var init_user4 = __esm({
         const email3 = notification.email;
         const resend3 = notification.resend;
         const currentInvitation = await db.query.invitation.findFirst({
-          where: eq135(invitation2.id, input.invitationId)
+          where: eq136(invitation2.id, input.invitationId)
         });
         if (!email3 && !resend3) {
           throw new TRPCError101({
@@ -50264,7 +50565,7 @@ var init_user4 = __esm({
       }),
       getBookmarkedTemplates: protectedProcedure.query(async ({ ctx }) => {
         const result = await db.query.user.findFirst({
-          where: eq135(user2.id, ctx.user.id),
+          where: eq136(user2.id, ctx.user.id),
           columns: { bookmarkedTemplates: true }
         });
         return result?.bookmarkedTemplates ?? [];
@@ -50304,12 +50605,12 @@ var init_user4 = __esm({
         const walletAccountId = auth2.walletAccounts[0]?.accountId;
         const parsed = walletAccountId ? parseSiweAccountId(walletAccountId) : null;
         await db.delete(account2).where(
-          and63(
-            eq135(account2.userId, ctx.user.id),
-            eq135(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID)
+          and64(
+            eq136(account2.userId, ctx.user.id),
+            eq136(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID)
           )
         );
-        await db.update(user2).set({ primaryWalletAddress: null }).where(eq135(user2.id, ctx.user.id));
+        await db.update(user2).set({ primaryWalletAddress: null }).where(eq136(user2.id, ctx.user.id));
         await audit(ctx, {
           action: "update",
           resourceType: "user",
@@ -50376,13 +50677,13 @@ var init_user4 = __esm({
         })
       ).mutation(async ({ input, ctx }) => {
         const result = await db.query.user.findFirst({
-          where: eq135(user2.id, ctx.user.id),
+          where: eq136(user2.id, ctx.user.id),
           columns: { bookmarkedTemplates: true }
         });
         const current = result?.bookmarkedTemplates ?? [];
         const isBookmarked = current.includes(input.templateId);
         const updated = isBookmarked ? current.filter((id) => id !== input.templateId) : [...current, input.templateId];
-        await db.update(user2).set({ bookmarkedTemplates: updated }).where(eq135(user2.id, ctx.user.id));
+        await db.update(user2).set({ bookmarkedTemplates: updated }).where(eq136(user2.id, ctx.user.id));
         return { isBookmarked: !isBookmarked };
       })
     });
@@ -50456,7 +50757,7 @@ __export(refreshToken_exports, {
   getProviderByHeader: () => getProviderByHeader,
   logWebhookError: () => logWebhookError
 });
-import { eq as eq136 } from "drizzle-orm";
+import { eq as eq137 } from "drizzle-orm";
 async function handler2(req, res) {
   const { refreshToken } = req.query;
   try {
@@ -50465,7 +50766,7 @@ async function handler2(req, res) {
       return;
     }
     const application = await db.query.applications.findFirst({
-      where: eq136(applications2.refreshToken, refreshToken),
+      where: eq137(applications2.refreshToken, refreshToken),
       with: {
         environment: {
           with: {
@@ -51096,7 +51397,7 @@ var init_server_setup_failed = __esm({
 
 // server/utils/first-server.ts
 import { render as render13 } from "@react-email/components";
-import { and as and67, eq as eq141, lt as lt3, or as or10, sql as sql30 } from "drizzle-orm";
+import { and as and68, eq as eq142, lt as lt3, or as or10, sql as sql30 } from "drizzle-orm";
 import { Client as Client10 } from "ssh2";
 var MIN_MEMORY_MB, MIN_DISK_GB, FAILED_EMAIL_INTERVAL_MS, REQUIREMENTS_TIMEOUT_MS, REQUIREMENTS_MAX_OUTPUT, REQUIREMENTS_COMMAND, readRequirements, checkServerRequirements, ensureServerSlot, prepareFirstServer, sendServerSetupFailedEmail;
 var init_first_server = __esm({
@@ -51205,7 +51506,7 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
       organizationId
     }) => {
       const kind = await checkServerRequirements(target) ?? (await ensureServerSlot(ownerId, organizationId) ? null : "limit");
-      await db.update(user2).set({ serverConnectFailure: kind }).where(eq141(user2.id, userId));
+      await db.update(user2).set({ serverConnectFailure: kind }).where(eq142(user2.id, userId));
       if (!kind) {
         void captureEvent({
           distinctId: userId,
@@ -51227,8 +51528,8 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
     };
     sendServerSetupFailedEmail = async (userId, ownerId, kind) => {
       const [recipient] = await db.update(user2).set({ serverSetupFailedEmailAt: /* @__PURE__ */ new Date() }).where(
-        and67(
-          eq141(user2.id, userId),
+        and68(
+          eq142(user2.id, userId),
           or10(
             sql30`${user2.serverSetupFailedEmailAt} is null`,
             lt3(
@@ -51261,7 +51562,7 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
 });
 
 // server/utils/connect-server.ts
-import { and as and68, eq as eq142, isNull as isNull14 } from "drizzle-orm";
+import { and as and69, eq as eq143, isNull as isNull14 } from "drizzle-orm";
 var canOwnerCreateMoreServers, createServerWithSideEffects, resolveConnectToken, SETUP_LOG_BYTES, registerConnectedServer;
 var init_connect_server = __esm({
   "server/utils/connect-server.ts"() {
@@ -51319,7 +51620,7 @@ var init_connect_server = __esm({
       const payload = decodeConnectToken(token);
       if (!payload) return { status: "invalid" };
       const sshKey = await db.query.sshKeys.findFirst({
-        where: eq142(sshKeys2.sshKeyId, payload.sshKeyId)
+        where: eq143(sshKeys2.sshKeyId, payload.sshKeyId)
       });
       if (!sshKey) return { status: "invalid" };
       const status = verifyConnectToken(token, sshKey.privateKey);
@@ -51367,7 +51668,7 @@ var init_connect_server = __esm({
         };
       }
       const org = await db.query.organization.findFirst({
-        where: eq142(organization2.id, organizationId),
+        where: eq143(organization2.id, organizationId),
         columns: { ownerId: true }
       });
       if (!org) {
@@ -51377,12 +51678,12 @@ var init_connect_server = __esm({
         };
       }
       const [claimed] = await db.update(sshKeys2).set({ lastUsedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(
-        and68(eq142(sshKeys2.sshKeyId, sshKey.sshKeyId), isNull14(sshKeys2.lastUsedAt))
+        and69(eq143(sshKeys2.sshKeyId, sshKey.sshKeyId), isNull14(sshKeys2.lastUsedAt))
       ).returning({ sshKeyId: sshKeys2.sshKeyId });
       if (!claimed) {
         return { status: 409, message: "This command was already used." };
       }
-      const releaseCommand = () => db.update(sshKeys2).set({ lastUsedAt: null }).where(eq142(sshKeys2.sshKeyId, sshKey.sshKeyId));
+      const releaseCommand = () => db.update(sshKeys2).set({ lastUsedAt: null }).where(eq143(sshKeys2.sshKeyId, sshKey.sshKeyId));
       let newServer;
       try {
         if (IS_CLOUD && payload.onboarding) {
@@ -51530,7 +51831,7 @@ __export(refreshToken_exports2, {
   config: () => config4,
   default: () => handler13
 });
-import { eq as eq143 } from "drizzle-orm";
+import { eq as eq144 } from "drizzle-orm";
 async function handler13(req, res) {
   const { refreshToken } = req.query;
   try {
@@ -51539,7 +51840,7 @@ async function handler13(req, res) {
       return;
     }
     const composeResult = await db.query.compose.findFirst({
-      where: eq143(compose2.refreshToken, refreshToken),
+      where: eq144(compose2.refreshToken, refreshToken),
       with: {
         environment: {
           with: {
@@ -51727,7 +52028,7 @@ var init_refreshToken2 = __esm({
 });
 
 // server/wss/container-ownership.ts
-import { eq as eq149 } from "drizzle-orm";
+import { eq as eq150 } from "drizzle-orm";
 import { quote as quote65 } from "shell-quote";
 var OWNERSHIP_LABELS, SERVICE_TABLES, findService, findServiceAppName, inspect, taskBelongsToApp, containerBelongsToService;
 var init_container_ownership = __esm({
@@ -51753,7 +52054,7 @@ var init_container_ownership = __esm({
     ];
     findService = async (serviceId) => {
       for (const { table, id } of SERVICE_TABLES) {
-        const [row] = await db.select({ appName: table.appName, serverId: table.serverId }).from(table).where(eq149(id, serviceId)).limit(1);
+        const [row] = await db.select({ appName: table.appName, serverId: table.serverId }).from(table).where(eq150(id, serviceId)).limit(1);
         if (row) return row;
       }
     };
@@ -52746,18 +53047,12 @@ function harmonizeOperatorSigningAllowlist(env, repoRoot2) {
     return;
   }
   const destinations3 = /* @__PURE__ */ new Set();
-  for (const addr of harnessDestinationsFromJson(
-    repoRoot2,
-    "apps/testnet-contracts/config/addresses.testnet.json"
-  )) {
-    destinations3.add(addr);
-  }
-  if (env.TAPEHOST_ENABLE_MAINNET_FORK?.trim() === "1") {
-    for (const addr of harnessDestinationsFromJson(
-      repoRoot2,
-      "config/addresses.mainnet-fork.json"
-    )) {
-      destinations3.add(addr);
+  for (const rel of [
+    "apps/testnet-contracts/config/addresses.testnet.json",
+    "config/addresses.mainnet-fork.json"
+  ]) {
+    for (const addr of harnessDestinationsFromJson(repoRoot2, rel)) {
+      destinations3.add(addr.toLowerCase());
     }
   }
   if (!destinations3.size) {
@@ -52839,7 +53134,7 @@ init_auth_social_credentials();
 init_platform_github();
 init_auth_email_delivery();
 init_public_app_url();
-import http2 from "node:http";
+import http3 from "node:http";
 
 // src/app.ts
 import cors from "cors";
@@ -52866,7 +53161,7 @@ init_db();
 init_schema2();
 init_queueSetup();
 init_deploy();
-import { and as and64, eq as eq137, inArray as inArray18 } from "drizzle-orm";
+import { and as and65, eq as eq138, inArray as inArray18 } from "drizzle-orm";
 
 // src/next-api/pages/deploy/github-webhook-verify.ts
 import { Webhooks } from "@octokit/webhooks";
@@ -52935,7 +53230,7 @@ async function handler3(req, res) {
     return;
   }
   const githubResults = await db.query.github.findMany({
-    where: eq137(github.githubInstallationId, String(githubBody.installation.id))
+    where: eq138(github.githubInstallationId, String(githubBody.installation.id))
   });
   if (githubResults.length === 0) {
     res.status(400).json({ message: "Github Installation not found" });
@@ -52986,12 +53281,12 @@ async function handler3(req, res) {
       const deploymentTitle = `Tag created: ${tagName}`;
       const deploymentHash = extractHash(req.headers, githubBody);
       const apps = await db.query.applications.findMany({
-        where: and64(
-          eq137(applications2.sourceType, "github"),
-          eq137(applications2.autoDeploy, true),
-          eq137(applications2.triggerType, "tag"),
-          eq137(applications2.repository, repository),
-          eq137(applications2.owner, owner),
+        where: and65(
+          eq138(applications2.sourceType, "github"),
+          eq138(applications2.autoDeploy, true),
+          eq138(applications2.triggerType, "tag"),
+          eq138(applications2.repository, repository),
+          eq138(applications2.owner, owner),
           inArray18(applications2.githubId, verifiedGithubIds)
         )
       });
@@ -53021,12 +53316,12 @@ async function handler3(req, res) {
         );
       }
       const composeApps = await db.query.compose.findMany({
-        where: and64(
-          eq137(compose2.sourceType, "github"),
-          eq137(compose2.autoDeploy, true),
-          eq137(compose2.triggerType, "tag"),
-          eq137(compose2.repository, repository),
-          eq137(compose2.owner, owner),
+        where: and65(
+          eq138(compose2.sourceType, "github"),
+          eq138(compose2.autoDeploy, true),
+          eq138(compose2.triggerType, "tag"),
+          eq138(compose2.repository, repository),
+          eq138(compose2.owner, owner),
           inArray18(compose2.githubId, verifiedGithubIds)
         )
       });
@@ -53083,13 +53378,13 @@ async function handler3(req, res) {
         ...commit.removed || []
       ]);
       const apps = await db.query.applications.findMany({
-        where: and64(
-          eq137(applications2.sourceType, "github"),
-          eq137(applications2.autoDeploy, true),
-          eq137(applications2.triggerType, "push"),
-          eq137(applications2.branch, branchName),
-          eq137(applications2.repository, repository),
-          eq137(applications2.owner, owner),
+        where: and65(
+          eq138(applications2.sourceType, "github"),
+          eq138(applications2.autoDeploy, true),
+          eq138(applications2.triggerType, "push"),
+          eq138(applications2.branch, branchName),
+          eq138(applications2.repository, repository),
+          eq138(applications2.owner, owner),
           inArray18(applications2.githubId, verifiedGithubIds)
         )
       });
@@ -53126,13 +53421,13 @@ async function handler3(req, res) {
         );
       }
       const composeApps = await db.query.compose.findMany({
-        where: and64(
-          eq137(compose2.sourceType, "github"),
-          eq137(compose2.autoDeploy, true),
-          eq137(compose2.triggerType, "push"),
-          eq137(compose2.branch, branchName),
-          eq137(compose2.repository, repository),
-          eq137(compose2.owner, owner),
+        where: and65(
+          eq138(compose2.sourceType, "github"),
+          eq138(compose2.autoDeploy, true),
+          eq138(compose2.triggerType, "push"),
+          eq138(compose2.branch, branchName),
+          eq138(compose2.repository, repository),
+          eq138(compose2.owner, owner),
           inArray18(compose2.githubId, verifiedGithubIds)
         )
       });
@@ -53219,12 +53514,12 @@ async function handler3(req, res) {
         return;
       }
       const apps = await db.query.applications.findMany({
-        where: and64(
-          eq137(applications2.sourceType, "github"),
-          eq137(applications2.repository, repository),
-          eq137(applications2.branch, branch),
-          eq137(applications2.isPreviewDeploymentsActive, true),
-          eq137(applications2.owner, owner),
+        where: and65(
+          eq138(applications2.sourceType, "github"),
+          eq138(applications2.repository, repository),
+          eq138(applications2.branch, branch),
+          eq138(applications2.isPreviewDeploymentsActive, true),
+          eq138(applications2.owner, owner),
           inArray18(applications2.githubId, verifiedGithubIds)
         ),
         with: {
@@ -53460,7 +53755,7 @@ init_github_installation_display();
 init_github_setup_state();
 init_platform_github();
 init_public_app_url();
-import { and as and65, eq as eq138, ne as ne3 } from "drizzle-orm";
+import { and as and66, eq as eq139, ne as ne3 } from "drizzle-orm";
 import { Octokit as Octokit6 } from "octokit";
 async function handler6(req, res) {
   const { code, state, installation_id, githubUrl } = req.query;
@@ -53547,7 +53842,7 @@ async function handler6(req, res) {
         });
       }
       const rows = await db.query.github.findMany({
-        where: eq138(github.githubAppId, cfg.githubAppId),
+        where: eq139(github.githubAppId, cfg.githubAppId),
         with: { gitProvider: true }
       });
       const orgProvider = rows.find(
@@ -53561,7 +53856,7 @@ async function handler6(req, res) {
       githubId = orgProvider.githubId;
     }
     const provider = await db.query.github.findFirst({
-      where: eq138(github.githubId, githubId),
+      where: eq139(github.githubId, githubId),
       with: { gitProvider: true }
     });
     if (!provider) {
@@ -53571,8 +53866,8 @@ async function handler6(req, res) {
       return res.status(403).json({ error: "Forbidden" });
     }
     const duplicateInstallation = await db.query.github.findFirst({
-      where: and65(
-        eq138(github.githubInstallationId, installationIdStr),
+      where: and66(
+        eq139(github.githubInstallationId, installationIdStr),
         ne3(github.githubId, githubId)
       ),
       with: { gitProvider: true }
@@ -53590,7 +53885,7 @@ async function handler6(req, res) {
     }
     await db.update(github).set({
       githubInstallationId: installationIdStr
-    }).where(eq138(github.githubId, githubId)).returning();
+    }).where(eq139(github.githubId, githubId)).returning();
     await syncGitProviderNameFromInstallation(
       provider.gitProvider.gitProviderId,
       installationIdStr
@@ -53876,27 +54171,27 @@ init_server4();
 init_db();
 init_schema2();
 import { buffer } from "node:stream/consumers";
-import { and as and66, eq as eq140 } from "drizzle-orm";
+import { and as and67, eq as eq141 } from "drizzle-orm";
 import Stripe2 from "stripe";
 
 // server/utils/stripe-subscription-servers.ts
 init_db();
 init_schema2();
-import { asc as asc6, eq as eq139 } from "drizzle-orm";
+import { asc as asc6, eq as eq140 } from "drizzle-orm";
 var activateServer = async (serverId) => {
-  await db.update(server2).set({ serverStatus: "active" }).where(eq139(server2.serverId, serverId));
+  await db.update(server2).set({ serverStatus: "active" }).where(eq140(server2.serverId, serverId));
 };
 var deactivateServer = async (serverId) => {
-  await db.update(server2).set({ serverStatus: "inactive" }).where(eq139(server2.serverId, serverId));
+  await db.update(server2).set({ serverStatus: "inactive" }).where(eq140(server2.serverId, serverId));
 };
 var findServersByUserIdSorted = async (userId) => {
   const organizations = await db.query.organization.findMany({
-    where: eq139(organization2.ownerId, userId)
+    where: eq140(organization2.ownerId, userId)
   });
   const servers = [];
   for (const org of organizations) {
     const serversByOrg = await db.query.server.findMany({
-      where: eq139(server2.organizationId, org.id),
+      where: eq140(server2.organizationId, org.id),
       orderBy: asc6(server2.createdAt)
     });
     servers.push(...serversByOrg);
@@ -54220,7 +54515,7 @@ async function handler11(req, res) {
         stripeCustomerId: session3.customer,
         stripeSubscriptionId: session3.subscription,
         serversQuantity
-      }).where(and66(eq140(user2.id, adminId), eq140(user2.isEnterpriseCloud, false))).returning();
+      }).where(and67(eq141(user2.id, adminId), eq141(user2.isEnterpriseCloud, false))).returning();
       const admin2 = await findUserById(adminId);
       if (!admin2) {
         return res.status(400).send("Webhook Error: Admin not found");
@@ -54254,9 +54549,9 @@ async function handler11(req, res) {
         stripeSubscriptionId: newSubscription.id,
         stripeCustomerId: newSubscription.customer
       }).where(
-        and66(
-          eq140(user2.stripeCustomerId, newSubscription.customer),
-          eq140(user2.isEnterpriseCloud, false)
+        and67(
+          eq141(user2.stripeCustomerId, newSubscription.customer),
+          eq141(user2.isEnterpriseCloud, false)
         )
       ).returning();
       break;
@@ -54275,7 +54570,7 @@ async function handler11(req, res) {
       await db.update(user2).set({
         stripeSubscriptionId: null,
         serversQuantity: 0
-      }).where(eq140(user2.id, admin2.id));
+      }).where(eq141(user2.id, admin2.id));
       const otherActive = await stripe.subscriptions.list({
         customer: newSubscription.customer,
         status: "active",
@@ -54324,11 +54619,11 @@ async function handler11(req, res) {
         const serversQuantity = getSubscriptionServersQuantity(
           newSubscription?.items?.data ?? []
         );
-        await db.update(user2).set({ serversQuantity, stripeSubscriptionId: newSubscription.id }).where(eq140(user2.id, admin2.id));
+        await db.update(user2).set({ serversQuantity, stripeSubscriptionId: newSubscription.id }).where(eq141(user2.id, admin2.id));
         await updateServersBasedOnQuantity(admin2.id, serversQuantity);
       } else {
         await disableServers(admin2.id);
-        await db.update(user2).set({ serversQuantity: 0 }).where(eq140(user2.id, admin2.id));
+        await db.update(user2).set({ serversQuantity: 0 }).where(eq141(user2.id, admin2.id));
       }
       break;
     }
@@ -54357,7 +54652,7 @@ async function handler11(req, res) {
       const serversQuantity = getSubscriptionServersQuantity(
         subscription?.items?.data ?? []
       );
-      await db.update(user2).set({ serversQuantity, stripeSubscriptionId: subscription.id }).where(eq140(user2.id, admin2.id));
+      await db.update(user2).set({ serversQuantity, stripeSubscriptionId: subscription.id }).where(eq141(user2.id, admin2.id));
       await updateServersBasedOnQuantity(admin2.id, serversQuantity);
       if (admin2.sendInvoiceNotifications) {
         await sendInvoiceEmail(newInvoice, admin2);
@@ -54386,7 +54681,7 @@ async function handler11(req, res) {
         }
         await db.update(user2).set({
           serversQuantity: 0
-        }).where(eq140(user2.id, admin2.id));
+        }).where(eq141(user2.id, admin2.id));
         await disableServers(admin2.id);
       }
       break;
@@ -54403,9 +54698,9 @@ async function handler11(req, res) {
         stripeSubscriptionId: null,
         serversQuantity: 0
       }).where(
-        and66(
-          eq140(user2.stripeCustomerId, customer.id),
-          eq140(user2.isEnterpriseCloud, false)
+        and67(
+          eq141(user2.stripeCustomerId, customer.id),
+          eq141(user2.isEnterpriseCloud, false)
         )
       );
       break;
@@ -54417,17 +54712,17 @@ async function handler11(req, res) {
 }
 var disableServers = async (userId) => {
   const organizations = await db.query.organization.findMany({
-    where: eq140(organization2.ownerId, userId)
+    where: eq141(organization2.ownerId, userId)
   });
   for (const org of organizations) {
     await db.update(server2).set({
       serverStatus: "inactive"
-    }).where(eq140(server2.organizationId, org.id));
+    }).where(eq141(server2.organizationId, org.id));
   }
 };
 var findUserByStripeCustomerId = async (stripeCustomerId) => {
   const userResult = await db.query.user.findFirst({
-    where: eq140(user2.stripeCustomerId, stripeCustomerId)
+    where: eq141(user2.stripeCustomerId, stripeCustomerId)
   });
   return userResult;
 };
@@ -54700,7 +54995,7 @@ var failDeploymentWorkerJob = async (input) => {
 init_db();
 init_schema2();
 init_serverless();
-import { and as and69, eq as eq144 } from "drizzle-orm";
+import { and as and70, eq as eq145 } from "drizzle-orm";
 init_postgres_deployment_queue();
 init_reconcile_stuck_deployments();
 init_deployment_logs();
@@ -54712,14 +55007,14 @@ var requeueClaim = async (queueId, deploymentId, message) => {
     leaseExpiresAt: null,
     workerId: null,
     lastError: message
-  }).where(eq144(deploymentQueue2.queueId, queueId));
+  }).where(eq145(deploymentQueue2.queueId, queueId));
   await db.update(deployments).set({
     status: "queued",
     startedAt: null
   }).where(
-    and69(
-      eq144(deployments.deploymentId, deploymentId),
-      eq144(deployments.status, "running")
+    and70(
+      eq145(deployments.deploymentId, deploymentId),
+      eq145(deployments.status, "running")
     )
   );
 };
@@ -54778,7 +55073,7 @@ var dispatchClaimedJobsToBuildService = async (batch = 5) => {
         throw new Error(`build-service ${res.status}: ${text110.slice(0, 400)}`);
       }
       accepted = true;
-      await db.update(deploymentQueue2).set({ dispatchedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq144(deploymentQueue2.queueId, job.queueId));
+      await db.update(deploymentQueue2).set({ dispatchedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq145(deploymentQueue2.queueId, job.queueId));
       try {
         await appendDeploymentLogChunks(job.deploymentId, [
           "Dispatched to tapehost-build"
@@ -54933,17 +55228,17 @@ init_legacy_transaction2();
 init_lifecycle_events2();
 init_manager2();
 import { createHash as createHash9 } from "node:crypto";
-import { eq as eq148 } from "drizzle-orm";
+import { eq as eq149 } from "drizzle-orm";
 
 // server/lib/operator-wallet/publishing-job-auth.ts
 init_deployment_queue2();
 init_signing_errors2();
-import { and as and70, eq as eq145 } from "drizzle-orm";
+import { and as and71, eq as eq146 } from "drizzle-orm";
 async function assertActivePublishingJobAuthorization(database, input) {
   const rows = await database.select().from(deploymentQueue2).where(
-    and70(
-      eq145(deploymentQueue2.queueId, input.queueId),
-      eq145(deploymentQueue2.deploymentId, input.deploymentId)
+    and71(
+      eq146(deploymentQueue2.queueId, input.queueId),
+      eq146(deploymentQueue2.deploymentId, input.deploymentId)
     )
   ).limit(1);
   const row = rows[0];
@@ -54984,15 +55279,15 @@ async function assertActivePublishingJobAuthorization(database, input) {
 init_operator_wallet2();
 init_operator_wallet3();
 init_signing_errors();
-import { eq as eq147 } from "drizzle-orm";
-import { getAddress as getAddress9 } from "viem";
+import { eq as eq148 } from "drizzle-orm";
+import { getAddress as getAddress10 } from "viem";
 
 // ../../packages/server/src/lib/tapekit-operator-delegation/load-deweb-context.ts
 init_deployment();
 init_network5();
 init_snapshot();
-import { and as and71, desc as desc26, eq as eq146, isNotNull as isNotNull12 } from "drizzle-orm";
-import { getAddress as getAddress8 } from "viem";
+import { and as and72, desc as desc27, eq as eq147, isNotNull as isNotNull12 } from "drizzle-orm";
+import { getAddress as getAddress9 } from "viem";
 
 // ../../packages/server/src/lib/tapekit-operator-delegation/errors.ts
 var TapekitOperatorDelegationError = class extends Error {
@@ -55005,12 +55300,12 @@ var TapekitOperatorDelegationError = class extends Error {
 // ../../packages/server/src/lib/tapekit-operator-delegation/load-deweb-context.ts
 async function loadDewebPublishingContextForApplication(database, applicationId) {
   const row = await database.query.deployments.findFirst({
-    where: and71(
-      eq146(deployments.applicationId, applicationId),
-      eq146(deployments.status, "done"),
+    where: and72(
+      eq147(deployments.applicationId, applicationId),
+      eq147(deployments.status, "done"),
       isNotNull12(deployments.dewebPublish)
     ),
-    orderBy: desc26(deployments.finishedAt)
+    orderBy: desc27(deployments.finishedAt)
   });
   const snap = normalizeDewebPublishSnapshot(row?.dewebPublish);
   if (!snap?.container) {
@@ -55033,20 +55328,20 @@ async function loadDewebPublishingContextForApplication(database, applicationId)
   return {
     networkProfile,
     chainId: snap.chainId,
-    container: getAddress8(snap.container),
-    processor: getAddress8(snap.processor),
+    container: getAddress9(snap.container),
+    processor: getAddress9(snap.processor),
     tokenId: snap.tokenId,
-    siteRegistry: getAddress8(snap.siteRegistry)
+    siteRegistry: getAddress9(snap.siteRegistry)
   };
 }
 async function loadDewebPublishingContextForProject(database, projectId) {
   const row = await database.query.deployments.findFirst({
-    where: and71(
-      eq146(deployments.projectId, projectId),
-      eq146(deployments.status, "done"),
+    where: and72(
+      eq147(deployments.projectId, projectId),
+      eq147(deployments.status, "done"),
       isNotNull12(deployments.dewebPublish)
     ),
-    orderBy: desc26(deployments.finishedAt)
+    orderBy: desc27(deployments.finishedAt)
   });
   const snap = normalizeDewebPublishSnapshot(row?.dewebPublish);
   if (!snap?.container) {
@@ -55069,10 +55364,10 @@ async function loadDewebPublishingContextForProject(database, projectId) {
   return {
     networkProfile,
     chainId: snap.chainId,
-    container: getAddress8(snap.container),
-    processor: getAddress8(snap.processor),
+    container: getAddress9(snap.container),
+    processor: getAddress9(snap.processor),
     tokenId: snap.tokenId,
-    siteRegistry: getAddress8(snap.siteRegistry)
+    siteRegistry: getAddress9(snap.siteRegistry)
   };
 }
 
@@ -55081,7 +55376,7 @@ init_chain_client();
 init_on_chain();
 async function assertOperatorPublishingAuthorized(input) {
   const walletRows = await input.database.select().from(operatorWallets).where(
-    eq147(operatorWallets.customerUserId, input.customerUserId)
+    eq148(operatorWallets.customerUserId, input.customerUserId)
   ).limit(1);
   const wallet = walletRows[0];
   if (!wallet || wallet.status !== OPERATOR_WALLET_STATUS_ACTIVE2) {
@@ -55089,7 +55384,7 @@ async function assertOperatorPublishingAuthorized(input) {
       "active operator wallet required for publishing"
     );
   }
-  if (getAddress9(wallet.operatorAddress).toLowerCase() !== input.operatorAddress.toLowerCase()) {
+  if (getAddress10(wallet.operatorAddress).toLowerCase() !== input.operatorAddress.toLowerCase()) {
     throw new OperatorWalletSigningUnauthorizedError(
       "operator wallet address mismatch"
     );
@@ -55116,7 +55411,7 @@ async function assertOperatorPublishingAuthorized(input) {
     processor: context.processor,
     tokenId: BigInt(context.tokenId)
   });
-  if (getAddress9(holder).toLowerCase() === input.operatorAddress.toLowerCase()) {
+  if (getAddress10(holder).toLowerCase() === input.operatorAddress.toLowerCase()) {
     return;
   }
   throw new OperatorWalletSigningUnauthorizedError(
@@ -55127,7 +55422,7 @@ async function assertOperatorPublishingAuthorized(input) {
 // server/lib/operator-wallet/signing-operations.ts
 init_operator_wallet();
 init_signing_errors2();
-import { getAddress as getAddress10 } from "viem";
+import { getAddress as getAddress11 } from "viem";
 function parseOperatorSigningAllowedDestinations(env = process.env) {
   const raw = env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]?.trim();
   if (!raw) {
@@ -55139,7 +55434,7 @@ function parseOperatorSigningAllowedDestinations(env = process.env) {
     if (!trimmed) {
       continue;
     }
-    out.add(getAddress10(trimmed).toLowerCase());
+    out.add(getAddress11(trimmed).toLowerCase());
   }
   return out;
 }
@@ -55200,7 +55495,7 @@ var OperatorWalletSigningService = class {
       request3.applicationId,
       this.database
     );
-    const walletRows = await this.database.select().from(operatorWallets2).where(eq148(operatorWallets2.id, request3.operatorWalletId)).limit(1);
+    const walletRows = await this.database.select().from(operatorWallets2).where(eq149(operatorWallets2.id, request3.operatorWalletId)).limit(1);
     const wallet = walletRows[0];
     if (!wallet) {
       throw new OperatorWalletNotFoundError2();
@@ -55232,7 +55527,7 @@ var OperatorWalletSigningService = class {
       this.allowedDestinations
     );
     const digest = signingRequestDigest(request3);
-    const existing = await this.database.select().from(operatorSigningReceipts2).where(eq148(operatorSigningReceipts2.requestDigest, digest)).limit(1);
+    const existing = await this.database.select().from(operatorSigningReceipts2).where(eq149(operatorSigningReceipts2.requestDigest, digest)).limit(1);
     if (existing[0]) {
       if (existing[0].queueId !== request3.queueId || existing[0].operatorWalletId !== request3.operatorWalletId) {
         throw new OperatorWalletSigningReplayError();
@@ -55635,7 +55930,7 @@ var port = Number(process.env.TAPEHOST_API_PORT ?? 4e3);
 var host = process.env.TAPEHOST_API_HOST ?? "127.0.0.1";
 var startLocalServer = async () => {
   const app = await getPreparedApp();
-  const server3 = http2.createServer(app);
+  const server3 = http3.createServer(app);
   const { attachWebSocketServers: attachWebSocketServers2 } = await Promise.resolve().then(() => (init_wss(), wss_exports));
   attachWebSocketServers2(server3);
   if (!IS_MANAGED_CLOUD && !IS_SERVERLESS) {

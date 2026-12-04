@@ -46,6 +46,7 @@ import { slugify } from "@/lib/slug";
 import { DashboardPageFrame } from "@/components/layouts/dashboard-page-frame";
 import { stripGithubInstallQuery } from "@/lib/github-connect-return";
 import { api } from "@/utils/api";
+import { ServerlessProjectFirstDeployPreflight } from "@/components/dashboard/projects/serverless-project-first-deploy-preflight";
 
 const schema = z.object({
 	githubId: z.string().min(1, "Connect GitHub first"),
@@ -207,9 +208,10 @@ export const CreateServerlessProject = () => {
 
 	const createProject = api.project.create.useMutation();
 	const saveGithub = api.project.saveGithub.useMutation();
-	const deployProject = api.project.deploy.useMutation();
-	const hasGithub =
-		(githubProviders?.length ?? 0) > 0 || Boolean(platformGithub?.connected);
+	const hasGithub = (githubProviders?.length ?? 0) > 0;
+	const [preflightDeployProjectId, setPreflightDeployProjectId] = useState<
+		string | null
+	>(null);
 
 	const activeStep = !hasGithub
 		? 0
@@ -247,25 +249,8 @@ export const CreateServerlessProject = () => {
 			await utils.project.all.invalidate();
 			await utils.project.one.invalidate({ projectId });
 
-			let deploymentStarted = false;
-			try {
-				await deployProject.mutateAsync({
-					projectId,
-				});
-				deploymentStarted = true;
-				toast.success("Deployment started");
-			} catch (deployErr) {
-				toast.error(
-					deployErr instanceof Error
-						? deployErr.message
-						: "Project created but deployment failed to start",
-				);
-			}
-
-			await router.push({
-				pathname: `/project/${projectId}`,
-				query: deploymentStarted ? { tab: "deployments" } : { tab: "configuration" },
-			});
+			toast.success("Project created");
+			setPreflightDeployProjectId(projectId);
 		} catch (err) {
 			toast.error(
 				err instanceof Error ? err.message : "Failed to create project",
@@ -547,8 +532,28 @@ export const CreateServerlessProject = () => {
 		</Form>
 	);
 
+	const finishFirstDeployFlow = (result: { deploymentStarted: boolean }) => {
+		const projectId = preflightDeployProjectId;
+		setPreflightDeployProjectId(null);
+		if (!projectId) {
+			return;
+		}
+		void router.push({
+			pathname: `/project/${projectId}`,
+			query: result.deploymentStarted
+				? { tab: "deployments" }
+				: { tab: "configuration" },
+		});
+	};
+
 	return (
 		<>
+			{preflightDeployProjectId ? (
+				<ServerlessProjectFirstDeployPreflight
+					projectId={preflightDeployProjectId}
+					onComplete={finishFirstDeployFlow}
+				/>
+			) : null}
 			<DashboardPageFrame>
 				<div className="border-b pb-6">
 							<Button

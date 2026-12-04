@@ -22,15 +22,18 @@ func parseDeployBroadcast(path string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	re := regexp.MustCompile(`"contractName":\s*"TapeoutTestnet(\w+)"[^}]*"contractAddress":\s*"(0x[0-9a-fA-F]{40})"`)
+	re := regexp.MustCompile(`"contractName":\s*"([^"]+)"[^}]*"contractAddress":\s*"(0x[0-9a-fA-F]{40})"`)
 	matches := re.FindAllStringSubmatch(string(data), -1)
 	out := map[string]string{}
 	keyFor := map[string]string{
-		"SiteRegistry":  "siteRegistry",
-		"Factory":       "factory",
-		"Processor":     "processor",
-		"Opener":        "opener",
-		"DomainBinding": "domainBinding",
+		"TapeoutTestnetSiteRegistry": "siteRegistry",
+		"TapeoutTestnetFactory":      "factory",
+		"TapeoutTestnetProcessor":   "processor",
+		"TapeoutTestnetOpener":       "opener",
+		"TapeoutTestnetDomainBinding": "domainBinding",
+		"TapekitL2ParityProcessor":  "processor",
+		"TapekitL2ParityTransistors": "transistors",
+		"TapekitL2ParityOpener":     "opener",
 	}
 	for _, m := range matches {
 		if k, ok := keyFor[m[1]]; ok {

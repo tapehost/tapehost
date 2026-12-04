@@ -1,5 +1,3 @@
-import { MAINNET_DEPLOY_UNAVAILABLE_MESSAGE } from "@tapehost/server/lib/deweb-publish/deployment-networks";
-
 const DEFAULT_MAX_ATTEMPTS = 8;
 
 export function resolveDeploymentQueueMaxAttempts(
@@ -21,9 +19,6 @@ export function isNonRetryableDispatchError(message: string): boolean {
 	const m = message.trim();
 	if (!m) {
 		return false;
-	}
-	if (m === MAINNET_DEPLOY_UNAVAILABLE_MESSAGE) {
-		return true;
 	}
 	const prefixes = [
 		"Remote worker supports GitHub, CLI, or Studio source",

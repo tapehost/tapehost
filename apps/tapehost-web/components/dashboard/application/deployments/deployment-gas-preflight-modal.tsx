@@ -18,6 +18,7 @@ type Props = {
 	onOpenChange: (open: boolean) => void;
 	preflight: PreflightResult | null;
 	loading: boolean;
+	onConfirm: () => void;
 	onProceedAnyway: () => void;
 	onTopUp: () => void;
 };
@@ -34,6 +35,7 @@ export const DeploymentGasPreflightModal = ({
 	onOpenChange,
 	preflight,
 	loading,
+	onConfirm,
 	onProceedAnyway,
 	onTopUp,
 }: Props) => {
@@ -41,14 +43,29 @@ export const DeploymentGasPreflightModal = ({
 	const balance = preflight?.balance;
 	const symbol = estimate?.nativeSymbol ?? "OKB";
 	const belowMinimum = preflight?.warnBelowMinimum === true;
+	const belowRecommended = preflight?.warnRecommended === true;
+	const fundedEnough = !belowMinimum && !belowRecommended;
 
-	const title = belowMinimum
-		? "Your publishing wallet may not have enough funds"
-		: "Your publishing wallet may not have enough funds";
+	const title = fundedEnough
+		? "Confirm deployment cost"
+		: belowMinimum
+			? "Insufficient operator balance"
+			: "Balance below recommended";
 
-	const body = belowMinimum
-		? "Your current balance is below the estimated minimum cost for this deployment. Publishing will likely fail before all transactions complete."
-		: "Your current balance is below the recommended amount for this deployment. Publishing involves multiple blockchain transactions. Your balance could run out after some transactions succeed, leaving your deployment incomplete and consuming the gas already spent.";
+	const body = fundedEnough
+		? "Review the estimated cost for this deploy and your operator wallet balance, then continue or cancel."
+		: belowMinimum
+			? "Your balance is below the estimated minimum. The deploy will likely fail partway through after spending OKB on earlier transactions."
+			: "Your balance is below the recommended amount. You may still deploy, but the wallet could run dry before all steps finish.";
+
+	const breakdown = estimate?.nativeFeeBreakdown;
+	const provisionWei = estimate?.nativeProvisionFeeWei;
+	const showFirstDeployProvisionNote = Boolean(
+		estimate?.status === "ok" &&
+			provisionWei &&
+			BigInt(provisionWei) > 0n &&
+			breakdown,
+	);
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -69,6 +86,7 @@ export const DeploymentGasPreflightModal = ({
 							<dt className="text-muted-foreground">Network</dt>
 							<dd className="font-medium text-right">
 								{estimate?.networkName ?? "—"}
+								{estimate?.chainId != null ? ` (${estimate.chainId})` : null}
 							</dd>
 						</div>
 						<div className="flex justify-between gap-4">
@@ -79,6 +97,36 @@ export const DeploymentGasPreflightModal = ({
 									: "Unavailable"}
 							</dd>
 						</div>
+						{belowMinimum || belowRecommended ? (
+							<div className="flex justify-between gap-4">
+								<dt className="text-muted-foreground">Recommended balance</dt>
+								<dd className="font-medium tabular-nums text-right">
+									{weiLabel(estimate?.recommendedBalanceWei, symbol)}
+								</dd>
+							</div>
+						) : null}
+						{provisionWei && BigInt(provisionWei) > 0n && breakdown ? (
+							<>
+								<div className="flex justify-between gap-4">
+									<dt className="text-muted-foreground">Transistor mint</dt>
+									<dd className="font-medium tabular-nums text-right">
+										{weiLabel(breakdown.transistorMintWei, symbol)}
+									</dd>
+								</div>
+								<div className="flex justify-between gap-4">
+									<dt className="text-muted-foreground">Tapeout fee</dt>
+									<dd className="font-medium tabular-nums text-right">
+										{weiLabel(breakdown.tapeoutFeeWei, symbol)}
+									</dd>
+								</div>
+								<div className="flex justify-between gap-4">
+									<dt className="text-muted-foreground">Container open fee</dt>
+									<dd className="font-medium tabular-nums text-right">
+										{weiLabel(breakdown.openFeeWei, symbol)}
+									</dd>
+								</div>
+							</>
+						) : null}
 						<div className="flex justify-between gap-4">
 							<dt className="text-muted-foreground">Estimated gas cost</dt>
 							<dd className="font-medium tabular-nums text-right">
@@ -96,45 +144,41 @@ export const DeploymentGasPreflightModal = ({
 								</dd>
 							</div>
 						) : null}
-						<div className="flex justify-between gap-4">
-							<dt className="text-muted-foreground">
+						<div className="flex justify-between gap-4 border-t border-border pt-2">
+							<dt className="text-muted-foreground font-medium">
 								Estimated minimum total
 							</dt>
-							<dd className="font-medium tabular-nums text-right">
+							<dd className="font-semibold tabular-nums text-right">
 								{weiLabel(estimate?.estimatedMinCostWei, symbol)}
 							</dd>
 						</div>
-						<div className="flex justify-between gap-4">
-							<dt className="text-muted-foreground">Recommended operator balance</dt>
-							<dd className="font-medium tabular-nums text-right">
-								{weiLabel(estimate?.recommendedBalanceWei, symbol)}
-							</dd>
-						</div>
-						<div className="flex justify-between gap-4">
-							<dt className="text-muted-foreground">Estimated shortfall</dt>
-							<dd className="font-medium tabular-nums text-right">
-								{weiLabel(
-									belowMinimum
-										? preflight.shortfallMinWei
-										: preflight.shortfallWei,
-									symbol,
-								)}
-							</dd>
-						</div>
+						{!fundedEnough ? (
+							<div className="flex justify-between gap-4">
+								<dt className="text-muted-foreground">Estimated shortfall</dt>
+								<dd className="font-medium tabular-nums text-right">
+									{weiLabel(
+										belowMinimum
+											? preflight.shortfallMinWei
+											: preflight.shortfallWei,
+										symbol,
+									)}
+								</dd>
+							</div>
+						) : null}
 						<div className="flex justify-between gap-4">
 							<dt className="text-muted-foreground">Expected transactions</dt>
 							<dd className="font-medium tabular-nums text-right">
 								{estimate?.transactionCount ?? "—"}
 							</dd>
 						</div>
-						<div className="flex justify-between gap-4">
-							<dt className="text-muted-foreground">Network</dt>
-							<dd className="text-right">
-								{estimate?.networkName ?? "—"}
-								{estimate?.chainId != null ? ` (${estimate.chainId})` : null}
-							</dd>
-						</div>
 					</dl>
+				) : null}
+
+				{showFirstDeployProvisionNote ? (
+					<p className="text-sm text-muted-foreground">
+						This estimate includes one-time on-chain provisioning. Subsequent
+						deployments are normally a smaller charge.
+					</p>
 				) : null}
 
 				<DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end">
@@ -150,15 +194,28 @@ export const DeploymentGasPreflightModal = ({
 					>
 						Cancel
 					</Button>
-					<Button
-						variant="destructive"
-						onClick={onProceedAnyway}
-						disabled={
-							loading || !preflight || preflight.estimate.status !== "ok"
-						}
-					>
-						Proceed anyway
-					</Button>
+					{fundedEnough ? (
+						<Button
+							onClick={onConfirm}
+							isLoading={loading}
+							disabled={
+								loading || !preflight || preflight.estimate.status !== "ok"
+							}
+						>
+							Continue deploy
+						</Button>
+					) : (
+						<Button
+							variant="destructive"
+							onClick={onProceedAnyway}
+							isLoading={loading}
+							disabled={
+								loading || !preflight || preflight.estimate.status !== "ok"
+							}
+						>
+							Proceed anyway
+						</Button>
+					)}
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

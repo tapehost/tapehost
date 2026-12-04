@@ -3,10 +3,10 @@ import { createTRPCClient, httpBatchLink } from "@trpc/client";
 import superjson from "superjson";
 import {
   loadCliSession,
+  resolveApiUrl,
   resolveCredentialsFromEnv,
 } from "./config";
 import { NotSignedInError } from "./cli-auth";
-import { defaultApiUrl } from "./defaults";
 
 export const TAPEHOST_ORG_SLUG_HEADER = "x-tapehost-org-slug";
 
@@ -36,12 +36,7 @@ export type TapehostClientOptions = {
 };
 
 export function createTapehostClient(options?: TapehostClientOptions) {
-  const apiUrl = (
-    options?.apiUrl ||
-    process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "") ||
-    loadCliSession()?.apiUrl ||
-    defaultApiUrl()
-  ).replace(/\/$/, "");
+  const apiUrl = (options?.apiUrl || resolveApiUrl()).replace(/\/$/, "");
   const apiKey =
     options?.apiKey ||
     resolveCredentialsFromEnv()?.apiKey ||

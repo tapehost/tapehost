@@ -71,6 +71,7 @@ export const ServerlessProjectConfiguration = ({
 		runPreflightAndMaybeDeploy,
 		modal: deployGasModal,
 		isPreflighting,
+		isDeploying,
 	} = useStaticDeployWithGasPreflight({
 		projectId,
 		enabled: staticGasPreflightEnabled,
@@ -119,7 +120,8 @@ export const ServerlessProjectConfiguration = ({
 	const submitting =
 		saveGithub.isPending ||
 		deployProject.isPending ||
-		isPreflighting;
+		isPreflighting ||
+		isDeploying;
 
 	const onSubmit = async (values: FormValues) => {
 		if (!project) return;

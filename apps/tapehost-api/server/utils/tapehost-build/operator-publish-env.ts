@@ -26,6 +26,17 @@ export function resolveOperatorSigningToken(
 const X_LAYER_TESTNET_RPC_DEFAULT =
 	"https://xlayertestrpc.okx.com/terigon";
 
+const X_LAYER_MAINNET_RPC_DEFAULT = "https://xlayerrpc.okx.com";
+
+/** Prefer OKX node for operator publishes when unset (receipts/indexing). */
+export function harmonizeXLayerMainnetRpc(
+	env: NodeJS.ProcessEnv = process.env,
+): void {
+	if (!env.X_LAYER_MAINNET_RPC?.trim()) {
+		env.X_LAYER_MAINNET_RPC = X_LAYER_MAINNET_RPC_DEFAULT;
+	}
+}
+
 /** Public X Layer testnet RPCs lag behind block explorers; prefer the Terigon mirror path. */
 export function harmonizeXLayerTestnetRpc(
 	env: NodeJS.ProcessEnv = process.env,
@@ -44,6 +55,7 @@ export function harmonizeOperatorPublishEnv(
 	env: NodeJS.ProcessEnv = process.env,
 ): void {
 	harmonizeXLayerTestnetRpc(env);
+	harmonizeXLayerMainnetRpc(env);
 	if (!env.TAPEHOST_API_URL?.trim()) {
 		env.TAPEHOST_API_URL = resolveTapehostApiUrl(env);
 	}
@@ -80,8 +92,8 @@ export function dewebPublisherChildEnv(
 function isOperatorPublishProfile(profile: string): boolean {
 	return (
 		profile === "operator-testnet-1952" ||
-		profile === "operator-mainnet-fork" ||
-		profile === "operator-delegated-fork"
+		profile === "operator-mainnet-196" ||
+		profile === "operator-mainnet-fork"
 	);
 }
 

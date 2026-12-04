@@ -1,12 +1,13 @@
 {
-  "deploymentMode": "tapekit-testnet-1952",
+  "deploymentMode": "tapekit-l2-parity-1952",
   "chainId": 1952,
-  "factory": "0x215ff752b4571b865e3d860809dbbca1b013fa9e",
-  "opener": "0xa06c4404695a0a3b2fcf369baab893aabd9f280e",
-  "siteRegistry": "0x617b11168176b873abaffa94e8b3512b64523e76",
-  "domainBinding": "0xd7245140565e3725d379128eaea6c048202bfc0c",
-  "processor": "0xe2d9ec1fa3cd4faf2e8f8d737127f2be4c644c1b",
+  "factory": "0x8133c580539fb606aa3d30766a04755ad47ad041",
+  "opener": "0x74b13fc9e985a444e516154f1ff22f87036e59ef",
+  "siteRegistry": "0x6b1691d75b0fe4068a3a197e12562bf45d410bea",
+  "domainBinding": "0x61275cfbb5b347649da3d994a84e9b28d365c702",
+  "processor": "0x403966a055ddafa0a6feaf43c2d0eb7d12036e8b",
+  "transistors": "0xfb211b3f1b7df3fdc748d91baba494b8446cb8e0",
   "deployer": "0x74F548d6d654274682933cB896394Bbb855d22E5",
   "deployedAt": "/Users/ugochukwu/Desktop/projects/tapehost/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
-  "description": "TapeKit-compatible DeWEB stack on X Layer testnet 1952 (Tapehost testnet contracts)."
+  "description": "TapeKit L2 fee-parity DeWEB stack on X Layer testnet 1952 (operator publish matches mainnet steps)."
 }

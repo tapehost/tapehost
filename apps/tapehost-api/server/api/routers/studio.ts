@@ -225,11 +225,6 @@ export const studioRouter = createTRPCRouter({
 				});
 			}
 
-			const { assertMainnetForkDeployRequestedAllowed } = await import(
-				"@tapehost/server/lib/deweb-publish/deployment-networks"
-			);
-			assertMainnetForkDeployRequestedAllowed(input.networkProfile);
-
 			const jobData: DeploymentJob = {
 				projectId: input.projectId,
 				titleLog: input.title || "Studio publish",

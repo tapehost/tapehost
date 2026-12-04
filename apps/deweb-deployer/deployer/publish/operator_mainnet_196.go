@@ -7,7 +7,7 @@ import (
 	"tapeout/apps/shared/env"
 )
 
-func publishOperatorMainnetFork(ctx context.Context, req PublishRequest, arts []Artifact) (PublishResult, error) {
+func publishOperatorMainnet196(ctx context.Context, req PublishRequest, arts []Artifact) (PublishResult, error) {
 	bin := req.FoundryBin
 	rpc := req.RPC
 	root := req.RepoRoot
@@ -20,7 +20,7 @@ func publishOperatorMainnetFork(ctx context.Context, req PublishRequest, arts []
 			bin = cfg.FoundryBin
 		}
 		if rpc == "" {
-			rpc = env.LocalAnvilRPC()
+			rpc = cfg.XLayerMainnetRPC
 		}
 		if root == "" {
 			root = cfg.RepoRoot
@@ -44,11 +44,11 @@ func publishOperatorMainnetFork(ctx context.Context, req PublishRequest, arts []
 		return publishOperatorReuse(ctx, req, arts, read, txSigner)
 	}
 
-	addrs, err := loadMainnetForkAddrs(root)
+	addrs, err := loadMainnet196Addrs(root)
 	if err != nil {
 		return PublishResult{}, err
 	}
-	res, err := publishMainnetForkOperatorNew(ctx, req, arts, chain, read, txSigner, addrs)
+	res, err := publishMainnet196OperatorNew(ctx, req, arts, chain, read, txSigner, addrs)
 	if err != nil {
 		return res, err
 	}

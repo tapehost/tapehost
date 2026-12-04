@@ -20,6 +20,8 @@ type operatorTxSigner struct {
 	signing OperatorSigningClient
 	nonce   *operatorNonceTracker
 	chainID uint64
+	// testChain bypasses API signing in unit tests (PublishRequest.WithChain).
+	testChain ChainClient
 }
 
 func newOperatorTxSigner(
@@ -37,8 +39,15 @@ func newOperatorTxSigner(
 	}
 }
 
-func operatorUseLegacyTx() bool {
-	return strings.TrimSpace(os.Getenv("TAPEHOST_OPERATOR_USE_LEGACY_TX")) == "1"
+func (s *operatorTxSigner) useLegacyTx() bool {
+	switch strings.TrimSpace(os.Getenv("TAPEHOST_OPERATOR_USE_LEGACY_TX")) {
+	case "1":
+		return true
+	case "0":
+		return false
+	}
+	// X Layer testnet terigon RPCs reject or drop many EIP-1559 operator publishes.
+	return s.chainID == 1952
 }
 
 func isMempoolRace(err error) bool {
@@ -57,6 +66,9 @@ func (s *operatorTxSigner) sendContractCall(
 	to, sig, valueWei string,
 	callArgs ...string,
 ) (string, error) {
+	if s.testChain != nil {
+		return s.testChain.Send(ctx, s.req.OperatorAddress, to, sig, valueWei, callArgs...)
+	}
 	operator := s.req.OperatorAddress
 	if err := assertOperatorGasBudget(ctx, s.bin, s.rpc, operator, 500_000); err != nil {
 		return "", err
@@ -89,8 +101,12 @@ func (s *operatorTxSigner) sendContractCall(
 	calldata = strings.TrimSpace(strings.Fields(calldata)[0])
 
 	maxAttempts := foundry.OperatorTxPublishMaxAttempts()
+	paidTx := operatorTxCarriesValue(valueWei)
+	if paidTx {
+		maxAttempts = 1
+	}
 	receiptWait := foundry.OperatorTxReceiptTimeout()
-	useLegacy := operatorUseLegacyTx()
+	useLegacy := s.useLegacyTx()
 	var lastErr error
 	var lastHash string
 
@@ -152,9 +168,6 @@ func (s *operatorTxSigner) sendContractCall(
 		if hash != "" {
 			lastHash = hash
 		}
-		if err == nil && hash != "" {
-			s.nonce.commitAfterBroadcast(nonce)
-		}
 		if err != nil {
 			lastErr = err
 			if isMempoolRace(err) {
@@ -164,7 +177,7 @@ func (s *operatorTxSigner) sendContractCall(
 					if fresh, acqErr := s.nonce.acquire(ctx); acqErr == nil {
 						nonce = fresh
 					}
-				} else if lastHash != "" {
+				} else if lastHash != "" && foundry.TxKnownOnChain(s.bin, s.rpc, lastHash) {
 					s.nonce.commitAfterBroadcast(nonce)
 				}
 				if lastHash != "" {
@@ -182,21 +195,12 @@ func (s *operatorTxSigner) sendContractCall(
 			}
 			return hash, err
 		}
-
-		if err := foundry.WaitReceiptWithHeartbeat(s.bin, s.rpc, hash, receiptWait); err != nil {
-			lastErr = err
-			if foundry.TryTxReceiptSuccessful(s.bin, s.rpc, hash) == nil {
-				return hash, nil
-			}
-			// Do not resign/rebroadcast when the tx may already be mined — RPC/indexer lag is common on 1952.
-			if strings.Contains(err.Error(), "not mined within") && hash != "" {
-				s.nonce.commitAfterBroadcast(nonce)
-				return hash, fmt.Errorf("%w (broadcast ok; chain/indexer lag)", err)
-			}
-			if strings.Contains(err.Error(), "not mined within") && attempt+1 < maxAttempts {
+		if waitHash, waitErr := s.waitOperatorTxMined(ctx, nonce, hash, receiptWait, sig); waitErr != nil {
+			lastErr = waitErr
+			if strings.Contains(waitErr.Error(), "not mined within") && attempt+1 < maxAttempts {
 				continue
 			}
-			return hash, err
+			return waitHash, waitErr
 		}
 		return hash, nil
 	}
@@ -258,8 +262,12 @@ func (s *operatorTxSigner) sendContractCallWithOp(
 	calldata = strings.TrimSpace(strings.Fields(calldata)[0])
 
 	maxAttempts := foundry.OperatorTxPublishMaxAttempts()
+	paidTx := operatorTxCarriesValue(valueWei)
+	if paidTx {
+		maxAttempts = 1
+	}
 	receiptWait := foundry.OperatorTxReceiptTimeout()
-	useLegacy := operatorUseLegacyTx()
+	useLegacy := s.useLegacyTx()
 	var lastErr error
 	var lastHash string
 
@@ -317,9 +325,6 @@ func (s *operatorTxSigner) sendContractCallWithOp(
 		if hash != "" {
 			lastHash = hash
 		}
-		if err == nil && hash != "" {
-			s.nonce.commitAfterBroadcast(nonce)
-		}
 		if err != nil {
 			lastErr = err
 			if isMempoolRace(err) {
@@ -335,20 +340,15 @@ func (s *operatorTxSigner) sendContractCallWithOp(
 			}
 			return hash, err
 		}
-
-		if err := foundry.WaitReceiptWithHeartbeat(s.bin, s.rpc, hash, receiptWait); err != nil {
-			lastErr = err
-			if foundry.TryTxReceiptSuccessful(s.bin, s.rpc, hash) == nil {
-				return hash, nil
-			}
-			if strings.Contains(err.Error(), "not mined within") && hash != "" {
-				s.nonce.commitAfterBroadcast(nonce)
-				return hash, fmt.Errorf("%w (broadcast ok; chain/indexer lag)", err)
-			}
-			if strings.Contains(err.Error(), "not mined within") && attempt+1 < maxAttempts {
+		if waitHash, waitErr := s.waitOperatorTxMined(ctx, nonce, hash, receiptWait, sig); waitErr != nil {
+			lastErr = waitErr
+			if strings.Contains(waitErr.Error(), "not mined within") && attempt+1 < maxAttempts {
+				if fresh, acqErr := s.nonce.acquire(ctx); acqErr == nil {
+					nonce = fresh
+				}
 				continue
 			}
-			return hash, err
+			return waitHash, waitErr
 		}
 		return hash, nil
 	}
@@ -359,6 +359,43 @@ func (s *operatorTxSigner) sendContractCallWithOp(
 		return lastHash, lastErr
 	}
 	return "", fmt.Errorf("operator publish exhausted %d attempts for %s", maxAttempts, sig)
+}
+
+// waitOperatorTxMined confirms a broadcast tx before treating payable steps as done.
+// Indexer lag is tolerated only when the tx is visible via eth_getTransactionByHash.
+func (s *operatorTxSigner) waitOperatorTxMined(
+	ctx context.Context,
+	nonce uint64,
+	hash string,
+	receiptWait time.Duration,
+	sig string,
+) (string, error) {
+	hash = strings.TrimSpace(hash)
+	if hash == "" {
+		return "", fmt.Errorf("%s: missing transaction hash after broadcast", sig)
+	}
+	if err := foundry.WaitReceiptWithHeartbeat(s.bin, s.rpc, hash, receiptWait); err != nil {
+		if foundry.TryTxReceiptSuccessful(s.bin, s.rpc, hash) == nil {
+			s.nonce.commitAfterBroadcast(nonce)
+			return hash, nil
+		}
+		if strings.Contains(err.Error(), "not mined within") {
+			if foundry.TxKnownOnChain(s.bin, s.rpc, hash) {
+				s.nonce.commitAfterBroadcast(nonce)
+				return hash, fmt.Errorf("%w (broadcast ok; chain/indexer lag)", err)
+			}
+			_ = s.nonce.noteNonceConflict(ctx)
+			return hash, fmt.Errorf(
+				"%s: transaction %s not found on rpc after broadcast (dropped or wrong network; operator nonce reset — retry deploy): %w",
+				sig,
+				hash,
+				err,
+			)
+		}
+		return hash, err
+	}
+	s.nonce.commitAfterBroadcast(nonce)
+	return hash, nil
 }
 
 func valueWeiOrZero(valueWei string) string {

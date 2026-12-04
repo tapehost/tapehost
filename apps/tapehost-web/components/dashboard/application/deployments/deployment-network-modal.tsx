@@ -12,7 +12,7 @@ import type { RouterOutputs } from "@/utils/api";
 
 export type DeployableNetworkProfile =
 	| "operator-testnet-1952"
-	| "operator-mainnet-fork";
+	| "operator-mainnet-196";
 
 type NetworkOption = RouterOutputs["deployment"]["listDeploymentNetworks"][number];
 
@@ -41,14 +41,14 @@ export const DeploymentNetworkModal = ({
 				<DialogHeader>
 					<DialogTitle>Deploy your project</DialogTitle>
 					<DialogDescription>
-						Choose a deployment network. Testnet and mainnet fork deployments
-						coexist independently.
+						Choose a deployment network. Testnet mirrors mainnet fees and
+						steps; fund your operator wallet with enough OKB for first deploy.
 					</DialogDescription>
 				</DialogHeader>
 				<ul className="flex flex-col gap-2">
 					{options.map((opt) => {
 						const isSelected = selected === opt.networkProfile;
-						const isFork = opt.networkProfile === "operator-mainnet-fork";
+						const isMainnet = opt.networkProfile === "operator-mainnet-196";
 						return (
 							<li key={opt.networkProfile}>
 								<button
@@ -75,10 +75,10 @@ export const DeploymentNetworkModal = ({
 									<p className="mt-1 text-sm text-muted-foreground">
 										{opt.description}
 									</p>
-									{isFork ? (
+									{isMainnet ? (
 										<p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-											Local mainnet fork only — same contracts as live mainnet;
-											requires Anvil. No real OKB.
+											Live X Layer mainnet (chain 196). Operator wallet must hold
+											real OKB on mainnet.
 										</p>
 									) : null}
 								</button>
@@ -94,8 +94,8 @@ export const DeploymentNetworkModal = ({
 					>
 						Cancel
 					</Button>
-					<Button type="button" disabled={loading} onClick={onConfirm}>
-						Continue
+					<Button type="button" onClick={onConfirm} disabled={loading}>
+						Deploy
 					</Button>
 				</DialogFooter>
 			</DialogContent>

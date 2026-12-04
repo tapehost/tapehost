@@ -22,14 +22,14 @@ describe("deployment gas plan", () => {
 		expect(plan.lines.some((l) => l.operation === "open")).toBe(true);
 	});
 
-	it("skips mint and open for new mainnet-fork deploys", () => {
+	it("includes mint and open for new mainnet deploys", () => {
 		const plan = buildDeploymentGasPlan({
 			containerPolicy: "new-per-deployment",
-			networkProfile: "operator-mainnet-fork",
+			networkProfile: "operator-mainnet-196",
 			files: [{ sizeBytes: 1000 }],
 		});
-		expect(plan.lines.some((l) => l.operation === "mint")).toBe(false);
-		expect(plan.lines.some((l) => l.operation === "open")).toBe(false);
+		expect(plan.lines.some((l) => l.operation === "mint")).toBe(true);
+		expect(plan.lines.some((l) => l.operation === "open")).toBe(true);
 		expect(plan.lines.some((l) => l.operation === "put_file")).toBe(true);
 	});
 

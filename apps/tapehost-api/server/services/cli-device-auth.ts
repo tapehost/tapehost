@@ -2,8 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, lt } from "drizzle-orm";
 import { db } from "../db";
 import { cliDeviceAuth } from "../db/schema/cli-device-auth";
+import { resolveTapehostApiUrl } from "../utils/tapehost-build/operator-publish-env";
 import { createApiKey } from "./user";
-import { getTapehostUrl } from "./admin";
 
 const DEVICE_TTL_MS = 10 * 60 * 1000;
 
@@ -72,13 +72,12 @@ export async function pollCliDevice(code: string) {
     return { status: "pending" as const };
   }
 
-  const apiUrl =
-    process.env.TAPEHOST_API_URL?.trim() ||
-    process.env.TAPEHOST_PUBLIC_URL?.trim() ||
-    (await getTapehostUrl()) ||
-    "";
+  const apiUrl = resolveTapehostApiUrl();
   const webUrl =
-    process.env.TAPEHOST_PUBLIC_WEB_URL?.trim() || "http://localhost:5173";
+    process.env.TAPEHOST_PUBLIC_WEB_URL?.trim() ||
+    process.env.TAPEHOST_PUBLIC_URL?.trim() ||
+    process.env.BETTER_AUTH_URL?.trim() ||
+    "http://localhost:5173";
 
   if (!row.consumedAt) {
     await db

@@ -160,14 +160,23 @@ func TestPublishSiteInvalidProfile(t *testing.T) {
 
 func TestPublishSiteChainIDMismatch(t *testing.T) {
 	root := t.TempDir()
+	writeHarnessConfig(t, root)
 	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("hi"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	mc := &mockChain{chainID: 1, opened: true}
 	req := PublishRequest{
-		Profile:         ProfileLocalFork,
-		ArtifactDir:     root,
-		ContainerPolicy: ContainerReuseFixedCircuit,
+		Profile:           ProfileOperatorTestnet1952,
+		ArtifactDir:       root,
+		RepoRoot:          root,
+		ContainerPolicy:   ContainerReuseExisting,
+		Container:         "0x00000000000000000000000000000000000000aa",
+		Processor:         "0xf000000000000000000000000000000000000004",
+		TokenID:           "1",
+		OperatorAddress:   "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+		OperatorWalletID:  "w1",
+		ApplicationID:     "app1",
+		QueueID:           "q1",
 	}.WithChain(mc)
 	_, err := PublishSite(context.Background(), req)
 	if !errors.Is(err, ErrChainIDMismatch) {
@@ -177,6 +186,7 @@ func TestPublishSiteChainIDMismatch(t *testing.T) {
 
 func TestPublishSitePartialFailure(t *testing.T) {
 	root := t.TempDir()
+	writeHarnessConfig(t, root)
 	if err := os.WriteFile(filepath.Join(root, "a.html"), []byte("aaa"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -185,9 +195,17 @@ func TestPublishSitePartialFailure(t *testing.T) {
 	}
 	mc := &mockChain{chainID: 1952, opened: true, failOnPutN: 2}
 	req := PublishRequest{
-		Profile:         ProfileLocalFork,
-		ArtifactDir:     root,
-		ContainerPolicy: ContainerReuseFixedCircuit,
+		Profile:           ProfileOperatorTestnet1952,
+		ArtifactDir:       root,
+		RepoRoot:          root,
+		ContainerPolicy:   ContainerReuseExisting,
+		Container:         "0x00000000000000000000000000000000000000aa",
+		Processor:         "0xf000000000000000000000000000000000000004",
+		TokenID:           "1",
+		OperatorAddress:   "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+		OperatorWalletID:  "w1",
+		ApplicationID:     "app1",
+		QueueID:           "q1",
 	}.WithChain(mc)
 	res, err := PublishSite(context.Background(), req)
 	var partial *PartialPublishError

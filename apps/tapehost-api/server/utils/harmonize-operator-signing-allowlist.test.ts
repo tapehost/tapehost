@@ -21,16 +21,18 @@ describe("harmonizeOperatorSigningAllowlist", () => {
 		);
 	});
 
-	it("merges mainnet-fork harness addresses when fork deploys are enabled", () => {
+	it("merges mainnet TapeKit pins in dev", () => {
 		const env = {
 			NODE_ENV: "development",
-			TAPEHOST_ENABLE_MAINNET_FORK: "1",
 		} as NodeJS.ProcessEnv;
 		harmonizeOperatorSigningAllowlist(env, repoRoot);
 		const allowed = env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV] ?? "";
 		expect(allowed).toContain("0x617b11168176b873abaffa94e8b3512b64523e76");
 		expect(allowed.toLowerCase()).toContain(
 			"0xd6efb7adcc9c83dc4924ad56f6a8e4e969b9adb6",
+		);
+		expect(allowed.toLowerCase()).toContain(
+			"0x8e71fc45ff47e5a7ba1ad2960793ebadd2739d9e",
 		);
 	});
 });

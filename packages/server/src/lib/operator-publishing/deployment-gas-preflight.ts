@@ -10,6 +10,8 @@ import {
 } from "./deployment-gas-plan";
 import { estimateDeploymentGasCost } from "./deployment-gas-estimate";
 import { loadArtifactFilesFromDeploymentManifest } from "./load-build-manifest";
+import { resolveProtocolFeeWeiForProfile } from "./resolve-protocol-fee-wei";
+import { resolveNewContainerNativeFeesWei } from "./resolve-publish-native-fees";
 
 export type DeploymentGasPreflightResult = {
 	estimate: Awaited<ReturnType<typeof estimateDeploymentGasCost>>;
@@ -89,6 +91,10 @@ export async function runDeploymentGasPreflight(input: {
 		},
 		input.files,
 	);
+	const protocolFeeWei = await resolveProtocolFeeWeiForProfile(
+		publishPlan.profile,
+		publishPlan.chainId,
+	);
 	const plan = buildDeploymentGasPlan({
 		containerPolicy: publishPlan.containerPolicy,
 		tapeBindOnly: publishPlan.tapeBindOnly === true,
@@ -98,12 +104,34 @@ export async function runDeploymentGasPreflight(input: {
 		includeDomainBinding: true,
 		artifactSource: artifact.source,
 		networkProfile: publishPlan.profile,
+		protocolFeeWei,
 	});
+
+	let nativeProvisionFeeWei = 0n;
+	let nativeFeeBreakdown: Awaited<
+		ReturnType<typeof estimateDeploymentGasCost>
+	>["nativeFeeBreakdown"] = null;
+	if (publishPlan.containerPolicy === "new-per-deployment" && !publishPlan.tapeBindOnly) {
+		const native = await resolveNewContainerNativeFeesWei({
+			profile: publishPlan.profile,
+			chainId: publishPlan.chainId,
+		});
+		if (native) {
+			nativeProvisionFeeWei = native.totalProvisionWei;
+			nativeFeeBreakdown = {
+				transistorMintWei: native.transistorMintWei.toString(),
+				tapeoutFeeWei: native.tapeoutFeeWei.toString(),
+				openFeeWei: native.openFeeWei.toString(),
+			};
+		}
+	}
 
 	const estimate = await estimateDeploymentGasCost(
 		plan,
 		publishPlan.chainId,
 		publishPlan.profile,
+		nativeProvisionFeeWei,
+		nativeFeeBreakdown,
 	);
 	const balance = await resolveAuthenticatedOperatorBalanceSnapshot(
 		input.customerUserId,

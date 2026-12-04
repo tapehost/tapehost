@@ -2,13 +2,12 @@ import { createPublicClient, http, type Chain, type PublicClient } from "viem";
 import { TAPEHOST_TAPEKIT_OPERATOR_RPC_ENV } from "../../constants/tapekit-operator-delegation";
 import {
 	type DeployableDeWebNetworkProfile,
-	isDeWebNetworkProfile,
-	isOperatorMainnetForkProfile,
+	isOperatorMainnet196Profile,
 } from "../deweb-publish/network";
 import { normalizeDeploymentNetworkProfile } from "../deweb-publish/deployment-networks";
 
 const XLAYER_TESTNET_RPC =
-	process.env.XLAYER_TESTNET_RPC?.trim() ??
+	process.env.X_LAYER_TESTNET_RPC?.trim() ??
 	"https://testrpc.xlayer.tech/terigon";
 
 const XLAYER_MAINNET_RPC =
@@ -29,10 +28,6 @@ function chainDefinition(chainId: number): Chain {
 	} as Chain;
 }
 
-const LOCAL_FORK_RPC =
-	process.env.LOCAL_RPC?.trim() ??
-	`http://${process.env.ANVIL_HOST?.trim() || "127.0.0.1"}:${process.env.ANVIL_PORT?.trim() || "8545"}`;
-
 export function resolveRpcUrlForNetworkProfile(
 	profile: DeployableDeWebNetworkProfile | string | null | undefined,
 	chainId: number,
@@ -42,12 +37,8 @@ export function resolveRpcUrlForNetworkProfile(
 	if (override && normalized === "operator-testnet-1952") {
 		return override;
 	}
-	const forkOverride = process.env.TAPEHOST_MAINNET_FORK_RPC?.trim();
-	if (
-		isDeWebNetworkProfile(normalized) &&
-		isOperatorMainnetForkProfile(normalized)
-	) {
-		return forkOverride || LOCAL_FORK_RPC;
+	if (isOperatorMainnet196Profile(normalized)) {
+		return XLAYER_MAINNET_RPC;
 	}
 	return resolveTapekitOperatorRpcUrl(chainId);
 }

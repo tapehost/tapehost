@@ -436,7 +436,7 @@ const gasPreflightAckSchema = z
 
 const deploymentNetworkProfileSchema = z.enum([
 	"operator-testnet-1952",
-	"operator-mainnet-fork",
+	"operator-mainnet-196",
 ]);
 
 export const apiDeployApplication = createSchema

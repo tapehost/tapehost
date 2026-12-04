@@ -3,11 +3,9 @@ export function deploymentNetworkBadge(profile?: string | null): string {
 		case "operator-testnet-1952":
 		case "public-testnet-1952":
 			return "Testnet";
+		case "operator-mainnet-196":
 		case "operator-mainnet-fork":
-			return "Mainnet (local fork)";
-		case "local-fork":
-		case "operator-delegated-fork":
-			return "Local fork";
+			return "Mainnet";
 		default:
 			return profile?.trim() ? profile : "Unknown network";
 	}

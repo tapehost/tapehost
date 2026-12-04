@@ -11,14 +11,12 @@ Practice TapeOut / DeWEB workflows against **chain ID 1952** without spending ma
 | Explorer | [X Layer Testnet Explorer](https://www.okx.com/web3/explorer/xlayer-test) |
 | Faucet | [OKX X Layer faucet](https://web3.okx.com/xlayer/faucet) |
 
-**Important:** Public testnet **1952** does not have the TapeOut protocol deployed at mainnet-pinned addresses yet. For local work, use **Anvil** with `--chain-id 1952` while **forking** [X Layer mainnet](https://rpc.xlayer.tech) so factory, opener, SiteRegistry, and DomainBinding have code at the addresses in [`config/addresses.mainnet-fork.json`](config/addresses.mainnet-fork.json).
-
-Stock [TapeKit](https://github.com/TapeOutProtocol/TapeKit) only lists mainnet chain **196** in the browser kernel; Stage 1 is env + verification. Patched publish tooling comes in a later stage.
+**Networks:** **Public testnet 1952** uses the practice harness in [`apps/testnet-contracts/config/addresses.testnet.json`](apps/testnet-contracts/config/addresses.testnet.json). **Live mainnet 196** uses TapeKit pins in [`config/addresses.mainnet-fork.json`](config/addresses.mainnet-fork.json). The Tapehost dashboard can deploy to both via operator-signed publishing (`operator-testnet-1952`, `operator-mainnet-196`).
 
 ## Prerequisites
 
 - **Go 1.22+** — [`tapeout`](apps/shared/cmd/tapeout) CLI (libraries + commands under [`apps/shared`](apps/shared/)).
-- **Foundry** (`anvil`, `cast`) — install only if you approve ([foundry.paradigm.xyz](https://book.getfoundry.sh/getting-started/installation)); required for Anvil and for `proof-deweb-deploy` / `deweb-publish-local`.
+- **Foundry** (`cast`, optional) — install if you approve ([foundry.paradigm.xyz](https://book.getfoundry.sh/getting-started/installation)); useful for RPC preflight and `deploy-testnet` / `proof-deweb-testnet`.
 
 Build once (`GOFLAGS=-mod=mod` avoids conflicting with the git submodule directory `vendor/`):
 
@@ -35,22 +33,14 @@ Copy env template (no secrets):
 cp .env.example .env
 ```
 
-## Local fork (recommended — no OKB)
-
-Terminal 1 — starts Anvil; **this downloads state** from `ANVIL_FORK_URL`:
+## RPC verification
 
 ```bash
-pnpm chain
-# or: ./bin/tapeout start-local
+VERIFY_TARGET=public ALLOW_EMPTY_PROTOCOL=1 ./bin/tapeout verify-env
+VERIFY_TARGET=mainnet ./bin/tapeout verify-env
 ```
 
-Terminal 2 — verify read-only:
-
-```bash
-VERIFY_TARGET=local-fork ./bin/tapeout verify-env --rpc http://127.0.0.1:8545
-```
-
-Anvil’s default accounts are prefunded on the local node.
+`pnpm chain` now runs `verify-env` against public RPC (Anvil local fork was removed).
 
 ## Public testnet 1952
 
@@ -100,9 +90,7 @@ pnpm db:migrate
 pnpm stack:dev   # API :4000 (waits for /health) then web :5173
 ```
 
-**Deploy network:** production and local dev default to **X Layer testnet** only (`operator-testnet-1952`). `pnpm chain` (default **1952**) is for the testnet harness.
-
-**Advanced — re-enable mainnet fork (eng):** `pnpm chain:mainnet-fork` (Anvil **196** + `--optimism`). Set `TAPEHOST_ENABLE_MAINNET_FORK=1` and `LOCAL_RPC=http://127.0.0.1:8545` in `apps/tapehost-api/.env`, restart the API, then the dashboard deploy picker includes **Mainnet (local fork)** again. See `.env.example` for fork RPC vars.
+**Deploy networks:** **X Layer testnet** (`operator-testnet-1952`) and **live mainnet** (`operator-mainnet-196`). Set `X_LAYER_MAINNET_RPC` and fund the operator wallet on both chains. Ops checklist: [`docs/MAINNET_OPERATOR_DEPLOY.md`](docs/MAINNET_OPERATOR_DEPLOY.md).
 
 ### Tapehost CLI (`tapehost`)
 
@@ -131,7 +119,7 @@ The Go **`tapeout`** binary below is separate (chain proofs and local DeWEB); it
 ## Configuration
 
 - [`config/network.json`](config/network.json) — chain metadata, RPCs, faucet, TapeKit area code `2`
-- [`config/addresses.mainnet-fork.json`](config/addresses.mainnet-fork.json) — L2 contract pins (valid on mainnet fork)
+- [`config/addresses.mainnet-fork.json`](config/addresses.mainnet-fork.json) — TapeKit L2 pins on live mainnet **196**
 - [`apps/testnet-contracts/foundry.toml`](apps/testnet-contracts/foundry.toml) — chain `1952` profile for the testnet harness
 
 ## Optional vendor clones
@@ -144,12 +132,8 @@ Source: [`apps/shared/cmd/tapeout/`](apps/shared/cmd/tapeout/).
 
 | Command | Purpose |
 |---------|---------|
-| `start-local` | Anvil on 1952 + X Layer mainnet fork |
-| `verify-env` | Read-only RPC + protocol presence checks (`go-ethereum`) |
+| `verify-env` | Read-only RPC + protocol checks (`VERIFY_TARGET=public` or `mainnet`) |
 | `cast-check` | Read-only RPC helpers (replaces `cast` for docs) |
-| `start-local-viewer` | Static HTTP server for `apps/deweb-viewer/web/` |
-| `proof-deweb-deploy` | Stage-1 open + `putFile` proof (uses `cast` + Anvil impersonation) |
-| `deweb-publish-local` | Vendor `deweb-publish.sh` with `CHAIN_ID=1952` |
 | `deploy-testnet` | Broadcast minimal DeWEB harness to **public** 1952 |
 | `proof-deweb-testnet` | Mint circuit, `open`, `putFile` on public 1952 |
 | `start-testnet-viewer` | Browser preview for testnet harness (RPC proxy) |
@@ -189,44 +173,8 @@ Dry-run (no gas): `cd apps/testnet-contracts && forge script script/DeployTestne
 |-------|--------|
 | Repo scaffold + CLI | Done |
 | Public RPC `eth_chainId` | Verified `0x7a0` (1952) via read-only HTTP |
-| `verify-env` / local fork | **PASS** (with CREATE2 deployer WARN on fork) |
+| `verify-env` public + mainnet RPC | **PASS** when RPC reachable |
 | Vendor submodules | TapeKit + tapeout-forge under `vendor/` |
-
-## Local TapeKit viewer
-
-With **Anvil** running (`./bin/tapeout start-local`), open the forked site in a TapeKit-style preview:
-
-```bash
-./bin/tapeout start-local-viewer
-```
-
-Then in your browser:
-
-**http://127.0.0.1:4173/apps/deweb-viewer/web/local-viewer/**
-
-It auto-opens the proof container `0x1B491EB28732EF354c2F81DC115575aDAC700D7C` (circuit **#6** on OrderGuard). Uses chain **1952** and RPC **http://127.0.0.1:8545** (single-node quorum for local only).
-
-Other inputs in the address bar: the same container address, or `6.2.272.tape` if name binding exists on your fork.
-
-## Proof DeWEB deploy (local fork)
-
-Yes — on **local Anvil** (chain **1952**, forked from X Layer mainnet):
-
-```bash
-./bin/tapeout proof-deweb-deploy
-```
-
-What it does:
-
-- Circuit **OrderGuard** `#6` (holder impersonated via `anvil_impersonateAccount` — these ERC-721s reject transfer to a plain EOA)
-- `open()` on the container opener, then `putFile` for [`apps/deweb-deployer/fixtures/proof-site/index.html`](apps/deweb-deployer/fixtures/proof-site/index.html)
-- Confirms `SiteRegistry.fileInfo` **size** and **SHA-256** match the local file
-
-Example verified tx (local fork): `putFile` tx `0x5f4903fba4099842ba2923b8c46ee3f8ab6176815a2573ef9879c75dee601623`, container `0x1B491EB28732EF354c2F81DC115575aDAC700D7C`.
-
-This is **not** yet `deweb-publish.sh --broadcast` with a local keystore (same on-chain calls). Public **1952** without a fork still needs protocol + your own circuit.
-
-`./bin/tapeout deweb-publish-local` wraps the forge publisher with `CHAIN_ID=1952` for dry-run / future keyed broadcast.
 
 ## What’s next (not Stage 1)
 
