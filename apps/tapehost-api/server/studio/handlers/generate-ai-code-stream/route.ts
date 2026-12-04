@@ -129,6 +129,20 @@ export async function POST(request: NextRequest) {
     const stream = new TransformStream();
     const writer = stream.writable.getWriter();
     
+    // The model can accept a request and then never send tokens; without this the stream hangs
+    // silently and the chat looks stuck. Abort when no text arrives for a whole idle window.
+    const modelIdleMs = Number(process.env.STUDIO_MODEL_IDLE_TIMEOUT_MS ?? 60_000);
+    const modelAbort = new AbortController();
+    let modelIdleTimer: ReturnType<typeof setTimeout> | undefined;
+    let modelIdleTimedOut = false;
+    const armModelIdle = () => {
+      clearTimeout(modelIdleTimer);
+      modelIdleTimer = setTimeout(() => {
+        modelIdleTimedOut = true;
+        modelAbort.abort();
+      }, modelIdleMs);
+    };
+
     // Same filtering the client applies to the streamed conversational text.
     let conversationText = '';
 
@@ -980,6 +994,7 @@ It's better to have 3 complete files than 10 incomplete files.`
           maxTokens: 8192, // Reduce to ensure completion
           stopSequences: [], // Don't stop early
           temperature: studioTemperature,
+          abortSignal: modelAbort.signal,
         };
         
         let result;
@@ -1022,6 +1037,7 @@ It's better to have 3 complete files than 10 incomplete files.`
         }
         
         // Stream the response and parse in real-time
+        armModelIdle();
         let generatedCode = '';
         let currentFile = '';
         let currentFilePath = '';
@@ -1035,6 +1051,7 @@ It's better to have 3 complete files than 10 incomplete files.`
         
         // Stream the response and parse for packages in real-time
         for await (const textPart of result?.textStream || []) {
+          armModelIdle();
           const text = textPart || '';
           generatedCode += text;
           currentFile += text;
@@ -1249,6 +1266,12 @@ It's better to have 3 complete files than 10 incomplete files.`
           }
         }
         
+        clearTimeout(modelIdleTimer);
+        // An aborted model stream ends quietly; report it instead of a successful empty result.
+        if (modelIdleTimedOut) {
+          throw new Error(`The model stopped responding for ${modelIdleMs / 1000}s. Please try again.`);
+        }
+
         // Extract explanation
         const explanationMatch = generatedCode.match(/<explanation>([\s\S]*?)<\/explanation>/);
         const explanation = explanationMatch ? explanationMatch[1].trim() : 'Code generated successfully!';
@@ -1394,6 +1417,10 @@ It's better to have 3 complete files than 10 incomplete files.`
         }
         
       } catch (error) {
+        clearTimeout(modelIdleTimer);
+        if (modelIdleTimedOut) {
+          error = new Error(`The model stopped responding for ${modelIdleMs / 1000}s. Please try again.`);
+        }
         console.error('[generate-ai-code-stream] Stream processing error:', error);
         
         // Check if it's a tool validation error

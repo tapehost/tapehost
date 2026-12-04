@@ -133,11 +133,21 @@ export function useStudioCodegen(
 
 			let generatedCode = "";
 			let conversational = "";
+			let completed = false;
+			let failure: string | undefined;
 
 			await readSseJson(response, (data) => {
 				const type = data.type as string | undefined;
 				if (type === "status" && typeof data.message === "string") {
 					setStatusLine(data.message);
+				}
+				if (type === "error") {
+					failure =
+						typeof data.error === "string"
+							? data.error
+							: typeof data.message === "string"
+								? data.message
+								: "Generation failed";
 				}
 				if (type === "conversation" && typeof data.text === "string") {
 					const text = data.text
@@ -164,10 +174,14 @@ export function useStudioCodegen(
 				}
 				if (type === "complete" && typeof data.generatedCode === "string") {
 					generatedCode = data.generatedCode;
+					completed = true;
 				}
 			});
 
 			setStreaming(false);
+			// Never report success for a stream that ended without its result.
+			if (failure) throw new Error(failure);
+			if (!completed) throw new Error("The model stopped before finishing. Please try again.");
 			return { generatedCode, conversational: conversational.trim() };
 		},
 		[],
