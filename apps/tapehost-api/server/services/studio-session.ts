@@ -19,6 +19,7 @@ import { studioVercelSandbox } from "@/server/db/schema/studio-vercel-sandbox";
 import { studioModel } from "@/server/studio/config";
 import { createOpenRouter } from "@/server/studio/lib/openrouter";
 import type { StudioActor } from "@/server/studio/studio-actor";
+import { mergeChatMessages } from "./studio-chat-merge";
 import { ensureProjectVercelSandbox } from "./studio-vercel-sandbox";
 
 export const assertStudioProject = async (
@@ -247,20 +248,27 @@ export const appendStudioChatMessages = async (
 	incoming: StudioChatMessageRecord[],
 	title?: string,
 ) => {
-	const chat = await getStudioChat(chatId, organizationId);
-	const nextMessages = [...chat.messages, ...incoming];
-	const nextTitle =
-		title?.trim() && chat.title === "New chat" ? title.trim() : chat.title;
-	const now = new Date();
-	await db
-		.update(studioChat)
-		.set({
-			messages: nextMessages,
-			title: nextTitle,
-			updatedAt: now,
-		})
-		.where(eq(studioChat.id, chatId));
-	return { id: chatId, title: nextTitle, messages: nextMessages };
+	await getStudioChat(chatId, organizationId);
+	// Row lock: the server (generation complete) and the client (build outcome) both write this chat.
+	return db.transaction(async (tx) => {
+		const [chat] = await tx
+			.select({ title: studioChat.title, messages: studioChat.messages })
+			.from(studioChat)
+			.where(eq(studioChat.id, chatId))
+			.for("update");
+		const nextMessages = mergeChatMessages(chat!.messages, incoming);
+		const nextTitle =
+			title?.trim() && chat!.title === "New chat" ? title.trim() : chat!.title;
+		await tx
+			.update(studioChat)
+			.set({
+				messages: nextMessages,
+				title: nextTitle,
+				updatedAt: new Date(),
+			})
+			.where(eq(studioChat.id, chatId));
+		return { id: chatId, title: nextTitle, messages: nextMessages };
+	});
 };
 
 const autoNameSchema = z.object({

@@ -6,7 +6,7 @@ export type AppRouteHandler = (
 	request: NextRequestType,
 ) => Promise<globalThis.Response> | globalThis.Response;
 
-const createNextRequest = (req: Request): NextRequest => {
+const createNextRequest = (req: Request, signal: AbortSignal): NextRequest => {
 	const url = `${req.protocol}://${req.get("host") ?? "localhost"}${req.originalUrl}`;
 	const headers = new Headers();
 	for (const [key, value] of Object.entries(req.headers)) {
@@ -32,7 +32,7 @@ const createNextRequest = (req: Request): NextRequest => {
 		}
 	}
 
-	return new NextRequest(url, { method: req.method, headers, body });
+	return new NextRequest(url, { method: req.method, headers, body, signal });
 };
 
 const pipeWebResponse = async (
@@ -66,7 +66,13 @@ export const wrapAppRouteHandler = (handler: AppRouteHandler): RequestHandler =>
 	return (req, res) => {
 		void (async () => {
 			try {
-				const nextReq = createNextRequest(req);
+				// request.signal aborts when the client leaves mid-stream (reload, navigation, closed tab);
+				// handlers keep running and use it to finish the work server-side.
+				const clientGone = new AbortController();
+				res.on("close", () => {
+					if (!res.writableFinished) clientGone.abort();
+				});
+				const nextReq = createNextRequest(req, clientGone.signal);
 				const webResponse = await handler(nextReq);
 				await pipeWebResponse(res, webResponse);
 			} catch (error) {

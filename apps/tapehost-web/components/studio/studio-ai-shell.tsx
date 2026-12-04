@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
+import { differenceInMinutes } from "date-fns";
 import { toast } from "sonner";
 import { FileCode2, FolderOpen, UploadCloud } from "lucide-react";
 import MatrixOrb from "@/components/ui/matrix-orb";
@@ -187,6 +188,32 @@ export function StudioAiShell({
 		[activeSessionRow, chatId],
 	);
 
+	// Reload (or return) while the server is still generating: the prompt is saved but the reply
+	// isn't yet. The server finishes and saves it on its own; the workspace polls until it lands.
+	const resumedGeneration =
+		!busy &&
+		messages.at(-1)?.role === "user" &&
+		activeChatSummary !== null &&
+		differenceInMinutes(new Date(), new Date(activeChatSummary.updatedAt)) < 5;
+
+	// Replies the server saved while we were away show up without a manual refresh.
+	useEffect(() => {
+		if (busy || !activeChatMessages) return;
+		if (loadedChatKeyRef.current !== `${activeProjectId}:${activeChatId ?? ""}`) {
+			return;
+		}
+		if (activeChatMessages.length > messages.length) {
+			resetThread(activeChatMessages, true);
+		}
+	}, [
+		activeChatId,
+		activeChatMessages,
+		activeProjectId,
+		busy,
+		messages.length,
+		resetThread,
+	]);
+
 	const refreshPreview = useCallback(() => {
 		if (!iframeRef.current || !effectivePreview) return;
 		const sep = effectivePreview.includes("?") ? "&" : "?";
@@ -253,7 +280,7 @@ export function StudioAiShell({
 					}).catch(() => {});
 				}
 
-				await runPrompt(trimmed, targetProjectId, async (newLines) => {
+				await runPrompt(trimmed, targetProjectId, targetChatId, async (newLines) => {
 					if (targetChatId) {
 						await onAppendMessages(targetChatId, newLines);
 					}
@@ -374,13 +401,13 @@ export function StudioAiShell({
 										files={m.files}
 									/>
 								))}
-								{(busy || streamText || rawStream) && (
+								{(busy || resumedGeneration || streamText || rawStream) && (
 									<div className="space-y-2.5">
 										<div className="flex items-center gap-2">
 											<AiStatus state={phaseToAiStatus(phase)} />
-											{statusLine ? (
+											{statusLine || resumedGeneration ? (
 												<span className="truncate text-xs text-muted-foreground">
-													{statusLine}
+													{statusLine || "Still generating in the background…"}
 												</span>
 											) : null}
 										</div>

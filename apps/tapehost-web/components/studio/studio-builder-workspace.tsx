@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useRouter } from "next/router";
+import { differenceInMinutes } from "date-fns";
 import { toast } from "sonner";
 import { StudioAiShell } from "@/components/studio/studio-ai-shell";
 import type { StudioChatLine } from "@/lib/use-studio-codegen";
@@ -27,7 +28,18 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 		chatIdFromQuery ?? activeSession?.chats?.[0]?.id ?? null;
 	const { data: activeChat } = api.studio.getChat.useQuery(
 		{ chatId: resolvedChatId ?? "" },
-		{ enabled: Boolean(resolvedChatId) },
+		{
+			enabled: Boolean(resolvedChatId),
+			// The prompt is saved first and the server saves the reply when generation ends, even if
+			// this tab was closed or reloaded meanwhile. Poll until the reply lands (give up after 5 min).
+			refetchInterval: (query) => {
+				const chat = query.state.data;
+				const waitingForReply =
+					chat?.messages.at(-1)?.role === "user" &&
+					differenceInMinutes(new Date(), new Date(chat.updatedAt)) < 5;
+				return waitingForReply ? 3000 : false;
+			},
+		},
 	);
 
 	const createSession = api.studio.create.useMutation();

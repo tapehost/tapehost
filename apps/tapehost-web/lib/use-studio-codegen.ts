@@ -109,7 +109,13 @@ export function useStudioCodegen(
 	);
 
 	const streamGeneration = useCallback(
-		async (prompt: string, pid: string, isEdit: boolean) => {
+		async (
+			prompt: string,
+			pid: string,
+			isEdit: boolean,
+			// When set, the server saves the reply to this chat even if we disconnect mid-stream.
+			save?: { chatId: string; assistantMessageId: string },
+		) => {
 			setPhase("generating");
 			setStreaming(true);
 			setStatusLine("Generating…");
@@ -117,6 +123,7 @@ export function useStudioCodegen(
 			const response = await studioFetch(pid, "/generate-ai-code-stream", {
 				prompt,
 				isEdit,
+				...save,
 			});
 
 			if (!response.ok) {
@@ -227,6 +234,7 @@ export function useStudioCodegen(
 		async (
 			prompt: string,
 			pid: string,
+			chatId: string | null,
 			onPersist?: (newLines: StudioChatLine[]) => Promise<void> | void,
 		) => {
 			const userMsg: StudioChatLine = {
@@ -234,18 +242,23 @@ export function useStudioCodegen(
 				role: "user",
 				content: prompt,
 			};
+			// Same id for the server's save and ours (upsert by id), so the reply is never duplicated.
+			const assistantMessageId = `a-${Date.now()}`;
 			setMessages((prev) => [...prev, userMsg]);
 			setStreamText("");
 			setRawStream("");
 			setStreamedFiles([]);
 
 			try {
+				// Saved before anything streams: a reload mid-generation still shows the prompt.
+				await onPersist?.([userMsg]);
 				await provisionSandbox(pid);
 
 				const firstPass = await streamGeneration(
 					prompt,
 					pid,
 					appliedOnce.current,
+					chatId ? { chatId, assistantMessageId } : undefined,
 				);
 				let appliedFiles = extractFilePaths(firstPass.generatedCode);
 				let buildPassed = true;
@@ -290,7 +303,7 @@ export function useStudioCodegen(
 							: "Done.");
 
 				const aiMsg: StudioChatLine = {
-					id: `a-${Date.now()}`,
+					id: assistantMessageId,
 					role: buildPassed ? "ai" : "error",
 					content: aiContent,
 					files: appliedFiles.length > 0 ? appliedFiles : undefined,
@@ -300,7 +313,7 @@ export function useStudioCodegen(
 				setRawStream("");
 				setStreamedFiles([]);
 				setMessages((prev) => [...prev, aiMsg]);
-				await onPersist?.([userMsg, aiMsg]);
+				await onPersist?.([aiMsg]);
 			} catch (error) {
 				setPhase("error");
 				setStreaming(false);
@@ -308,7 +321,7 @@ export function useStudioCodegen(
 					error instanceof Error ? error.message : "Something went wrong";
 				setStatusLine(msg);
 				const errMsg: StudioChatLine = {
-					id: `e-${Date.now()}`,
+					id: assistantMessageId,
 					role: "error",
 					content:
 						msg.includes("403") || msg.includes("Not authorized")

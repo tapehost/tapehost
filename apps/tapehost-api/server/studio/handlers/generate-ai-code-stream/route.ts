@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { streamText } from 'ai';
 import { consumeBuilderGeneration } from '@/server/services/builder-usage';
+import { appendStudioChatMessages } from '@/server/services/studio-session';
+import { POST as applyAiCode } from '../apply-ai-code-stream/route.js';
 import { studioModel, studioTemperature } from '../../config.js';
 import { selectFilesForEdit, getFileContents, formatFilesForAI } from '../../lib/context-selector.js';
 import { executeSearchPlan, formatSearchResultsForAI, selectTargetFile } from '../../lib/file-search-executor.js';
@@ -55,7 +57,7 @@ function analyzeUserPreferences(messages: ConversationMessage[]): {
 
 export async function POST(request: NextRequest) {
   try {
-    const { prompt, context, isEdit = false } = await request.json();
+    const { prompt, context, isEdit = false, chatId, assistantMessageId } = await request.json();
     const model = studioModel;
     const runtime = getStudioRuntime();
     
@@ -127,8 +129,29 @@ export async function POST(request: NextRequest) {
     const stream = new TransformStream();
     const writer = stream.writable.getWriter();
     
+    // Same filtering the client applies to the streamed conversational text.
+    let conversationText = '';
+
+    // Saves the assistant reply server-side so a reload or closed tab never loses it.
+    // The client later writes the same message id with the build outcome (upsert by id).
+    const persistAssistantMessage = async (message: { role: 'ai' | 'error'; content: string; files?: string[] }) => {
+      if (!chatId || !assistantMessageId) return;
+      await appendStudioChatMessages(chatId, getStudioActor().organizationId, [
+        { id: assistantMessageId, ...message },
+      ]);
+    };
+
     // Function to send progress updates with flushing
     const sendProgress = async (data: any) => {
+      if (data.type === 'conversation' && typeof data.text === 'string') {
+        const text = data.text
+          .replace(/<package>[^<]*<\/package>/g, '')
+          .replace(/<packages>[^<]*<\/packages>/g, '')
+          .trim();
+        if (text && !text.includes('<file') && !text.includes('className=')) {
+          conversationText += `${text} `;
+        }
+      }
       const message = `data: ${JSON.stringify(data)}\n\n`;
       try {
         await writer.write(encoder.encode(message));
@@ -1274,6 +1297,20 @@ It's better to have 3 complete files than 10 incomplete files.`
         }
         
         
+        // Save the reply before telling the client we're done, so the client's later
+        // write (with the build outcome) always lands after this one.
+        const generatedFiles = [
+          ...new Set([...generatedCode.matchAll(/<file\s+path="([^"]+)">/g)].map((m) => m[1].trim())),
+        ];
+        const generatedSummary =
+          conversationText.trim() ||
+          `Generated ${generatedFiles.length} file${generatedFiles.length === 1 ? '' : 's'}.`;
+        await persistAssistantMessage({
+          role: 'ai',
+          content: generatedSummary,
+          files: generatedFiles.length > 0 ? generatedFiles : undefined,
+        });
+
         // Send completion with packages info
         await sendProgress({ 
           type: 'complete', 
@@ -1285,6 +1322,48 @@ It's better to have 3 complete files than 10 incomplete files.`
           packagesToInstall: packagesToInstall.length > 0 ? packagesToInstall : undefined,
           warnings: truncationWarnings.length > 0 ? truncationWarnings : undefined
         });
+
+        // The client left mid-stream (reload, navigation, closed tab): nothing else will apply
+        // this code to the sandbox, so do it here and record the outcome in the chat.
+        if (request.signal.aborted && chatId && assistantMessageId && generatedCode) {
+          const applyResponse = await applyAiCode(
+            new NextRequest('http://localhost/api/studio/apply-ai-code-stream', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ response: generatedCode, isEdit, packages: [] }),
+            }),
+          );
+          if (!applyResponse.ok || !applyResponse.body) {
+            throw new Error(`Apply failed after the client left: ${applyResponse.status}`);
+          }
+          let buildPassed = true;
+          let buildError: string | undefined;
+          const applyReader = applyResponse.body.getReader();
+          const applyDecoder = new TextDecoder();
+          let applyBuffer = '';
+          for (;;) {
+            const { done, value } = await applyReader.read();
+            if (done) break;
+            applyBuffer += applyDecoder.decode(value, { stream: true });
+            const applyLines = applyBuffer.split('\n');
+            applyBuffer = applyLines.pop() ?? '';
+            for (const line of applyLines) {
+              if (!line.startsWith('data: ')) continue;
+              const event = JSON.parse(line.slice(6));
+              if (event.type === 'complete') {
+                buildPassed = event.buildPassed ?? true;
+                buildError = event.buildError;
+              }
+            }
+          }
+          await persistAssistantMessage({
+            role: buildPassed ? 'ai' : 'error',
+            content: buildPassed
+              ? generatedSummary
+              : `Files updated, but \`npm run build\` failed:\n\n\`\`\`\n${buildError}\n\`\`\``,
+            files: generatedFiles.length > 0 ? generatedFiles : undefined,
+          });
+        }
         
         // Track edit in conversation history
         if (isEdit && editContext && runtime.conversationState) {
@@ -1331,6 +1410,10 @@ It's better to have 3 complete files than 10 incomplete files.`
             error: (error as Error).message 
           });
         }
+        // Keep the failure in the chat even if the client is gone (the client overwrites it by id when present).
+        await persistAssistantMessage({ role: 'error', content: (error as Error).message }).catch((persistError) =>
+          console.error('[generate-ai-code-stream] Failed to persist error message:', persistError),
+        );
       } finally {
         await writer.close();
       }
