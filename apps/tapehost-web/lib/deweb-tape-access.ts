@@ -19,11 +19,6 @@ const TESTNET_PROFILES = new Set([
 	"public-testnet-1952",
 ]);
 
-const LOCAL_FORK_PROFILES = new Set([
-	"local-fork",
-	"operator-delegated-fork",
-	"operator-mainnet-fork",
-]);
 
 export type TapeBindingAccessState =
 	| "live"
@@ -60,11 +55,11 @@ function networkLabel(profile: string | null, chainId: number): string {
 	if (profile && TESTNET_PROFILES.has(profile)) {
 		return `X Layer Testnet (chain ${chainId})`;
 	}
-	if (profile === "operator-mainnet-fork") {
-		return `Mainnet local fork (chain ${chainId})`;
-	}
-	if (profile && LOCAL_FORK_PROFILES.has(profile)) {
-		return `Local fork (chain ${chainId})`;
+	if (
+		profile === "operator-mainnet-196" ||
+		profile === "operator-mainnet-fork"
+	) {
+		return `X Layer Mainnet (chain ${chainId})`;
 	}
 	if (chainId === 1952) {
 		return `X Layer Testnet (chain ${chainId})`;
@@ -117,13 +112,6 @@ function isTapeUrlReady(
 	profile: string | null,
 	snap: DewebPublishSnapshot,
 ): boolean {
-	if (
-		profile &&
-		LOCAL_FORK_PROFILES.has(profile) &&
-		profile !== "operator-mainnet-fork"
-	) {
-		return false;
-	}
 	if (snap.tapeUrlReady === true) {
 		return true;
 	}

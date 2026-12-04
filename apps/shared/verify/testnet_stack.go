@@ -75,6 +75,11 @@ func TestnetStack(args []string) error {
 			return err
 		}
 	}
+	if strings.TrimSpace(addrs.Transistors) != "" {
+		if err := hasCode("transistors", addrs.Transistors); err != nil {
+			return err
+		}
+	}
 
 	if err := checkMainnetPinSeparation(cfg, client, ctx, addrs); err != nil {
 		return err

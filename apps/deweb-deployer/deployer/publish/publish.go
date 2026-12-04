@@ -9,25 +9,33 @@ import (
 	"tapeout/apps/shared/env"
 )
 
+func normalizePublishProfile(p NetworkProfile) NetworkProfile {
+	switch strings.TrimSpace(string(p)) {
+	case string(ProfileOperatorMainnetFork):
+		return ProfileOperatorMainnet196
+	default:
+		return p
+	}
+}
+
 // PublishSite uploads build artifacts to DeWEB SiteRegistry for the given profile.
 func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error) {
+	req.Profile = normalizePublishProfile(req.Profile)
 	if err := validateRequest(&req); err != nil {
 		return PublishResult{}, err
 	}
 
 	var maxBytes int64
 	switch req.Profile {
-	case ProfileLocalFork:
-		maxBytes = 0 // production SiteRegistry uses chunking; no in-repo byte cap for fork proofs
 	case ProfilePublicTestnet1952, ProfileOperatorTestnet1952:
 		maxBytes = TestnetHarnessMaxFileBytes
-	case ProfileOperatorMainnetFork:
+	case ProfileOperatorMainnet196:
 		maxBytes = 0
 	}
 
 	var artifacts []Artifact
 	if req.TapeBindOnly {
-		if req.Profile != ProfileOperatorTestnet1952 && req.Profile != ProfileOperatorMainnetFork {
+		if req.Profile != ProfileOperatorTestnet1952 && req.Profile != ProfileOperatorMainnet196 {
 			return PublishResult{}, fmt.Errorf("%w: tape bind only supports operator profiles", ErrPolicyMismatch)
 		}
 	} else {
@@ -52,12 +60,10 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 			}
 			if rpc == "" {
 				switch req.Profile {
-				case ProfileLocalFork:
-					rpc = env.LocalAnvilRPC()
 				case ProfilePublicTestnet1952, ProfileOperatorTestnet1952:
 					rpc = cfg.XLayerTestnetRPC
-				case ProfileOperatorMainnetFork:
-					rpc = env.LocalAnvilRPC()
+				case ProfileOperatorMainnet196:
+					rpc = cfg.XLayerMainnetRPC
 				}
 			}
 			if req.RepoRoot == "" {
@@ -68,10 +74,6 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 	}
 
 	switch req.Profile {
-	case ProfileLocalFork:
-		p := &localForkPublisher{client: client, bin: req.FoundryBin, req: req}
-		res, err := p.publish(ctx, artifacts)
-		return res, err
 	case ProfileOperatorTestnet1952:
 		root := req.RepoRoot
 		if root == "" {
@@ -101,7 +103,7 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 			return publishOperatorTapeBindOnly(ctx, req)
 		}
 		return publishOperatorTestnet1952(ctx, req, artifacts)
-	case ProfileOperatorMainnetFork:
+	case ProfileOperatorMainnet196:
 		root := req.RepoRoot
 		if root == "" {
 			cfg, err := env.Load()
@@ -120,7 +122,7 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 				req.FoundryBin = cfg.FoundryBin
 			}
 			if req.RPC == "" {
-				req.RPC = env.LocalAnvilRPC()
+				req.RPC = cfg.XLayerMainnetRPC
 			}
 		}
 		if req.TapeBindOnly {
@@ -129,33 +131,7 @@ func PublishSite(ctx context.Context, req PublishRequest) (PublishResult, error)
 			}
 			return publishOperatorTapeBindOnly(ctx, req)
 		}
-		return publishOperatorMainnetFork(ctx, req, artifacts)
-	case ProfileOperatorDelegatedFork:
-		bin := req.FoundryBin
-		rpc := req.RPC
-		if bin == "" || rpc == "" {
-			cfg, err := env.Load()
-			if err != nil {
-				return PublishResult{}, err
-			}
-			if bin == "" {
-				bin = cfg.FoundryBin
-			}
-			if rpc == "" {
-				rpc = env.LocalAnvilRPC()
-			}
-		}
-		signing := resolveOperatorSigningClient(&req)
-		if signing == nil {
-			return PublishResult{}, fmt.Errorf("%w: TAPEHOST_API_URL and signing token required", ErrOperatorPublishMeta)
-		}
-		txSigner := newOperatorTxSigner(req, bin, rpc, signing)
-		p := &operatorDelegatedPublisher{
-			client:   client,
-			req:      req,
-			txSigner: txSigner,
-		}
-		return p.publish(ctx, artifacts)
+		return publishOperatorMainnet196(ctx, req, artifacts)
 	case ProfilePublicTestnet1952:
 		if strings.TrimSpace(os.Getenv("TAPEHOST_LEGACY_MIGRATION_TOOL")) != "1" {
 			return PublishResult{}, fmt.Errorf(

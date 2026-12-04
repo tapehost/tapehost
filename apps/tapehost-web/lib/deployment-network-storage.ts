@@ -11,7 +11,7 @@ export function readStoredDeployNetwork(
 	const raw = localStorage.getItem(`${PREFIX}${applicationId}`);
 	if (
 		raw === "operator-testnet-1952" ||
-		raw === "operator-mainnet-fork"
+		raw === "operator-mainnet-196"
 	) {
 		return raw;
 	}

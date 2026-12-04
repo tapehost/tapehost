@@ -33,12 +33,15 @@ describe("static deploy gas preflight", () => {
 	});
 
 	it("builds ack from preflight result", () => {
-		const ack = gasPreflightAckFromResult({
-			estimate: { status: "ok", estimateDigest: "digest-1" },
-		} as never);
+		const ack = gasPreflightAckFromResult(
+			{
+				estimate: { status: "ok", estimateDigest: "digest-1" },
+			} as never,
+			{ proceedDespiteLowBalance: false },
+		);
 		expect(ack).toEqual({
 			estimateDigest: "digest-1",
-			proceedDespiteLowBalance: true,
+			proceedDespiteLowBalance: false,
 		});
 	});
 });

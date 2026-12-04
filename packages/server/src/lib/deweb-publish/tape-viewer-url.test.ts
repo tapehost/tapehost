@@ -24,7 +24,7 @@ describe("tape-viewer-url", () => {
 
 	it("builds mainnet fork paths at site root", () => {
 		const snap = {
-			profile: "operator-mainnet-fork",
+			profile: "operator-mainnet-196",
 			chainId: 196,
 		} as const;
 		expect(tapeViewerUrlForName("11.2.0.tape", snap as never)).toBe(
@@ -42,7 +42,7 @@ describe("tape-viewer-url", () => {
 		).toBe(`/testnet/${c}`);
 		expect(
 			tapeViewerUrlForContainer(c, {
-				profile: "operator-mainnet-fork",
+				profile: "operator-mainnet-196",
 				chainId: 196,
 			} as never),
 		).toBe(`/${c}`);

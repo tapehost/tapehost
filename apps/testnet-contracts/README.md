@@ -1,6 +1,6 @@
 # testnet-contracts
 
-Foundry project for a **TapeKit-compatible DeWEB stack** on X Layer testnet (chain **1952**). Tapehost testnet bytecode mirrors TapeKit interfaces (`vendor/TapeKit/SPEC.md` §B); it is not a byte-identical copy of production TapeOut proxies on mainnet.
+Foundry project for a **TapeKit L2 fee-parity DeWEB stack** on X Layer testnet (chain **1952**). Operator publishes use the same steps and **wei fees** as mainnet **196** (transistor mint, tapeout, paid open). This is not production TapeOut bytecode; see [docs/SPIKE_L2_1952.md](docs/SPIKE_L2_1952.md).
 
 ```
 contracts/     TapeoutTestnet*.sol (factory, processor, opener, site registry, domain binding)

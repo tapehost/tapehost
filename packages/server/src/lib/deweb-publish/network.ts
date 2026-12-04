@@ -1,18 +1,17 @@
 /**
- * DeWEB / Tape publishing environments. Chain ID alone is not sufficient (e.g. 1952 fork vs public testnet).
+ * DeWEB / Tape publishing environments. Chain ID alone is not sufficient (e.g. 1952 harness vs public testnet).
  */
 export const DEWEB_NETWORK_PROFILES = [
 	"operator-testnet-1952",
+	"operator-mainnet-196",
 	"operator-mainnet-fork",
 	"public-testnet-1952",
-	"local-fork",
-	"operator-delegated-fork",
 ] as const;
 
 /** Networks users may choose at deploy/redeploy time (v1). */
 export const DEPLOYABLE_DEWEB_NETWORK_PROFILES = [
 	"operator-testnet-1952",
-	"operator-mainnet-fork",
+	"operator-mainnet-196",
 ] as const;
 
 export type DeployableDeWebNetworkProfile =
@@ -36,7 +35,22 @@ const PROFILE_SET = new Set<string>(DEWEB_NETWORK_PROFILES);
 export function isDeWebNetworkProfile(
 	value: string | undefined | null,
 ): value is DeWebNetworkProfile {
-	return typeof value === "string" && PROFILE_SET.has(value);
+	if (typeof value !== "string") {
+		return false;
+	}
+	if (value === "operator-mainnet-fork") {
+		return true;
+	}
+	return PROFILE_SET.has(value);
+}
+
+export function legacyMainnetProfileAlias(
+	profile: string | undefined | null,
+): DeWebNetworkProfile | null {
+	if (profile === "operator-mainnet-fork") {
+		return "operator-mainnet-196";
+	}
+	return null;
 }
 
 export function resolveDeWebNetworkProfile(snap: {
@@ -44,6 +58,10 @@ export function resolveDeWebNetworkProfile(snap: {
 	networkProfile?: string;
 }): DeWebNetworkProfile | null {
 	const raw = snap.networkProfile ?? snap.profile;
+	const aliased = legacyMainnetProfileAlias(raw);
+	if (aliased) {
+		return aliased;
+	}
 	if (isDeWebNetworkProfile(raw)) {
 		return raw;
 	}
@@ -54,8 +72,7 @@ export function resolveDeWebNetworkProfile(snap: {
 export const NETWORK_PROFILE_CHAIN_ID: Partial<Record<DeWebNetworkProfile, number>> = {
 	"operator-testnet-1952": 1952,
 	"public-testnet-1952": 1952,
-	"local-fork": 1952,
-	"operator-delegated-fork": 1952,
+	"operator-mainnet-196": 196,
 	"operator-mainnet-fork": 196,
 };
 
@@ -82,32 +99,23 @@ export function isPublicXLayerTestnetProfile(
 	);
 }
 
-export function isLocalForkProfile(profile: DeWebNetworkProfile | null): boolean {
-	return (
-		profile === "local-fork" ||
-		profile === "operator-delegated-fork" ||
-		profile === "operator-mainnet-fork"
-	);
-}
-
-export function isOperatorMainnetForkProfile(
+export function isOperatorMainnet196Profile(
 	profile: DeWebNetworkProfile | null,
 ): boolean {
-	return profile === "operator-mainnet-fork";
+	return (
+		profile === "operator-mainnet-196" || profile === "operator-mainnet-fork"
+	);
 }
 
 /** Tape viewer routes: `/testnet/{name|container}` vs root paths for mainnet. */
 export function isTestnetTapeViewerProfile(
 	profile: DeWebNetworkProfile | null,
 ): boolean {
-	if (!profile || isOperatorMainnetForkProfile(profile)) {
+	if (!profile || isOperatorMainnet196Profile(profile)) {
 		return false;
 	}
 	return (
-		profile === "operator-testnet-1952" ||
-		profile === "public-testnet-1952" ||
-		profile === "local-fork" ||
-		profile === "operator-delegated-fork"
+		profile === "operator-testnet-1952" || profile === "public-testnet-1952"
 	);
 }
 
@@ -116,12 +124,9 @@ export function networkDisplayName(profile: DeWebNetworkProfile | null): string 
 		case "operator-testnet-1952":
 		case "public-testnet-1952":
 			return "X Layer Testnet";
-		case "local-fork":
-			return "Local fork (1952)";
-		case "operator-delegated-fork":
-			return "Operator delegated fork";
+		case "operator-mainnet-196":
 		case "operator-mainnet-fork":
-			return "Mainnet (local fork)";
+			return "X Layer Mainnet";
 		default:
 			return "unknown";
 	}

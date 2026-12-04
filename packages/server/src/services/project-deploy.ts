@@ -11,7 +11,7 @@ export type DeployProjectInput = {
 	projectId: string;
 	title?: string;
 	description?: string;
-	networkProfile?: "operator-testnet-1952" | "operator-mainnet-fork";
+	networkProfile?: "operator-testnet-1952" | "operator-mainnet-196";
 };
 
 export const prepareProjectDeploy = async (

@@ -48,7 +48,6 @@ import {
 	stripTraefikLabels,
 } from "@tapehost/server/services/permission";
 import { serviceColumns } from "@tapehost/server/services/project";
-import { MAINNET_DEPLOY_UNAVAILABLE_MESSAGE } from "@tapehost/server/lib/deweb-publish/deployment-networks";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
@@ -1128,14 +1127,6 @@ export const projectRouter = createTRPCRouter({
 					message: "commitCliDeploy requires a CLI-sourced project",
 				});
 			}
-			const { assertMainnetForkDeployRequestedAllowed } = await import(
-				"@tapehost/server/lib/deweb-publish/deployment-networks"
-			);
-			try {
-				assertMainnetForkDeployRequestedAllowed(input.networkProfile);
-			} catch (error) {
-				throwDeploymentGasValidationError(error);
-			}
 			if (!(await stagedCliZipExists(input.deploymentId))) {
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",
@@ -1163,10 +1154,7 @@ function throwDeploymentGasValidationError(error: unknown): never {
 	const message =
 		error instanceof Error ? error.message : "deployment gas preflight failed";
 	throw new TRPCError({
-		code:
-			message === MAINNET_DEPLOY_UNAVAILABLE_MESSAGE
-				? "BAD_REQUEST"
-				: "PRECONDITION_FAILED",
+		code: "PRECONDITION_FAILED",
 		message,
 	});
 }

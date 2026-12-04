@@ -91,7 +91,7 @@ export const deploymentRouter = createTRPCRouter({
 		.input(
 			apiFindAllByApplication.extend({
 				networkProfile: z
-					.enum(["operator-testnet-1952", "operator-mainnet-fork"])
+					.enum(["operator-testnet-1952", "operator-mainnet-196"])
 					.optional(),
 			}),
 		)

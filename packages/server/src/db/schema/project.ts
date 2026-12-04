@@ -120,7 +120,7 @@ export const apiDeployProject = z.object({
 	title: z.string().optional(),
 	description: z.string().optional(),
 	networkProfile: z
-		.enum(["operator-testnet-1952", "operator-mainnet-fork"])
+		.enum(["operator-testnet-1952", "operator-mainnet-196"])
 		.optional(),
 	gasPreflightAck: z
 		.object({

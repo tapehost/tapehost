@@ -40,7 +40,6 @@ import {
 	Smartphone,
 	Star,
 	Tags,
-	Trash2,
 	User,
 	Users,
 	Vault,
@@ -53,6 +52,7 @@ import { toast } from "sonner";
 import { TrialBanner } from "@/components/dashboard/billing/trial-banner";
 import { OperatorFundingBannerBar } from "@/components/dashboard/operator/operator-funding-ux";
 import { AddOrganization } from "@/components/dashboard/organization/handle-organization";
+import { LeaveOrganizationDialog } from "@/components/dashboard/organization/leave-organization-dialog";
 import { ProjectBreadcrumbNav } from "@/components/shared/advance-breadcrumb";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { OrganizationLogo } from "@/components/shared/organization-logo";
@@ -811,8 +811,6 @@ function SidebarLogo() {
 	} = api.organization.all.useQuery(undefined, { enabled: canFetchUserData });
 	const { mutateAsync: setDefaultOrganization, isPending: isSettingDefault } =
 		api.organization.setDefault.useMutation();
-	const { mutateAsync: leaveOrganization } =
-		api.organization.leave.useMutation();
 	const { isMobile } = useSidebar();
 	const isCollapsed = state === "collapsed" && !isMobile;
 	const { data: activeOrganization } = api.organization.active.useQuery(
@@ -926,7 +924,27 @@ function SidebarLogo() {
 	const showAccountInOrgSelector = !activeOrganization;
 	const accountHeaderLoading =
 		canFetchUserData && showAccountInOrgSelector && profilePending;
-	const [leavingOrgId, setLeavingOrgId] = useState<string | null>(null);
+	const ownedOrgCount = useMemo(
+		() =>
+			organizations?.filter((org) => org.ownerId === session?.user?.id)
+				.length ?? 0,
+		[organizations, session?.user?.id],
+	);
+
+	const handleAfterLeaveOrganization = async () => {
+		const { data: nextOrgs } = await refetch();
+		const fallback =
+			nextOrgs?.find((item) => item.members?.[0]?.isDefault) ??
+			nextOrgs?.[0];
+		if (fallback) {
+			await authClient.organization.setActive({
+				organizationId: fallback.id,
+			});
+		}
+		await utils.user.session.invalidate();
+		await utils.organization.active.invalidate();
+		window.location.reload();
+	};
 
 	return (
 		<>
@@ -1037,7 +1055,8 @@ function SidebarLogo() {
 													org.ownerId === session?.user?.id ||
 													membership?.role === "owner";
 												const canLeaveOrganization =
-													!isDefault && !isOrgOwner && !!membership?.id;
+													!!membership?.id &&
+													(!isOrgOwner || ownedOrgCount > 1);
 												return (
 													<CommandItem
 														key={org.id}
@@ -1137,58 +1156,21 @@ function SidebarLogo() {
 																>
 																	<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
 																</Button>
-															) : canLeaveOrganization ? (
-																<DialogAction
-																	title="Leave organization?"
-																	description={`You will lose access to ${org.name}. You can rejoin if someone invites you again.`}
-																	type="destructive"
-																	confirmLabel="Leave"
-																	cancelLabel="Stay"
-																	onClick={async () => {
-																		setLeavingOrgId(org.id);
-																		try {
-																			await leaveOrganization({
-																				organizationId: org.id,
-																			});
-																			toast.success(`Left ${org.name}`);
-																			const { data: nextOrgs } =
-																				await refetch();
-																			const fallback =
-																				nextOrgs?.find(
-																					(item) =>
-																						item.members?.[0]?.isDefault,
-																				) ?? nextOrgs?.[0];
-																			if (fallback) {
-																				await authClient.organization.setActive(
-																					{
-																						organizationId: fallback.id,
-																					},
-																				);
-																			}
-																			await utils.user.session.invalidate();
-																			await utils.organization.active.invalidate();
-																			window.location.reload();
-																		} catch (error) {
-																			toast.error(
-																				error instanceof Error
-																					? error.message
-																					: "Could not leave organization",
-																			);
-																		} finally {
-																			setLeavingOrgId(null);
-																		}
-																	}}
+															) : null}
+															{canLeaveOrganization ? (
+																<div
+																	onClick={(e) => e.stopPropagation()}
+																	onKeyDown={(e) => e.stopPropagation()}
 																>
-																	<Button
-																		variant="ghost"
-																		size="icon"
-																		className="group hover:bg-red-500/10"
-																		title="Leave organization"
-																		isLoading={leavingOrgId === org.id}
-																	>
-																		<Trash2 className="size-4 text-primary group-hover:text-red-500" />
-																	</Button>
-																</DialogAction>
+																	<LeaveOrganizationDialog
+																		organizationId={org.id}
+																		organizationName={org.name}
+																		isOwner={isOrgOwner}
+																		onCompleted={
+																			handleAfterLeaveOrganization
+																		}
+																	/>
+																</div>
 															) : null}
 														</div>
 													</CommandItem>

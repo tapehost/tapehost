@@ -1,3 +1,5 @@
+import path from "node:path";
+
 declare const __TAPEHOST_DEFAULT_API_URL__: string | undefined;
 declare const __TAPEHOST_DEFAULT_WEB_URL__: string | undefined;
 
@@ -21,8 +23,25 @@ function bakedWebUrl(): string {
   return FALLBACK_WEB_URL;
 }
 
+const WORKSPACE_CLI_ENTRY = /[/\\]packages[/\\]tapehost-cli[/\\]/;
+
+/** True when running the monorepo workspace CLI (not the published npm global). */
+export function isWorkspaceCliEntry(entryPath = process.argv[1]): boolean {
+  if (!entryPath?.trim()) {
+    return false;
+  }
+  return WORKSPACE_CLI_ENTRY.test(path.resolve(entryPath));
+}
+
 export function isMonorepoDevCli(): boolean {
-  return process.env.TAPEHOST_CLI_DEV === "1";
+  const explicit = process.env.TAPEHOST_CLI_DEV?.trim();
+  if (explicit === "1") {
+    return true;
+  }
+  if (explicit === "0") {
+    return false;
+  }
+  return isWorkspaceCliEntry();
 }
 
 export function isLocalApiUrl(apiUrl: string): boolean {

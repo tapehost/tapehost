@@ -75,10 +75,10 @@ describe("resolveOperatorPublishPlan", () => {
 			applicationId: "app-1",
 			deploymentId: "dep-1",
 			queueId: "q-1",
-			networkProfile: "operator-mainnet-fork",
+			networkProfile: "operator-mainnet-196",
 		});
 
-		expect(plan.profile).toBe("operator-mainnet-fork");
+		expect(plan.profile).toBe("operator-mainnet-196");
 		expect(plan.chainId).toBe(196);
 	});
 

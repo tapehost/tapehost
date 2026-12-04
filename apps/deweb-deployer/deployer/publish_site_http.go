@@ -49,8 +49,8 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 
 	pk := strings.TrimSpace(spec.PrivateKey)
 	if profile == publish.ProfileOperatorTestnet1952 ||
-		profile == publish.ProfileOperatorMainnetFork ||
-		profile == publish.ProfileOperatorDelegatedFork {
+		profile == publish.ProfileOperatorMainnet196 ||
+		profile == publish.ProfileOperatorMainnetFork {
 		pk = ""
 	}
 	if pk == "" && profile == publish.ProfilePublicTestnet1952 && legacyMigration {
@@ -65,8 +65,6 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 
 	containerPolicy := publish.ContainerNewPerDeployment
 	if strings.TrimSpace(spec.ContainerPolicy) == string(publish.ContainerReuseExisting) {
-		containerPolicy = publish.ContainerReuseExisting
-	} else if profile == publish.ProfileOperatorDelegatedFork {
 		containerPolicy = publish.ContainerReuseExisting
 	} else if strings.TrimSpace(spec.Container) != "" {
 		containerPolicy = publish.ContainerReuseExisting
@@ -83,13 +81,8 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 		PrivateKey:          pk,
 		PatchViewerDefaults: false,
 	}
-	if profile == publish.ProfileLocalFork {
-		req = LocalProofPublishRequest(cfg, spec.ArtifactDir)
-		req.DeploymentID = spec.DeploymentID
-		req.FallbackPath = fallback
-	}
-	if profile == publish.ProfileOperatorDelegatedFork ||
-		profile == publish.ProfileOperatorTestnet1952 ||
+	if profile == publish.ProfileOperatorTestnet1952 ||
+		profile == publish.ProfileOperatorMainnet196 ||
 		profile == publish.ProfileOperatorMainnetFork {
 		req.PrivateKey = ""
 		req.Container = strings.TrimSpace(spec.Container)

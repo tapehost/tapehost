@@ -28,7 +28,16 @@ func publishOperatorTestnet1952(ctx context.Context, req PublishRequest, arts []
 		}
 	}
 	read := &FoundryClient{Bin: bin, RPC: rpc}
+
+	if req.ContainerPolicy == ContainerReuseExisting && req.chain != nil {
+		txSigner := &operatorTxSigner{req: req, testChain: req.chain}
+		return publishOperatorReuse(ctx, req, arts, read, txSigner)
+	}
+
 	signing := resolveOperatorSigningClient(&req)
+	if req.signing != nil {
+		signing = req.signing
+	}
 	if signing == nil {
 		return PublishResult{}, fmt.Errorf("%w: TAPEHOST_API_URL and signing token required", ErrOperatorPublishMeta)
 	}
@@ -48,6 +57,21 @@ func publishOperatorTestnet1952(ctx context.Context, req PublishRequest, arts []
 	addrs, err := loadHarnessAddrs(root)
 	if err != nil {
 		return PublishResult{}, err
+	}
+	if tapekit, err := processorSupportsTapekitTapeout(ctx, read, addrs.Processor); err != nil {
+		return PublishResult{}, err
+	} else if tapekit {
+		res, err := publishOperatorTestnetTapekitNew(ctx, req, arts, chain, read, txSigner, addrs)
+		if err != nil {
+			return res, err
+		}
+		if req.PatchViewerDefaults {
+			if warn := PatchTestnetViewerDefaults(root, res.Container, res.TokenID); warn != nil {
+				return res, fmt.Errorf("published ok but viewer patch failed: %w", warn)
+			}
+		}
+		res = operatorFinalizeTapeBinding(ctx, read, txSigner, req, addrs, res)
+		return res, nil
 	}
 	p := &testnetHarnessPublisher{
 		client: chain,
@@ -96,13 +120,24 @@ func publishOperatorReuse(
 	processor := req.Processor
 	tokenID := req.TokenID
 
-	chainID, err := read.ChainID(ctx)
+	chainReader := ChainClient(read)
+	if req.chain != nil {
+		chainReader = req.chain
+	}
+	chainID, err := chainReader.ChainID(ctx)
 	if err != nil {
 		return PublishResult{}, err
 	}
 	txSigner.chainID = chainID
+	if req.Profile == ProfileOperatorTestnet1952 && chainID != 1952 {
+		return PublishResult{}, fmt.Errorf("%w: got %d want 1952", ErrChainIDMismatch, chainID)
+	}
 
-	owner, err := read.Call(ctx, processor, "ownerOf(uint256)(address)", tokenID)
+	callClient := ChainClient(read)
+	if req.chain != nil {
+		callClient = req.chain
+	}
+	owner, err := callClient.Call(ctx, processor, "ownerOf(uint256)(address)", tokenID)
 	if err != nil {
 		return PublishResult{}, err
 	}
@@ -120,8 +155,12 @@ func publishOperatorReuse(
 		return PublishResult{}, err
 	}
 	req.SiteRegistry = registry
+	publishClient := ChainClient(read)
+	if req.chain != nil {
+		publishClient = req.chain
+	}
 	res, err := (&operatorDelegatedPublisher{
-		client:   read,
+		client:   publishClient,
 		req:      req,
 		txSigner: txSigner,
 		chainID:  chainID,

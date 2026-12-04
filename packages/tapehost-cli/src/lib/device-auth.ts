@@ -1,7 +1,9 @@
 import {
   browserLocalUrl,
   resolveApiUrl,
+  resolveApiUrlFromEnvOrFile,
   resolveWebUrl,
+  resolveWebUrlFromEnvOrFile,
   saveCliSession,
 } from "./config";
 
@@ -58,9 +60,14 @@ export async function pollUntilDeviceComplete(
 export function persistDeviceLogin(
   result: Extract<DevicePollResponse, { status: "completed" }>,
 ) {
-  saveCliSession({
+  const sessionBase = {
     apiUrl: result.apiUrl,
     webUrl: browserLocalUrl(result.webUrl || resolveWebUrl()),
+    apiKey: result.apiKey,
+  };
+  saveCliSession({
+    apiUrl: resolveApiUrlFromEnvOrFile(sessionBase),
+    webUrl: resolveWebUrlFromEnvOrFile(sessionBase),
     apiKey: result.apiKey,
   });
 }

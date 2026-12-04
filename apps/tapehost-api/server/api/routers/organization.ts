@@ -5,9 +5,17 @@ import {
 	IS_CLOUD,
 	sendInvitationEmail,
 } from "@tapehost/server/index";
-import { notifyOwnerMemberLeft } from "@tapehost/server/lib/organization-owner-notify";
+import {
+	notifyNewOrganizationOwner,
+	notifyOwnerMemberLeft,
+} from "@tapehost/server/lib/organization-owner-notify";
+import {
+	OrganizationOwnershipTransferError,
+	reassignDefaultMembershipAfterLeave,
+	transferOrganizationOwnership,
+} from "@tapehost/server/lib/organization-membership-default";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, exists, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, ne } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
@@ -138,6 +146,38 @@ async function insertOrganizationInvitation(input: {
 	}
 	return created;
 }
+
+const memberHasOwnerRole = (role: string) =>
+	role
+		.split(",")
+		.map((r) => r.trim())
+		.includes("owner");
+
+const isOrganizationOwnerForUser = (input: {
+	orgOwnerId: string;
+	memberRole: string;
+	userId: string;
+}) =>
+	input.orgOwnerId === input.userId ||
+	memberHasOwnerRole(input.memberRole);
+
+const memberDisplayLabel = (memberUser: {
+	name?: string | null;
+	firstName?: string | null;
+	lastName?: string | null;
+	email: string;
+}) => {
+	const fullName = [memberUser.firstName, memberUser.lastName]
+		.map((part) => part?.trim())
+		.filter(Boolean)
+		.join(" ");
+	return (
+		memberUser.name?.trim() ||
+		fullName ||
+		memberUser.email.split("@")[0] ||
+		"Member"
+	);
+};
 
 export const organizationRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -440,7 +480,26 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
+			await reassignDefaultMembershipAfterLeave(
+				ctx.user.id,
+				input.organizationId,
+				{ isOrgOwnerLeave: true },
+			);
+
 			const result = await deleteOrganization(input.organizationId);
+
+			if (ctx.session.activeOrganizationId === input.organizationId) {
+				const fallback = await db.query.member.findFirst({
+					where: eq(member.userId, ctx.user.id),
+					orderBy: [desc(member.isDefault), desc(member.createdAt)],
+				});
+				await db
+					.update(sessionTable)
+					.set({
+						activeOrganizationId: fallback?.organizationId ?? null,
+					})
+					.where(eq(sessionTable.id, ctx.session.id));
+			}
 
 			await audit(ctx, {
 				action: "delete",
@@ -449,6 +508,65 @@ export const organizationRouter = createTRPCRouter({
 				resourceName: org.name,
 			});
 			return result;
+		}),
+	leaveSuccessors: protectedProcedure
+		.input(
+			z.object({
+				organizationId: z.string().min(1),
+			}),
+		)
+		.query(async ({ ctx, input }) => {
+			const org = await db.query.organization.findFirst({
+				where: eq(organization.id, input.organizationId),
+			});
+			if (!org) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Organization not found",
+				});
+			}
+
+			const membership = await db.query.member.findFirst({
+				where: and(
+					eq(member.organizationId, input.organizationId),
+					eq(member.userId, ctx.user.id),
+				),
+			});
+			if (!membership) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You are not a member of this organization",
+				});
+			}
+
+			if (
+				!isOrganizationOwnerForUser({
+					orgOwnerId: org.ownerId,
+					memberRole: membership.role,
+					userId: ctx.user.id,
+				})
+			) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Only the organization owner can list leave successors",
+				});
+			}
+
+			const others = await db.query.member.findMany({
+				where: and(
+					eq(member.organizationId, input.organizationId),
+					ne(member.userId, ctx.user.id),
+				),
+				with: { user: true },
+				orderBy: [asc(member.createdAt)],
+			});
+
+			return others.map((row) => ({
+				memberId: row.id,
+				userId: row.userId,
+				role: row.role,
+				label: memberDisplayLabel(row.user),
+			}));
 		}),
 	inviteMember: withPermission("member", "create")
 		.input(
@@ -748,6 +866,7 @@ export const organizationRouter = createTRPCRouter({
 		.input(
 			z.object({
 				organizationId: z.string().min(1),
+				newOwnerUserId: z.string().min(1).optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -774,32 +893,16 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
-			const isOwner =
-				org.ownerId === ctx.user.id ||
-				membership.role.split(",").map((r) => r.trim()).includes("owner");
-			if (isOwner) {
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "Organization owners cannot leave; delete the org or transfer ownership",
-				});
-			}
-
-			await notifyOwnerMemberLeft({
-				organizationId: input.organizationId,
-				memberUserId: ctx.user.id,
+			const isOwner = isOrganizationOwnerForUser({
+				orgOwnerId: org.ownerId,
 				memberRole: membership.role,
+				userId: ctx.user.id,
 			});
 
-			await db
-				.delete(member)
-				.where(
-					and(
-						eq(member.organizationId, input.organizationId),
-						eq(member.userId, ctx.user.id),
-					),
-				);
-
-			if (ctx.session.activeOrganizationId === input.organizationId) {
+			const refreshActiveSessionIfNeeded = async () => {
+				if (ctx.session.activeOrganizationId !== input.organizationId) {
+					return;
+				}
 				const fallback = await db.query.member.findFirst({
 					where: eq(member.userId, ctx.user.id),
 					orderBy: [desc(member.isDefault), desc(member.createdAt)],
@@ -810,17 +913,157 @@ export const organizationRouter = createTRPCRouter({
 						activeOrganizationId: fallback?.organizationId ?? null,
 					})
 					.where(eq(sessionTable.id, ctx.session.id));
+			};
+
+			if (!isOwner) {
+				await reassignDefaultMembershipAfterLeave(
+					ctx.user.id,
+					input.organizationId,
+					{ isOrgOwnerLeave: false },
+				);
+
+				await notifyOwnerMemberLeft({
+					organizationId: input.organizationId,
+					memberUserId: ctx.user.id,
+					memberRole: membership.role,
+				});
+
+				await db
+					.delete(member)
+					.where(
+						and(
+							eq(member.organizationId, input.organizationId),
+							eq(member.userId, ctx.user.id),
+						),
+					);
+
+				await refreshActiveSessionIfNeeded();
+
+				await audit(ctx, {
+					action: "delete",
+					resourceType: "user",
+					resourceId: ctx.user.id,
+					resourceName: ctx.user.email,
+					metadata: {
+						type: "leaveOrganization",
+						organizationId: input.organizationId,
+						organizationName: org.name,
+					},
+				});
+
+				return { success: true as const };
 			}
+
+			const ownerOrgs = await db.query.organization.findMany({
+				where: eq(organization.ownerId, ctx.user.id),
+			});
+			if (ownerOrgs.length <= 1) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message:
+						"You must maintain at least one organization where you are the owner",
+				});
+			}
+
+			const otherMembers = await db.query.member.findMany({
+				where: and(
+					eq(member.organizationId, input.organizationId),
+					ne(member.userId, ctx.user.id),
+				),
+			});
+
+			if (otherMembers.length > 0) {
+				if (!input.newOwnerUserId) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "Select a member to transfer ownership to",
+					});
+				}
+				const successor = otherMembers.find(
+					(row) => row.userId === input.newOwnerUserId,
+				);
+				if (!successor) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"Selected user is not a member of this organization",
+					});
+				}
+
+				await reassignDefaultMembershipAfterLeave(
+					ctx.user.id,
+					input.organizationId,
+					{ isOrgOwnerLeave: true },
+				);
+
+				try {
+					await transferOrganizationOwnership(
+						input.organizationId,
+						input.newOwnerUserId,
+						ctx.user.id,
+					);
+				} catch (error) {
+					if (error instanceof OrganizationOwnershipTransferError) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message: error.message,
+						});
+					}
+					throw error;
+				}
+
+				await notifyNewOrganizationOwner({
+					organizationId: input.organizationId,
+					previousOwnerUserId: ctx.user.id,
+					newOwnerUserId: input.newOwnerUserId,
+				});
+
+				await db
+					.delete(member)
+					.where(
+						and(
+							eq(member.organizationId, input.organizationId),
+							eq(member.userId, ctx.user.id),
+						),
+					);
+
+				await refreshActiveSessionIfNeeded();
+
+				await audit(ctx, {
+					action: "delete",
+					resourceType: "user",
+					resourceId: ctx.user.id,
+					resourceName: ctx.user.email,
+					metadata: {
+						type: "leaveOrganization",
+						organizationId: input.organizationId,
+						organizationName: org.name,
+						transferredOwnershipToUserId: input.newOwnerUserId,
+					},
+				});
+
+				return { success: true as const };
+			}
+
+			await reassignDefaultMembershipAfterLeave(
+				ctx.user.id,
+				input.organizationId,
+				{ isOrgOwnerLeave: true },
+			);
+
+			await deleteOrganization(input.organizationId);
+			await refreshActiveSessionIfNeeded();
 
 			await audit(ctx, {
 				action: "delete",
-				resourceType: "user",
-				resourceId: ctx.user.id,
-				resourceName: ctx.user.email,
+				resourceType: "organization",
+				resourceId: input.organizationId,
+				resourceName: org.name,
 				metadata: {
 					type: "leaveOrganization",
 					organizationId: input.organizationId,
 					organizationName: org.name,
+					deletedEmptyOrganization: true,
 				},
 			});
 

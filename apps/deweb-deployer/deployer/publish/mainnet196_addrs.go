@@ -10,9 +10,11 @@ import (
 	"tapeout/apps/shared/env"
 )
 
-const defaultMainnetForkProcessor = "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355"
+const defaultMainnet196Processor = "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355"
 
-func loadMainnetForkAddrs(root string) (harnessAddrs, error) {
+const mainnet196AddressesRelPath = "config/addresses.mainnet-fork.json"
+
+func loadMainnet196Addrs(root string) (harnessAddrs, error) {
 	cfg, err := env.Load()
 	if err != nil {
 		return harnessAddrs{}, err
@@ -20,7 +22,7 @@ func loadMainnetForkAddrs(root string) (harnessAddrs, error) {
 	if root == "" {
 		root = cfg.RepoRoot
 	}
-	path := filepath.Join(root, "config", "addresses.mainnet-fork.json")
+	path := filepath.Join(root, mainnet196AddressesRelPath)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return harnessAddrs{}, err
@@ -37,7 +39,7 @@ func loadMainnetForkAddrs(root string) (harnessAddrs, error) {
 	}
 	processor := strings.TrimSpace(raw.Processor)
 	if processor == "" {
-		processor = defaultMainnetForkProcessor
+		processor = defaultMainnet196Processor
 	}
 	factory := strings.TrimSpace(raw.Factory)
 	out := harnessAddrs{
@@ -48,14 +50,14 @@ func loadMainnetForkAddrs(root string) (harnessAddrs, error) {
 		Processor:     processor,
 	}
 	if out.SiteRegistry == "" || out.Opener == "" || out.Processor == "" || out.Factory == "" {
-		return harnessAddrs{}, fmt.Errorf("incomplete %s for mainnet fork", path)
+		return harnessAddrs{}, fmt.Errorf("incomplete %s for mainnet", path)
 	}
 	return out, nil
 }
 
 func loadAddrsForOperatorProfile(root string, profile NetworkProfile) (harnessAddrs, error) {
-	if profile == ProfileOperatorMainnetFork {
-		return loadMainnetForkAddrs(root)
+	if profile == ProfileOperatorMainnet196 {
+		return loadMainnet196Addrs(root)
 	}
 	return loadHarnessAddrs(root)
 }

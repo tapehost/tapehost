@@ -41,9 +41,17 @@ func resolveOperatorSigningClient(req *PublishRequest) OperatorSigningClient {
 }
 
 func (p *operatorDelegatedPublisher) publish(ctx context.Context, arts []Artifact) (PublishResult, error) {
-	registry := p.req.SiteRegistry
+	registry := strings.TrimSpace(p.req.SiteRegistry)
 	if registry == "" {
-		registry = localSiteRegistry
+		root := strings.TrimSpace(p.req.RepoRoot)
+		if root == "" {
+			return PublishResult{}, fmt.Errorf("%w: siteRegistry required", ErrOperatorPublishMeta)
+		}
+		addrs, err := loadAddrsForOperatorProfile(root, p.req.Profile)
+		if err != nil {
+			return PublishResult{}, err
+		}
+		registry = addrs.SiteRegistry
 	}
 	container := p.req.Container
 	if container == "" {

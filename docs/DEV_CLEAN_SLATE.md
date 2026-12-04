@@ -1,6 +1,6 @@
 # Clean dev slate
 
-Use this when you want an **empty database** and a **fresh testnet harness** so operator publishing does not reuse legacy containers/tokens from an old DB or contract deployment.
+Use this when you want an **empty database** and a **fresh testnet L2 parity stack** so operator publishing does not reuse legacy containers/tokens from an old DB or contract deployment. After redeploy, operator wallets need **mainnet-matched OKB** for first container (open + tapeout + transistor).
 
 ## 1. Reset and migrate database
 

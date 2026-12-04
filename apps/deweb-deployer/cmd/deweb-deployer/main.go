@@ -1,4 +1,4 @@
-// deweb-deployer — publish and prove DeWEB sites (local fork + public testnet).
+// deweb-deployer — publish and prove DeWEB sites (public testnet + operator profiles).
 package main
 
 import (
@@ -15,10 +15,6 @@ func main() {
 	}
 	var err error
 	switch os.Args[1] {
-	case "proof-local":
-		err = deployer.ProofDewebDeploy()
-	case "publish-local":
-		err = deployer.DewebPublishLocal(os.Args[2:])
 	case "deploy-testnet":
 		err = deployer.DeployTestnet()
 	case "proof-testnet":
@@ -43,8 +39,6 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `deweb-deployer — open containers and putFile site content
 
 Commands:
-  proof-local      open + putFile on local Anvil fork (chain 1952)
-  publish-local    vendor deweb-publish.sh wrapper (CHAIN_ID=1952)
   deploy-testnet   broadcast apps/testnet-contracts to public 1952
   proof-testnet    mint circuit, open, putFile on public 1952
   publish-site     publish artifact dir to DeWEB (spec JSON; see deployer/publish_site_cli.go)

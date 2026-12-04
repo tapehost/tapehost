@@ -9,10 +9,11 @@ export type DeploymentGasPreflightResult =
 
 export function gasPreflightAckFromResult(
 	result: DeploymentGasPreflightResult,
+	opts: { proceedDespiteLowBalance: boolean },
 ): GasPreflightAck {
 	return {
 		estimateDigest: result.estimate.estimateDigest,
-		proceedDespiteLowBalance: true,
+		proceedDespiteLowBalance: opts.proceedDespiteLowBalance,
 	};
 }
 

@@ -5,14 +5,10 @@ import (
 	"testing"
 )
 
-func TestValidateOperatorDelegatedRequiresMetadata(t *testing.T) {
+func TestValidateOperatorMainnet196RequiresMetadata(t *testing.T) {
 	req := PublishRequest{
-		Profile:          ProfileOperatorDelegatedFork,
+		Profile:          ProfileOperatorMainnet196,
 		ArtifactDir:      t.TempDir(),
-		Container:        "0x0000000000000000000000000000000000000001",
-		Processor:        "0x0000000000000000000000000000000000000002",
-		TokenID:          "1",
-		SiteRegistry:     "0x0000000000000000000000000000000000000003",
 		OperatorAddress:  "0x0000000000000000000000000000000000000004",
 		OperatorWalletID: "w1",
 		ApplicationID:    "app1",
@@ -23,13 +19,10 @@ func TestValidateOperatorDelegatedRequiresMetadata(t *testing.T) {
 	}
 }
 
-func TestValidateOperatorDelegatedRejectsPrivateKey(t *testing.T) {
+func TestValidateOperatorMainnet196RejectsPrivateKey(t *testing.T) {
 	req := PublishRequest{
-		Profile:          ProfileOperatorDelegatedFork,
+		Profile:          ProfileOperatorMainnet196,
 		ArtifactDir:      t.TempDir(),
-		Container:        "0x0000000000000000000000000000000000000001",
-		Processor:        "0x0000000000000000000000000000000000000002",
-		TokenID:          "1",
 		PrivateKey:       "0xabc",
 		OperatorAddress:  "0x0000000000000000000000000000000000000004",
 		OperatorWalletID: "w1",
@@ -38,15 +31,5 @@ func TestValidateOperatorDelegatedRejectsPrivateKey(t *testing.T) {
 	}
 	if err := validateRequest(&req); !errors.Is(err, ErrSharedKeyForbidden) {
 		t.Fatalf("want ErrSharedKeyForbidden, got %v", err)
-	}
-}
-
-func TestOperatorPublishLockDoesNotDeadlockAcrossSequentialCalls(t *testing.T) {
-	op := "0x00000000000000000000000000000000000000aa"
-	if err := withOperatorPublishLock(op, func() error { return nil }); err != nil {
-		t.Fatal(err)
-	}
-	if err := withOperatorPublishLock(op, func() error { return nil }); err != nil {
-		t.Fatal(err)
 	}
 }

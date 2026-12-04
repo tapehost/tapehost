@@ -46,7 +46,7 @@ func TestPlainHTMLPipeline(t *testing.T) {
 		SourceZip:      z,
 		WorkspaceRoot:  work,
 		ArtifactRoot:   art,
-		NetworkProfile: "local-fork",
+		NetworkProfile: "operator-testnet-1952",
 	}
 	res, err := runner.Run(context.Background(), spec)
 	if err != nil {

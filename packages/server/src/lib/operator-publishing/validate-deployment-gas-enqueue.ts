@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db";
 import { applications } from "../../db/schema/application";
 import { projects } from "../../db/schema/project";
-import { assertMainnetForkDeployRequestedAllowed } from "../deweb-publish/deployment-networks";
 import { OperatorWalletCustomerService } from "../operator-wallet/customer-service";
 import { runDeploymentGasPreflight } from "./deployment-gas-preflight";
 
@@ -18,8 +17,6 @@ export async function validateDeploymentGasEnqueue(input: {
 	gasPreflightAck?: DeploymentGasPreflightAck;
 	networkProfile?: string | null;
 }): Promise<void> {
-	assertMainnetForkDeployRequestedAllowed(input.networkProfile);
-
 	const deployUnitId = input.projectId ?? input.applicationId;
 	if (!deployUnitId) {
 		throw new Error("validateDeploymentGasEnqueue requires projectId or applicationId");

@@ -2,11 +2,13 @@ import * as p from "@clack/prompts";
 import { resolveWebUrl } from "./config";
 import {
 	gasPreflightAckFromResult,
-	shouldBlockDeployWithoutAck,
 	type DeploymentGasPreflightResult,
 	type GasPreflightAck,
 } from "./gas-preflight";
 import {
+	estimateIncludesOneTimeProvision,
+	FIRST_DEPLOY_PROVISION_NOTE,
+	fundedDeployConfirmMessage,
 	lowBalanceConfirmMessage,
 	printDeploymentGasPreflight,
 } from "./print-gas-preflight";
@@ -47,16 +49,26 @@ export async function runDeployGasPreflight(
 		process.exit(1);
 	}
 
-	let acknowledgedLowBalance = false;
-	if (shouldBlockDeployWithoutAck(preflight)) {
-		const ok = await p.confirm({
-			message: lowBalanceConfirmMessage(operatorFundUrl),
-		});
-		if (p.isCancel(ok) || !ok) {
-			p.cancel("Cancelled");
-			process.exit(0);
-		}
-		acknowledgedLowBalance = true;
+	const needsLowBalanceAck =
+		preflight.warnBelowMinimum === true ||
+		preflight.warnRecommended === true;
+
+	const confirmMessage = needsLowBalanceAck
+		? lowBalanceConfirmMessage(operatorFundUrl)
+		: fundedDeployConfirmMessage();
+
+	if (estimateIncludesOneTimeProvision(preflight.estimate)) {
+		p.log.message(FIRST_DEPLOY_PROVISION_NOTE);
+	}
+
+	const ok = await p.confirm({ message: confirmMessage });
+	if (p.isCancel(ok) || !ok) {
+		p.cancel("Cancelled");
+		process.exit(0);
+	}
+
+	const acknowledgedLowBalance = needsLowBalanceAck;
+	if (acknowledgedLowBalance) {
 		preflight = await client.deploymentGas.preflight.mutate({
 			projectId: input.projectId,
 			networkProfile: input.networkProfile,
