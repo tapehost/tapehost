@@ -451,6 +451,16 @@ function weiLabel(wei, symbol) {
 }
 
 // src/lib/print-gas-preflight.ts
+var FIRST_DEPLOY_PROVISION_NOTE = "This estimate includes one-time on-chain provisioning. Subsequent deployments are normally a smaller charge.";
+function estimateIncludesOneTimeProvision(estimate) {
+  if (estimate.status !== "ok") {
+    return false;
+  }
+  const provisionWei = estimate.nativeProvisionFeeWei;
+  return Boolean(
+    provisionWei && BigInt(provisionWei) > 0n && estimate.nativeFeeBreakdown
+  );
+}
 function row(label, value) {
   p3.log.message(`  ${label.padEnd(36)} ${value}`);
 }
@@ -461,9 +471,7 @@ function printDeploymentGasPreflight(preflight) {
   const belowMinimum = preflight.warnBelowMinimum === true;
   const belowRecommended = preflight.warnRecommended === true;
   const fundedEnough = !belowMinimum && !belowRecommended;
-  p3.log.step(
-    fundedEnough ? "Confirm deployment cost" : belowMinimum ? "Insufficient operator balance" : "Balance below recommended"
-  );
+  p3.log.step("Confirm deployment cost");
   if (estimate.status === "unavailable") {
     p3.log.warn("Gas cost estimate is unavailable. Try again before deploying.");
     return;
@@ -509,7 +517,10 @@ function printDeploymentGasPreflight(preflight) {
       weiLabel(estimate.protocolFeeWei, symbol)
     );
   }
-  row("Estimated minimum total", weiLabel(estimate.estimatedMinCostWei, symbol));
+  row(
+    "Estimated minimum total",
+    weiLabel(estimate.estimatedMinCostWei, symbol)
+  );
   if (!fundedEnough) {
     const shortfall = belowMinimum ? preflight.shortfallMinWei : preflight.shortfallWei;
     if (shortfall != null) {
@@ -552,6 +563,9 @@ async function runDeployGasPreflight(client, input) {
   }
   const needsLowBalanceAck = preflight.warnBelowMinimum === true || preflight.warnRecommended === true;
   const confirmMessage = needsLowBalanceAck ? lowBalanceConfirmMessage(operatorFundUrl) : fundedDeployConfirmMessage();
+  if (estimateIncludesOneTimeProvision(preflight.estimate)) {
+    p4.log.message(FIRST_DEPLOY_PROVISION_NOTE);
+  }
   const ok = await p4.confirm({ message: confirmMessage });
   if (p4.isCancel(ok) || !ok) {
     p4.cancel("Cancelled");

@@ -6,6 +6,8 @@ import {
 	type GasPreflightAck,
 } from "./gas-preflight";
 import {
+	estimateIncludesOneTimeProvision,
+	FIRST_DEPLOY_PROVISION_NOTE,
 	fundedDeployConfirmMessage,
 	lowBalanceConfirmMessage,
 	printDeploymentGasPreflight,
@@ -54,6 +56,10 @@ export async function runDeployGasPreflight(
 	const confirmMessage = needsLowBalanceAck
 		? lowBalanceConfirmMessage(operatorFundUrl)
 		: fundedDeployConfirmMessage();
+
+	if (estimateIncludesOneTimeProvision(preflight.estimate)) {
+		p.log.message(FIRST_DEPLOY_PROVISION_NOTE);
+	}
 
 	const ok = await p.confirm({ message: confirmMessage });
 	if (p.isCancel(ok) || !ok) {

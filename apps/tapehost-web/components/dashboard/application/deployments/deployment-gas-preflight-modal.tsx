@@ -60,6 +60,12 @@ export const DeploymentGasPreflightModal = ({
 
 	const breakdown = estimate?.nativeFeeBreakdown;
 	const provisionWei = estimate?.nativeProvisionFeeWei;
+	const showFirstDeployProvisionNote = Boolean(
+		estimate?.status === "ok" &&
+			provisionWei &&
+			BigInt(provisionWei) > 0n &&
+			breakdown,
+	);
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -166,6 +172,13 @@ export const DeploymentGasPreflightModal = ({
 							</dd>
 						</div>
 					</dl>
+				) : null}
+
+				{showFirstDeployProvisionNote ? (
+					<p className="text-sm text-muted-foreground">
+						This estimate includes one-time on-chain provisioning. Subsequent
+						deployments are normally a smaller charge.
+					</p>
 				) : null}
 
 				<DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end">
