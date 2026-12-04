@@ -334,27 +334,48 @@ export function useStudioCodegen(
 		return { appliedFiles, buildPassed, buildError };
 	}, [recordTool]);
 
+	const beginPrompt = useCallback((prompt: string, status: string) => {
+		const userMsg: StudioChatLine = {
+			id: `u-${Date.now()}`,
+			role: "user",
+			content: prompt,
+		};
+		setMessages((prev) => [...prev, userMsg]);
+		setToolCalls([]);
+		setStreamText("");
+		setRawStream("");
+		setStreamedFiles([]);
+		setPhase("creating");
+		setStatusLine(status);
+		return userMsg;
+	}, []);
+
+	const failPrompt = useCallback((error: unknown) => {
+		const msg = error instanceof Error ? error.message : "Something went wrong";
+		setPhase("error");
+		setStreaming(false);
+		setStatusLine(msg);
+		setMessages((prev) => [
+			...prev,
+			{ id: `e-${Date.now()}`, role: "error", content: msg },
+		]);
+	}, []);
+
 	const runPrompt = useCallback(
 		async (
 			prompt: string,
 			pid: string,
 			chatId: string | null,
 			onPersist?: (newLines: StudioChatLine[]) => Promise<void> | void,
+			existingUserMsg?: StudioChatLine,
 		) => {
-			const userMsg: StudioChatLine = {
-				id: `u-${Date.now()}`,
-				role: "user",
-				content: prompt,
-			};
+			const userMsg = existingUserMsg ?? beginPrompt(prompt, "Saving message…");
 			// Same id for the server's save and ours (upsert by id), so the reply is never duplicated.
 			const assistantMessageId = `a-${Date.now()}`;
-			setMessages((prev) => [...prev, userMsg]);
-			setToolCalls([]);
-			setStreamText("");
-			setRawStream("");
-			setStreamedFiles([]);
 
 			try {
+				setPhase("creating");
+				setStatusLine("Saving message…");
 				// Saved before anything streams: a reload mid-generation still shows the prompt.
 				await onPersist?.([userMsg]);
 				await provisionSandbox(pid);
@@ -437,7 +458,7 @@ export function useStudioCodegen(
 				await onPersist?.([userMsg, errMsg]);
 			}
 		},
-		[applyCode, provisionSandbox, streamGeneration],
+		[applyCode, beginPrompt, provisionSandbox, streamGeneration],
 	);
 
 	const resetThread = useCallback(
@@ -466,6 +487,8 @@ export function useStudioCodegen(
 		setPreviewUrl,
 		messages,
 		toolCalls,
+		beginPrompt,
+		failPrompt,
 		resetThread,
 		restoreSandbox,
 		runPrompt,

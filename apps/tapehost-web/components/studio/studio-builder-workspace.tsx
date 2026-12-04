@@ -52,7 +52,7 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 	const onCreateProject = useCallback(
 		async (name: string) => {
 			const created = await createSession.mutateAsync({ name });
-			await refetchSessions();
+			void refetchSessions();
 			return { projectId: created.projectId, chatId: created.chatId };
 		},
 		[createSession, refetchSessions],
@@ -61,7 +61,7 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 	const onCreateChat = useCallback(
 		async (projectId: string, title?: string) => {
 			const created = await createChat.mutateAsync({ projectId, title });
-			await refetchSessions();
+			void refetchSessions();
 			return { id: created.id };
 		},
 		[createChat, refetchSessions],
@@ -70,7 +70,7 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 	const onAppendMessages = useCallback(
 		async (chatId: string, messages: StudioChatLine[], title?: string) => {
 			await appendMessages.mutateAsync({ chatId, messages, title });
-			await refetchSessions();
+			void refetchSessions();
 		},
 		[appendMessages, refetchSessions],
 	);

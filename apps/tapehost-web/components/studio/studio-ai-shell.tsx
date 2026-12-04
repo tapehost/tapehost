@@ -111,6 +111,8 @@ export function StudioAiShell({
 		setPreviewUrl,
 		messages,
 		toolCalls,
+		beginPrompt,
+		failPrompt,
 		resetThread,
 		restoreSandbox,
 		runPrompt,
@@ -126,7 +128,7 @@ export function StudioAiShell({
 
 	useEffect(() => {
 		if (!activeProjectId) {
-			if (loadedChatKeyRef.current !== null) {
+			if (!bootstrapping && loadedChatKeyRef.current !== null) {
 				loadedChatKeyRef.current = null;
 				resetThread([], false);
 				setPreviewUrl(null);
@@ -144,16 +146,28 @@ export function StudioAiShell({
 		activeChatId,
 		activeChatMessages,
 		activePreviewUrl,
+		bootstrapping,
 		resetThread,
 		setPreviewUrl,
 	]);
 
+	const effectivePreview = previewUrl ?? activePreviewUrl;
+	const activity = phaseToAiStatus(phase);
+	const busy =
+		bootstrapping ||
+		phase === "creating" ||
+		phase === "sandbox" ||
+		phase === "applying" ||
+		phase === "building" ||
+		streaming;
+
 	useEffect(() => {
-		if (!activeProjectId || !activeChatId || !activeChatMessages?.length) return;
+		if (busy || !activeProjectId || !activeChatId || !activeChatMessages?.length)
+			return;
 		if (restoredProjectRef.current === activeProjectId) return;
 		restoredProjectRef.current = activeProjectId;
 		void restoreSandbox(activeProjectId);
-	}, [activeProjectId, activeChatId, activeChatMessages, restoreSandbox]);
+	}, [activeProjectId, activeChatId, activeChatMessages, busy, restoreSandbox]);
 
 	useEffect(() => {
 		if (activePreviewUrl) setPreviewUrl(activePreviewUrl);
@@ -168,16 +182,6 @@ export function StudioAiShell({
 		const el = rawStreamRef.current;
 		if (el) el.scrollTop = el.scrollHeight;
 	}, [rawStream]);
-
-	const effectivePreview = previewUrl ?? activePreviewUrl;
-	const activity = phaseToAiStatus(phase);
-	const busy =
-		bootstrapping ||
-		phase === "creating" ||
-		phase === "sandbox" ||
-		phase === "applying" ||
-		phase === "building" ||
-		streaming;
 
 	const activeSessionRow = useMemo(
 		() => sessions.find((s) => s.projectId === projectId) ?? null,
@@ -197,6 +201,12 @@ export function StudioAiShell({
 			: null;
 	const awaitingReply = awaitingSeconds !== null && awaitingSeconds < 90;
 	const replyNotSaved = awaitingSeconds !== null && awaitingSeconds >= 90;
+	const loadingChat = Boolean(
+		activeProjectId &&
+			activeChatId &&
+			activeChatMessages === null &&
+			loadedChatKeyRef.current !== `${activeProjectId}:${activeChatId}`,
+	);
 
 	// Replies the server saved while we were away show up without a manual refresh.
 	useEffect(() => {
@@ -232,6 +242,13 @@ export function StudioAiShell({
 			if (!trimmed || busy) return;
 			setPrompt("");
 			setBootstrapping(true);
+			// Transition into the chat view immediately and show the exact step while project/chat setup runs.
+			const initialStep = !projectId
+				? "Creating project…"
+				: !chatId
+					? "Creating chat…"
+					: "Saving message…";
+			const userMsg = beginPrompt(trimmed, initialStep);
 			try {
 				let pid = projectId;
 				let cid = chatId;
@@ -245,6 +262,7 @@ export function StudioAiShell({
 					shouldNameProject = true;
 					shouldNameChat = true;
 					loadedChatKeyRef.current = `${pid}:${cid}`;
+					restoredProjectRef.current = pid;
 					setLocalProjectId(pid);
 					setLocalChatId(cid);
 					void router.push(
@@ -282,12 +300,19 @@ export function StudioAiShell({
 					}).catch(() => {});
 				}
 
-				await runPrompt(trimmed, targetProjectId, targetChatId, async (newLines) => {
-					if (targetChatId) {
-						await onAppendMessages(targetChatId, newLines);
-					}
-				});
+				await runPrompt(
+					trimmed,
+					targetProjectId,
+					targetChatId,
+					async (newLines) => {
+						if (targetChatId) {
+							await onAppendMessages(targetChatId, newLines);
+						}
+					},
+					userMsg,
+				);
 			} catch (err) {
+				failPrompt(err);
 				toast.error(err instanceof Error ? err.message : "Could not start");
 			} finally {
 				setBootstrapping(false);
@@ -295,8 +320,10 @@ export function StudioAiShell({
 		},
 		[
 			activeChatSummary?.title,
+			beginPrompt,
 			busy,
 			chatId,
+			failPrompt,
 			messages.length,
 			onAppendMessages,
 			onAutoName,
@@ -392,14 +419,18 @@ export function StudioAiShell({
 							className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
 						>
 							<div className="mx-auto flex max-w-xl flex-col gap-4">
-								{messages.map((m) => (
-									<StudioChatMessage
-										key={m.id}
-										role={m.role}
-										content={m.content}
-										files={m.files}
-									/>
-								))}
+								{loadingChat ? (
+									<AiStatus state="analyzing" label="Loading chat history…" timer={false} />
+								) : (
+									messages.map((m) => (
+										<StudioChatMessage
+											key={m.id}
+											role={m.role}
+											content={m.content}
+											files={m.files}
+										/>
+									))
+								)}
 								{replyNotSaved ? (
 									<p className="text-sm text-muted-foreground">
 										No reply was saved for your last message. Send it again to retry.
