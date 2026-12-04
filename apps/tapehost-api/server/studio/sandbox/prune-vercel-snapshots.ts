@@ -42,7 +42,13 @@ export const pickSnapshotIdsToPrune = (
 	return ids;
 };
 
-const resolveCredentials = () => {
+type VercelSandboxCredentials = {
+	token: string;
+	teamId: string;
+	projectId: string;
+};
+
+const resolveExplicitCredentials = (): VercelSandboxCredentials | null => {
 	const token = process.env.VERCEL_TOKEN?.trim();
 	const teamId = process.env.VERCEL_TEAM_ID?.trim();
 	const projectId = process.env.VERCEL_PROJECT_ID?.trim();
@@ -54,20 +60,16 @@ const resolveCredentials = () => {
 
 /**
  * Deletes oldest Vercel Sandbox snapshots until total stored size is under the cap.
- * No-op when Vercel sandbox credentials are unset (local OIDC-only dev).
+ * Uses VERCEL_TOKEN/TEAM_ID/PROJECT_ID when set; otherwise @vercel/sandbox OIDC (Vercel runtime).
  */
 export async function pruneVercelSandboxSnapshots(): Promise<{
 	deleted: number;
 	freedBytes: number;
 }> {
-	const creds = resolveCredentials();
-	if (!creds) {
-		return { deleted: 0, freedBytes: 0 };
-	}
-
+	const creds = resolveExplicitCredentials();
 	const maxBytes = studioVercelSnapshotMaxBytes();
 	const rows: SnapshotRow[] = [];
-	const listed = await Snapshot.list(creds);
+	const listed = await Snapshot.list(creds ?? {});
 	for await (const snap of listed) {
 		if (snap.status !== "created") {
 			continue;
@@ -87,7 +89,7 @@ export async function pruneVercelSandboxSnapshots(): Promise<{
 	for (const id of ids) {
 		const row = byId.get(id);
 		try {
-			const snap = await Snapshot.get({ ...creds, snapshotId: id });
+			const snap = await Snapshot.get({ ...(creds ?? {}), snapshotId: id });
 			await snap.delete();
 			deleted += 1;
 			freedBytes += row?.sizeBytes ?? 0;
