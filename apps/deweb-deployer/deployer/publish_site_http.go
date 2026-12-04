@@ -39,12 +39,16 @@ func PublishSiteFromSpec(spec PublishSiteSpec) (publish.PublishResult, error) {
 	}
 
 	root := strings.TrimSpace(spec.RepoRoot)
-	cfg, err := env.Load()
+	if root == "" {
+		var err error
+		root, err = env.ResolveRepoRoot()
+		if err != nil {
+			return publish.PublishResult{}, err
+		}
+	}
+	cfg, err := env.LoadFromRoot(root)
 	if err != nil {
 		return publish.PublishResult{}, err
-	}
-	if root == "" {
-		root = cfg.RepoRoot
 	}
 
 	pk := strings.TrimSpace(spec.PrivateKey)

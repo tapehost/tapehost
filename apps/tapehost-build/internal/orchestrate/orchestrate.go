@@ -204,7 +204,21 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 	return nil
 }
 
+// AttachPublishRepoRoot sets repoRoot on the publish HTTP body when TAPEHOST_REPO_ROOT is set.
+func AttachPublishRepoRoot(pubSpec map[string]any) {
+	if pubSpec == nil {
+		return
+	}
+	if s, _ := pubSpec["repoRoot"].(string); strings.TrimSpace(s) != "" {
+		return
+	}
+	if root := strings.TrimSpace(os.Getenv("TAPEHOST_REPO_ROOT")); root != "" {
+		pubSpec["repoRoot"] = root
+	}
+}
+
 func mergePublish(pubSpec, operatorPublish map[string]any) {
+	AttachPublishRepoRoot(pubSpec)
 	if operatorPublish == nil {
 		return
 	}
