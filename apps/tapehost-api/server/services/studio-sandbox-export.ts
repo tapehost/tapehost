@@ -5,7 +5,13 @@ import {
 import { getStudioRuntime } from "@/server/studio/studio-runtime";
 import { ensureProjectVercelSandbox } from "./studio-vercel-sandbox";
 
-const readText = async (out: () => Promise<string>) => (await out()).trim();
+const commandText = async (
+	result: {
+		stdout: () => Promise<string>;
+		stderr: () => Promise<string>;
+	},
+	stream: "stdout" | "stderr",
+) => (await result[stream].call(result)).trim();
 
 /** Zips the project's sandbox files in the same shape the CLI uploads. */
 export const exportStudioSandboxZip = (actor: StudioActor) =>
@@ -22,7 +28,9 @@ export const exportStudioSandboxZip = (actor: StudioActor) =>
 			],
 		});
 		if (zip.exitCode !== 0) {
-			throw new Error((await readText(zip.stderr)) || "Failed to zip sandbox");
+			throw new Error(
+				(await commandText(zip, "stderr")) || "Failed to zip sandbox",
+			);
 		}
 
 		const encoded = await sandbox.runCommand({
@@ -31,9 +39,9 @@ export const exportStudioSandboxZip = (actor: StudioActor) =>
 		});
 		if (encoded.exitCode !== 0) {
 			throw new Error(
-				(await readText(encoded.stderr)) || "Failed to read sandbox zip",
+				(await commandText(encoded, "stderr")) || "Failed to read sandbox zip",
 			);
 		}
 
-		return Buffer.from(await readText(encoded.stdout), "base64");
+		return Buffer.from(await commandText(encoded, "stdout"), "base64");
 	});

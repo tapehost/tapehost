@@ -527,27 +527,7 @@ body {
       }
     }
     
-    // Start Vite dev server
-    // Starting Vite dev server
-    
-    // Kill any existing Vite processes
-    await this.sandbox.runCommand({
-      cmd: 'sh',
-      args: ['-c', 'pkill -f vite || true'],
-      cwd: '/'
-    });
-    
-    // Start Vite in background
-    await this.sandbox.runCommand({
-      cmd: 'sh',
-      args: ['-c', 'nohup npm run dev > /tmp/vite.log 2>&1 &'],
-      cwd: '/vercel/sandbox'
-    });
-    
-    // Vite server started in background
-    
-    // Wait for Vite to be ready
-    await new Promise(resolve => setTimeout(resolve, 7000));
+    await this.startVite();
     
     // Track initial files
     this.existingFiles.add('src/App.jsx');
@@ -564,30 +544,49 @@ body {
     if (!this.sandbox) {
       throw new Error('No active sandbox');
     }
+    await this.startVite();
+  }
 
-    // Restarting Vite server
-    
-    // Kill existing Vite process
+  /**
+   * Vite must stay running after this call. A shell background job is killed
+   * when its parent command exits, which leaves port 5173 with nothing listening.
+   */
+  private async startVite(): Promise<void> {
+    if (!this.sandbox) {
+      throw new Error('No active sandbox');
+    }
+
     await this.sandbox.runCommand({
       cmd: 'sh',
       args: ['-c', 'pkill -f vite || true'],
-      cwd: '/'
+      cwd: '/',
     });
-    
-    // Wait a moment
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Start Vite in background
-    await this.sandbox.runCommand({
-      cmd: 'sh',
-      args: ['-c', 'nohup npm run dev > /tmp/vite.log 2>&1 &'],
-      cwd: '/vercel/sandbox'
+
+    const dev = await this.sandbox.runCommand({
+      cmd: 'npm',
+      args: ['run', 'dev', '--', '--host', '0.0.0.0', '--port', '5173', '--strictPort'],
+      cwd: '/vercel/sandbox',
+      detached: true,
     });
-    
-    // Vite server started in background
-    
-    // Wait for Vite to be ready
-    await new Promise(resolve => setTimeout(resolve, 7000));
+
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const probe = await this.sandbox.runCommand({
+        cmd: 'node',
+        args: [
+          '-e',
+          "fetch('http://127.0.0.1:5173').then(()=>process.exit(0)).catch(()=>process.exit(1))",
+        ],
+      });
+      if (probe.exitCode === 0) return;
+      if (dev.exitCode !== null && dev.exitCode !== undefined && dev.exitCode !== 0) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+
+    throw new Error(
+      'Vite is not listening on port 5173. The preview has no server to connect to.',
+    );
   }
 
   getSandboxUrl(): string | null {
