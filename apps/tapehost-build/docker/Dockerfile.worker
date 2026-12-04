@@ -14,10 +14,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 	&& mkdir -p /var/lib/tapehost-build/workspaces /var/lib/tapehost-build/artifacts \
 	&& chown -R node:node /var/lib/tapehost-build
 COPY --from=gobuild /out/build-service /usr/local/bin/build-service
+# DeWEB publish reads chain/contract pins from the monorepo config tree (not the customer clone).
+COPY config /tapehost/config
+COPY apps/testnet-contracts/config /tapehost/apps/testnet-contracts/config
 ENV TAPEHOST_BUILD_EXECUTOR=local \
 	TAPEHOST_ALLOW_NODE_BUILD=1 \
 	TAPEHOST_BUILD_WORKSPACE_ROOT=/var/lib/tapehost-build/workspaces \
-	TAPEHOST_BUILD_ARTIFACT_ROOT=/var/lib/tapehost-build/artifacts
+	TAPEHOST_BUILD_ARTIFACT_ROOT=/var/lib/tapehost-build/artifacts \
+	TAPEHOST_REPO_ROOT=/tapehost
+WORKDIR /tapehost
 USER node
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/build-service"]

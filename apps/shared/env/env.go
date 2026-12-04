@@ -47,11 +47,38 @@ type Config struct {
 	AddressesJSONPath string
 }
 
-// Load discovers the repo root (directory containing config/network.json) and applies env overrides.
+const tapehostRepoRootEnv = "TAPEHOST_REPO_ROOT"
+
+// ResolveRepoRoot returns the Tapehost monorepo root (directory containing config/network.json).
+// Uses TAPEHOST_REPO_ROOT when set, otherwise walks up from cwd.
+func ResolveRepoRoot() (string, error) {
+	if r := strings.TrimSpace(os.Getenv(tapehostRepoRootEnv)); r != "" {
+		root := filepath.Clean(r)
+		if _, err := os.Stat(filepath.Join(root, "config", "network.json")); err != nil {
+			return "", fmt.Errorf("%s %q missing config/network.json: %w", tapehostRepoRootEnv, root, err)
+		}
+		return root, nil
+	}
+	return FindRepoRoot()
+}
+
+// Load discovers the repo root and applies env overrides.
 func Load() (*Config, error) {
-	root, err := FindRepoRoot()
+	root, err := ResolveRepoRoot()
 	if err != nil {
 		return nil, err
+	}
+	return LoadFromRoot(root)
+}
+
+// LoadFromRoot loads config from a known monorepo root (publish workers pass this explicitly).
+func LoadFromRoot(root string) (*Config, error) {
+	root = filepath.Clean(strings.TrimSpace(root))
+	if root == "" {
+		return nil, fmt.Errorf("repo root required")
+	}
+	if _, err := os.Stat(filepath.Join(root, "config", "network.json")); err != nil {
+		return nil, fmt.Errorf("repo root %q missing config/network.json: %w", root, err)
 	}
 	loadDotEnv(root)
 	addrPath := filepath.Join(root, "config", "addresses.mainnet-fork.json")
@@ -87,7 +114,7 @@ func Load() (*Config, error) {
 		}
 	}
 
-	return &Config{
+	cfg := &Config{
 		RepoRoot:          root,
 		ChainID:           chainID,
 		XLayerTestnetRPC:  EnvOr("X_LAYER_TESTNET_RPC", defaultTestnetRPC),
@@ -100,7 +127,8 @@ func Load() (*Config, error) {
 		FoundryBin:        EnvOr("FOUNDRY_BIN", defaultFoundryBin()),
 		Addresses:         addrs,
 		AddressesJSONPath: addrPath,
-	}, nil
+	}
+	return cfg, nil
 }
 
 func EnvOr(key, def string) string {

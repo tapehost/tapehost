@@ -130,6 +130,7 @@ func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicatio
 				pubSpec["profile"] = p
 			}
 		}
+		orchestrate.AttachPublishRepoRoot(pubSpec)
 		pubRes, err := buildHTTP(buildBase+"/v1/publish-site", buildToken, pubSpec)
 		if err != nil {
 			return err
@@ -195,6 +196,7 @@ func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicatio
 			pubSpec["tapeBindOnly"] = true
 		}
 	}
+	orchestrate.AttachPublishRepoRoot(pubSpec)
 	pubRes, err := buildHTTP(buildBase+"/v1/publish-site", buildToken, pubSpec)
 	if err != nil {
 		return err
