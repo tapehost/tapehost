@@ -2,6 +2,7 @@
 	"$schema": "https://openapi.vercel.sh/vercel.json",
 	"buildCommand": "cd ../.. && pnpm install --frozen-lockfile && pnpm --filter tapehost-web build",
 	"outputDirectory": "dist",
+	"ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../../packages/trpc-openapi ../../pnpm-lock.yaml",
 	"installCommand": "cd ../.. && pnpm install --frozen-lockfile",
 	"rewrites": [
 		{
