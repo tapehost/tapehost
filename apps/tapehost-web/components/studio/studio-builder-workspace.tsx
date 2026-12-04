@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useRouter } from "next/router";
-import { differenceInMinutes } from "date-fns";
+import { differenceInSeconds } from "date-fns";
 import { toast } from "sonner";
 import { StudioAiShell } from "@/components/studio/studio-ai-shell";
 import type { StudioChatLine } from "@/lib/use-studio-codegen";
@@ -36,7 +36,7 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 				const chat = query.state.data;
 				const waitingForReply =
 					chat?.messages.at(-1)?.role === "user" &&
-					differenceInMinutes(new Date(), new Date(chat.updatedAt)) < 5;
+					differenceInSeconds(new Date(), new Date(chat.updatedAt)) < 90;
 				return waitingForReply ? 3000 : false;
 			},
 		},

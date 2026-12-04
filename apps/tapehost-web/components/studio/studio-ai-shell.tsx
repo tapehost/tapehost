@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
-import { differenceInMinutes } from "date-fns";
+import { differenceInSeconds } from "date-fns";
 import { toast } from "sonner";
 import { FileCode2, FolderOpen, UploadCloud } from "lucide-react";
 import MatrixOrb from "@/components/ui/matrix-orb";
@@ -188,13 +188,14 @@ export function StudioAiShell({
 		[activeSessionRow, chatId],
 	);
 
-	// Reload (or return) while the server is still generating: the prompt is saved but the reply
-	// isn't yet. The server finishes and saves it on its own; the workspace polls until it lands.
-	const resumedGeneration =
-		!busy &&
-		messages.at(-1)?.role === "user" &&
-		activeChatSummary !== null &&
-		differenceInMinutes(new Date(), new Date(activeChatSummary.updatedAt)) < 5;
+	// The prompt is saved before its reply. If a reload finds a prompt with no reply yet, show how long
+	// it has been waiting. After 90s nothing is coming, so say so and let the user send it again.
+	const awaitingSeconds =
+		!busy && messages.at(-1)?.role === "user" && activeChatSummary
+			? differenceInSeconds(new Date(), new Date(activeChatSummary.updatedAt))
+			: null;
+	const awaitingReply = awaitingSeconds !== null && awaitingSeconds < 90;
+	const replyNotSaved = awaitingSeconds !== null && awaitingSeconds >= 90;
 
 	// Replies the server saved while we were away show up without a manual refresh.
 	useEffect(() => {
@@ -398,15 +399,20 @@ export function StudioAiShell({
 										files={m.files}
 									/>
 								))}
-								{(activity || resumedGeneration || streamText || rawStream) && (
+								{replyNotSaved ? (
+									<p className="text-sm text-muted-foreground">
+										No reply was saved for your last message. Send it again to retry.
+									</p>
+								) : null}
+								{(activity || awaitingReply || streamText || rawStream) && (
 									<div className="space-y-2.5">
 										{activity && statusLine ? (
 											<AiStatus state={activity} label={statusLine} timer={false} />
-										) : resumedGeneration ? (
+										) : awaitingReply ? (
 											<AiStatus
-												state="writing"
-												label="Still generating in the background…"
-												timer={false}
+												state="analyzing"
+												label="Waiting for the reply"
+												elapsed={awaitingSeconds ?? undefined}
 											/>
 										) : null}
 										{streamedFiles.length > 0 ? (
