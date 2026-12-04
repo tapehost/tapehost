@@ -24,6 +24,11 @@ type GithubPlan struct {
 	EnableSubmodules bool   `json:"enableSubmodules"`
 }
 
+// ZipPlan points at a staged CLI/Studio zip served by the control plane.
+type ZipPlan struct {
+	SourcePath string `json:"sourcePath"`
+}
+
 type Callback struct {
 	BaseURL string `json:"baseUrl"`
 	Token   string `json:"token"`
@@ -35,6 +40,7 @@ type JobRequest struct {
 	Job              map[string]any `json:"job"`
 	Spec             map[string]any `json:"spec"`
 	Github           *GithubPlan    `json:"github"`
+	Zip              *ZipPlan       `json:"zip"`
 	OperatorPublish  map[string]any `json:"operatorPublish"`
 	ExistingPublish  map[string]any `json:"existingPublish"`
 	Callback         Callback       `json:"callback"`
@@ -136,25 +142,34 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 		return nil
 	}
 
-	if job.Github == nil || job.Github.Owner == "" || job.Github.Repository == "" {
-		return fmt.Errorf("missing github clone plan")
-	}
 	workRoot := envOr("TAPEHOST_BUILD_WORKSPACE_ROOT", "/var/lib/tapehost-build/workspaces")
 	artifactRoot := envOr("TAPEHOST_BUILD_ARTIFACT_ROOT", "/var/lib/tapehost-build/artifacts")
-	srcRoot := filepath.Join(workRoot, job.DeploymentID, "src")
-	_ = os.RemoveAll(srcRoot)
-	logFn(fmt.Sprintf("cloning %s/%s@%s", job.Github.Owner, job.Github.Repository, job.Github.Branch))
-	if err := CloneGithub(srcRoot, job.Github.Owner, job.Github.Repository, job.Github.Branch, job.Github.EnableSubmodules); err != nil {
-		return err
-	}
-	srcDir := srcRoot
-	if p := strings.TrimPrefix(strings.TrimSpace(job.Github.BuildPath), "/"); p != "" {
-		srcDir = filepath.Join(srcRoot, filepath.FromSlash(p))
-	}
 	if job.Spec == nil {
 		job.Spec = map[string]any{}
 	}
-	job.Spec["sourceDirPath"] = srcDir
+	if job.Zip != nil && job.Zip.SourcePath != "" {
+		zipPath := filepath.Join(workRoot, job.DeploymentID, "source.zip")
+		logFn("downloading uploaded source")
+		if err := FetchSourceZip(job.Callback.BaseURL+job.Zip.SourcePath, job.Callback.Token, zipPath); err != nil {
+			return err
+		}
+		job.Spec["sourceZipPath"] = zipPath
+	} else {
+		if job.Github == nil || job.Github.Owner == "" || job.Github.Repository == "" {
+			return fmt.Errorf("missing github clone plan or zip source")
+		}
+		srcRoot := filepath.Join(workRoot, job.DeploymentID, "src")
+		_ = os.RemoveAll(srcRoot)
+		logFn(fmt.Sprintf("cloning %s/%s@%s", job.Github.Owner, job.Github.Repository, job.Github.Branch))
+		if err := CloneGithub(srcRoot, job.Github.Owner, job.Github.Repository, job.Github.Branch, job.Github.EnableSubmodules); err != nil {
+			return err
+		}
+		srcDir := srcRoot
+		if p := strings.TrimPrefix(strings.TrimSpace(job.Github.BuildPath), "/"); p != "" {
+			srcDir = filepath.Join(srcRoot, filepath.FromSlash(p))
+		}
+		job.Spec["sourceDirPath"] = srcDir
+	}
 	job.Spec["deploymentId"] = job.DeploymentID
 	job.Spec["workspaceRoot"] = workRoot
 	job.Spec["artifactRoot"] = artifactRoot
@@ -231,6 +246,38 @@ func CloneGithub(dest, owner, repo, branch string, submodules bool) error {
 		if err != nil {
 			return fmt.Errorf("git submodule: %w (%s)", err, strings.TrimSpace(string(out)))
 		}
+	}
+	return nil
+}
+
+// FetchSourceZip downloads a staged CLI/Studio zip from the control plane into dest.
+func FetchSourceZip(urlStr, token, dest string) error {
+	if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
+		return err
+	}
+	req, err := http.NewRequest(http.MethodGet, urlStr, nil)
+	if err != nil {
+		return err
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := (&http.Client{Timeout: 10 * time.Minute}).Do(req)
+	if err != nil {
+		return fmt.Errorf("download source: %w", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		raw, _ := io.ReadAll(io.LimitReader(res.Body, 4<<10))
+		return fmt.Errorf("download source: %s %s", res.Status, strings.TrimSpace(string(raw)))
+	}
+	f, err := os.Create(dest)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := io.Copy(f, res.Body); err != nil {
+		return fmt.Errorf("download source: %w", err)
 	}
 	return nil
 }

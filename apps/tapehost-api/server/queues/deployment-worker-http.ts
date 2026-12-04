@@ -21,6 +21,10 @@ import {
 } from "./postgres-deployment-queue";
 import { reconcileStuckRunningDeployments } from "./reconcile-stuck-deployments";
 import { buildServerlessStaticSpec } from "../utils/tapehost-build/deploy-static";
+import {
+	removeStagedCliZip,
+	stagedCliZipExists,
+} from "../services/cli-source-staging";
 import type { DeploymentJob } from "./queue-types";
 
 const appendDeploymentLog = async (deploymentId: string, msg: string) => {
@@ -38,7 +42,11 @@ export const claimDeploymentWorkerJob = async (workerId?: string) => {
 	return claimNextPostgresDeploymentJob(workerId ?? `go-worker-${randomUUID()}`);
 };
 
-/** Build plan for remote Go worker (clone on worker — returns GitHub coords only). */
+/** Path the worker downloads a staged CLI/Studio zip from (authorized with the worker token). */
+export const stagedSourcePath = (deploymentId: string) =>
+	`/internal/deployment-worker/source/${deploymentId}`;
+
+/** Build plan for remote Go worker: GitHub coords to clone, or a staged zip to download (CLI/Studio). */
 export const buildPlanForRemoteWorker = async (
 	job: DeploymentJob,
 	deploymentId: string,
@@ -46,6 +54,7 @@ export const buildPlanForRemoteWorker = async (
 ): Promise<{
 	spec: ReturnType<typeof buildServerlessStaticSpec>;
 	operatorPublish?: import("../lib/operator-publishing/resolve-publish-plan.js").OperatorDelegatedPublishPlan;
+	zip?: { sourcePath: string };
 	github?: {
 		owner: string;
 		repository: string;
@@ -95,8 +104,25 @@ export const buildPlanForRemoteWorker = async (
 			},
 		};
 	}
+	if (unit.sourceType === "cli" || unit.sourceType === "studio") {
+		if (!(await stagedCliZipExists(deploymentId))) {
+			throw new Error("CLI source upload missing for this deployment");
+		}
+		return {
+			spec: {
+				...spec,
+				sourceZipPath: undefined,
+				sourceDirPath: undefined,
+				workspaceRoot: "",
+				artifactRoot: "",
+			},
+			operatorPublish,
+			existingPublish: existing.dewebPublish ?? null,
+			zip: { sourcePath: stagedSourcePath(deploymentId) },
+		};
+	}
 	throw new Error(
-		`Remote worker supports GitHub source only (got ${unit.sourceType})`,
+		`Remote worker supports GitHub, CLI, or Studio source (got ${unit.sourceType})`,
 	);
 };
 
@@ -148,6 +174,7 @@ export const completeDeploymentWorkerJob = async (input: {
 	} catch {
 		// metadata optional
 	}
+	await removeStagedCliZip(input.deploymentId);
 	await completePostgresDeploymentJob(input.queueId);
 };
 
@@ -175,6 +202,7 @@ export const failDeploymentWorkerJob = async (input: {
 	} else if (input.applicationId) {
 		await updateApplicationStatus(input.applicationId, "error");
 	}
+	await removeStagedCliZip(input.deploymentId);
 	await failPostgresDeploymentJob(input.queueId, input.error);
 };
 

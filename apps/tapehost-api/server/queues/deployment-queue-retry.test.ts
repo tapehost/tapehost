@@ -16,8 +16,11 @@ describe("deployment-queue-retry", () => {
 	it("treats unsupported source type as non-retryable", () => {
 		expect(
 			isNonRetryableDispatchError(
-				"Remote worker supports GitHub source only (got cli)",
+				"Remote worker supports GitHub, CLI, or Studio source (got docker)",
 			),
+		).toBe(true);
+		expect(
+			isNonRetryableDispatchError("CLI source upload missing for this deployment"),
 		).toBe(true);
 		expect(isNonRetryableDispatchError("build-service 503: timeout")).toBe(false);
 	});

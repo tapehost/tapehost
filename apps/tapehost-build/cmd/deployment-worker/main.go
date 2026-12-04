@@ -63,11 +63,15 @@ func tick(api, buildBase, token, buildToken string) bool {
 		QueueID      string `json:"queueId"`
 		DeploymentID string `json:"deploymentId"`
 		Job          struct {
+			ProjectID     string `json:"projectId"`
 			ApplicationID string `json:"applicationId"`
 		} `json:"job"`
 		Plan struct {
 			Spec            map[string]any `json:"spec"`
 			Github          *githubPlan    `json:"github"`
+			Zip             *struct {
+				SourcePath string `json:"sourcePath"`
+			} `json:"zip"`
 			OperatorPublish map[string]any `json:"operatorPublish"`
 		} `json:"plan"`
 	}
@@ -75,12 +79,20 @@ func tick(api, buildBase, token, buildToken string) bool {
 		log.Printf("claim decode: %v", err)
 		return true
 	}
-	if err := runJob(api, buildBase, token, buildToken, claimed.QueueID, claimed.DeploymentID, claimed.Job.ApplicationID, claimed.Plan.Github, claimed.Plan.Spec, claimed.Plan.OperatorPublish); err != nil {
+	unitID := claimed.Job.ProjectID
+	if unitID == "" {
+		unitID = claimed.Job.ApplicationID
+	}
+	zipSource := ""
+	if claimed.Plan.Zip != nil {
+		zipSource = claimed.Plan.Zip.SourcePath
+	}
+	if err := runJob(api, buildBase, token, buildToken, claimed.QueueID, claimed.DeploymentID, unitID, claimed.Plan.Github, zipSource, claimed.Plan.Spec, claimed.Plan.OperatorPublish); err != nil {
 		log.Printf("job %s: %v", claimed.DeploymentID, err)
 		_, _, _ = apiPost(api+"/internal/deployment-worker/fail", token, map[string]string{
 			"queueId":       claimed.QueueID,
 			"deploymentId":  claimed.DeploymentID,
-			"applicationId": claimed.Job.ApplicationID,
+			"applicationId": unitID,
 			"message":       err.Error(),
 		})
 	}
@@ -95,7 +107,7 @@ type githubPlan struct {
 	EnableSubmodules bool   `json:"enableSubmodules"`
 }
 
-func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicationID string, gh *githubPlan, spec map[string]any, operatorPublish map[string]any) error {
+func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicationID string, gh *githubPlan, zipSource string, spec map[string]any, operatorPublish map[string]any) error {
 	bindOnly := false
 	if operatorPublish != nil {
 		if v, ok := operatorPublish["tapeBindOnly"].(bool); ok && v {
@@ -131,21 +143,29 @@ func runJob(api, buildBase, token, buildToken, queueID, deploymentID, applicatio
 		return err
 	}
 
-	if gh == nil || gh.Owner == "" || gh.Repository == "" {
-		return fmt.Errorf("missing github clone plan")
-	}
 	workRoot := envOr("TAPEHOST_BUILD_WORKSPACE_ROOT", "/var/lib/tapehost-build/workspaces")
 	artifactRoot := envOr("TAPEHOST_BUILD_ARTIFACT_ROOT", "/var/lib/tapehost-build/artifacts")
-	srcRoot := filepath.Join(workRoot, deploymentID, "src")
-	_ = os.RemoveAll(srcRoot)
-	if err := cloneGithub(srcRoot, gh.Owner, gh.Repository, gh.Branch, gh.EnableSubmodules); err != nil {
-		return err
+	if zipSource != "" {
+		zipPath := filepath.Join(workRoot, deploymentID, "source.zip")
+		if err := orchestrate.FetchSourceZip(api+zipSource, token, zipPath); err != nil {
+			return err
+		}
+		spec["sourceZipPath"] = zipPath
+	} else {
+		if gh == nil || gh.Owner == "" || gh.Repository == "" {
+			return fmt.Errorf("missing github clone plan or zip source")
+		}
+		srcRoot := filepath.Join(workRoot, deploymentID, "src")
+		_ = os.RemoveAll(srcRoot)
+		if err := cloneGithub(srcRoot, gh.Owner, gh.Repository, gh.Branch, gh.EnableSubmodules); err != nil {
+			return err
+		}
+		srcDir := srcRoot
+		if p := strings.TrimPrefix(strings.TrimSpace(gh.BuildPath), "/"); p != "" {
+			srcDir = filepath.Join(srcRoot, filepath.FromSlash(p))
+		}
+		spec["sourceDirPath"] = srcDir
 	}
-	srcDir := srcRoot
-	if p := strings.TrimPrefix(strings.TrimSpace(gh.BuildPath), "/"); p != "" {
-		srcDir = filepath.Join(srcRoot, filepath.FromSlash(p))
-	}
-	spec["sourceDirPath"] = srcDir
 	spec["deploymentId"] = deploymentID
 	spec["workspaceRoot"] = workRoot
 	spec["artifactRoot"] = artifactRoot

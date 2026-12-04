@@ -159,7 +159,7 @@ Requires `zip` on your PATH for `tapehost deploy` packaging.
 - **Gas preflight:** every `tapehost deploy` prints estimated gas, minimum total, recommended operator balance, current balance, and expected transactions (same data as the dashboard modal). If balance is low, the CLI warns with dashboard-aligned copy and links to `tapehost operator` and `{webUrl}/operator` before you confirm.
 - Fund the **operator wallet** (on-chain OKB for publish txs), not your login wallet—use `tapehost operator` or the dashboard **Operator** page.
 
-**Local dev:** use `TAPEHOST_DEPLOYMENT_EXECUTE_ON_API=1` on tapehost-api so the inline worker can read staged zips. Remote build-service zip handoff is a follow-up.
+**Local dev:** either set `TAPEHOST_DEPLOYMENT_EXECUTE_ON_API=1` on tapehost-api (inline worker reads the staged zip from disk), or point `TAPEHOST_BUILD_WORKER_URL` at a build-service. In that case the worker downloads the staged zip from `GET /internal/deployment-worker/source/:deploymentId` (authorized with `DEPLOYMENT_WORKER_TOKEN`). Studio publishes use the exact same staged-zip path as the CLI.
 
 ## Manual smoke checklist
 

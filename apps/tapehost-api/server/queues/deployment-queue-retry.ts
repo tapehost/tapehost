@@ -26,7 +26,8 @@ export function isNonRetryableDispatchError(message: string): boolean {
 		return true;
 	}
 	const prefixes = [
-		"Remote worker supports GitHub source only",
+		"Remote worker supports GitHub, CLI, or Studio source",
+		"CLI source upload missing",
 		"buildType must be static",
 		"Unsupported job type",
 		"invalid queue payload",

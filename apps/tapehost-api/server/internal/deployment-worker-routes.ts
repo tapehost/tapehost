@@ -12,6 +12,10 @@ import {
 } from "../queues/deployment-worker-http";
 import { dispatchClaimedJobsToBuildService } from "../queues/deployment-dispatch";
 import { appendDeploymentLogChunks } from "../queues/deployment-logs";
+import {
+	stagedCliZipExists,
+	stagedCliZipPath,
+} from "../services/cli-source-staging";
 
 const authorizeDeploymentWorker = (
 	req: express.Request,
@@ -82,6 +86,23 @@ export const registerDeploymentWorkerRoutes = (app: express.Express) => {
 				job: claimed.job,
 				plan,
 			});
+		},
+	);
+
+	app.get(
+		"/internal/deployment-worker/source/:deploymentId",
+		authorizeDeploymentWorker,
+		async (req, res) => {
+			const deploymentId = String(req.params.deploymentId);
+			if (!/^[\w-]+$/.test(deploymentId)) {
+				res.status(400).json({ error: "invalid deploymentId" });
+				return;
+			}
+			if (!(await stagedCliZipExists(deploymentId))) {
+				res.status(404).json({ error: "staged source not found" });
+				return;
+			}
+			res.type("application/zip").sendFile(stagedCliZipPath(deploymentId));
 		},
 	);
 

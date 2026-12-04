@@ -84,6 +84,7 @@ export const dispatchClaimedJobsToBuildService = async (batch = 5) => {
 				job: job.job,
 				spec: plan.spec,
 				github: plan.github,
+				zip: plan.zip,
 				operatorPublish: plan.operatorPublish,
 				existingPublish: plan.existingPublish ?? null,
 				callback: {
