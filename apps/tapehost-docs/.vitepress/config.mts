@@ -2,44 +2,71 @@ import { defineConfig } from "vitepress";
 
 export default defineConfig({
 	title: "Tapehost Docs",
-	description:
-		"Publish static sites from GitHub to DeWEB on X Layer testnet.",
+	description: "Publish static sites from GitHub to DeWEB.",
 	cleanUrls: true,
-	appearance: "force-dark",
-	themeConfig: {
-		logo: "/logo.svg",
-		nav: [
-			{ text: "Docs", link: "/" },
-			{ text: "API", link: "/api" },
-			{ text: "CLI", link: "/cli" },
-			{ text: "Dashboard", link: "https://testnet.tapehost.com" },
+	appearance: true,
+	outline: {
+		level: [2, 3],
+		label: "On this page",
+	},
+	head: [
+		[
+			"link",
+			{
+				rel: "preconnect",
+				href: "https://fonts.googleapis.com",
+			},
 		],
+		[
+			"link",
+			{
+				rel: "preconnect",
+				href: "https://fonts.gstatic.com",
+				crossorigin: "",
+			},
+		],
+		[
+			"link",
+			{
+				rel: "stylesheet",
+				href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+			},
+		],
+	],
+	themeConfig: {
+		logo: {
+			light: "/logo-auth-light.png",
+			dark: "/logo-auth.png",
+		},
+		siteTitle: false,
+		nav: [],
 		sidebar: [
 			{
 				text: "Start",
 				items: [
-					{ text: "Overview", link: "/" },
-					{ text: "Publish a site", link: "/getting-started" },
+					{ text: "Getting started", link: "/" },
+					{ text: "Going LIVE", link: "/going-live" },
 				],
 			},
 			{
 				text: "Platform",
 				items: [
 					{ text: "Deployments", link: "/deployments" },
-					{ text: "Previews", link: "/previews" },
 					{ text: "Domains", link: "/domains" },
 					{ text: "Build workers", link: "/build-workers" },
 					{ text: "Tape viewer", link: "/tape-viewer" },
 				],
 			},
 			{
-				text: "Developers",
-				items: [
-					{ text: "API", link: "/api" },
-					{ text: "CLI", link: "/cli" },
-				],
+				text: "Teams",
+				items: [{ text: "Organizations", link: "/teams" }],
 			},
 		],
+		socialLinks: [],
+		footer: {
+			message: "GitHub in. Live on DeWEB.",
+			copyright: "Tapehost",
+		},
 		search: { provider: "local" },
 	},
 });

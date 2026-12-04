@@ -1,21 +1,60 @@
-# Tapehost documentation
+---
+description: Install the Tapehost CLI and deploy from your terminal or CI.
+---
 
-Tapehost builds a static site from your GitHub repository and publishes it to DeWEB.
+# Getting started
 
-::: warning Testnet
-Tapehost currently publishes to X Layer testnet (chain ID 1952). Sites and names on testnet are for practice and are not production TapeOut sites.
+Use the Tapehost CLI to sign in, trigger deploys, and script workflows from your machine or CI.
+
+## Prerequisites
+
+Node.js **22** or newer.
+
+## Install
+
+::: code-group
+
+```sh [curl]
+curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash
+```
+
+```sh [npm]
+npm i -g @tapehost/cli
+```
+
+```sh [pnpm]
+pnpm add -g @tapehost/cli
+```
+
+```sh [yarn]
+yarn global add @tapehost/cli
+```
+
+```sh [bun]
+bun install -g @tapehost/cli
+```
+
 :::
 
-## Start here
+## Use
 
-- [Publish a site](/getting-started): connect GitHub and ship your first deployment.
-- [Deployments](/deployments): auto deploy on push, manual deploys, and skip keywords.
-- [Previews](/previews): preview deploys for pull requests.
-- [Domains](/domains): bind a `.tape` name to a published site.
-- [Build workers](/build-workers): where your build runs.
-- [Tape viewer](/tape-viewer): open a published site.
+```sh
+tapehost login
+tapehost operator
+tapehost deploy
+```
 
-## For developers
+Run without a global install:
 
-- [API](/api): OpenAPI reference and authentication.
-- [CLI](/cli): install and deploy from the terminal.
+```sh
+npx @tapehost/cli login
+npx @tapehost/cli operator
+npx @tapehost/cli deploy
+```
+
+Before your first publish, fund your operator in the dashboard — see [Going LIVE](/going-live#operator-funding).
+
+## Next steps
+
+- [Going LIVE](/going-live) — connect GitHub and publish from the dashboard
+- [Deployments](/deployments) — what happens when you deploy
