@@ -313,14 +313,18 @@ function isUnreachableApiError(error) {
   if (error instanceof TRPCClientError) {
     const chain2 = errorCauseChain(error);
     const text4 = chain2.map((e) => e.message).join("\n");
-    if (/fetch failed|Failed to fetch|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET/i.test(text4)) {
+    if (/fetch failed|Failed to fetch|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET/i.test(
+      text4
+    )) {
       return true;
     }
   }
   const chain = errorCauseChain(error);
   if (chain.length === 0) {
     const text4 = String(error);
-    return /fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET/i.test(text4);
+    return /fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET/i.test(
+      text4
+    );
   }
   const text3 = chain.map((e) => `${e.message}
 ${e.stack ?? ""}`).join("\n");
@@ -2348,7 +2352,6 @@ var whoamiCommand = defineCommand11({
     }
     const session = loadCliSession();
     const apiUrl = resolveApiUrlFromEnvOrFile(session);
-    p17.log.message(`API: ${apiUrl}`);
     try {
       const apiKey = process.env.TAPEHOST_API_KEY?.trim() || session?.apiKey;
       if (!apiKey?.trim()) {

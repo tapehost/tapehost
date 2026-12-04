@@ -33,7 +33,7 @@ pnpm tapehost --help
 
 From the **repo root**, use **`pnpm tapehost <command>`**. From **`apps/tapehost-web`** or **`apps/tapehost-api`**, use **`pnpm run tapehost <command>`** (same dev wrapper). All of these target local API/web (`http://localhost:4000` / `http://localhost:5173`) via **`scripts/tapehost-dev.mjs`**.
 
-If you also have **`npm install -g @tapehost/cli`**, plain **`pnpm tapehost`** from an app subdirectory (without `run`) may invoke that global binary and hit **testnet** — use **`pnpm run tapehost`** or **`pnpm -w tapehost`** instead. Run **`pnpm tapehost whoami`** and confirm **`API: http://localhost:4000`**.
+If you also have **`npm install -g @tapehost/cli`**, plain **`pnpm tapehost`** from an app subdirectory (without `run`) may invoke that global binary and hit **testnet** — use **`pnpm run tapehost`** or **`pnpm -w tapehost`** instead.
 
 The workspace package auto-detects monorepo dev when executed as `packages/tapehost-cli/dist/index.js`. To force testnet with that binary, set **`TAPEHOST_CLI_DEV=0`**. The published npm bundle uses testnet unless you set `TAPEHOST_API_URL` / `TAPEHOST_WEB_URL`.
 
@@ -82,9 +82,9 @@ run: pnpm tapehost deploy
 
 ## Configuration
 
-| Location                              | Purpose                                                                |
-| ------------------------------------- | ---------------------------------------------------------------------- |
-| `~/.config/tapehost/credentials.json` | v2: `session` (`apiUrl`, `webUrl`, `apiKey`) |
+| Location                              | Purpose                                                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| `~/.config/tapehost/credentials.json` | v2: `session` (`apiUrl`, `webUrl`, `apiKey`)                                  |
 | `.tapehost/project.json` (repo root)  | `projectId`, optional `orgSlug`, `defaultNetwork` (local only; do not commit) |
 
 Env overrides: `TAPEHOST_API_URL`, `TAPEHOST_WEB_URL`, `TAPEHOST_API_KEY`, optional `TAPEHOST_ORG` (org slug; sends `X-Tapehost-Org-Slug`). Monorepo dev only: `TAPEHOST_CLI_DEV=1` (set automatically by root `pnpm tapehost`).
@@ -100,10 +100,10 @@ Published CLI defaults (when env and credentials are absent): API `https://api.t
 
 **Project vs account commands**
 
-| Kind | Commands | Org when `--org` / `TAPEHOST_ORG` unset |
-| ---- | -------- | --------------------------------------- |
+| Kind    | Commands                                           | Org when `--org` / `TAPEHOST_ORG` unset                 |
+| ------- | -------------------------------------------------- | ------------------------------------------------------- |
 | Project | `deploy`, `link`, `init`, `deployments`, `inspect` | `orgSlug` in `.tapehost/project.json`, else default org |
-| Account | `operator` | Default org only (ignores `.tapehost/project.json`) |
+| Account | `operator`                                         | Default org only (ignores `.tapehost/project.json`)     |
 
 A dev link file in the monorepo (localhost org slug) can make **project** commands fail or target the wrong org when you run the **published** CLI against testnet. Refresh with `tapehost link --org <slug>` from `tapehost orgs list`, or remove `.tapehost/` when switching environments.
 
