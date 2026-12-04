@@ -12,7 +12,7 @@ import {
 import { db } from "@tapehost/server/db";
 import { and, eq, inArray } from "drizzle-orm";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { applications, compose, github } from "@/server/db/schema";
+import { applications, compose, github, projects } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { deploy } from "@/server/utils/deploy";
@@ -347,7 +347,37 @@ export default async function handler(
 				);
 			}
 
-			const totalApps = apps.length + composeApps.length;
+			const projectApps = await db.query.projects.findMany({
+				where: and(
+					eq(projects.sourceType, "github"),
+					eq(projects.autoDeploy, true),
+					eq(projects.branch, branchName),
+					eq(projects.repository, repository),
+					eq(projects.owner, owner),
+					inArray(projects.githubId, verifiedGithubIds),
+				),
+			});
+
+			for (const project of projectApps) {
+				const jobData: DeploymentJob = {
+					projectId: project.projectId,
+					titleLog: deploymentTitle,
+					descriptionLog: `Hash: ${deploymentHash}`,
+					type: "deploy",
+					applicationType: "project",
+				};
+				await myQueue.add(
+					"deployments",
+					{ ...jobData },
+					{
+						removeOnComplete: true,
+						removeOnFail: true,
+					},
+				);
+			}
+
+			const totalApps =
+				apps.length + composeApps.length + projectApps.length;
 			const emptyApps = totalApps === 0;
 
 			if (emptyApps) {
