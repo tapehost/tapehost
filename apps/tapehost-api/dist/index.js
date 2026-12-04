@@ -1161,7 +1161,7 @@ function resolveOperatorLowBalanceWarningThresholdWei() {
     return DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI;
   }
 }
-var TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV2, TAPEHOST_OPERATOR_WALLET_CHAIN_IDS_ENV2, OPERATOR_WALLET_PROVIDER_LOCAL2, OPERATOR_WALLET_KEY_ID_LOCAL2, OPERATOR_WALLET_FORMAT_VERSION2, OPERATOR_WALLET_ENCRYPTION_PURPOSE2, OPERATOR_WALLET_STATUS_ACTIVE2, OPERATOR_WALLET_STATUS_DISABLED2, OPERATOR_WALLET_FORBIDDEN_CHAIN_IDS2, DEFAULT_OPERATOR_WALLET_CHAIN_IDS2, OPERATOR_WALLET_LIFECYCLE_PROVISIONED2, OPERATOR_WALLET_LIFECYCLE_PROVISION_RETURNED2, OPERATOR_WALLET_LIFECYCLE_DISABLED2, OPERATOR_WALLET_LIFECYCLE_REENABLED2, TAPEHOST_OPERATOR_LOW_BALANCE_WARNING_WEI_ENV, TAPEHOST_OPERATOR_MIN_BALANCE_WEI_ENV, DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI, OPERATOR_NATIVE_SYMBOL, OPERATOR_WALLET_LIFECYCLE_FUNDS_TRANSFERRED;
+var TAPEHOST_OPERATOR_WALLET_MASTER_KEY_ENV2, TAPEHOST_OPERATOR_WALLET_CHAIN_IDS_ENV2, OPERATOR_WALLET_PROVIDER_LOCAL2, OPERATOR_WALLET_KEY_ID_LOCAL2, OPERATOR_WALLET_FORMAT_VERSION2, OPERATOR_WALLET_ENCRYPTION_PURPOSE2, OPERATOR_WALLET_STATUS_ACTIVE2, OPERATOR_WALLET_STATUS_DISABLED2, OPERATOR_WALLET_FORBIDDEN_CHAIN_IDS2, DEFAULT_OPERATOR_WALLET_CHAIN_IDS2, OPERATOR_WALLET_LIFECYCLE_PROVISIONED2, OPERATOR_WALLET_LIFECYCLE_PROVISION_RETURNED2, OPERATOR_WALLET_LIFECYCLE_DISABLED2, OPERATOR_WALLET_LIFECYCLE_REENABLED2, TAPEHOST_OPERATOR_LOW_BALANCE_WARNING_WEI_ENV, TAPEHOST_OPERATOR_MIN_BALANCE_WEI_ENV, DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI, OPERATOR_NATIVE_SYMBOL;
 var init_operator_wallet2 = __esm({
   "../../packages/server/src/constants/operator-wallet.ts"() {
     "use strict";
@@ -1183,7 +1183,6 @@ var init_operator_wallet2 = __esm({
     TAPEHOST_OPERATOR_MIN_BALANCE_WEI_ENV = "TAPEHOST_OPERATOR_MIN_BALANCE_WEI";
     DEFAULT_OPERATOR_LOW_BALANCE_WARNING_WEI = 10000000000000000n;
     OPERATOR_NATIVE_SYMBOL = "OKB";
-    OPERATOR_WALLET_LIFECYCLE_FUNDS_TRANSFERRED = "funds_transferred";
   }
 });
 
@@ -1887,8 +1886,7 @@ var init_shared = __esm({
       "bitbucket",
       "gitea",
       "drop",
-      "cli",
-      "studio"
+      "cli"
     ]);
     buildType = pgEnum("buildType", [
       "dockerfile",
@@ -2032,7 +2030,7 @@ var init_project = __esm({
       env: true
     }).extend({
       tapeoutServiceKind: z10.enum(["deweb_frontend", "tapeout_circuits"]).optional(),
-      sourceType: z10.enum(["github", "cli", "studio"]).optional(),
+      sourceType: z10.enum(["github", "cli"]).optional(),
       buildType: z10.enum(["static"]).optional()
     });
     apiFindOneProject = z10.object({
@@ -8775,7 +8773,7 @@ var init_application = __esm({
       dropBuildPath: buildPath2.nullable().optional(),
       dockerBuildStage: buildToken.nullable().optional(),
       environmentId: z52.string(),
-      sourceType: z52.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli", "studio"]).optional(),
+      sourceType: z52.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli"]).optional(),
       triggerType: z52.enum(["push", "tag"]).optional(),
       applicationStatus: z52.enum(["idle", "running", "done", "error"]),
       buildType: z52.enum([
@@ -9032,8 +9030,7 @@ var init_deployment = __esm({
       dewebPublish: jsonb12("dewebPublish").$type(),
       targetNetworkProfile: text59("targetNetworkProfile"),
       sourceCommitSha: text59("sourceCommitSha"),
-      sourceCommitMessage: text59("sourceCommitMessage"),
-      source: text59("source")
+      sourceCommitMessage: text59("sourceCommitMessage")
     });
     deploymentsRelations = relations52(deployments, ({ one }) => ({
       project: one(projects, {
@@ -12569,8 +12566,7 @@ var init_application2 = __esm({
       "bitbucket",
       "gitea",
       "drop",
-      "cli",
-      "studio"
+      "cli"
     ]);
     buildType2 = pgEnum33("buildType", [
       "dockerfile",
@@ -12830,7 +12826,7 @@ var init_application2 = __esm({
       dropBuildPath: buildPath3.nullable().optional(),
       dockerBuildStage: buildToken2.nullable().optional(),
       environmentId: z79.string(),
-      sourceType: z79.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli", "studio"]).optional(),
+      sourceType: z79.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli"]).optional(),
       triggerType: z79.enum(["push", "tag"]).optional(),
       applicationStatus: z79.enum(["idle", "running", "done", "error"]),
       buildType: z79.enum([
@@ -14993,124 +14989,11 @@ var init_session2 = __esm({
   }
 });
 
-// server/db/schema/studio-session.ts
-import { relations as relations94 } from "drizzle-orm";
-import { jsonb as jsonb20, pgTable as pgTable104, text as text104, timestamp as timestamp26 } from "drizzle-orm/pg-core";
-var studioSession, studioSessionRelations;
-var init_studio_session = __esm({
-  "server/db/schema/studio-session.ts"() {
-    "use strict";
-    init_account2();
-    init_project2();
-    init_user2();
-    studioSession = pgTable104("studio_session", {
-      projectId: text104("project_id").primaryKey().references(() => projects.projectId, { onDelete: "cascade" }),
-      organizationId: text104("organization_id").notNull().references(() => organization2.id, { onDelete: "cascade" }),
-      createdByUserId: text104("created_by_user_id").notNull().references(() => user2.id, { onDelete: "cascade" }),
-      /** Source of truth for the project's files; the sandbox is only a cache of these. */
-      files: jsonb20("files").$type().notNull().default({}),
-      createdAt: timestamp26("created_at", { withTimezone: true }).notNull().defaultNow(),
-      updatedAt: timestamp26("updated_at", { withTimezone: true }).notNull().defaultNow()
-    });
-    studioSessionRelations = relations94(studioSession, ({ one }) => ({
-      project: one(projects, {
-        fields: [studioSession.projectId],
-        references: [projects.projectId]
-      }),
-      organization: one(organization2, {
-        fields: [studioSession.organizationId],
-        references: [organization2.id]
-      }),
-      createdBy: one(user2, {
-        fields: [studioSession.createdByUserId],
-        references: [user2.id]
-      })
-    }));
-  }
-});
-
-// server/db/schema/studio-chat.ts
-import { relations as relations95 } from "drizzle-orm";
-import { jsonb as jsonb21, pgTable as pgTable105, text as text105, timestamp as timestamp27 } from "drizzle-orm/pg-core";
-import { nanoid as nanoid97 } from "nanoid";
-var studioChat, studioChatRelations;
-var init_studio_chat = __esm({
-  "server/db/schema/studio-chat.ts"() {
-    "use strict";
-    init_studio_session();
-    studioChat = pgTable105("studio_chat", {
-      id: text105("id").primaryKey().$defaultFn(() => nanoid97()),
-      projectId: text105("project_id").notNull().references(() => studioSession.projectId, { onDelete: "cascade" }),
-      title: text105("title").notNull().default("New chat"),
-      messages: jsonb21("messages").$type().notNull().default([]),
-      createdAt: timestamp27("created_at", { withTimezone: true }).notNull().defaultNow(),
-      updatedAt: timestamp27("updated_at", { withTimezone: true }).notNull().defaultNow()
-    });
-    studioChatRelations = relations95(studioChat, ({ one }) => ({
-      session: one(studioSession, {
-        fields: [studioChat.projectId],
-        references: [studioSession.projectId]
-      })
-    }));
-  }
-});
-
-// server/db/schema/studio-vercel-sandbox.ts
-import { relations as relations96 } from "drizzle-orm";
-import { pgTable as pgTable106, text as text106, timestamp as timestamp28, uniqueIndex as uniqueIndex10 } from "drizzle-orm/pg-core";
-import { nanoid as nanoid98 } from "nanoid";
-var studioVercelSandbox, studioVercelSandboxRelations;
-var init_studio_vercel_sandbox = __esm({
-  "server/db/schema/studio-vercel-sandbox.ts"() {
-    "use strict";
-    init_account2();
-    init_project2();
-    init_user2();
-    studioVercelSandbox = pgTable106(
-      "studio_vercel_sandbox",
-      {
-        id: text106("id").primaryKey().$defaultFn(() => nanoid98()),
-        projectId: text106("project_id").references(() => projects.projectId, {
-          onDelete: "cascade"
-        }),
-        userId: text106("user_id").notNull().references(() => user2.id, { onDelete: "cascade" }),
-        organizationId: text106("organization_id").notNull().references(() => organization2.id, { onDelete: "cascade" }),
-        vercelSandboxId: text106("vercel_sandbox_id").notNull(),
-        previewUrl: text106("preview_url").notNull(),
-        provider: text106("provider").notNull().default("vercel"),
-        status: text106("status").notNull().default("running"),
-        lastActivityAt: timestamp28("last_activity_at", { withTimezone: true }),
-        createdAt: timestamp28("created_at", { withTimezone: true }).notNull().defaultNow()
-      },
-      (table) => [
-        uniqueIndex10("studio_vercel_sandbox_project_idx").on(table.projectId)
-      ]
-    );
-    studioVercelSandboxRelations = relations96(
-      studioVercelSandbox,
-      ({ one }) => ({
-        project: one(projects, {
-          fields: [studioVercelSandbox.projectId],
-          references: [projects.projectId]
-        }),
-        user: one(user2, {
-          fields: [studioVercelSandbox.userId],
-          references: [user2.id]
-        }),
-        organization: one(organization2, {
-          fields: [studioVercelSandbox.organizationId],
-          references: [organization2.id]
-        })
-      })
-    );
-  }
-});
-
 // server/db/schema/tag.ts
-import { relations as relations97 } from "drizzle-orm";
-import { pgTable as pgTable107, text as text107, unique as unique6 } from "drizzle-orm/pg-core";
+import { relations as relations94 } from "drizzle-orm";
+import { pgTable as pgTable104, text as text104, unique as unique6 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema68 } from "drizzle-zod";
-import { nanoid as nanoid99 } from "nanoid";
+import { nanoid as nanoid97 } from "nanoid";
 import { z as z89 } from "zod";
 var tags2, projectTags2, tagRelations2, projectTagRelations2, createSchema58, apiCreateTag2, apiFindOneTag2, apiRemoveTag2, apiUpdateTag2;
 var init_tag2 = __esm({
@@ -15118,14 +15001,14 @@ var init_tag2 = __esm({
     "use strict";
     init_account2();
     init_project2();
-    tags2 = pgTable107(
+    tags2 = pgTable104(
       "tag",
       {
-        tagId: text107("tagId").notNull().primaryKey().$defaultFn(() => nanoid99()),
-        name: text107("name").notNull(),
-        color: text107("color"),
-        createdAt: text107("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
-        organizationId: text107("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" })
+        tagId: text104("tagId").notNull().primaryKey().$defaultFn(() => nanoid97()),
+        name: text104("name").notNull(),
+        color: text104("color"),
+        createdAt: text104("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
+        organizationId: text104("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" })
       },
       (table) => ({
         // Unique index on (organizationId, name) to prevent duplicate tag names per organization
@@ -15135,12 +15018,12 @@ var init_tag2 = __esm({
         )
       })
     );
-    projectTags2 = pgTable107(
+    projectTags2 = pgTable104(
       "project_tag",
       {
-        id: text107("id").primaryKey().$defaultFn(() => nanoid99()),
-        projectId: text107("projectId").notNull().references(() => projects.projectId, { onDelete: "cascade" }),
-        tagId: text107("tagId").notNull().references(() => tags2.tagId, { onDelete: "cascade" })
+        id: text104("id").primaryKey().$defaultFn(() => nanoid97()),
+        projectId: text104("projectId").notNull().references(() => projects.projectId, { onDelete: "cascade" }),
+        tagId: text104("tagId").notNull().references(() => tags2.tagId, { onDelete: "cascade" })
       },
       (table) => ({
         // Unique constraint to prevent duplicate project-tag associations
@@ -15150,14 +15033,14 @@ var init_tag2 = __esm({
         )
       })
     );
-    tagRelations2 = relations97(tags2, ({ one, many }) => ({
+    tagRelations2 = relations94(tags2, ({ one, many }) => ({
       organization: one(organization2, {
         fields: [tags2.organizationId],
         references: [organization2.id]
       }),
       projectTags: many(projectTags2)
     }));
-    projectTagRelations2 = relations97(projectTags2, ({ one }) => ({
+    projectTagRelations2 = relations94(projectTags2, ({ one }) => ({
       project: one(projects, {
         fields: [projectTags2.projectId],
         references: [projects.projectId]
@@ -15189,9 +15072,9 @@ var init_tag2 = __esm({
 });
 
 // server/db/schema/telemetry-provider.ts
-import { boolean as boolean54, jsonb as jsonb22, pgEnum as pgEnum41, pgTable as pgTable108, text as text108 } from "drizzle-orm/pg-core";
+import { boolean as boolean54, jsonb as jsonb20, pgEnum as pgEnum41, pgTable as pgTable105, text as text105 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema69 } from "drizzle-zod";
-import { nanoid as nanoid100 } from "nanoid";
+import { nanoid as nanoid98 } from "nanoid";
 import { z as z90 } from "zod";
 var telemetryProviderType2, telemetryProvider2, createSchema59, apiCreateTelemetryProvider2, apiUpdateTelemetryProvider2, apiRemoveTelemetryProvider2, apiFindOneTelemetryProvider2, apiTestTelemetryProvider2;
 var init_telemetry_provider2 = __esm({
@@ -15210,18 +15093,18 @@ var init_telemetry_provider2 = __esm({
       "new_relic",
       "influxdb"
     ]);
-    telemetryProvider2 = pgTable108("telemetryProvider", {
-      telemetryProviderId: text108("telemetryProviderId").notNull().primaryKey().$defaultFn(() => nanoid100()),
-      name: text108("name").notNull(),
+    telemetryProvider2 = pgTable105("telemetryProvider", {
+      telemetryProviderId: text105("telemetryProviderId").notNull().primaryKey().$defaultFn(() => nanoid98()),
+      name: text105("name").notNull(),
       providerType: telemetryProviderType2("providerType").notNull(),
-      signals: text108("signals").array().notNull(),
+      signals: text105("signals").array().notNull(),
       endpoint: encryptedText2("endpoint"),
       apiKey: encryptedText2("apiKey"),
       apiSecret: encryptedText2("apiSecret"),
-      extraConfig: jsonb22("extraConfig").$type(),
+      extraConfig: jsonb20("extraConfig").$type(),
       enabled: boolean54("enabled").notNull().default(true),
-      createdAt: text108("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
-      organizationId: text108("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" })
+      createdAt: text105("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
+      organizationId: text105("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" })
     });
     createSchema59 = createInsertSchema69(telemetryProvider2, {
       telemetryProviderId: z90.string().min(1),
@@ -15279,9 +15162,9 @@ var init_transfer2 = __esm({
 });
 
 // server/db/schema/vault-provider.ts
-import { jsonb as jsonb23, pgEnum as pgEnum42, pgTable as pgTable109, text as text109, uniqueIndex as uniqueIndex11 } from "drizzle-orm/pg-core";
+import { jsonb as jsonb21, pgEnum as pgEnum42, pgTable as pgTable106, text as text106, uniqueIndex as uniqueIndex10 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema70 } from "drizzle-zod";
-import { nanoid as nanoid101 } from "nanoid";
+import { nanoid as nanoid99 } from "nanoid";
 import { z as z92 } from "zod";
 var vaultProviderType2, hashicorpVaultConfigSchema2, infisicalVaultConfigSchema2, awsVaultConfigSchema2, awsParameterStoreVaultConfigSchema2, dopplerVaultConfigSchema2, azureVaultConfigSchema2, scalewayVaultConfigSchema2, phaseVaultConfigSchema2, vaultProviderConfigSchema2, vaultProviderAssignmentSchema2, vaultProvider2, vaultProviderNameSchema2, createSchema60, apiCreateVaultProvider2, apiUpdateVaultProvider2, apiFindOneVaultProvider2, apiRemoveVaultProvider2, apiTestVaultProvider2, apiListVaultSecretNames2;
 var init_vault_provider2 = __esm({
@@ -15373,19 +15256,19 @@ var init_vault_provider2 = __esm({
       projectId: z92.string().min(1),
       environmentIds: z92.array(z92.string().min(1)).default([])
     });
-    vaultProvider2 = pgTable109(
+    vaultProvider2 = pgTable106(
       "vault_provider",
       {
-        vaultProviderId: text109("vaultProviderId").notNull().primaryKey().$defaultFn(() => nanoid101()),
-        name: text109("name").notNull(),
+        vaultProviderId: text106("vaultProviderId").notNull().primaryKey().$defaultFn(() => nanoid99()),
+        name: text106("name").notNull(),
         providerType: vaultProviderType2("providerType").notNull(),
-        config: jsonb23("config").$type().notNull(),
-        assignments: jsonb23("assignments").$type().notNull().default([]),
-        organizationId: text109("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" }),
-        createdAt: text109("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString())
+        config: jsonb21("config").$type().notNull(),
+        assignments: jsonb21("assignments").$type().notNull().default([]),
+        organizationId: text106("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" }),
+        createdAt: text106("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString())
       },
       (table) => [
-        uniqueIndex11("vault_provider_org_name_idx").on(
+        uniqueIndex10("vault_provider_org_name_idx").on(
           table.organizationId,
           table.name
         )
@@ -15426,10 +15309,10 @@ var init_vault_provider2 = __esm({
 });
 
 // server/db/schema/volume-backups.ts
-import { relations as relations98 } from "drizzle-orm";
-import { boolean as boolean55, integer as integer50, pgTable as pgTable110, text as text110 } from "drizzle-orm/pg-core";
+import { relations as relations95 } from "drizzle-orm";
+import { boolean as boolean55, integer as integer50, pgTable as pgTable107, text as text107 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema71 } from "drizzle-zod";
-import { nanoid as nanoid102 } from "nanoid";
+import { nanoid as nanoid100 } from "nanoid";
 import { z as z93 } from "zod";
 var volumeBackups2, volumeBackupsRelations2, createVolumeBackupSchema2, updateVolumeBackupSchema2, apiFindOneVolumeBackup2;
 var init_volume_backups2 = __esm({
@@ -15447,49 +15330,49 @@ var init_volume_backups2 = __esm({
     init_postgres2();
     init_redis2();
     init_utils2();
-    volumeBackups2 = pgTable110("volume_backup", {
-      volumeBackupId: text110("volumeBackupId").notNull().primaryKey().$defaultFn(() => nanoid102()),
-      name: text110("name").notNull(),
-      volumeName: text110("volumeName").notNull(),
-      prefix: text110("prefix").notNull(),
+    volumeBackups2 = pgTable107("volume_backup", {
+      volumeBackupId: text107("volumeBackupId").notNull().primaryKey().$defaultFn(() => nanoid100()),
+      name: text107("name").notNull(),
+      volumeName: text107("volumeName").notNull(),
+      prefix: text107("prefix").notNull(),
       serviceType: serviceType2("serviceType").notNull().default("application"),
-      appName: text110("appName").notNull().$defaultFn(() => generateAppName2("volumeBackup")),
-      serviceName: text110("serviceName"),
+      appName: text107("appName").notNull().$defaultFn(() => generateAppName2("volumeBackup")),
+      serviceName: text107("serviceName"),
       turnOff: boolean55("turnOff").notNull().default(false),
-      cronExpression: text110("cronExpression").notNull(),
+      cronExpression: text107("cronExpression").notNull(),
       keepLatestCount: integer50("keepLatestCount"),
       enabled: boolean55("enabled"),
-      applicationId: text110("applicationId").references(
+      applicationId: text107("applicationId").references(
         () => applications2.applicationId,
         {
           onDelete: "cascade"
         }
       ),
-      postgresId: text110("postgresId").references(() => postgres2.postgresId, {
+      postgresId: text107("postgresId").references(() => postgres2.postgresId, {
         onDelete: "cascade"
       }),
-      mariadbId: text110("mariadbId").references(() => mariadb2.mariadbId, {
+      mariadbId: text107("mariadbId").references(() => mariadb2.mariadbId, {
         onDelete: "cascade"
       }),
-      mongoId: text110("mongoId").references(() => mongo2.mongoId, {
+      mongoId: text107("mongoId").references(() => mongo2.mongoId, {
         onDelete: "cascade"
       }),
-      mysqlId: text110("mysqlId").references(() => mysql2.mysqlId, {
+      mysqlId: text107("mysqlId").references(() => mysql2.mysqlId, {
         onDelete: "cascade"
       }),
-      redisId: text110("redisId").references(() => redis2.redisId, {
+      redisId: text107("redisId").references(() => redis2.redisId, {
         onDelete: "cascade"
       }),
-      libsqlId: text110("libsqlId").references(() => libsql2.libsqlId, {
+      libsqlId: text107("libsqlId").references(() => libsql2.libsqlId, {
         onDelete: "cascade"
       }),
-      composeId: text110("composeId").references(() => compose2.composeId, {
+      composeId: text107("composeId").references(() => compose2.composeId, {
         onDelete: "cascade"
       }),
-      createdAt: text110("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
-      destinationId: text110("destinationId").notNull().references(() => destinations2.destinationId, { onDelete: "cascade" })
+      createdAt: text107("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
+      destinationId: text107("destinationId").notNull().references(() => destinations2.destinationId, { onDelete: "cascade" })
     });
-    volumeBackupsRelations2 = relations98(
+    volumeBackupsRelations2 = relations95(
       volumeBackups2,
       ({ one, many }) => ({
         application: one(applications2, {
@@ -15548,28 +15431,28 @@ var init_volume_backups2 = __esm({
 });
 
 // server/db/schema/wallet-auth-challenge.ts
-import { index as index15, integer as integer51, pgTable as pgTable111, text as text111, timestamp as timestamp29 } from "drizzle-orm/pg-core";
-import { nanoid as nanoid103 } from "nanoid";
+import { index as index15, integer as integer51, pgTable as pgTable108, text as text108, timestamp as timestamp26 } from "drizzle-orm/pg-core";
+import { nanoid as nanoid101 } from "nanoid";
 var walletAuthChallenge2;
 var init_wallet_auth_challenge2 = __esm({
   "server/db/schema/wallet-auth-challenge.ts"() {
     "use strict";
     init_user2();
-    walletAuthChallenge2 = pgTable111(
+    walletAuthChallenge2 = pgTable108(
       "wallet_auth_challenge",
       {
-        id: text111("id").primaryKey().$defaultFn(() => nanoid103()),
-        nonce: text111("nonce").notNull(),
-        walletAddress: text111("wallet_address").notNull(),
+        id: text108("id").primaryKey().$defaultFn(() => nanoid101()),
+        nonce: text108("nonce").notNull(),
+        walletAddress: text108("wallet_address").notNull(),
         chainId: integer51("chain_id").notNull(),
-        domain: text111("domain").notNull(),
-        uri: text111("uri").notNull(),
-        expiresAt: timestamp29("expires_at", { mode: "date" }).notNull(),
-        consumedAt: timestamp29("consumed_at", { mode: "date" }),
-        createdAt: timestamp29("created_at", { mode: "date" }).notNull().defaultNow(),
-        requestIp: text111("request_ip"),
-        purpose: text111("purpose").notNull().default("login"),
-        linkUserId: text111("link_user_id").references(() => user2.id, {
+        domain: text108("domain").notNull(),
+        uri: text108("uri").notNull(),
+        expiresAt: timestamp26("expires_at", { mode: "date" }).notNull(),
+        consumedAt: timestamp26("consumed_at", { mode: "date" }),
+        createdAt: timestamp26("created_at", { mode: "date" }).notNull().defaultNow(),
+        requestIp: text108("request_ip"),
+        purpose: text108("purpose").notNull().default("login"),
+        linkUserId: text108("link_user_id").references(() => user2.id, {
           onDelete: "cascade"
         })
       },
@@ -15584,17 +15467,17 @@ var init_wallet_auth_challenge2 = __esm({
 });
 
 // server/db/schema/web-server-settings.ts
-import { relations as relations99, sql as sql13 } from "drizzle-orm";
+import { relations as relations96, sql as sql13 } from "drizzle-orm";
 import {
   boolean as boolean56,
   integer as integer52,
-  jsonb as jsonb24,
-  pgTable as pgTable112,
-  text as text112,
-  timestamp as timestamp30
+  jsonb as jsonb22,
+  pgTable as pgTable109,
+  text as text109,
+  timestamp as timestamp27
 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema72 } from "drizzle-zod";
-import { nanoid as nanoid104 } from "nanoid";
+import { nanoid as nanoid102 } from "nanoid";
 import { z as z94 } from "zod";
 var webServerSettings2, webServerSettingsRelations2, createSchema61, apiUpdateWebServerSettings2, apiUpdateWebServerBuildsConcurrency2, apiAssignDomain2, apiSaveSSHKey2, apiUpdateDockerCleanup2, safeUrl2, whitelabelingConfigSchema2, apiUpdateWhitelabeling2, apiUpdateWebServerMonitoring2;
 var init_web_server_settings2 = __esm({
@@ -15602,24 +15485,24 @@ var init_web_server_settings2 = __esm({
     "use strict";
     init_account2();
     init_shared2();
-    webServerSettings2 = pgTable112("webServerSettings", {
-      id: text112("id").notNull().primaryKey().$defaultFn(() => nanoid104()),
+    webServerSettings2 = pgTable109("webServerSettings", {
+      id: text109("id").notNull().primaryKey().$defaultFn(() => nanoid102()),
       // Web Server Configuration
-      serverIp: text112("serverIp"),
+      serverIp: text109("serverIp"),
       certificateType: certificateType2("certificateType").notNull().default("none"),
       https: boolean56("https").notNull().default(false),
-      host: text112("host"),
-      letsEncryptEmail: text112("letsEncryptEmail"),
-      sshPrivateKey: text112("sshPrivateKey"),
+      host: text109("host"),
+      letsEncryptEmail: text109("letsEncryptEmail"),
+      sshPrivateKey: text109("sshPrivateKey"),
       enableDockerCleanup: boolean56("enableDockerCleanup").notNull().default(true),
-      logCleanupCron: text112("logCleanupCron").default("0 0 * * *"),
-      telemetryProviderIds: text112("telemetryProviderIds").array().notNull().default(sql13`ARRAY[]::text[]`),
-      vectorAgentOrganizationId: text112("vectorAgentOrganizationId").references(
+      logCleanupCron: text109("logCleanupCron").default("0 0 * * *"),
+      telemetryProviderIds: text109("telemetryProviderIds").array().notNull().default(sql13`ARRAY[]::text[]`),
+      vectorAgentOrganizationId: text109("vectorAgentOrganizationId").references(
         () => organization2.id,
         { onDelete: "set null" }
       ),
       // Metrics Configuration
-      metricsConfig: jsonb24("metricsConfig").$type().notNull().default({
+      metricsConfig: jsonb22("metricsConfig").$type().notNull().default({
         server: {
           type: "Tapehost",
           refreshRate: 60,
@@ -15642,7 +15525,7 @@ var init_web_server_settings2 = __esm({
         }
       }),
       // Whitelabeling Configuration (Enterprise / Proprietary)
-      whitelabelingConfig: jsonb24("whitelabelingConfig").$type().default({
+      whitelabelingConfig: jsonb22("whitelabelingConfig").$type().default({
         appName: null,
         appDescription: null,
         logoUrl: null,
@@ -15672,10 +15555,10 @@ var init_web_server_settings2 = __esm({
       cleanupCacheApplications: boolean56("cleanupCacheApplications").notNull().default(false),
       cleanupCacheOnPreviews: boolean56("cleanupCacheOnPreviews").notNull().default(false),
       cleanupCacheOnCompose: boolean56("cleanupCacheOnCompose").notNull().default(false),
-      createdAt: timestamp30("created_at").defaultNow(),
-      updatedAt: timestamp30("updated_at").notNull().defaultNow()
+      createdAt: timestamp27("created_at").defaultNow(),
+      updatedAt: timestamp27("updated_at").notNull().defaultNow()
     });
-    webServerSettingsRelations2 = relations99(
+    webServerSettingsRelations2 = relations96(
       webServerSettings2,
       () => ({})
     );
@@ -16289,12 +16172,6 @@ __export(schema_exports2, {
   ssoProvider: () => ssoProvider2,
   ssoProviderBodySchema: () => ssoProviderBodySchema2,
   ssoProviderRelations: () => ssoProviderRelations2,
-  studioChat: () => studioChat,
-  studioChatRelations: () => studioChatRelations,
-  studioSession: () => studioSession,
-  studioSessionRelations: () => studioSessionRelations,
-  studioVercelSandbox: () => studioVercelSandbox,
-  studioVercelSandboxRelations: () => studioVercelSandboxRelations,
   tagRelations: () => tagRelations2,
   tags: () => tags2,
   teams: () => teams2,
@@ -16372,9 +16249,6 @@ var init_schema2 = __esm({
     init_server2();
     init_session2();
     init_shared2();
-    init_studio_chat();
-    init_studio_session();
-    init_studio_vercel_sandbox();
     init_ssh_key2();
     init_sso2();
     init_tag2();
@@ -16707,115 +16581,6 @@ var init_user_contact = __esm({
   }
 });
 
-// server/lib/cli-api-key-org.ts
-import { and as and5, desc as desc2, eq as eq7 } from "drizzle-orm";
-function parseMetadata(metadata) {
-  try {
-    return JSON.parse(metadata || "{}");
-  } catch {
-    return {};
-  }
-}
-function isCliDeviceApiKey(record) {
-  const meta = parseMetadata(record.metadata);
-  if (meta.cliDevice === true) {
-    return true;
-  }
-  if (record.prefix === TAPEHOST_CLI_API_KEY_PREFIX) {
-    return true;
-  }
-  if (record.start?.startsWith(TAPEHOST_CLI_API_KEY_PREFIX)) {
-    return true;
-  }
-  return (record.name?.trim() ?? "").startsWith("CLI ");
-}
-function headerValue(request3, name) {
-  const raw = request3.headers[name];
-  if (typeof raw === "string" && raw.trim()) {
-    return raw.trim();
-  }
-  if (Array.isArray(raw) && raw[0]?.trim()) {
-    return raw[0].trim();
-  }
-  return void 0;
-}
-function parseApiKeyMetadataOrganizationId(metadata) {
-  return parseMetadata(metadata).organizationId?.trim() ?? "";
-}
-async function findOrganizationIdBySlugOrId(slugOrId) {
-  const bySlug = await db.query.organization.findFirst({
-    where: eq7(organization2.slug, slugOrId),
-    columns: { id: true }
-  });
-  if (bySlug) {
-    return bySlug.id;
-  }
-  const byId = await db.query.organization.findFirst({
-    where: eq7(organization2.id, slugOrId),
-    columns: { id: true }
-  });
-  return byId?.id ?? null;
-}
-async function resolveDefaultOrganizationIdForUser(userId) {
-  const row = await db.query.member.findFirst({
-    where: eq7(member2.userId, userId),
-    orderBy: [desc2(member2.isDefault), desc2(member2.createdAt)],
-    columns: { organizationId: true }
-  });
-  return row?.organizationId ?? null;
-}
-async function resolveOrganizationIdForApiKey(request3, userId, apiKeyRecord) {
-  const metadataOrgId = parseApiKeyMetadataOrganizationId(apiKeyRecord.metadata);
-  const slugHeader = headerValue(request3, TAPEHOST_ORG_SLUG_HEADER);
-  const idHeader = headerValue(request3, TAPEHOST_ORG_ID_HEADER);
-  const isCli = isCliDeviceApiKey(apiKeyRecord);
-  if (isCli) {
-    if (slugHeader || idHeader) {
-      let targetOrgId = idHeader ?? null;
-      if (!targetOrgId && slugHeader) {
-        targetOrgId = await findOrganizationIdBySlugOrId(slugHeader);
-      }
-      if (!targetOrgId) {
-        return null;
-      }
-      const membership = await db.query.member.findFirst({
-        where: and5(
-          eq7(member2.userId, userId),
-          eq7(member2.organizationId, targetOrgId)
-        ),
-        columns: { id: true }
-      });
-      return membership ? targetOrgId : null;
-    }
-    const defaultOrg = await resolveDefaultOrganizationIdForUser(userId);
-    if (defaultOrg) {
-      return defaultOrg;
-    }
-    return metadataOrgId || null;
-  }
-  if (!metadataOrgId) {
-    return null;
-  }
-  if (slugHeader || idHeader) {
-    const resolved = slugHeader ? await findOrganizationIdBySlugOrId(slugHeader) : idHeader;
-    if (resolved && resolved !== metadataOrgId) {
-      return null;
-    }
-  }
-  return metadataOrgId;
-}
-var TAPEHOST_CLI_API_KEY_PREFIX, TAPEHOST_ORG_SLUG_HEADER, TAPEHOST_ORG_ID_HEADER;
-var init_cli_api_key_org = __esm({
-  "server/lib/cli-api-key-org.ts"() {
-    "use strict";
-    init_db();
-    init_schema2();
-    TAPEHOST_CLI_API_KEY_PREFIX = "thcli";
-    TAPEHOST_ORG_SLUG_HEADER = "x-tapehost-org-slug";
-    TAPEHOST_ORG_ID_HEADER = "x-tapehost-organization-id";
-  }
-});
-
 // server/utils/tracking/hubspot.ts
 function getHubSpotUTK(cookieHeader) {
   if (!cookieHeader) return null;
@@ -16936,7 +16701,7 @@ var init_hubspot = __esm({
 
 // server/utils/tracking/posthog.ts
 import { createHash } from "node:crypto";
-import { eq as eq8 } from "drizzle-orm";
+import { eq as eq7 } from "drizzle-orm";
 var POSTHOG_HOST, POSTHOG_PROJECT_KEY, getPostHogKey, stableEventUuid, getPostHogSessionId, captureEvent, findOrganizationOwnerId, trackDeploymentResult;
 var init_posthog = __esm({
   "server/utils/tracking/posthog.ts"() {
@@ -16961,7 +16726,7 @@ var init_posthog = __esm({
       organizationId,
       sessionId,
       uuid,
-      timestamp: timestamp31 = /* @__PURE__ */ new Date(),
+      timestamp: timestamp28 = /* @__PURE__ */ new Date(),
       properties = {}
     }) => {
       const apiKey2 = getPostHogKey();
@@ -16974,7 +16739,7 @@ var init_posthog = __esm({
             api_key: apiKey2,
             event,
             distinct_id: distinctId,
-            timestamp: timestamp31.toISOString(),
+            timestamp: timestamp28.toISOString(),
             ...uuid ? { uuid } : {},
             properties: {
               ...properties,
@@ -16995,7 +16760,7 @@ var init_posthog = __esm({
     };
     findOrganizationOwnerId = async (organizationId) => {
       const org = await db.query.organization.findFirst({
-        where: eq8(organization2.id, organizationId),
+        where: eq7(organization2.id, organizationId),
         columns: { ownerId: true }
       });
       return org?.ownerId ?? null;
@@ -17003,7 +16768,7 @@ var init_posthog = __esm({
     trackDeploymentResult = async (deploymentId, status) => {
       if (!getPostHogKey()) return;
       const deployment = await db.query.deployments.findFirst({
-        where: eq8(deployments.deploymentId, deploymentId),
+        where: eq7(deployments.deploymentId, deploymentId),
         with: {
           application: {
             columns: { sourceType: true, buildType: true },
@@ -17523,7 +17288,7 @@ var init_send_verification_email = __esm({
     sendEmail = async ({
       email: email3,
       subject,
-      text: text113,
+      text: text110,
       attachments
     }) => {
       const resendApiKey = process.env.RESEND_API_KEY?.trim();
@@ -17539,7 +17304,7 @@ var init_send_verification_email = __esm({
           from: fromAddress,
           to: [email3],
           subject,
-          html: text113,
+          html: text110,
           attachments: attachments?.map((file) => ({
             filename: file.filename,
             content: file.content
@@ -17564,7 +17329,7 @@ var init_send_verification_email = __esm({
           password: process.env.SMTP_PASSWORD || ""
         },
         subject,
-        text113,
+        text110,
         attachments
       );
       return true;
@@ -17610,12 +17375,12 @@ var init_send_verification_email = __esm({
       memberRole: memberRole3
     }) => {
       const subject = `${memberName} joined ${organizationName}`;
-      const text113 = `
+      const text110 = `
 		<p><strong>${memberName}</strong> accepted your invitation and joined <strong>${organizationName}</strong> as <strong>${memberRole3}</strong>.</p>
 		<p>Account: ${memberEmail}</p>
 		<p><a href="${membersPageUrl()}">View members</a></p>
 	`;
-      await sendEmail({ email: ownerEmail, subject, text: text113 });
+      await sendEmail({ email: ownerEmail, subject, text: text110 });
     };
     sendInvitationDeclinedOwnerEmail = async ({
       ownerEmail,
@@ -17624,12 +17389,12 @@ var init_send_verification_email = __esm({
       invitationEmail
     }) => {
       const subject = `${inviteeName} declined your invitation to ${organizationName}`;
-      const text113 = `
+      const text110 = `
 		<p><strong>${inviteeName}</strong> declined the invitation to join <strong>${organizationName}</strong>.</p>
 		<p>Invite was sent to: ${invitationEmail}</p>
 		<p><a href="${membersPageUrl()}">View invitations</a></p>
 	`;
-      await sendEmail({ email: ownerEmail, subject, text: text113 });
+      await sendEmail({ email: ownerEmail, subject, text: text110 });
     };
     sendMemberLeftOwnerEmail = async ({
       ownerEmail,
@@ -17639,12 +17404,12 @@ var init_send_verification_email = __esm({
       memberRole: memberRole3
     }) => {
       const subject = `${memberName} left ${organizationName}`;
-      const text113 = `
+      const text110 = `
 		<p><strong>${memberName}</strong> left <strong>${organizationName}</strong> (role: <strong>${memberRole3}</strong>).</p>
 		<p>Account: ${memberEmail}</p>
 		<p><a href="${membersPageUrl()}">View members</a></p>
 	`;
-      await sendEmail({ email: ownerEmail, subject, text: text113 });
+      await sendEmail({ email: ownerEmail, subject, text: text110 });
     };
     sendInvitationEmail = async ({
       email: email3,
@@ -17669,11 +17434,11 @@ var init_send_verification_email = __esm({
       expiresInMinutes = 5
     }) => {
       const subject = purpose === "sign-in" ? "Your Tapehost sign-in code" : purpose === "email-verification" ? "Verify your Tapehost email" : "Reset your Tapehost password";
-      const text113 = `
+      const text110 = `
 		<p>Your verification code is <strong>${otp}</strong>.</p>
 		<p>It expires in ${expiresInMinutes} minutes. If you did not request this email, you can ignore it.</p>
 	`;
-      await sendEmail({ email: email3, subject, text: text113 });
+      await sendEmail({ email: email3, subject, text: text110 });
     };
     sendAccountDeletionCodeEmail = async ({
       email: email3,
@@ -17945,7 +17710,7 @@ var init_access_control = __esm({
 
 // server/services/permission.ts
 import { TRPCError as TRPCError4 } from "@trpc/server";
-import { and as and6, eq as eq9 } from "drizzle-orm";
+import { and as and5, eq as eq8 } from "drizzle-orm";
 var memberByRequest, permissionsByRequest, roleByRequest, staticRoles, resolveRole, checkPermission, hasPermission, getLegacyOverrides, resolvePermissions, resolvePermissionsUncached, serviceTables, findServiceOrganizationId, findProjectOrganizationId, notFoundMessages, assertOrganizationOwns, assertServiceInOrganization, assertProjectInOrganization, checkProjectAccess, checkServicePermissionAndAccess, checkServiceAccess, addNewProject, resolveRoleCached, findMemberByUserIdCached, findMemberByUserId;
 var init_permission = __esm({
   "server/services/permission.ts"() {
@@ -17972,9 +17737,9 @@ var init_permission = __esm({
         return null;
       }
       const customRoles = await db.query.organizationRole.findMany({
-        where: and6(
-          eq9(organizationRole2.organizationId, organizationId),
-          eq9(organizationRole2.role, roleName)
+        where: and5(
+          eq8(organizationRole2.organizationId, organizationId),
+          eq8(organizationRole2.role, roleName)
         )
       });
       if (customRoles.length === 0) {
@@ -18139,8 +17904,8 @@ var init_permission = __esm({
       for (const [table, idColumn] of serviceTables) {
         const [row] = await db.select({ organizationId: projects.organizationId }).from(table).innerJoin(
           environments2,
-          eq9(table.environmentId, environments2.environmentId)
-        ).innerJoin(projects, eq9(environments2.projectId, projects.projectId)).where(eq9(idColumn, serviceId));
+          eq8(table.environmentId, environments2.environmentId)
+        ).innerJoin(projects, eq8(environments2.projectId, projects.projectId)).where(eq8(idColumn, serviceId));
         if (row) {
           return row.organizationId;
         }
@@ -18149,7 +17914,7 @@ var init_permission = __esm({
     };
     findProjectOrganizationId = async (projectId) => {
       const project = await db.query.projects.findFirst({
-        where: eq9(projects.projectId, projectId),
+        where: eq8(projects.projectId, projectId),
         columns: { organizationId: true }
       });
       return project?.organizationId;
@@ -18261,9 +18026,9 @@ var init_permission = __esm({
       await db.update(member2).set({
         accessedProjects: [...memberRecord.accessedProjects, projectId]
       }).where(
-        and6(
-          eq9(member2.id, memberRecord.id),
-          eq9(member2.organizationId, organizationId)
+        and5(
+          eq8(member2.id, memberRecord.id),
+          eq8(member2.organizationId, organizationId)
         )
       );
     };
@@ -18303,9 +18068,9 @@ var init_permission = __esm({
         });
       }
       const result = await db.query.member.findFirst({
-        where: and6(
-          eq9(member2.userId, userId),
-          eq9(member2.organizationId, organizationId)
+        where: and5(
+          eq8(member2.userId, userId),
+          eq8(member2.organizationId, organizationId)
         ),
         with: {
           user: true
@@ -18561,13 +18326,13 @@ Container closed with code: ${code}
                 } else {
                   command = message;
                 }
-                const text113 = command.toString();
-                const resize = parseResizeMessage(text113);
+                const text110 = command.toString();
+                const resize = parseResizeMessage(text110);
                 if (resize) {
                   stream.setWindow(resize.rows, resize.cols, 0, 0);
                   return;
                 }
-                stream.write(text113);
+                stream.write(text110);
               } catch (error) {
                 const errorMessage = error?.message;
                 ws.send(errorMessage);
@@ -19074,7 +18839,7 @@ var init_billing = __esm({
 
 // server/utils/account-deletion.ts
 import { TRPCError as TRPCError6 } from "@trpc/server";
-import { eq as eq10 } from "drizzle-orm";
+import { eq as eq9 } from "drizzle-orm";
 var assertSelfServiceAccountDeletionAllowed, deleteAccount;
 var init_account_deletion = __esm({
   "server/utils/account-deletion.ts"() {
@@ -19098,7 +18863,7 @@ var init_account_deletion = __esm({
         });
       }
       const ownedOrganization = await db.query.organization.findFirst({
-        where: eq10(organization2.ownerId, ctx.user.id),
+        where: eq9(organization2.ownerId, ctx.user.id),
         columns: { id: true }
       });
       if (!ownedOrganization) {
@@ -19134,7 +18899,7 @@ var init_account_deletion = __esm({
 });
 
 // server/lib/wallet-auth/link-accounts.ts
-import { and as and7, eq as eq11 } from "drizzle-orm";
+import { and as and6, eq as eq10 } from "drizzle-orm";
 var siweAccountId, parseSiweAccountId, findUserIdBySiweAccount, summarizeWalletLinkAuth, assertWalletLinkable;
 var init_link_accounts = __esm({
   "server/lib/wallet-auth/link-accounts.ts"() {
@@ -19153,9 +18918,9 @@ var init_link_accounts = __esm({
     };
     findUserIdBySiweAccount = async (walletAddress, chainId) => {
       const linked = await db.query.account.findFirst({
-        where: and7(
-          eq11(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
-          eq11(account2.accountId, siweAccountId(walletAddress, chainId))
+        where: and6(
+          eq10(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
+          eq10(account2.accountId, siweAccountId(walletAddress, chainId))
         ),
         columns: { userId: true }
       });
@@ -19163,11 +18928,11 @@ var init_link_accounts = __esm({
     };
     summarizeWalletLinkAuth = async (userId) => {
       const accounts = await db.query.account.findMany({
-        where: eq11(account2.userId, userId),
+        where: eq10(account2.userId, userId),
         columns: { id: true, providerId: true, password: true, accountId: true }
       });
       const passkeys = await db.query.passkey.findMany({
-        where: eq11(passkey2.userId, userId),
+        where: eq10(passkey2.userId, userId),
         columns: { id: true }
       });
       const walletAccounts = accounts.filter(
@@ -19200,7 +18965,7 @@ var init_link_accounts = __esm({
         );
       }
       const byPrimary = await db.query.user.findFirst({
-        where: eq11(user2.primaryWalletAddress, normalized),
+        where: eq10(user2.primaryWalletAddress, normalized),
         columns: { id: true }
       });
       if (byPrimary && byPrimary.id !== params.userId) {
@@ -19221,7 +18986,7 @@ var init_link_accounts = __esm({
         );
       }
       const currentUser = await db.query.user.findFirst({
-        where: eq11(user2.id, params.userId),
+        where: eq10(user2.id, params.userId),
         columns: { primaryWalletAddress: true }
       });
       if (currentUser?.primaryWalletAddress && currentUser.primaryWalletAddress !== normalized) {
@@ -19273,7 +19038,7 @@ import {
   getSessionFromCtx
 } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
-import { and as and8, eq as eq12, isNull as isNull2, sql as sql14 } from "drizzle-orm";
+import { and as and7, eq as eq11, isNull as isNull2, sql as sql14 } from "drizzle-orm";
 import { z as z95 } from "zod";
 var walletAddressSchema, challengeBodySchema, verifyBodySchema, resolveAllowedOrigins, findUserBySiweAccount, tapehostWalletAuthPlugin;
 var init_plugin = __esm({
@@ -19317,17 +19082,17 @@ var init_plugin = __esm({
     findUserBySiweAccount = async (walletAddress, chainId) => {
       const accountId = `${walletAddress}:${chainId}`;
       const linked = await db.query.account.findFirst({
-        where: and8(
-          eq12(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
-          eq12(account2.accountId, accountId)
+        where: and7(
+          eq11(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID),
+          eq11(account2.accountId, accountId)
         ),
         columns: { userId: true }
       });
       if (linked) {
-        return db.query.user.findFirst({ where: eq12(user2.id, linked.userId) });
+        return db.query.user.findFirst({ where: eq11(user2.id, linked.userId) });
       }
       const byPrimary = await db.query.user.findFirst({
-        where: eq12(
+        where: eq11(
           user2.primaryWalletAddress,
           normalizeWalletAddressLower(walletAddress)
         )
@@ -19438,8 +19203,8 @@ var init_plugin = __esm({
             const { challengeId, message, signature } = ctx.body;
             const verifyResult = await db.transaction(async (tx) => {
               const [locked] = await tx.select().from(walletAuthChallenge2).where(
-                and8(
-                  eq12(walletAuthChallenge2.id, challengeId),
+                and7(
+                  eq11(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt),
                   sql14`${walletAuthChallenge2.expiresAt} > now()`
                 )
@@ -19476,8 +19241,8 @@ var init_plugin = __esm({
                 signature
               });
               const consumed = await tx.update(walletAuthChallenge2).set({ consumedAt: /* @__PURE__ */ new Date() }).where(
-                and8(
-                  eq12(walletAuthChallenge2.id, challengeId),
+                and7(
+                  eq11(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt)
                 )
               ).returning({ id: walletAuthChallenge2.id });
@@ -19522,14 +19287,14 @@ var init_plugin = __esm({
                   verifyResult.walletAddress
                 ),
                 onboardingStep: TAPEHOST_WALLET_PROFILE_ONBOARDING_STEP
-              }).where(eq12(user2.id, created.id));
+              }).where(eq11(user2.id, created.id));
               await ctx.context.internalAdapter.createAccount({
                 userId: created.id,
                 providerId: TAPEHOST_WALLET_SIWE_PROVIDER_ID,
                 accountId: `${verifyResult.walletAddress}:${verifyResult.chainId}`
               });
               existingUser = await db.query.user.findFirst({
-                where: eq12(user2.id, created.id)
+                where: eq11(user2.id, created.id)
               });
             }
             if (!existingUser) {
@@ -19677,8 +19442,8 @@ var init_plugin = __esm({
             const { challengeId, message, signature } = ctx.body;
             const verifyResult = await db.transaction(async (tx) => {
               const [locked] = await tx.select().from(walletAuthChallenge2).where(
-                and8(
-                  eq12(walletAuthChallenge2.id, challengeId),
+                and7(
+                  eq11(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt),
                   sql14`${walletAuthChallenge2.expiresAt} > now()`
                 )
@@ -19709,8 +19474,8 @@ var init_plugin = __esm({
                 signature
               });
               const consumed = await tx.update(walletAuthChallenge2).set({ consumedAt: /* @__PURE__ */ new Date() }).where(
-                and8(
-                  eq12(walletAuthChallenge2.id, challengeId),
+                and7(
+                  eq11(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt)
                 )
               ).returning({ id: walletAuthChallenge2.id });
@@ -19748,13 +19513,13 @@ var init_plugin = __esm({
               primaryWalletAddress: normalizeWalletAddressLower(
                 verifyResult.walletAddress
               )
-            }).where(eq12(user2.id, session3.user.id));
+            }).where(eq11(user2.id, session3.user.id));
             const membership = await db.query.member.findFirst({
-              where: eq12(member2.userId, session3.user.id),
+              where: eq11(member2.userId, session3.user.id),
               columns: { organizationId: true, role: true }
             });
             const dbUser = await db.query.user.findFirst({
-              where: eq12(user2.id, session3.user.id),
+              where: eq11(user2.id, session3.user.id),
               columns: { email: true, primaryWalletAddress: true }
             });
             if (membership) {
@@ -19811,7 +19576,7 @@ var init_plugin = __esm({
               });
             }
             const dbUser = await db.query.user.findFirst({
-              where: eq12(user2.id, session3.user.id),
+              where: eq11(user2.id, session3.user.id),
               columns: { primaryWalletAddress: true }
             });
             const primary = dbUser?.primaryWalletAddress;
@@ -19919,8 +19684,8 @@ var init_plugin = __esm({
             const { challengeId, message, signature } = ctx.body;
             const verifyResult = await db.transaction(async (tx) => {
               const [locked] = await tx.select().from(walletAuthChallenge2).where(
-                and8(
-                  eq12(walletAuthChallenge2.id, challengeId),
+                and7(
+                  eq11(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt),
                   sql14`${walletAuthChallenge2.expiresAt} > now()`
                 )
@@ -19951,8 +19716,8 @@ var init_plugin = __esm({
                 signature
               });
               const consumed = await tx.update(walletAuthChallenge2).set({ consumedAt: /* @__PURE__ */ new Date() }).where(
-                and8(
-                  eq12(walletAuthChallenge2.id, challengeId),
+                and7(
+                  eq11(walletAuthChallenge2.id, challengeId),
                   isNull2(walletAuthChallenge2.consumedAt)
                 )
               ).returning({ id: walletAuthChallenge2.id });
@@ -19968,11 +19733,11 @@ var init_plugin = __esm({
               };
             });
             const membership = await db.query.member.findFirst({
-              where: eq12(member2.userId, session3.user.id),
+              where: eq11(member2.userId, session3.user.id),
               columns: { organizationId: true, role: true }
             });
             const dbUser = await db.query.user.findFirst({
-              where: eq12(user2.id, session3.user.id),
+              where: eq11(user2.id, session3.user.id),
               columns: { email: true, primaryWalletAddress: true }
             });
             if (membership) {
@@ -20015,7 +19780,7 @@ __export(organization_owner_notify_exports, {
   notifyOwnerMemberLeft: () => notifyOwnerMemberLeft,
   recordOrganizationTeamEvent: () => recordOrganizationTeamEvent
 });
-import { and as and9, desc as desc3, eq as eq13, inArray, like } from "drizzle-orm";
+import { and as and8, desc as desc2, eq as eq12, inArray, like } from "drizzle-orm";
 async function recordOrganizationTeamEvent(input) {
   try {
     await db.insert(auditLog2).values({
@@ -20042,15 +19807,15 @@ async function listTeamNotificationsForOrgOwner(ownerUserId) {
   const ownedOrgs = await db.select({
     id: organization2.id,
     name: organization2.name
-  }).from(organization2).where(eq13(organization2.ownerId, ownerUserId));
+  }).from(organization2).where(eq12(organization2.ownerId, ownerUserId));
   const orgIds = ownedOrgs.map((org) => org.id);
   if (orgIds.length === 0) return [];
   const rows = await db.select().from(auditLog2).where(
-    and9(
+    and8(
       inArray(auditLog2.organizationId, orgIds),
       like(auditLog2.metadata, '%"teamNotification":true%')
     )
-  ).orderBy(desc3(auditLog2.createdAt)).limit(40);
+  ).orderBy(desc2(auditLog2.createdAt)).limit(40);
   return rows.map((row) => {
     if (!row.metadata) return null;
     let parsed;
@@ -20081,11 +19846,11 @@ async function listTeamNotificationsForOrgOwner(ownerUserId) {
 }
 async function notifyOwnerInvitationAccepted(input) {
   const memberUser = await db.query.user.findFirst({
-    where: eq13(user2.id, input.memberUserId)
+    where: eq12(user2.id, input.memberUserId)
   });
   if (!memberUser) return;
   const org = await db.query.organization.findFirst({
-    where: eq13(organization2.id, input.organizationId)
+    where: eq12(organization2.id, input.organizationId)
   });
   if (!org || org.ownerId === input.memberUserId) return;
   const actorLabel = displayNameFromUser(memberUser);
@@ -20110,11 +19875,11 @@ async function notifyOwnerInvitationAccepted(input) {
 async function notifyOwnerInvitationDeclined(input) {
   const inviteeLabel = input.declinedByUser?.name?.trim() || input.declinedByUser?.email?.split("@")[0] || input.invitationEmail.split("@")[0] || "Someone";
   const org = await db.query.organization.findFirst({
-    where: eq13(organization2.id, input.organizationId)
+    where: eq12(organization2.id, input.organizationId)
   });
   if (!org) return;
   const actorId = input.declinedByUser?.email ? (await db.query.user.findFirst({
-    where: eq13(user2.email, input.declinedByUser.email.toLowerCase()),
+    where: eq12(user2.email, input.declinedByUser.email.toLowerCase()),
     columns: { id: true }
   }))?.id : void 0;
   await recordOrganizationTeamEvent({
@@ -20136,11 +19901,11 @@ async function notifyOwnerInvitationDeclined(input) {
 }
 async function notifyOwnerMemberLeft(input) {
   const memberUser = await db.query.user.findFirst({
-    where: eq13(user2.id, input.memberUserId)
+    where: eq12(user2.id, input.memberUserId)
   });
   if (!memberUser) return;
   const org = await db.query.organization.findFirst({
-    where: eq13(organization2.id, input.organizationId)
+    where: eq12(organization2.id, input.organizationId)
   });
   if (!org) return;
   await recordOrganizationTeamEvent({
@@ -20186,11 +19951,11 @@ var init_organization_owner_notify = __esm({
     };
     notifyOwner = async (organizationId, send2) => {
       const org = await db.query.organization.findFirst({
-        where: eq13(organization2.id, organizationId)
+        where: eq12(organization2.id, organizationId)
       });
       if (!org) return;
       const ownerUser = await db.query.user.findFirst({
-        where: eq13(user2.id, org.ownerId)
+        where: eq12(user2.id, org.ownerId)
       });
       if (!ownerUser || !isDeliverableUserEmail(ownerUser.email)) return;
       await send2({
@@ -20204,22 +19969,22 @@ var init_organization_owner_notify = __esm({
 });
 
 // server/lib/organization-member-on-create.ts
-import { and as and10, eq as eq14 } from "drizzle-orm";
+import { and as and9, eq as eq13 } from "drizzle-orm";
 async function onOrganizationMemberCreated(createdMember) {
   const org = await db.query.organization.findFirst({
-    where: eq14(organization2.id, createdMember.organizationId)
+    where: eq13(organization2.id, createdMember.organizationId)
   });
   if (!org) return;
   if (createdMember.userId === org.ownerId) return;
   if (!IS_SERVERLESS) return;
-  const orgProjects = await db.select({ projectId: projects.projectId }).from(projects).where(eq14(projects.organizationId, org.id));
+  const orgProjects = await db.select({ projectId: projects.projectId }).from(projects).where(eq13(projects.organizationId, org.id));
   if (orgProjects.length === 0) return;
   await db.update(member2).set({
     accessedProjects: orgProjects.map((p) => p.projectId)
   }).where(
-    and10(
-      eq14(member2.id, createdMember.id),
-      eq14(member2.organizationId, org.id)
+    and9(
+      eq13(member2.id, createdMember.id),
+      eq13(member2.organizationId, org.id)
     )
   );
 }
@@ -20255,7 +20020,7 @@ import {
   getSessionFromCtx as getSessionFromCtx2
 } from "better-auth/api";
 import { admin, emailOTP, organization as organization3, twoFactor as twoFactor3 } from "better-auth/plugins";
-import { and as and11, desc as desc4, eq as eq15 } from "drizzle-orm";
+import { and as and10, desc as desc3, eq as eq14 } from "drizzle-orm";
 var withLocalDevOrigins, resolveTrustedOrigins, rewriteToCanonicalOrigin, recordSessionActivity, WALLET_FIRST_LANE, createBetterAuth, globalForAuth, handler, api, _auth, auth, validatedRequests, validateRequest, pickActiveMembership, resolveRequest;
 var init_auth = __esm({
   "server/lib/auth.ts"() {
@@ -20267,7 +20032,6 @@ var init_auth = __esm({
     init_admin();
     init_audit_log3();
     init_user_contact();
-    init_cli_api_key_org();
     init_license_key();
     init_web_server_settings3();
     init_password_validation();
@@ -20353,7 +20117,7 @@ var init_auth = __esm({
     recordSessionActivity = async (session3) => {
       if (session3.impersonatedBy) return;
       try {
-        await db.update(user2).set({ lastSessionAt: /* @__PURE__ */ new Date() }).where(eq15(user2.id, session3.userId));
+        await db.update(user2).set({ lastSessionAt: /* @__PURE__ */ new Date() }).where(eq14(user2.id, session3.userId));
       } catch (error) {
         console.error("Failed to record session activity:", error);
       }
@@ -20432,7 +20196,7 @@ var init_auth = __esm({
           if (ctx.path === "/admin/impersonate-user") {
             const targetUserId = ctx.body?.userId;
             const target = targetUserId ? await db.query.user.findFirst({
-              where: eq15(user2.id, targetUserId),
+              where: eq14(user2.id, targetUserId),
               columns: { allowImpersonation: true }
             }) : void 0;
             if (!target?.allowImpersonation) {
@@ -20445,9 +20209,9 @@ var init_auth = __esm({
             const session3 = await getSessionFromCtx2(ctx);
             if (session3 && !session3.user.twoFactorEnabled) {
               await db.update(twoFactor2).set({ verified: false }).where(
-                and11(
-                  eq15(twoFactor2.userId, session3.user.id),
-                  eq15(twoFactor2.verified, true)
+                and10(
+                  eq14(twoFactor2.userId, session3.user.id),
+                  eq14(twoFactor2.verified, true)
                 )
               );
             }
@@ -20475,9 +20239,7 @@ var init_auth = __esm({
             }
           }
           if (WALLET_FIRST_LANE) {
-            const disabledCredentialPath = isBetterAuthPasswordEmailPath(
-              ctx.path
-            );
+            const disabledCredentialPath = isBetterAuthPasswordEmailPath(ctx.path);
             const allowScimOrInvitation = ctx.path.includes("/scim") || ctx.request?.headers?.get("x-tapehost-token");
             if (disabledCredentialPath && !allowScimOrInvitation) {
               throw new APIError4("FORBIDDEN", {
@@ -20587,7 +20349,7 @@ var init_auth = __esm({
                     return;
                   }
                   const isAdminPresent = await db.query.member.findFirst({
-                    where: eq15(member2.role, "owner")
+                    where: eq14(member2.role, "owner")
                   });
                   if (isAdminPresent) {
                     throw new APIError4("BAD_REQUEST", {
@@ -20601,7 +20363,7 @@ var init_auth = __esm({
               const isSSORequest = context?.path.includes("/sso");
               const isSCIMRequest = context?.path.includes("/scim");
               const isAdminPresent = await db.query.member.findFirst({
-                where: eq15(member2.role, "owner")
+                where: eq14(member2.role, "owner")
               });
               if (!IS_CLOUD && !isAdminPresent) {
                 await updateWebServerSettings({
@@ -20632,14 +20394,14 @@ var init_auth = __esm({
               }
               if (isSCIMRequest) {
                 const membership = await db.query.member.findFirst({
-                  where: eq15(member2.userId, user5.id)
+                  where: eq14(member2.userId, user5.id)
                 });
                 if (membership) {
                   const defaultRole = await resolveOrganizationDefaultRole(
                     membership.organizationId
                   );
                   if (defaultRole !== membership.role) {
-                    await db.update(member2).set({ role: defaultRole }).where(eq15(member2.id, membership.id));
+                    await db.update(member2).set({ role: defaultRole }).where(eq14(member2.id, membership.id));
                   }
                 }
                 return;
@@ -20696,7 +20458,7 @@ var init_auth = __esm({
                   });
                 }
                 const provider = await db.query.ssoProvider.findFirst({
-                  where: eq15(ssoProvider2.providerId, providerId)
+                  where: eq14(ssoProvider2.providerId, providerId)
                 });
                 if (!provider) {
                   throw new APIError4("BAD_REQUEST", {
@@ -20720,7 +20482,7 @@ var init_auth = __esm({
             before: async (session3) => {
               if (IS_CLOUD) {
                 const dbUser = await db.query.user.findFirst({
-                  where: eq15(user2.id, session3.userId),
+                  where: eq14(user2.id, session3.userId),
                   columns: { deactivatedAt: true }
                 });
                 if (dbUser?.deactivatedAt) {
@@ -20732,10 +20494,10 @@ var init_auth = __esm({
                 await recordSessionActivity(session3);
               }
               const member3 = await db.query.member.findFirst({
-                where: eq15(member2.userId, session3.userId),
+                where: eq14(member2.userId, session3.userId),
                 orderBy: [
-                  desc4(member2.isDefault),
-                  desc4(member2.createdAt)
+                  desc3(member2.isDefault),
+                  desc3(member2.createdAt)
                 ],
                 with: {
                   organization: true
@@ -20752,9 +20514,9 @@ var init_auth = __esm({
               const orgId = session3.activeOrganizationId;
               if (!orgId) return;
               const memberRecord = await db.query.member.findFirst({
-                where: and11(
-                  eq15(member2.userId, session3.userId),
-                  eq15(member2.organizationId, orgId)
+                where: and10(
+                  eq14(member2.userId, session3.userId),
+                  eq14(member2.organizationId, orgId)
                 ),
                 with: { user: true }
               });
@@ -20782,9 +20544,9 @@ var init_auth = __esm({
               const orgId = session3.activeOrganizationId;
               if (!orgId) return;
               const memberRecord = await db.query.member.findFirst({
-                where: and11(
-                  eq15(member2.userId, session3.userId),
-                  eq15(member2.organizationId, orgId)
+                where: and10(
+                  eq14(member2.userId, session3.userId),
+                  eq14(member2.organizationId, orgId)
                 ),
                 with: { user: true }
               });
@@ -20865,11 +20627,9 @@ var init_auth = __esm({
               );
               return;
             }
-            void sendAuthOtpEmail({ email: email3, otp, purpose: type }).catch(
-              (error) => {
-                console.error("Failed to send auth OTP email:", error);
-              }
-            );
+            void sendAuthOtpEmail({ email: email3, otp, purpose: type }).catch((error) => {
+              console.error("Failed to send auth OTP email:", error);
+            });
           }
         }),
         apiKey({
@@ -20880,7 +20640,7 @@ var init_auth = __esm({
         scim({
           beforeSCIMTokenGenerated: async ({ user: user5 }) => {
             const dbUser = await db.query.user.findFirst({
-              where: eq15(user2.id, user5.id),
+              where: eq14(user2.id, user5.id),
               columns: { enableEnterpriseFeatures: true }
             });
             if (!dbUser?.enableEnterpriseFeatures) {
@@ -20958,9 +20718,9 @@ var init_auth = __esm({
     pickActiveMembership = async (userId, preferredOrganizationId) => {
       if (preferredOrganizationId) {
         const preferred = await db.query.member.findFirst({
-          where: and11(
-            eq15(member2.userId, userId),
-            eq15(member2.organizationId, preferredOrganizationId)
+          where: and10(
+            eq14(member2.userId, userId),
+            eq14(member2.organizationId, preferredOrganizationId)
           ),
           with: {
             organization: true,
@@ -20972,8 +20732,8 @@ var init_auth = __esm({
         }
       }
       return await db.query.member.findFirst({
-        where: eq15(member2.userId, userId),
-        orderBy: [desc4(member2.isDefault), desc4(member2.createdAt)],
+        where: eq14(member2.userId, userId),
+        orderBy: [desc3(member2.isDefault), desc3(member2.createdAt)],
         with: {
           organization: true,
           user: true
@@ -21009,7 +20769,7 @@ var init_auth = __esm({
             };
           }
           const apiKeyRecord = await db.query.apikey.findFirst({
-            where: eq15(apikey2.id, key.id),
+            where: eq14(apikey2.id, key.id),
             with: {
               user: true
             }
@@ -21020,12 +20780,8 @@ var init_auth = __esm({
               user: null
             };
           }
+          const organizationId = JSON.parse(apiKeyRecord.metadata || "{}").organizationId?.trim() ?? "";
           const userFromDb = apiKeyRecord.user;
-          const organizationId = await resolveOrganizationIdForApiKey(
-            request3,
-            apiKeyRecord.user.id,
-            apiKeyRecord
-          );
           if (!organizationId) {
             return {
               session: null,
@@ -21033,9 +20789,9 @@ var init_auth = __esm({
             };
           }
           const member3 = await db.query.member.findFirst({
-            where: and11(
-              eq15(member2.userId, apiKeyRecord.user.id),
-              eq15(member2.organizationId, organizationId)
+            where: and10(
+              eq14(member2.userId, apiKeyRecord.user.id),
+              eq14(member2.organizationId, organizationId)
             ),
             with: {
               organization: true
@@ -21102,7 +20858,7 @@ var init_auth = __esm({
           };
         }
         if (preferredOrgId !== member3.organizationId) {
-          await db.update(session2).set({ activeOrganizationId: member3.organizationId }).where(eq15(session2.id, session3.session.id));
+          await db.update(session2).set({ activeOrganizationId: member3.organizationId }).where(eq14(session2.id, session3.session.id));
         }
         session3.user.role = member3.role;
         session3.user.primaryWalletAddress = member3.user.primaryWalletAddress ?? null;
@@ -21338,7 +21094,7 @@ var init_utils5 = __esm({
 
 // server/services/server.ts
 import { TRPCError as TRPCError7 } from "@trpc/server";
-import { and as and12, desc as desc5, eq as eq16, isNotNull as isNotNull2 } from "drizzle-orm";
+import { and as and11, desc as desc4, eq as eq15, isNotNull as isNotNull2 } from "drizzle-orm";
 var createServer, findServerById, findServersByUserId, findServersByOrganizationForVectorAgent, updateServerById, getAccessibleServerIds, assertServerAccess, toOrigin, getMetricsOrigin;
 var init_server3 = __esm({
   "server/services/server.ts"() {
@@ -21365,7 +21121,7 @@ var init_server3 = __esm({
     };
     findServerById = async (serverId) => {
       const currentServer = await db.query.server.findFirst({
-        where: eq16(server2.serverId, serverId),
+        where: eq15(server2.serverId, serverId),
         with: {
           deployments: true,
           sshKey: true
@@ -21381,7 +21137,7 @@ var init_server3 = __esm({
     };
     findServersByUserId = async (userId) => {
       const orgs = await db.query.organization.findMany({
-        where: eq16(organization2.ownerId, userId),
+        where: eq15(organization2.ownerId, userId),
         with: {
           servers: true
         }
@@ -21391,10 +21147,10 @@ var init_server3 = __esm({
     };
     findServersByOrganizationForVectorAgent = async (organizationId) => {
       return await db.query.server.findMany({
-        where: and12(
-          eq16(server2.organizationId, organizationId),
+        where: and11(
+          eq15(server2.organizationId, organizationId),
           isNotNull2(server2.sshKeyId),
-          eq16(server2.serverType, "deploy")
+          eq15(server2.serverType, "deploy")
         ),
         columns: {
           serverId: true,
@@ -21402,27 +21158,27 @@ var init_server3 = __esm({
           ipAddress: true,
           telemetryProviderIds: true
         },
-        orderBy: [desc5(server2.createdAt)]
+        orderBy: [desc4(server2.createdAt)]
       });
     };
     updateServerById = async (serverId, serverData) => {
       const result = await db.update(server2).set({
         ...serverData
-      }).where(eq16(server2.serverId, serverId)).returning().then((res) => res[0]);
+      }).where(eq15(server2.serverId, serverId)).returning().then((res) => res[0]);
       return result;
     };
     getAccessibleServerIds = async (session3) => {
       const { userId, activeOrganizationId } = session3;
       const allOrgServers = await db.query.server.findMany({
-        where: eq16(server2.organizationId, activeOrganizationId),
+        where: eq15(server2.organizationId, activeOrganizationId),
         columns: {
           serverId: true
         }
       });
       const memberRecord = await db.query.member.findFirst({
-        where: and12(
-          eq16(member2.userId, userId),
-          eq16(member2.organizationId, activeOrganizationId)
+        where: and11(
+          eq15(member2.userId, userId),
+          eq15(member2.organizationId, activeOrganizationId)
         ),
         columns: { accessedServers: true, role: true }
       });
@@ -21457,7 +21213,7 @@ var init_server3 = __esm({
     getMetricsOrigin = async (session3, url) => {
       const accessible = await getAccessibleServerIds(session3);
       const servers = await db.query.server.findMany({
-        where: eq16(server2.organizationId, session3.activeOrganizationId)
+        where: eq15(server2.organizationId, session3.activeOrganizationId)
       });
       const allowed = servers.filter((s) => accessible.has(s.serverId)).map((s) => toOrigin(s.ipAddress, s.metricsConfig?.server?.port));
       if (!IS_CLOUD) {
@@ -21760,7 +21516,7 @@ var init_registry3 = __esm({
 
 // server/services/logs-and-metrics/service.ts
 import { TRPCError as TRPCError8 } from "@trpc/server";
-import { and as and13, arrayContains, eq as eq17, sql as sql15 } from "drizzle-orm";
+import { and as and12, arrayContains, eq as eq16, sql as sql15 } from "drizzle-orm";
 var init_service = __esm({
   "server/services/logs-and-metrics/service.ts"() {
     "use strict";
@@ -22876,7 +22632,7 @@ fi
 });
 
 // server/setup/vector-setup.ts
-import { nanoid as nanoid105 } from "nanoid";
+import { nanoid as nanoid103 } from "nanoid";
 import { quote as quote2 } from "shell-quote";
 import { stringify } from "yaml";
 var VECTOR_SERVICE_NAME, VECTOR_CONFIG_CONTAINER_DIR, VECTOR_CONFIG_CONTAINER_PATH, CADVISOR_SERVICE_NAME, runOnTarget, removeSwarmService, vectorTargetLocks, withVectorTargetLock, removeVectorAgent;
@@ -22952,7 +22708,7 @@ var init_vector_setup = __esm({
 });
 
 // server/services/organization.ts
-import { eq as eq18 } from "drizzle-orm";
+import { eq as eq17 } from "drizzle-orm";
 var removeVectorAgents, deleteOrganization;
 var init_organization = __esm({
   "server/services/organization.ts"() {
@@ -22993,7 +22749,7 @@ var init_organization = __esm({
     };
     deleteOrganization = async (organizationId) => {
       await removeVectorAgents(organizationId);
-      return await db.delete(organization2).where(eq18(organization2.id, organizationId));
+      return await db.delete(organization2).where(eq17(organization2.id, organizationId));
     };
   }
 });
@@ -23001,8 +22757,8 @@ var init_organization = __esm({
 // server/services/account-deletion.ts
 import { createHash as createHash2, randomInt, timingSafeEqual } from "node:crypto";
 import { TRPCError as TRPCError9 } from "@trpc/server";
-import { eq as eq19, inArray as inArray2 } from "drizzle-orm";
-import { nanoid as nanoid106 } from "nanoid";
+import { eq as eq18, inArray as inArray2 } from "drizzle-orm";
+import { nanoid as nanoid104 } from "nanoid";
 var ANONYMIZED_EMAIL, ACCOUNT_DELETION_CODE_TTL_MINUTES, ACCOUNT_DELETION_CODE_RESEND_SECONDS, ACCOUNT_DELETION_CODE_MAX_ATTEMPTS, codeIdentifier, hashCode, generateDeletionCode, serializeDeletionCode, checkDeletionCode, createAccountDeletionCode, consumeAccountDeletionCode, deleteUserAccountData;
 var init_account_deletion2 = __esm({
   "server/services/account-deletion.ts"() {
@@ -23035,7 +22791,7 @@ var init_account_deletion2 = __esm({
     createAccountDeletionCode = async (userId) => {
       const identifier = codeIdentifier(userId);
       const existing = await db.query.verification.findFirst({
-        where: eq19(verification2.identifier, identifier)
+        where: eq18(verification2.identifier, identifier)
       });
       if (existing?.createdAt && Date.now() - existing.createdAt.getTime() < ACCOUNT_DELETION_CODE_RESEND_SECONDS * 1e3) {
         throw new TRPCError9({
@@ -23043,11 +22799,11 @@ var init_account_deletion2 = __esm({
           message: `Wait ${ACCOUNT_DELETION_CODE_RESEND_SECONDS} seconds before requesting a new code`
         });
       }
-      await db.delete(verification2).where(eq19(verification2.identifier, identifier));
+      await db.delete(verification2).where(eq18(verification2.identifier, identifier));
       const code = generateDeletionCode();
       const now = /* @__PURE__ */ new Date();
       await db.insert(verification2).values({
-        id: nanoid106(),
+        id: nanoid104(),
         identifier,
         value: serializeDeletionCode(code),
         expiresAt: new Date(
@@ -23060,7 +22816,7 @@ var init_account_deletion2 = __esm({
     };
     consumeAccountDeletionCode = async (userId, code) => {
       const row = await db.query.verification.findFirst({
-        where: eq19(verification2.identifier, codeIdentifier(userId))
+        where: eq18(verification2.identifier, codeIdentifier(userId))
       });
       if (!row) {
         throw new TRPCError9({
@@ -23069,7 +22825,7 @@ var init_account_deletion2 = __esm({
         });
       }
       if (row.expiresAt.getTime() < Date.now()) {
-        await db.delete(verification2).where(eq19(verification2.id, row.id));
+        await db.delete(verification2).where(eq18(verification2.id, row.id));
         throw new TRPCError9({
           code: "BAD_REQUEST",
           message: "The code has expired, request a new one"
@@ -23078,24 +22834,24 @@ var init_account_deletion2 = __esm({
       const result = checkDeletionCode(row.value, code);
       if (!result.valid) {
         if (result.attempts >= ACCOUNT_DELETION_CODE_MAX_ATTEMPTS) {
-          await db.delete(verification2).where(eq19(verification2.id, row.id));
+          await db.delete(verification2).where(eq18(verification2.id, row.id));
           throw new TRPCError9({
             code: "BAD_REQUEST",
             message: "Too many incorrect attempts, request a new code"
           });
         }
-        await db.update(verification2).set({ value: result.nextValue, updatedAt: /* @__PURE__ */ new Date() }).where(eq19(verification2.id, row.id));
+        await db.update(verification2).set({ value: result.nextValue, updatedAt: /* @__PURE__ */ new Date() }).where(eq18(verification2.id, row.id));
         throw new TRPCError9({
           code: "BAD_REQUEST",
           message: "The code is incorrect"
         });
       }
-      await db.delete(verification2).where(eq19(verification2.id, row.id));
+      await db.delete(verification2).where(eq18(verification2.id, row.id));
       return { requestedAt: row.createdAt };
     };
     deleteUserAccountData = async (userId) => {
       const ownedOrganizations = await db.query.organization.findMany({
-        where: eq19(organization2.ownerId, userId),
+        where: eq18(organization2.ownerId, userId),
         columns: { id: true }
       });
       for (const org of ownedOrganizations) {
@@ -23103,7 +22859,7 @@ var init_account_deletion2 = __esm({
       }
       return db.transaction(async (tx) => {
         const target = await tx.query.user.findFirst({
-          where: eq19(user2.id, userId),
+          where: eq18(user2.id, userId),
           columns: { id: true, email: true }
         });
         if (!target) {
@@ -23113,17 +22869,17 @@ var init_account_deletion2 = __esm({
           });
         }
         const ownedOrganizations2 = await tx.query.organization.findMany({
-          where: eq19(organization2.ownerId, userId),
+          where: eq18(organization2.ownerId, userId),
           columns: { id: true }
         });
         const organizationIds = ownedOrganizations2.map((org) => org.id);
         if (organizationIds.length > 0) {
           await tx.delete(auditLog2).where(inArray2(auditLog2.organizationId, organizationIds));
         }
-        await tx.update(auditLog2).set({ userEmail: ANONYMIZED_EMAIL }).where(eq19(auditLog2.userId, userId));
-        await tx.delete(invitation2).where(eq19(invitation2.email, target.email));
-        await tx.update(backups2).set({ userId: null }).where(eq19(backups2.userId, userId));
-        await tx.delete(user2).where(eq19(user2.id, userId));
+        await tx.update(auditLog2).set({ userEmail: ANONYMIZED_EMAIL }).where(eq18(auditLog2.userId, userId));
+        await tx.delete(invitation2).where(eq18(invitation2.email, target.email));
+        await tx.update(backups2).set({ userId: null }).where(eq18(backups2.userId, userId));
+        await tx.delete(user2).where(eq18(user2.id, userId));
         return {
           email: target.email,
           organizationsDeleted: organizationIds.length
@@ -23135,7 +22891,7 @@ var init_account_deletion2 = __esm({
 
 // server/services/network.ts
 import { TRPCError as TRPCError10 } from "@trpc/server";
-import { and as and14, eq as eq20, inArray as inArray3, isNull as isNull3 } from "drizzle-orm";
+import { and as and13, eq as eq19, inArray as inArray3, isNull as isNull3 } from "drizzle-orm";
 var resolveServiceNetworks;
 var init_network3 = __esm({
   "server/services/network.ts"() {
@@ -23150,9 +22906,9 @@ var init_network3 = __esm({
       }
       const { networkIds, detachTapehostNetwork } = application;
       const rows = networkIds && networkIds.length > 0 ? await db.query.network.findMany({
-        where: and14(
+        where: and13(
           inArray3(network2.networkId, networkIds),
-          eq20(network2.driver, "overlay")
+          eq19(network2.driver, "overlay")
         ),
         columns: { name: true }
       }) : [];
@@ -23167,7 +22923,7 @@ var init_network3 = __esm({
 
 // server/services/registry.ts
 import { TRPCError as TRPCError11 } from "@trpc/server";
-import { eq as eq21 } from "drizzle-orm";
+import { eq as eq20 } from "drizzle-orm";
 function shEscape(s) {
   if (!s) return "''";
   return `'${s.replace(/'/g, `'\\''`)}'`;
@@ -23188,7 +22944,7 @@ var init_registry4 = __esm({
     init_constants();
     findRegistryById = async (registryId) => {
       const registryResponse = await db.query.registry.findFirst({
-        where: eq21(registry2.registryId, registryId),
+        where: eq20(registry2.registryId, registryId),
         columns: {
           password: false
         }
@@ -23203,7 +22959,7 @@ var init_registry4 = __esm({
     };
     findRegistryByIdWithCredentials = async (registryId) => {
       const registryResponse = await db.query.registry.findFirst({
-        where: eq21(registry2.registryId, registryId)
+        where: eq20(registry2.registryId, registryId)
       });
       if (!registryResponse) {
         throw new TRPCError11({
@@ -23295,7 +23051,7 @@ var init_directory = __esm({
 
 // server/services/backup.ts
 import { TRPCError as TRPCError12 } from "@trpc/server";
-import { eq as eq22 } from "drizzle-orm";
+import { eq as eq21 } from "drizzle-orm";
 var findBackupById;
 var init_backup = __esm({
   "server/services/backup.ts"() {
@@ -23304,7 +23060,7 @@ var init_backup = __esm({
     init_schema2();
     findBackupById = async (backupId) => {
       const backup = await db.query.backups.findFirst({
-        where: eq22(backups2.backupId, backupId),
+        where: eq21(backups2.backupId, backupId),
         with: {
           postgres: true,
           mysql: true,
@@ -23333,7 +23089,7 @@ var init_backup = __esm({
 
 // server/services/bitbucket.ts
 import { TRPCError as TRPCError13 } from "@trpc/server";
-import { eq as eq23 } from "drizzle-orm";
+import { eq as eq22 } from "drizzle-orm";
 var createBitbucket, findBitbucketById, updateBitbucket;
 var init_bitbucket3 = __esm({
   "server/services/bitbucket.ts"() {
@@ -23362,7 +23118,7 @@ var init_bitbucket3 = __esm({
     };
     findBitbucketById = async (bitbucketId) => {
       const bitbucketProviderResult = await db.query.bitbucket.findFirst({
-        where: eq23(bitbucket2.bitbucketId, bitbucketId),
+        where: eq22(bitbucket2.bitbucketId, bitbucketId),
         with: {
           gitProvider: true
         }
@@ -23378,7 +23134,7 @@ var init_bitbucket3 = __esm({
     updateBitbucket = async (bitbucketId, input) => {
       return await db.transaction(async (tx) => {
         const currentProvider = await tx.query.bitbucket.findFirst({
-          where: eq23(bitbucket2.bitbucketId, bitbucketId)
+          where: eq22(bitbucket2.bitbucketId, bitbucketId)
         });
         if (!currentProvider) {
           throw new TRPCError13({
@@ -23392,12 +23148,12 @@ var init_bitbucket3 = __esm({
           appPassword: input.appPassword,
           apiToken: input.apiToken,
           bitbucketWorkspaceName: input.bitbucketWorkspaceName
-        }).where(eq23(bitbucket2.bitbucketId, bitbucketId)).returning();
+        }).where(eq22(bitbucket2.bitbucketId, bitbucketId)).returning();
         if (input.name || input.organizationId) {
           await tx.update(gitProvider).set({
             name: input.name,
             organizationId: input.organizationId
-          }).where(eq23(gitProvider.gitProviderId, currentProvider.gitProviderId)).returning();
+          }).where(eq22(gitProvider.gitProviderId, currentProvider.gitProviderId)).returning();
         }
         return result[0];
       });
@@ -23598,7 +23354,7 @@ var init_bitbucket4 = __esm({
 
 // server/services/ssh-key.ts
 import { TRPCError as TRPCError15 } from "@trpc/server";
-import { eq as eq24 } from "drizzle-orm";
+import { eq as eq23 } from "drizzle-orm";
 var updateSSHKeyById, findSSHKeyById;
 var init_ssh_key3 = __esm({
   "server/services/ssh-key.ts"() {
@@ -23609,12 +23365,12 @@ var init_ssh_key3 = __esm({
       sshKeyId,
       ...input
     }) => {
-      const result = await db.update(sshKeys2).set(input).where(eq24(sshKeys2.sshKeyId, sshKeyId)).returning();
+      const result = await db.update(sshKeys2).set(input).where(eq23(sshKeys2.sshKeyId, sshKeyId)).returning();
       return result[0];
     };
     findSSHKeyById = async (sshKeyId) => {
       const sshKey = await db.query.sshKeys.findFirst({
-        where: eq24(sshKeys2.sshKeyId, sshKeyId)
+        where: eq23(sshKeys2.sshKeyId, sshKeyId)
       });
       if (!sshKey) {
         throw new TRPCError15({
@@ -23795,7 +23551,7 @@ var init_git = __esm({
 
 // server/services/gitea.ts
 import { TRPCError as TRPCError16 } from "@trpc/server";
-import { eq as eq25 } from "drizzle-orm";
+import { eq as eq24 } from "drizzle-orm";
 var createGitea, findGiteaById, updateGitea;
 var init_gitea3 = __esm({
   "server/services/gitea.ts"() {
@@ -23836,7 +23592,7 @@ var init_gitea3 = __esm({
     findGiteaById = async (giteaId) => {
       try {
         const giteaProviderResult = await db.query.gitea.findFirst({
-          where: eq25(gitea.giteaId, giteaId),
+          where: eq24(gitea.giteaId, giteaId),
           with: {
             gitProvider: true
           }
@@ -23854,7 +23610,7 @@ var init_gitea3 = __esm({
     };
     updateGitea = async (giteaId, input) => {
       try {
-        const updateResult = await db.update(gitea).set(input).where(eq25(gitea.giteaId, giteaId)).returning();
+        const updateResult = await db.update(gitea).set(input).where(eq24(gitea.giteaId, giteaId)).returning();
         const result = updateResult[0];
         if (!result) {
           throw new Error(`Failed to update Gitea provider with ID ${giteaId}`);
@@ -24488,7 +24244,7 @@ var init_middleware = __esm({
 });
 
 // server/utils/traefik/forward-auth.ts
-import { eq as eq26, isNull as isNull4 } from "drizzle-orm";
+import { eq as eq25, isNull as isNull4 } from "drizzle-orm";
 var TRAEFIK_SERVICE, forwardAuthMiddlewareName, loadOrEmptyMiddlewares, persistMiddlewares, loadAuthGateDomain, buildForwardAuthMiddlewares, createForwardAuthMiddleware, removeForwardAuthMiddleware;
 var init_forward_auth3 = __esm({
   "server/utils/traefik/forward-auth.ts"() {
@@ -24516,7 +24272,7 @@ var init_forward_auth3 = __esm({
     };
     loadAuthGateDomain = async (serverId) => {
       return db.query.forwardAuthSettings.findFirst({
-        where: serverId ? eq26(forwardAuthSettings2.serverId, serverId) : isNull4(forwardAuthSettings2.serverId),
+        where: serverId ? eq25(forwardAuthSettings2.serverId, serverId) : isNull4(forwardAuthSettings2.serverId),
         columns: { authDomain: true, https: true }
       });
     };
@@ -24779,7 +24535,7 @@ var init_cdn = __esm({
 import dns from "node:dns";
 import { promisify } from "node:util";
 import { TRPCError as TRPCError18 } from "@trpc/server";
-import { eq as eq27 } from "drizzle-orm";
+import { eq as eq26 } from "drizzle-orm";
 var createDomain, findDomainById, updateDomainById, getDomainHost, resolveDns4, resolveDns6;
 var init_domain6 = __esm({
   "server/services/domain.ts"() {
@@ -24816,7 +24572,7 @@ var init_domain6 = __esm({
     };
     findDomainById = async (domainId) => {
       const domain3 = await db.query.domains.findFirst({
-        where: eq27(domains2.domainId, domainId),
+        where: eq26(domains2.domainId, domainId),
         with: {
           application: {
             columns: { applicationId: true, appName: true, name: true }
@@ -24835,7 +24591,7 @@ var init_domain6 = __esm({
       const domain3 = await db.update(domains2).set({
         ...domainData,
         ...domainData.host && { host: domainData.host.trim() }
-      }).where(eq27(domains2.domainId, domainId)).returning();
+      }).where(eq26(domains2.domainId, domainId)).returning();
       return domain3[0];
     };
     getDomainHost = (domain3) => {
@@ -24848,7 +24604,7 @@ var init_domain6 = __esm({
 
 // server/services/preview-deployment.ts
 import { TRPCError as TRPCError19 } from "@trpc/server";
-import { and as and15, desc as desc6, eq as eq28 } from "drizzle-orm";
+import { and as and14, desc as desc5, eq as eq27 } from "drizzle-orm";
 var findPreviewDeploymentById, removePreviewDeployment, updatePreviewDeployment, createPreviewDeployment, applyPreviewForwardAuth, findPreviewDeploymentsByPullRequestIdForGithub, findPreviewDeploymentByApplicationId, generateWildcardDomain;
 var init_preview_deployment = __esm({
   "server/services/preview-deployment.ts"() {
@@ -24869,7 +24625,7 @@ var init_preview_deployment = __esm({
     init_web_server_settings3();
     findPreviewDeploymentById = async (previewDeploymentId) => {
       const application = await db.query.previewDeployments.findFirst({
-        where: eq28(previewDeployments2.previewDeploymentId, previewDeploymentId),
+        where: eq27(previewDeployments2.previewDeploymentId, previewDeploymentId),
         with: {
           domain: true,
           application: {
@@ -24929,7 +24685,7 @@ var init_preview_deployment = __esm({
             }
           },
           async () => await db.delete(previewDeployments2).where(
-            eq28(previewDeployments2.previewDeploymentId, previewDeploymentId)
+            eq27(previewDeployments2.previewDeploymentId, previewDeploymentId)
           ).returning()
         ];
         for (const operation of cleanupOperations) {
@@ -24951,14 +24707,14 @@ var init_preview_deployment = __esm({
     updatePreviewDeployment = async (previewDeploymentId, previewDeploymentData) => {
       const application = await db.update(previewDeployments2).set({
         ...previewDeploymentData
-      }).where(eq28(previewDeployments2.previewDeploymentId, previewDeploymentId)).returning();
+      }).where(eq27(previewDeployments2.previewDeploymentId, previewDeploymentId)).returning();
       return application;
     };
     createPreviewDeployment = async (schema2) => {
       const application = await findApplicationById(schema2.applicationId);
       const appName = `preview-${application.appName}-${generatePassword2(6)}`;
       const org = await db.query.organization.findFirst({
-        where: eq28(organization2.id, application.environment.project.organizationId)
+        where: eq27(organization2.id, application.environment.project.organizationId)
       });
       const generateDomain = await generateWildcardDomain(
         application.previewWildcard || "*.sslip.io",
@@ -25014,13 +24770,13 @@ ${runningComment}`
       await db.update(previewDeployments2).set({
         domainId: newDomain.domainId
       }).where(
-        eq28(
+        eq27(
           previewDeployments2.previewDeploymentId,
           previewDeployment.previewDeploymentId
         )
       );
       const current = await db.query.applications.findFirst({
-        where: eq28(applications2.applicationId, schema2.applicationId),
+        where: eq27(applications2.applicationId, schema2.applicationId),
         columns: {
           previewForwardAuthEnabled: true,
           ssoAllowedEmails: true,
@@ -25059,16 +24815,16 @@ ${runningComment}`
     };
     findPreviewDeploymentsByPullRequestIdForGithub = async (pullRequestId, githubId) => {
       const rows = await db.query.previewDeployments.findMany({
-        where: eq28(previewDeployments2.pullRequestId, pullRequestId),
+        where: eq27(previewDeployments2.pullRequestId, pullRequestId),
         with: { application: { columns: { githubId: true } } }
       });
       return rows.filter((row) => row.application?.githubId === githubId);
     };
     findPreviewDeploymentByApplicationId = async (applicationId, pullRequestId) => {
       const previewDeploymentResult = await db.query.previewDeployments.findFirst({
-        where: and15(
-          eq28(previewDeployments2.applicationId, applicationId),
-          eq28(previewDeployments2.pullRequestId, pullRequestId)
+        where: and14(
+          eq27(previewDeployments2.applicationId, applicationId),
+          eq27(previewDeployments2.pullRequestId, pullRequestId)
         )
       });
       return previewDeploymentResult;
@@ -25103,7 +24859,7 @@ ${runningComment}`
 
 // server/services/github.ts
 import { TRPCError as TRPCError20 } from "@trpc/server";
-import { eq as eq29 } from "drizzle-orm";
+import { eq as eq28 } from "drizzle-orm";
 var createGithub, findGithubById, updateGithub, getIssueComment, issueCommentExists, updateIssueComment, createPreviewDeploymentComment, getSecurityBlockedMessage, hasExistingSecurityComment, createSecurityBlockedComment;
 var init_github5 = __esm({
   "server/services/github.ts"() {
@@ -25134,7 +24890,7 @@ var init_github5 = __esm({
     };
     findGithubById = async (githubId) => {
       const githubProviderResult = await db.query.github.findFirst({
-        where: eq29(github.githubId, githubId),
+        where: eq28(github.githubId, githubId),
         with: {
           gitProvider: true
         }
@@ -25150,7 +24906,7 @@ var init_github5 = __esm({
     updateGithub = async (githubId, input) => {
       return await db.update(github).set({
         ...input
-      }).where(eq29(github.githubId, githubId)).returning().then((response) => response[0]);
+      }).where(eq28(github.githubId, githubId)).returning().then((response) => response[0]);
     };
     getIssueComment = (appName, status, previewDomain) => {
       let statusMessage = "";
@@ -25589,7 +25345,7 @@ var init_github6 = __esm({
 
 // server/services/gitlab.ts
 import { TRPCError as TRPCError22 } from "@trpc/server";
-import { eq as eq30 } from "drizzle-orm";
+import { eq as eq29 } from "drizzle-orm";
 var createGitlab, findGitlabById, updateGitlab;
 var init_gitlab3 = __esm({
   "server/services/gitlab.ts"() {
@@ -25618,7 +25374,7 @@ var init_gitlab3 = __esm({
     };
     findGitlabById = async (gitlabId) => {
       const gitlabProviderResult = await db.query.gitlab.findFirst({
-        where: eq30(gitlab.gitlabId, gitlabId),
+        where: eq29(gitlab.gitlabId, gitlabId),
         with: {
           gitProvider: true
         }
@@ -25634,7 +25390,7 @@ var init_gitlab3 = __esm({
     updateGitlab = async (gitlabId, input) => {
       return await db.update(gitlab).set({
         ...input
-      }).where(eq30(gitlab.gitlabId, gitlabId)).returning().then((response) => response[0]);
+      }).where(eq29(gitlab.gitlabId, gitlabId)).returning().then((response) => response[0]);
     };
   }
 });
@@ -26335,7 +26091,7 @@ var init_tapehost_labels = __esm({
 // server/utils/docker/domain.ts
 import fs8, { existsSync as existsSync4, readFileSync as readFileSync6 } from "node:fs";
 import { join as join10 } from "node:path";
-import { eq as eq31, inArray as inArray4 } from "drizzle-orm";
+import { eq as eq30, inArray as inArray4 } from "drizzle-orm";
 import { quote as quote9 } from "shell-quote";
 import { parse as parse7, stringify as stringify6 } from "yaml";
 var getComposePath, loadDockerCompose, loadDockerComposeRemote, writeDomainsToCompose, applyComposeFilePatch, removeDomainLabels, applyTapehostLabelsToCompose, mergeTapehostLabels, addDomainToCompose, applyServiceNetworks, declareUsedNetworksInRoot, createDomainLabels, addTapehostNetworkToService, removeNetworkFromService, removeTapehostNetworkLabel, addTapehostNetworkToRoot;
@@ -26432,7 +26188,7 @@ exit 1;
         return null;
       }
       const composePatches = await db.query.patch.findMany({
-        where: eq31(patch2.composeId, compose3.composeId)
+        where: eq30(patch2.composeId, compose3.composeId)
       });
       const composeFilePatch = composePatches.find(
         (p) => p.enabled && p.type !== "delete" && join10(p.filePath) === join10(compose3.composePath)
@@ -27702,7 +27458,7 @@ var init_scaleway = __esm({
 });
 
 // server/utils/vault/index.ts
-import { eq as eq32 } from "drizzle-orm";
+import { eq as eq31 } from "drizzle-orm";
 var VAULT_REF_REGEX, clients, refKey, isVaultProviderAssigned, resolveVaultReferences, withResolvedVaultRefs;
 var init_vault = __esm({
   "server/utils/vault/index.ts"() {
@@ -27754,7 +27510,7 @@ var init_vault = __esm({
         refsByProvider.set(providerName, refs);
       }
       const providers = await db.query.vaultProvider.findMany({
-        where: eq32(vaultProvider2.organizationId, scope.organizationId)
+        where: eq31(vaultProvider2.organizationId, scope.organizationId)
       });
       const resolved = /* @__PURE__ */ new Map();
       await Promise.all(
@@ -28027,7 +27783,7 @@ var init_build_failed = __esm({
 // server/utils/notifications/build-error.ts
 import { render as render2 } from "@react-email/components";
 import { format } from "date-fns";
-import { and as and16, eq as eq33 } from "drizzle-orm";
+import { and as and15, eq as eq32 } from "drizzle-orm";
 var sendBuildErrorNotifications;
 var init_build_error = __esm({
   "server/utils/notifications/build-error.ts"() {
@@ -28047,9 +27803,9 @@ var init_build_error = __esm({
       const date = /* @__PURE__ */ new Date();
       const unixDate = ~~(Number(date) / 1e3);
       const notificationList = await db.query.notifications.findMany({
-        where: and16(
-          eq33(notifications2.appBuildError, true),
-          eq33(notifications2.organizationId, organizationId)
+        where: and15(
+          eq32(notifications2.appBuildError, true),
+          eq32(notifications2.organizationId, organizationId)
         ),
         with: {
           email: true,
@@ -28109,7 +27865,7 @@ var init_build_error = __esm({
             }
           }
           if (discord3) {
-            const decorate = (decoration, text113) => `${discord3.decoration ? decoration : ""} ${text113}`.trim();
+            const decorate = (decoration, text110) => `${discord3.decoration ? decoration : ""} ${text110}`.trim();
             const limitCharacter = 800;
             const truncatedErrorMessage = errorMessage.substring(0, limitCharacter);
             await sendDiscordNotification(discord3, {
@@ -28162,7 +27918,7 @@ var init_build_error = __esm({
             });
           }
           if (gotify3) {
-            const decorate = (decoration, text113) => `${gotify3.decoration ? decoration : ""} ${text113}
+            const decorate = (decoration, text110) => `${gotify3.decoration ? decoration : ""} ${text110}
 `;
             await sendGotifyNotification(
               gotify3,
@@ -28528,7 +28284,7 @@ var init_build_success = __esm({
 // server/utils/notifications/build-success.ts
 import { render as render3 } from "@react-email/components";
 import { format as format2 } from "date-fns";
-import { and as and17, eq as eq34 } from "drizzle-orm";
+import { and as and16, eq as eq33 } from "drizzle-orm";
 var sendBuildSuccessNotifications;
 var init_build_success2 = __esm({
   "server/utils/notifications/build-success.ts"() {
@@ -28549,9 +28305,9 @@ var init_build_success2 = __esm({
       const date = /* @__PURE__ */ new Date();
       const unixDate = ~~(Number(date) / 1e3);
       const notificationList = await db.query.notifications.findMany({
-        where: and17(
-          eq34(notifications2.appDeploy, true),
-          eq34(notifications2.organizationId, organizationId)
+        where: and16(
+          eq33(notifications2.appDeploy, true),
+          eq33(notifications2.organizationId, organizationId)
         ),
         with: {
           email: true,
@@ -28611,7 +28367,7 @@ var init_build_success2 = __esm({
             }
           }
           if (discord3) {
-            const decorate = (decoration, text113) => `${discord3.decoration ? decoration : ""} ${text113}`.trim();
+            const decorate = (decoration, text110) => `${discord3.decoration ? decoration : ""} ${text110}`.trim();
             await sendDiscordNotification(discord3, {
               title: decorate(">", "`\u2705` Build Successes"),
               color: 5763719,
@@ -28663,7 +28419,7 @@ var init_build_success2 = __esm({
             });
           }
           if (gotify3) {
-            const decorate = (decoration, text113) => `${gotify3.decoration ? decoration : ""} ${text113}
+            const decorate = (decoration, text110) => `${gotify3.decoration ? decoration : ""} ${text110}
 `;
             await sendGotifyNotification(
               gotify3,
@@ -28948,7 +28704,7 @@ Date: ${date.toLocaleString()}`
 // server/services/patch.ts
 import { join as join12, resolve, sep } from "node:path";
 import { TRPCError as TRPCError24 } from "@trpc/server";
-import { and as and18, eq as eq35 } from "drizzle-orm";
+import { and as and17, eq as eq34 } from "drizzle-orm";
 import { quote as quote12 } from "shell-quote";
 var findPatchesByEntityId, generateApplyPatchesCommand;
 var init_patch3 = __esm({
@@ -28962,7 +28718,7 @@ var init_patch3 = __esm({
     init_compose5();
     findPatchesByEntityId = async (id, type) => {
       return await db.query.patch.findMany({
-        where: eq35(
+        where: eq34(
           type === "application" ? patch2.applicationId : patch2.composeId,
           id
         ),
@@ -29047,7 +28803,7 @@ var init_postgres_connect2 = __esm({
 });
 
 // ../../packages/server/src/db/index.ts
-import { and as and19, eq as eq36 } from "drizzle-orm";
+import { and as and18, eq as eq35 } from "drizzle-orm";
 import { drizzle as drizzle2 } from "drizzle-orm/postgres-js";
 import postgres4 from "postgres";
 var globalForDb2, db2;
@@ -29077,7 +28833,7 @@ var init_db2 = __esm({
 
 // ../../packages/server/src/services/project.ts
 import { TRPCError as TRPCError25 } from "@trpc/server";
-import { desc as desc7, eq as eq37 } from "drizzle-orm";
+import { desc as desc6, eq as eq36 } from "drizzle-orm";
 var tapeoutDefaults, createProject, findProjectById, findProjectDeployUnit, updateProjectStatus, assertUserCanAccessProject, listProjectsForAccount, deleteProject, validUniqueServerAppName, updateProjectById;
 var init_project3 = __esm({
   "../../packages/server/src/services/project.ts"() {
@@ -29129,7 +28885,7 @@ var init_project3 = __esm({
     };
     findProjectById = async (projectId) => {
       const project = await db2.query.projects.findFirst({
-        where: eq37(projects.projectId, projectId)
+        where: eq36(projects.projectId, projectId)
       });
       if (!project) {
         throw new TRPCError25({
@@ -29138,13 +28894,13 @@ var init_project3 = __esm({
         });
       }
       const [projectDeployments, tagsForProject, githubProvider] = await Promise.all([
-        db2.select().from(deployments).where(eq37(deployments.projectId, projectId)).orderBy(desc7(deployments.createdAt)).limit(20),
+        db2.select().from(deployments).where(eq36(deployments.projectId, projectId)).orderBy(desc6(deployments.createdAt)).limit(20),
         db2.query.projectTags.findMany({
-          where: eq37(projectTags.projectId, projectId),
+          where: eq36(projectTags.projectId, projectId),
           with: { tag: true }
         }),
         project.githubId ? db2.query.github.findFirst({
-          where: eq37(github2.githubId, project.githubId)
+          where: eq36(github2.githubId, project.githubId)
         }) : Promise.resolve(null)
       ]);
       return {
@@ -29156,7 +28912,7 @@ var init_project3 = __esm({
     };
     findProjectDeployUnit = async (projectId) => {
       const project = await db2.query.projects.findFirst({
-        where: eq37(projects.projectId, projectId)
+        where: eq36(projects.projectId, projectId)
       });
       if (!project) {
         throw new TRPCError25({
@@ -29181,7 +28937,7 @@ var init_project3 = __esm({
       };
     };
     updateProjectStatus = async (projectId, status) => {
-      await db2.update(projects).set({ deployStatus: status }).where(eq37(projects.projectId, projectId));
+      await db2.update(projects).set({ deployStatus: status }).where(eq36(projects.projectId, projectId));
     };
     assertUserCanAccessProject = (project, activeOrganizationId) => {
       if (!activeOrganizationId?.trim()) {
@@ -29205,12 +28961,12 @@ var init_project3 = __esm({
         });
       }
       return db2.query.projects.findMany({
-        where: eq37(projects.organizationId, activeOrganizationId),
-        orderBy: [desc7(projects.createdAt)]
+        where: eq36(projects.organizationId, activeOrganizationId),
+        orderBy: [desc6(projects.createdAt)]
       });
     };
     deleteProject = async (projectId) => {
-      const project = await db2.delete(projects).where(eq37(projects.projectId, projectId)).returning().then((res) => res[0]);
+      const project = await db2.delete(projects).where(eq36(projects.projectId, projectId)).returning().then((res) => res[0]);
       if (!project) {
         throw new TRPCError25({
           code: "NOT_FOUND",
@@ -29221,13 +28977,13 @@ var init_project3 = __esm({
     };
     validUniqueServerAppName = async (appName) => {
       const existing = await db2.query.projects.findFirst({
-        where: eq37(projects.appName, appName),
+        where: eq36(projects.appName, appName),
         columns: { projectId: true }
       });
       return !existing;
     };
     updateProjectById = async (projectId, data) => {
-      const updated = await db2.update(projects).set(data).where(eq37(projects.projectId, projectId)).returning().then((res) => res[0]);
+      const updated = await db2.update(projects).set(data).where(eq36(projects.projectId, projectId)).returning().then((res) => res[0]);
       if (!updated) {
         throw new TRPCError25({
           code: "NOT_FOUND",
@@ -29271,7 +29027,7 @@ var init_project4 = __esm({
 
 // server/services/compose.ts
 import { TRPCError as TRPCError26 } from "@trpc/server";
-import { eq as eq38 } from "drizzle-orm";
+import { eq as eq37 } from "drizzle-orm";
 var findComposeById, updateCompose, deployCompose, rebuildCompose;
 var init_compose5 = __esm({
   "server/services/compose.ts"() {
@@ -29298,7 +29054,7 @@ var init_compose5 = __esm({
     init_project4();
     findComposeById = async (composeId) => {
       const result = await db.query.compose.findFirst({
-        where: eq38(compose2.composeId, composeId),
+        where: eq37(compose2.composeId, composeId),
         with: {
           environment: {
             with: {
@@ -29352,7 +29108,7 @@ var init_compose5 = __esm({
       const { appName, ...rest } = composeData;
       const composeResult = await db.update(compose2).set({
         ...rest
-      }).where(eq38(compose2.composeId, composeId)).returning();
+      }).where(eq37(compose2.composeId, composeId)).returning();
       return composeResult[0];
     };
     deployCompose = async ({
@@ -29548,7 +29304,7 @@ var init_compose5 = __esm({
 });
 
 // server/services/rollbacks.ts
-import { eq as eq39 } from "drizzle-orm";
+import { eq as eq38 } from "drizzle-orm";
 var createRollback, findRollbackById, deleteRollbackImage, removeRollbackById;
 var init_rollbacks3 = __esm({
   "server/services/rollbacks.ts"() {
@@ -29597,19 +29353,19 @@ var init_rollbacks3 = __esm({
           image: tagImage,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           fullContext: fullContextWithCredentials
-        }).where(eq39(rollbacks2.rollbackId, rollback.rollbackId));
+        }).where(eq38(rollbacks2.rollbackId, rollback.rollbackId));
         await tx.update(deployments).set({
           rollbackId: rollback.rollbackId
-        }).where(eq39(deployments.deploymentId, rollback.deploymentId));
+        }).where(eq38(deployments.deploymentId, rollback.deploymentId));
         const updatedRollback = await tx.query.rollbacks.findFirst({
-          where: eq39(rollbacks2.rollbackId, rollback.rollbackId)
+          where: eq38(rollbacks2.rollbackId, rollback.rollbackId)
         });
         return updatedRollback;
       });
     };
     findRollbackById = async (rollbackId) => {
       const result = await db.query.rollbacks.findFirst({
-        where: eq39(rollbacks2.rollbackId, rollbackId),
+        where: eq38(rollbacks2.rollbackId, rollbackId),
         with: {
           deployment: true
         }
@@ -29640,7 +29396,7 @@ var init_rollbacks3 = __esm({
           }
           const application = await findApplicationById(deployment.applicationId);
           await deleteRollbackImage(rollback.image, application.serverId);
-          await db.delete(rollbacks2).where(eq39(rollbacks2.rollbackId, rollbackId)).returning().then((res) => res[0]);
+          await db.delete(rollbacks2).where(eq38(rollbacks2.rollbackId, rollbackId)).returning().then((res) => res[0]);
         } catch (error) {
           console.error(error);
         }
@@ -29652,7 +29408,7 @@ var init_rollbacks3 = __esm({
 
 // server/services/schedule.ts
 import { TRPCError as TRPCError27 } from "@trpc/server";
-import { eq as eq40 } from "drizzle-orm";
+import { eq as eq39 } from "drizzle-orm";
 import { quote as quote13 } from "shell-quote";
 var assertHostScheduleAccess, findScheduleById;
 var init_schedule3 = __esm({
@@ -29695,7 +29451,7 @@ var init_schedule3 = __esm({
     };
     findScheduleById = async (scheduleId) => {
       const schedule2 = await db.query.schedules.findFirst({
-        where: eq40(schedules2.scheduleId, scheduleId),
+        where: eq39(schedules2.scheduleId, scheduleId),
         with: {
           application: {
             columns: {
@@ -29740,7 +29496,7 @@ var init_schedule3 = __esm({
 
 // server/services/volume-backups.ts
 import { TRPCError as TRPCError28 } from "@trpc/server";
-import { and as and20, eq as eq41 } from "drizzle-orm";
+import { and as and19, eq as eq40 } from "drizzle-orm";
 var findVolumeBackupById;
 var init_volume_backups3 = __esm({
   "server/services/volume-backups.ts"() {
@@ -29753,7 +29509,7 @@ var init_volume_backups3 = __esm({
     init_compose5();
     findVolumeBackupById = async (volumeBackupId) => {
       const volumeBackup = await db.query.volumeBackups.findFirst({
-        where: eq41(volumeBackups2.volumeBackupId, volumeBackupId),
+        where: eq40(volumeBackups2.volumeBackupId, volumeBackupId),
         with: {
           application: {
             columns: {
@@ -29862,7 +29618,7 @@ __export(deployment_logs_exports, {
 });
 import fs9 from "node:fs/promises";
 import path10 from "node:path";
-import { and as and21, asc, eq as eq42, gt, sql as sql16 } from "drizzle-orm";
+import { and as and20, asc, eq as eq41, gt, sql as sql16 } from "drizzle-orm";
 var useDbDeploymentLogs, usesDbDeploymentLogPath, appendDeploymentLogLine, appendDeploymentLogChunks, listDeploymentLogsAfter;
 var init_deployment_logs = __esm({
   "server/queues/deployment-logs.ts"() {
@@ -29889,7 +29645,7 @@ var init_deployment_logs = __esm({
       if (lines.length === 0) return;
       if (!useDbDeploymentLogs()) {
         const row = await db.query.deployments.findFirst({
-          where: eq42(deployments.deploymentId, deploymentId),
+          where: eq41(deployments.deploymentId, deploymentId),
           columns: { logPath: true }
         });
         if (!row?.logPath || row.logPath.startsWith("db://")) return;
@@ -29904,7 +29660,7 @@ var init_deployment_logs = __esm({
         );
         const [{ maxSeq }] = await tx.select({
           maxSeq: sql16`coalesce(max(${deploymentLog.seq}), 0)`
-        }).from(deploymentLog).where(eq42(deploymentLog.deploymentId, deploymentId));
+        }).from(deploymentLog).where(eq41(deploymentLog.deploymentId, deploymentId));
         let seq = Number(maxSeq) || 0;
         const now = (/* @__PURE__ */ new Date()).toISOString();
         await tx.insert(deploymentLog).values(
@@ -29926,15 +29682,15 @@ var init_deployment_logs = __esm({
         chunk: deploymentLog.chunk,
         createdAt: deploymentLog.createdAt
       }).from(deploymentLog).where(
-        and21(
-          eq42(deploymentLog.deploymentId, deploymentId),
+        and20(
+          eq41(deploymentLog.deploymentId, deploymentId),
           gt(deploymentLog.seq, afterSeq)
         )
       ).orderBy(asc(deploymentLog.seq)).limit(limit);
       const [deployment] = await db.select({
         status: deployments.status,
         errorMessage: deployments.errorMessage
-      }).from(deployments).where(eq42(deployments.deploymentId, deploymentId)).limit(1);
+      }).from(deployments).where(eq41(deployments.deploymentId, deploymentId)).limit(1);
       const lastSeq = rows.at(-1)?.seq ?? afterSeq;
       return {
         lines: rows,
@@ -30030,11 +29786,6 @@ var init_network5 = __esm({
 function isMainnetForkEnabled(env = process.env) {
   return env.TAPEHOST_ENABLE_MAINNET_FORK?.trim() === "1";
 }
-function assertMainnetForkDeployRequestedAllowed(networkProfile, env = process.env) {
-  if (networkProfile?.trim() === "operator-mainnet-fork" && !isMainnetForkEnabled(env)) {
-    throw new Error(MAINNET_DEPLOY_UNAVAILABLE_MESSAGE);
-  }
-}
 function listDeploymentNetworks(env = process.env) {
   const options = DEPLOYMENT_NETWORK_OPTIONS.filter(
     (opt) => opt.networkProfile !== "operator-mainnet-fork" || isMainnetForkEnabled(env)
@@ -30057,7 +29808,7 @@ function deploymentNetworkShortLabel(profile) {
   );
   return match?.label ?? profile;
 }
-var DEPLOYMENT_NETWORK_OPTIONS, MAINNET_DEPLOY_UNAVAILABLE_MESSAGE;
+var DEPLOYMENT_NETWORK_OPTIONS;
 var init_deployment_networks = __esm({
   "../../packages/server/src/lib/deweb-publish/deployment-networks.ts"() {
     "use strict";
@@ -30077,7 +29828,6 @@ var init_deployment_networks = __esm({
         chainId: 1952
       }
     ];
-    MAINNET_DEPLOY_UNAVAILABLE_MESSAGE = "Mainnet deployment is temporarily unavailable.";
   }
 });
 
@@ -30223,12 +29973,12 @@ var init_snapshot = __esm({
 });
 
 // ../../packages/server/src/lib/deweb-publish/find-latest-publish.ts
-import { and as and22, desc as desc8, eq as eq43, isNotNull as isNotNull3, or as or2, sql as sql17 } from "drizzle-orm";
+import { and as and21, desc as desc7, eq as eq42, isNotNull as isNotNull3, or as or2, sql as sql17 } from "drizzle-orm";
 function profileMatchSql(profile) {
   return or2(
     sql17`COALESCE(${deployments.dewebPublish}->>'networkProfile', ${deployments.dewebPublish}->>'profile') = ${profile}`,
-    and22(
-      eq43(deployments.targetNetworkProfile, profile),
+    and21(
+      eq42(deployments.targetNetworkProfile, profile),
       isNotNull3(deployments.dewebPublish)
     )
   );
@@ -30238,13 +29988,13 @@ async function findLatestDewebPublishForProjectNetwork(projectId, networkProfile
     networkProfile ?? DEFAULT_DEPLOYMENT_NETWORK_PROFILE
   );
   const row = await db2.query.deployments.findFirst({
-    where: and22(
-      eq43(deployments.projectId, projectId),
-      eq43(deployments.status, "done"),
+    where: and21(
+      eq42(deployments.projectId, projectId),
+      eq42(deployments.status, "done"),
       isNotNull3(deployments.dewebPublish),
       profileMatchSql(profile)
     ),
-    orderBy: desc8(deployments.finishedAt)
+    orderBy: desc7(deployments.finishedAt)
   });
   return normalizeDewebPublishSnapshot(row?.dewebPublish) ?? null;
 }
@@ -30253,26 +30003,26 @@ async function findLatestDewebPublishForNetwork(applicationId, networkProfile) {
     networkProfile ?? DEFAULT_DEPLOYMENT_NETWORK_PROFILE
   );
   const row = await db2.query.deployments.findFirst({
-    where: and22(
-      eq43(deployments.applicationId, applicationId),
-      eq43(deployments.status, "done"),
+    where: and21(
+      eq42(deployments.applicationId, applicationId),
+      eq42(deployments.status, "done"),
       isNotNull3(deployments.dewebPublish),
       profileMatchSql(profile)
     ),
-    orderBy: desc8(deployments.finishedAt)
+    orderBy: desc7(deployments.finishedAt)
   });
   return normalizeDewebPublishSnapshot(row?.dewebPublish) ?? null;
 }
 async function findLatestDoneDeploymentForNetwork(applicationId, networkProfile) {
   const profile = normalizeDeploymentNetworkProfile(networkProfile);
   return db2.query.deployments.findFirst({
-    where: and22(
-      eq43(deployments.applicationId, applicationId),
-      eq43(deployments.status, "done"),
+    where: and21(
+      eq42(deployments.applicationId, applicationId),
+      eq42(deployments.status, "done"),
       isNotNull3(deployments.dewebPublish),
       profileMatchSql(profile)
     ),
-    orderBy: desc8(deployments.finishedAt)
+    orderBy: desc7(deployments.finishedAt)
   });
 }
 var init_find_latest_publish = __esm({
@@ -30367,11 +30117,11 @@ __export(deployment_exports, {
   writeDeploymentErrorLog: () => writeDeploymentErrorLog
 });
 import { existsSync as existsSync5, promises as fsPromises2 } from "node:fs";
-import { nanoid as nanoid107 } from "nanoid";
+import { nanoid as nanoid105 } from "nanoid";
 import path11 from "node:path";
 import { TRPCError as TRPCError29 } from "@trpc/server";
 import { format as format3 } from "date-fns";
-import { and as and23, desc as desc9, eq as eq44, inArray as inArray5, or as or3, sql as sql18 } from "drizzle-orm";
+import { and as and22, desc as desc8, eq as eq43, inArray as inArray5, or as or3, sql as sql18 } from "drizzle-orm";
 import { quote as quote14 } from "shell-quote";
 async function resolveServicePath(orgId, data) {
   try {
@@ -30407,12 +30157,12 @@ async function getApplicationIdsInOrg(orgId, accessedServices) {
   }
   const rows = await db.select({ applicationId: applications2.applicationId }).from(applications2).innerJoin(
     environments2,
-    eq44(applications2.environmentId, environments2.environmentId)
-  ).innerJoin(projects, eq44(environments2.projectId, projects.projectId)).where(
-    accessedServices !== null ? and23(
-      eq44(projects.organizationId, orgId),
+    eq43(applications2.environmentId, environments2.environmentId)
+  ).innerJoin(projects, eq43(environments2.projectId, projects.projectId)).where(
+    accessedServices !== null ? and22(
+      eq43(projects.organizationId, orgId),
       inArray5(applications2.applicationId, accessedServices)
-    ) : eq44(projects.organizationId, orgId)
+    ) : eq43(projects.organizationId, orgId)
   );
   return rows.map((r) => r.applicationId);
 }
@@ -30422,12 +30172,12 @@ async function getComposeIdsInOrg(orgId, accessedServices) {
   }
   const rows = await db.select({ composeId: compose2.composeId }).from(compose2).innerJoin(
     environments2,
-    eq44(compose2.environmentId, environments2.environmentId)
-  ).innerJoin(projects, eq44(environments2.projectId, projects.projectId)).where(
-    accessedServices !== null ? and23(
-      eq44(projects.organizationId, orgId),
+    eq43(compose2.environmentId, environments2.environmentId)
+  ).innerJoin(projects, eq43(environments2.projectId, projects.projectId)).where(
+    accessedServices !== null ? and22(
+      eq43(projects.organizationId, orgId),
       inArray5(compose2.composeId, accessedServices)
-    ) : eq44(projects.organizationId, orgId)
+    ) : eq43(projects.organizationId, orgId)
   );
   return rows.map((r) => r.composeId);
 }
@@ -30436,10 +30186,10 @@ async function getProjectIdsInOrg(orgId, accessedProjects) {
     return [];
   }
   const rows = await db.select({ projectId: projects.projectId }).from(projects).where(
-    accessedProjects !== null ? and23(
-      eq44(projects.organizationId, orgId),
+    accessedProjects !== null ? and22(
+      eq43(projects.organizationId, orgId),
       inArray5(projects.projectId, accessedProjects)
-    ) : eq44(projects.organizationId, orgId)
+    ) : eq43(projects.organizationId, orgId)
   );
   return rows.map((r) => r.projectId);
 }
@@ -30466,7 +30216,7 @@ var init_deployment3 = __esm({
     init_project4();
     findDeploymentById = async (deploymentId) => {
       const deployment = await db.query.deployments.findFirst({
-        where: eq44(deployments.deploymentId, deploymentId),
+        where: eq43(deployments.deploymentId, deploymentId),
         with: {
           application: {
             columns: {
@@ -30492,7 +30242,7 @@ var init_deployment3 = __esm({
     };
     findDeploymentByApplicationId = async (applicationId) => {
       const deployment = await db.query.deployments.findFirst({
-        where: eq44(deployments.applicationId, applicationId)
+        where: eq43(deployments.applicationId, applicationId)
       });
       if (!deployment) {
         throw new TRPCError29({
@@ -30576,7 +30326,7 @@ var init_deployment3 = __esm({
       const project = await findProjectById(input.projectId);
       const appName = project.appName;
       await removeLastTenDeployments(input.projectId, "project");
-      const deploymentId = nanoid107();
+      const deploymentId = nanoid105();
       const useDbLogs = IS_SERVERLESS;
       let logFilePath = `db://${deploymentId}`;
       if (!useDbLogs) {
@@ -30599,8 +30349,7 @@ var init_deployment3 = __esm({
         status: "queued",
         logPath: logFilePath,
         description: input.description ?? "",
-        targetNetworkProfile: input.targetNetworkProfile ?? null,
-        source: input.source ?? project.sourceType ?? null
+        targetNetworkProfile: input.targetNetworkProfile ?? null
       }).returning();
       if (!created[0]) {
         throw new TRPCError29({
@@ -30814,9 +30563,9 @@ echo "Initializing backup
         errorMessage: "Superseded by a new run of this schedule.",
         finishedAt: (/* @__PURE__ */ new Date()).toISOString()
       }).where(
-        and23(
-          eq44(deployments.scheduleId, deployment.scheduleId),
-          eq44(deployments.status, "running")
+        and22(
+          eq43(deployments.scheduleId, deployment.scheduleId),
+          eq43(deployments.status, "running")
         )
       );
       try {
@@ -30938,7 +30687,7 @@ echo "Initializing backup
     };
     removeDeployment = async (deploymentId) => {
       try {
-        const deployment = await db.delete(deployments).where(eq44(deployments.deploymentId, deploymentId)).returning().then((result) => result[0]);
+        const deployment = await db.delete(deployments).where(eq43(deployments.deploymentId, deploymentId)).returning().then((result) => result[0]);
         if (!deployment) {
           return null;
         }
@@ -30961,12 +30710,12 @@ echo "Initializing backup
       }
     };
     removeDeploymentsByApplicationId = async (applicationId) => {
-      await db.delete(deployments).where(eq44(deployments.applicationId, applicationId)).returning();
+      await db.delete(deployments).where(eq43(deployments.applicationId, applicationId)).returning();
     };
     getDeploymentsByType = async (id, type) => {
       const deploymentList = await db.query.deployments.findMany({
-        where: type === "project" ? eq44(deployments.projectId, id) : eq44(deployments[`${type}Id`], id),
-        orderBy: desc9(deployments.createdAt),
+        where: type === "project" ? eq43(deployments.projectId, id) : eq43(deployments[`${type}Id`], id),
+        orderBy: desc8(deployments.createdAt),
         with: {
           rollback: { columns: { fullContext: false } }
         }
@@ -31041,7 +30790,7 @@ echo "Initializing backup
         await removeDirectoryIfExistsContent(logsPath);
       }
       await db.delete(deployments).where(
-        eq44(
+        eq43(
           deployments.previewDeploymentId,
           previewDeployment.previewDeploymentId
         )
@@ -31056,12 +30805,12 @@ echo "Initializing backup
       } else {
         await removeDirectoryIfExistsContent(logsPath);
       }
-      await db.delete(deployments).where(eq44(deployments.composeId, compose3.composeId)).returning();
+      await db.delete(deployments).where(eq43(deployments.composeId, compose3.composeId)).returning();
     };
     findAllDeploymentsByApplicationId = async (applicationId) => {
       const deploymentsList = await db.query.deployments.findMany({
-        where: eq44(deployments.applicationId, applicationId),
-        orderBy: desc9(deployments.createdAt)
+        where: eq43(deployments.applicationId, applicationId),
+        orderBy: desc8(deployments.createdAt)
       });
       return deploymentsList;
     };
@@ -31071,8 +30820,8 @@ echo "Initializing backup
     };
     findAllDeploymentsByComposeId = async (composeId) => {
       const deploymentsList = await db.query.deployments.findMany({
-        where: eq44(deployments.composeId, composeId),
-        orderBy: desc9(deployments.createdAt)
+        where: eq43(deployments.composeId, composeId),
+        orderBy: desc8(deployments.createdAt)
       });
       return deploymentsList;
     };
@@ -31148,21 +30897,21 @@ echo "Initializing backup
       const whereClause = conditions.length === 0 ? sql18`1 = 0` : conditions.length === 1 ? conditions[0] : or3(...conditions);
       return db.query.deployments.findMany({
         where: whereClause,
-        orderBy: desc9(deployments.createdAt),
+        orderBy: desc8(deployments.createdAt),
         with: centralizedDeploymentsWith
       });
     };
     updateDeployment = async (deploymentId, deploymentData) => {
       const application = await db.update(deployments).set({
         ...deploymentData
-      }).where(eq44(deployments.deploymentId, deploymentId)).returning();
+      }).where(eq43(deployments.deploymentId, deploymentId)).returning();
       return application;
     };
     updateDeploymentStatus = async (deploymentId, deploymentStatus2) => {
       const application = await db.update(deployments).set({
         status: deploymentStatus2,
         finishedAt: deploymentStatus2 === "done" || deploymentStatus2 === "error" ? (/* @__PURE__ */ new Date()).toISOString() : null
-      }).where(eq44(deployments.deploymentId, deploymentId)).returning();
+      }).where(eq43(deployments.deploymentId, deploymentId)).returning();
       if (deploymentStatus2 === "done" || deploymentStatus2 === "error") {
         trackDeploymentResult(deploymentId, deploymentStatus2).catch(
           (error) => console.error("Failed to track deployment result", error)
@@ -31228,8 +30977,8 @@ echo "Initializing backup
     };
     removeLastFiveDeployments = async (serverId) => {
       const deploymentList = await db.query.deployments.findMany({
-        where: eq44(deployments.serverId, serverId),
-        orderBy: desc9(deployments.createdAt)
+        where: eq43(deployments.serverId, serverId),
+        orderBy: desc8(deployments.createdAt)
       });
       if (deploymentList.length >= 5) {
         const deploymentsToDelete = deploymentList.slice(4);
@@ -31247,12 +30996,12 @@ echo "Initializing backup
       const { appName } = server3;
       const logsPath = path11.join(LOGS_PATH, appName);
       await removeDirectoryIfExistsContent(logsPath);
-      await db.delete(deployments).where(eq44(deployments.serverId, server3.serverId)).returning();
+      await db.delete(deployments).where(eq43(deployments.serverId, server3.serverId)).returning();
     };
     findAllDeploymentsByServerId = async (serverId) => {
       const deploymentsList = await db.query.deployments.findMany({
-        where: eq44(deployments.serverId, serverId),
-        orderBy: desc9(deployments.createdAt)
+        where: eq43(deployments.serverId, serverId),
+        orderBy: desc8(deployments.createdAt)
       });
       return deploymentsList;
     };
@@ -31305,13 +31054,13 @@ echo "Initializing backup
     };
     findDeploymentByLogPath = async (logPath) => {
       return db.query.deployments.findFirst({
-        where: (fields, { eq: eq155 }) => eq155(fields.logPath, logPath),
+        where: (fields, { eq: eq150 }) => eq150(fields.logPath, logPath),
         ...deploymentOwnerQuery
       });
     };
     findDeploymentOwnerById = async (deploymentId) => {
       return db.query.deployments.findFirst({
-        where: (fields, { eq: eq155 }) => eq155(fields.deploymentId, deploymentId),
+        where: (fields, { eq: eq150 }) => eq150(fields.deploymentId, deploymentId),
         ...deploymentOwnerQuery
       });
     };
@@ -31648,7 +31397,7 @@ http {
 
 // server/utils/builders/nixpacks.ts
 import path12 from "node:path";
-import { nanoid as nanoid108 } from "nanoid";
+import { nanoid as nanoid106 } from "nanoid";
 import { quote as quote17 } from "shell-quote";
 var getNixpacksCommand;
 var init_nixpacks = __esm({
@@ -31660,7 +31409,7 @@ var init_nixpacks = __esm({
     getNixpacksCommand = (application) => {
       const { env, appName, publishDirectory, cleanCache } = application;
       const buildAppDirectory = getBuildAppDirectory(application);
-      const buildContainerId = `${appName}-${nanoid108(10)}`;
+      const buildContainerId = `${appName}-${nanoid106(10)}`;
       const envVariables = prepareEnvironmentVariablesForShell(
         env,
         application.environment.project.env,
@@ -31750,7 +31499,7 @@ echo "\u2705 Paketo build completed." ;
 
 // server/utils/builders/railpack.ts
 import { createHash as createHash3 } from "node:crypto";
-import { nanoid as nanoid109 } from "nanoid";
+import { nanoid as nanoid107 } from "nanoid";
 import { quote as quote18 } from "shell-quote";
 var calculateSecretsHash, getRailpackCommand;
 var init_railpack = __esm({
@@ -31785,8 +31534,8 @@ var init_railpack = __esm({
         prepareArgs.push("--env", env2);
       }
       const secretsHash = calculateSecretsHash(envVariables);
-      const cacheKey = cleanCache ? nanoid109(10) : void 0;
-      const builderName = `railpack-${appName}-${nanoid109(6)}`;
+      const cacheKey = cleanCache ? nanoid107(10) : void 0;
+      const builderName = `railpack-${appName}-${nanoid107(6)}`;
       const buildArgs = [
         "buildx",
         "build",
@@ -32175,8 +31924,6 @@ echo "\u2705 Pulling image completed.";
 // server/lib/deweb-publish/deployment-networks.ts
 var deployment_networks_exports = {};
 __export(deployment_networks_exports, {
-  MAINNET_DEPLOY_UNAVAILABLE_MESSAGE: () => MAINNET_DEPLOY_UNAVAILABLE_MESSAGE,
-  assertMainnetForkDeployRequestedAllowed: () => assertMainnetForkDeployRequestedAllowed,
   deploymentNetworkShortLabel: () => deploymentNetworkShortLabel,
   isMainnetForkEnabled: () => isMainnetForkEnabled,
   listDeploymentNetworks: () => listDeploymentNetworks,
@@ -32569,10 +32316,10 @@ var init_publish_deweb = __esm({
       return parsed;
     };
     defaultDewebProfile = () => process.env.TAPEHOST_DEWEB_NETWORK_PROFILE?.trim() || process.env.TAPEHOST_BUILD_NETWORK_PROFILE?.trim() || "operator-testnet-1952";
-    uniqueLines = (text113) => {
+    uniqueLines = (text110) => {
       const seen = /* @__PURE__ */ new Set();
       const out = [];
-      for (const line of text113.split("\n")) {
+      for (const line of text110.split("\n")) {
         const trimmed = line.trim();
         if (!trimmed || seen.has(trimmed)) continue;
         seen.add(trimmed);
@@ -32727,7 +32474,7 @@ var init_encryption_context = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/errors.ts
-var OperatorWalletLifecycleError, OperatorWalletProvisionError, OperatorWalletUnsupportedChainError, OperatorWalletChainMismatchError, OperatorWalletDisabledRecoveryError, OperatorWalletCorruptedError, OperatorWalletAddressMismatchError, OperatorWalletNotFoundError, OperatorWalletTransferError;
+var OperatorWalletLifecycleError, OperatorWalletProvisionError, OperatorWalletUnsupportedChainError, OperatorWalletChainMismatchError, OperatorWalletDisabledRecoveryError, OperatorWalletCorruptedError, OperatorWalletAddressMismatchError, OperatorWalletNotFoundError;
 var init_errors = __esm({
   "../../packages/server/src/lib/operator-wallet/errors.ts"() {
     "use strict";
@@ -32791,12 +32538,6 @@ var init_errors = __esm({
         this.name = "OperatorWalletNotFoundError";
       }
     };
-    OperatorWalletTransferError = class extends OperatorWalletLifecycleError {
-      constructor(message) {
-        super(message);
-        this.name = "OperatorWalletTransferError";
-      }
-    };
   }
 });
 
@@ -32840,10 +32581,10 @@ var init_generate = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/lifecycle-events.ts
-import { nanoid as nanoid110 } from "nanoid";
+import { nanoid as nanoid108 } from "nanoid";
 async function recordOperatorWalletLifecycleEvent(database, input) {
   await database.insert(operatorWalletLifecycleEvents).values({
-    id: nanoid110(),
+    id: nanoid108(),
     operatorWalletId: input.operatorWalletId,
     customerUserId: input.customerUserId,
     eventType: input.eventType,
@@ -33186,8 +32927,8 @@ var init_legacy_transaction = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/manager.ts
-import { and as and24, desc as desc10, eq as eq45, sql as sql19 } from "drizzle-orm";
-import { nanoid as nanoid111 } from "nanoid";
+import { and as and23, desc as desc9, eq as eq44, sql as sql19 } from "drizzle-orm";
+import { nanoid as nanoid109 } from "nanoid";
 import { privateKeyToAccount as privateKeyToAccount2 } from "viem/accounts";
 function assertEncryptionAvailable(encryption) {
   try {
@@ -33225,18 +32966,18 @@ var init_manager = __esm({
       }
       async hasActiveOperatorWallet(customerUserId) {
         const rows = await this.database.select({ id: operatorWallets.id }).from(operatorWallets).where(
-          and24(
-            eq45(operatorWallets.customerUserId, customerUserId),
-            eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+          and23(
+            eq44(operatorWallets.customerUserId, customerUserId),
+            eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
           )
         ).limit(1);
         return rows.length > 0;
       }
       async getOperatorWalletPublicMetadata(customerUserId) {
         const rows = await this.database.select().from(operatorWallets).where(
-          and24(
-            eq45(operatorWallets.customerUserId, customerUserId),
-            eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+          and23(
+            eq44(operatorWallets.customerUserId, customerUserId),
+            eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
           )
         ).limit(1);
         const row = rows[0];
@@ -33259,9 +33000,9 @@ var init_manager = __esm({
             sql19`SELECT pg_advisory_xact_lock(hashtext(${`operator-wallet:${customerUserId}`}))`
           );
           const existing = await tx.select().from(operatorWallets).where(
-            and24(
-              eq45(operatorWallets.customerUserId, customerUserId),
-              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+            and23(
+              eq44(operatorWallets.customerUserId, customerUserId),
+              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
             )
           ).limit(1);
           if (existing[0]) {
@@ -33281,15 +33022,15 @@ var init_manager = __esm({
             return toOperatorWalletPublicMetadata(existing[0]);
           }
           const disabledRows = await tx.select({ id: operatorWallets.id }).from(operatorWallets).where(
-            and24(
-              eq45(operatorWallets.customerUserId, customerUserId),
-              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_DISABLED2)
+            and23(
+              eq44(operatorWallets.customerUserId, customerUserId),
+              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_DISABLED2)
             )
-          ).orderBy(desc10(operatorWallets.updatedAt)).limit(1);
+          ).orderBy(desc9(operatorWallets.updatedAt)).limit(1);
           if (disabledRows[0]) {
             throw new OperatorWalletDisabledRecoveryError();
           }
-          const walletId = nanoid111();
+          const walletId = nanoid109();
           const generated = generateOperatorWalletKey();
           const privateKeyHex = generated.privateKeyHex;
           try {
@@ -33349,9 +33090,9 @@ var init_manager = __esm({
             status: OPERATOR_WALLET_STATUS_DISABLED2,
             updatedAt: /* @__PURE__ */ new Date()
           }).where(
-            and24(
-              eq45(operatorWallets.customerUserId, customerUserId),
-              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+            and23(
+              eq44(operatorWallets.customerUserId, customerUserId),
+              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
             )
           ).returning({ id: operatorWallets.id });
           if (!rows[0]) {
@@ -33375,9 +33116,9 @@ var init_manager = __esm({
             sql19`SELECT pg_advisory_xact_lock(hashtext(${`operator-wallet:${customerUserId}`}))`
           );
           const active = await tx.select({ id: operatorWallets.id }).from(operatorWallets).where(
-            and24(
-              eq45(operatorWallets.customerUserId, customerUserId),
-              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+            and23(
+              eq44(operatorWallets.customerUserId, customerUserId),
+              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
             )
           ).limit(1);
           if (active[0]) {
@@ -33386,10 +33127,10 @@ var init_manager = __esm({
             );
           }
           const rows = await tx.select().from(operatorWallets).where(
-            and24(
-              eq45(operatorWallets.id, walletId),
-              eq45(operatorWallets.customerUserId, customerUserId),
-              eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_DISABLED2)
+            and23(
+              eq44(operatorWallets.id, walletId),
+              eq44(operatorWallets.customerUserId, customerUserId),
+              eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_DISABLED2)
             )
           ).limit(1);
           const row = rows[0];
@@ -33400,7 +33141,7 @@ var init_manager = __esm({
           const updated = await tx.update(operatorWallets).set({
             status: OPERATOR_WALLET_STATUS_ACTIVE2,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq45(operatorWallets.id, walletId)).returning();
+          }).where(eq44(operatorWallets.id, walletId)).returning();
           if (!updated[0]) {
             throw new OperatorWalletProvisionError("failed to re-enable operator wallet");
           }
@@ -33447,10 +33188,10 @@ var init_manager = __esm({
        */
       async signPublishingTransactionForWallet(customerUserId, walletId, tx) {
         const rows = await this.database.select().from(operatorWallets).where(
-          and24(
-            eq45(operatorWallets.id, walletId),
-            eq45(operatorWallets.customerUserId, customerUserId),
-            eq45(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+          and23(
+            eq44(operatorWallets.id, walletId),
+            eq44(operatorWallets.customerUserId, customerUserId),
+            eq44(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
           )
         ).limit(1);
         const row = rows[0];
@@ -33779,19 +33520,19 @@ var init_balance_snapshot = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/customer-resolution.ts
-import { and as and25, eq as eq46 } from "drizzle-orm";
+import { and as and24, eq as eq45 } from "drizzle-orm";
 async function resolveCustomerUserIdForOrganization(organizationId, database = db2) {
   const org = await database.query.organization.findFirst({
-    where: eq46(organization.id, organizationId),
+    where: eq45(organization.id, organizationId),
     columns: { ownerId: true }
   });
   if (org?.ownerId?.trim()) {
     return org.ownerId;
   }
   const orgOwnerMember = await database.query.member.findFirst({
-    where: and25(
-      eq46(member.organizationId, organizationId),
-      eq46(member.role, "owner")
+    where: and24(
+      eq45(member.organizationId, organizationId),
+      eq45(member.role, "owner")
     ),
     columns: { userId: true }
   });
@@ -33804,7 +33545,7 @@ async function resolveCustomerUserIdForOrganization(organizationId, database = d
 }
 async function resolveCustomerUserIdForProject(projectId, database = db2) {
   const row = await database.query.projects.findFirst({
-    where: eq46(projects.projectId, projectId),
+    where: eq45(projects.projectId, projectId),
     columns: { ownerUserId: true, organizationId: true }
   });
   if (!row) {
@@ -33816,16 +33557,16 @@ async function resolveCustomerUserIdForProject(projectId, database = db2) {
   }
   if (row.organizationId) {
     const org = await database.query.organization.findFirst({
-      where: eq46(organization.id, row.organizationId),
+      where: eq45(organization.id, row.organizationId),
       columns: { ownerId: true }
     });
     if (org?.ownerId?.trim()) {
       return org.ownerId;
     }
     const orgOwnerMember = await database.query.member.findFirst({
-      where: and25(
-        eq46(member.organizationId, row.organizationId),
-        eq46(member.role, "owner")
+      where: and24(
+        eq45(member.organizationId, row.organizationId),
+        eq45(member.role, "owner")
       ),
       columns: { userId: true }
     });
@@ -33839,7 +33580,7 @@ async function resolveCustomerUserIdForApplication(applicationId, database = db2
   const rows = await database.select({
     ownerUserId: projects.ownerUserId,
     orgOwnerId: organization.ownerId
-  }).from(applications).innerJoin(environments, eq46(applications.environmentId, environments.environmentId)).innerJoin(projects, eq46(environments.projectId, projects.projectId)).leftJoin(organization, eq46(projects.organizationId, organization.id)).where(eq46(applications.applicationId, applicationId)).limit(1);
+  }).from(applications).innerJoin(environments, eq45(applications.environmentId, environments.environmentId)).innerJoin(projects, eq45(environments.projectId, projects.projectId)).leftJoin(organization, eq45(projects.organizationId, organization.id)).where(eq45(applications.applicationId, applicationId)).limit(1);
   const row = rows[0];
   const ownerId = row?.orgOwnerId ?? row?.ownerUserId;
   if (!ownerId?.trim()) {
@@ -33849,7 +33590,7 @@ async function resolveCustomerUserIdForApplication(applicationId, database = db2
 }
 async function resolveCustomerUserIdForDeployUnit(deployUnitId, database = db2) {
   const project = await database.query.projects.findFirst({
-    where: eq46(projects.projectId, deployUnitId),
+    where: eq45(projects.projectId, deployUnitId),
     columns: { projectId: true }
   });
   if (project) {
@@ -33871,7 +33612,7 @@ var init_customer_resolution = __esm({
 });
 
 // ../../packages/server/src/lib/operator-publishing/resolve-publish-plan.ts
-import { eq as eq47, and as and26 } from "drizzle-orm";
+import { eq as eq46, and as and25 } from "drizzle-orm";
 async function resolveOperatorPublishPlan(input) {
   const deployUnitId = input.projectId ?? input.applicationId;
   if (!deployUnitId) {
@@ -33880,9 +33621,9 @@ async function resolveOperatorPublishPlan(input) {
   const profile = normalizeDeploymentNetworkProfile(input.networkProfile);
   const customerUserId = input.projectId ? await resolveCustomerUserIdForProject(input.projectId) : await resolveCustomerUserIdForApplication(input.applicationId);
   const walletRows = await db2.select().from(operatorWallets).where(
-    and26(
-      eq47(operatorWallets.customerUserId, customerUserId),
-      eq47(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+    and25(
+      eq46(operatorWallets.customerUserId, customerUserId),
+      eq46(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
     )
   ).limit(1);
   const wallet = walletRows[0];
@@ -34224,7 +33965,7 @@ var init_load_build_manifest = __esm({
 });
 
 // ../../packages/server/src/lib/operator-publishing/deployment-gas-preflight.ts
-import { and as and27, desc as desc11, eq as eq48 } from "drizzle-orm";
+import { and as and26, desc as desc10, eq as eq47 } from "drizzle-orm";
 function compareWei(a, b) {
   const aa = BigInt(a);
   const bb = BigInt(b);
@@ -34236,10 +33977,10 @@ async function resolveArtifactFiles(deployUnit, explicit) {
   if (explicit?.length) {
     return { files: explicit, source: "provided" };
   }
-  const unitFilter = deployUnit.projectId ? eq48(deployments.projectId, deployUnit.projectId) : eq48(deployments.applicationId, deployUnit.applicationId);
+  const unitFilter = deployUnit.projectId ? eq47(deployments.projectId, deployUnit.projectId) : eq47(deployments.applicationId, deployUnit.applicationId);
   const last = await db2.query.deployments.findFirst({
-    where: and27(unitFilter, eq48(deployments.status, "done")),
-    orderBy: desc11(deployments.finishedAt)
+    where: and26(unitFilter, eq47(deployments.status, "done")),
+    orderBy: desc10(deployments.finishedAt)
   });
   if (last?.deploymentId) {
     const fromManifest = await loadArtifactFilesFromDeploymentManifest(
@@ -34481,7 +34222,7 @@ var init_deploy_static = __esm({
     };
     prepareServerlessStaticSource = async (target, deploymentId, log) => {
       const application = toStaticSource(target);
-      if (application.sourceType === "cli" || application.sourceType === "studio") {
+      if (application.sourceType === "cli") {
         const zipPath = stagedCliZipPath(deploymentId);
         if (!await stagedCliZipExists(deploymentId)) {
           throw new Error("CLI source upload missing for this deployment");
@@ -34517,14 +34258,14 @@ var init_deploy_static = __esm({
         return outputPath;
       }
       throw new Error(
-        `Serverless static builds support GitHub, CLI, or Studio source (got ${application.sourceType}).`
+        `Serverless static builds support GitHub source only (got ${application.sourceType}).`
       );
     };
     buildServerlessStaticSpec = (target, deploymentId, sourcePath, networkProfile) => {
       const application = toStaticSource(target);
       const { workspaceRoot, artifactRoot } = dataRoots();
       const rootDir = application.buildPath && application.buildPath !== "/" ? application.buildPath.replace(/^\//, "") : "";
-      const isCliZip = application.sourceType === "cli" || application.sourceType === "studio";
+      const isCliZip = application.sourceType === "cli";
       return {
         deploymentId,
         projectId: application.projectIdForSpec,
@@ -34718,7 +34459,7 @@ var init_encryption_context2 = __esm({
 });
 
 // server/lib/operator-wallet/errors.ts
-var OperatorWalletLifecycleError2, OperatorWalletProvisionError2, OperatorWalletUnsupportedChainError2, OperatorWalletChainMismatchError2, OperatorWalletDisabledRecoveryError2, OperatorWalletCorruptedError2, OperatorWalletAddressMismatchError2, OperatorWalletEncryptionConfigError, OperatorWalletNotFoundError2, OperatorWalletTransferError2;
+var OperatorWalletLifecycleError2, OperatorWalletProvisionError2, OperatorWalletUnsupportedChainError2, OperatorWalletChainMismatchError2, OperatorWalletDisabledRecoveryError2, OperatorWalletCorruptedError2, OperatorWalletAddressMismatchError2, OperatorWalletEncryptionConfigError, OperatorWalletNotFoundError2;
 var init_errors2 = __esm({
   "server/lib/operator-wallet/errors.ts"() {
     "use strict";
@@ -34788,12 +34529,6 @@ var init_errors2 = __esm({
         this.name = "OperatorWalletNotFoundError";
       }
     };
-    OperatorWalletTransferError2 = class extends OperatorWalletLifecycleError2 {
-      constructor(message) {
-        super(message);
-        this.name = "OperatorWalletTransferError";
-      }
-    };
   }
 });
 
@@ -34837,10 +34572,10 @@ var init_generate2 = __esm({
 });
 
 // server/lib/operator-wallet/lifecycle-events.ts
-import { nanoid as nanoid112 } from "nanoid";
+import { nanoid as nanoid110 } from "nanoid";
 async function recordOperatorWalletLifecycleEvent2(database, input) {
   await database.insert(operatorWalletLifecycleEvents2).values({
-    id: nanoid112(),
+    id: nanoid110(),
     operatorWalletId: input.operatorWalletId,
     customerUserId: input.customerUserId,
     eventType: input.eventType,
@@ -35189,8 +34924,8 @@ var init_legacy_transaction2 = __esm({
 });
 
 // server/lib/operator-wallet/manager.ts
-import { and as and28, desc as desc12, eq as eq49, sql as sql20 } from "drizzle-orm";
-import { nanoid as nanoid113 } from "nanoid";
+import { and as and27, desc as desc11, eq as eq48, sql as sql20 } from "drizzle-orm";
+import { nanoid as nanoid111 } from "nanoid";
 import { privateKeyToAccount as privateKeyToAccount4 } from "viem/accounts";
 function assertEncryptionAvailable2(encryption) {
   try {
@@ -35228,18 +34963,18 @@ var init_manager2 = __esm({
       }
       async hasActiveOperatorWallet(customerUserId) {
         const rows = await this.database.select({ id: operatorWallets2.id }).from(operatorWallets2).where(
-          and28(
-            eq49(operatorWallets2.customerUserId, customerUserId),
-            eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+          and27(
+            eq48(operatorWallets2.customerUserId, customerUserId),
+            eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
           )
         ).limit(1);
         return rows.length > 0;
       }
       async getOperatorWalletPublicMetadata(customerUserId) {
         const rows = await this.database.select().from(operatorWallets2).where(
-          and28(
-            eq49(operatorWallets2.customerUserId, customerUserId),
-            eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+          and27(
+            eq48(operatorWallets2.customerUserId, customerUserId),
+            eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
           )
         ).limit(1);
         const row = rows[0];
@@ -35262,9 +34997,9 @@ var init_manager2 = __esm({
             sql20`SELECT pg_advisory_xact_lock(hashtext(${`operator-wallet:${customerUserId}`}))`
           );
           const existing = await tx.select().from(operatorWallets2).where(
-            and28(
-              eq49(operatorWallets2.customerUserId, customerUserId),
-              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+            and27(
+              eq48(operatorWallets2.customerUserId, customerUserId),
+              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
             )
           ).limit(1);
           if (existing[0]) {
@@ -35284,15 +35019,15 @@ var init_manager2 = __esm({
             return toOperatorWalletPublicMetadata2(existing[0]);
           }
           const disabledRows = await tx.select({ id: operatorWallets2.id }).from(operatorWallets2).where(
-            and28(
-              eq49(operatorWallets2.customerUserId, customerUserId),
-              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_DISABLED)
+            and27(
+              eq48(operatorWallets2.customerUserId, customerUserId),
+              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_DISABLED)
             )
-          ).orderBy(desc12(operatorWallets2.updatedAt)).limit(1);
+          ).orderBy(desc11(operatorWallets2.updatedAt)).limit(1);
           if (disabledRows[0]) {
             throw new OperatorWalletDisabledRecoveryError2();
           }
-          const walletId = nanoid113();
+          const walletId = nanoid111();
           const generated = generateOperatorWalletKey2();
           const privateKeyHex = generated.privateKeyHex;
           try {
@@ -35352,9 +35087,9 @@ var init_manager2 = __esm({
             status: OPERATOR_WALLET_STATUS_DISABLED,
             updatedAt: /* @__PURE__ */ new Date()
           }).where(
-            and28(
-              eq49(operatorWallets2.customerUserId, customerUserId),
-              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+            and27(
+              eq48(operatorWallets2.customerUserId, customerUserId),
+              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
             )
           ).returning({ id: operatorWallets2.id });
           if (!rows[0]) {
@@ -35378,9 +35113,9 @@ var init_manager2 = __esm({
             sql20`SELECT pg_advisory_xact_lock(hashtext(${`operator-wallet:${customerUserId}`}))`
           );
           const active = await tx.select({ id: operatorWallets2.id }).from(operatorWallets2).where(
-            and28(
-              eq49(operatorWallets2.customerUserId, customerUserId),
-              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+            and27(
+              eq48(operatorWallets2.customerUserId, customerUserId),
+              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
             )
           ).limit(1);
           if (active[0]) {
@@ -35389,10 +35124,10 @@ var init_manager2 = __esm({
             );
           }
           const rows = await tx.select().from(operatorWallets2).where(
-            and28(
-              eq49(operatorWallets2.id, walletId),
-              eq49(operatorWallets2.customerUserId, customerUserId),
-              eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_DISABLED)
+            and27(
+              eq48(operatorWallets2.id, walletId),
+              eq48(operatorWallets2.customerUserId, customerUserId),
+              eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_DISABLED)
             )
           ).limit(1);
           const row = rows[0];
@@ -35403,7 +35138,7 @@ var init_manager2 = __esm({
           const updated = await tx.update(operatorWallets2).set({
             status: OPERATOR_WALLET_STATUS_ACTIVE,
             updatedAt: /* @__PURE__ */ new Date()
-          }).where(eq49(operatorWallets2.id, walletId)).returning();
+          }).where(eq48(operatorWallets2.id, walletId)).returning();
           if (!updated[0]) {
             throw new OperatorWalletProvisionError2("failed to re-enable operator wallet");
           }
@@ -35450,10 +35185,10 @@ var init_manager2 = __esm({
        */
       async signPublishingTransactionForWallet(customerUserId, walletId, tx) {
         const rows = await this.database.select().from(operatorWallets2).where(
-          and28(
-            eq49(operatorWallets2.id, walletId),
-            eq49(operatorWallets2.customerUserId, customerUserId),
-            eq49(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
+          and27(
+            eq48(operatorWallets2.id, walletId),
+            eq48(operatorWallets2.customerUserId, customerUserId),
+            eq48(operatorWallets2.status, OPERATOR_WALLET_STATUS_ACTIVE)
           )
         ).limit(1);
         const row = rows[0];
@@ -35649,7 +35384,7 @@ var init_deweb_snapshot = __esm({
 
 // server/services/application.ts
 import { TRPCError as TRPCError30 } from "@trpc/server";
-import { eq as eq50 } from "drizzle-orm";
+import { eq as eq49 } from "drizzle-orm";
 var findApplicationById, updateApplicationStatus, executeServerlessProjectStaticBuild, deployApplication, rebuildApplication, deployPreviewApplication, rebuildPreviewApplication;
 var init_application4 = __esm({
   "server/services/application.ts"() {
@@ -35684,7 +35419,7 @@ var init_application4 = __esm({
     init_project4();
     findApplicationById = async (applicationId) => {
       const application = await db.query.applications.findFirst({
-        where: eq50(applications2.applicationId, applicationId),
+        where: eq49(applications2.applicationId, applicationId),
         with: {
           environment: { with: { project: true } },
           domains: true,
@@ -35731,7 +35466,7 @@ var init_application4 = __esm({
     updateApplicationStatus = async (applicationId, applicationStatus3) => {
       const application = await db.update(applications2).set({
         applicationStatus: applicationStatus3
-      }).where(eq50(applications2.applicationId, applicationId)).returning();
+      }).where(eq49(applications2.applicationId, applicationId)).returning();
       return application;
     };
     executeServerlessProjectStaticBuild = async ({
@@ -35790,14 +35525,14 @@ var init_application4 = __esm({
               description: `Commit: ${commitInfo.hash}`
             });
           }
-        } else if (unit.sourceType === "cli" || unit.sourceType === "studio") {
+        } else if (unit.sourceType === "cli") {
           await updateDeployment(deploymentId, {
             title: "tapehost deploy",
             description: "Deployed via tapehost CLI"
           });
         }
         const buildResult = await runServerlessStaticBuild(spec, appendLog);
-        if (unit.sourceType === "cli" || unit.sourceType === "studio") {
+        if (unit.sourceType === "cli") {
           const { removeStagedCliZip: removeStagedCliZip2 } = await Promise.resolve().then(() => (init_cli_source_staging(), cli_source_staging_exports));
           await removeStagedCliZip2(deploymentId);
         }
@@ -36271,7 +36006,7 @@ ${comment}`
 
 // server/services/certificate.ts
 import { TRPCError as TRPCError31 } from "@trpc/server";
-import { eq as eq51 } from "drizzle-orm";
+import { eq as eq50 } from "drizzle-orm";
 import { quote as quote20 } from "shell-quote";
 import { stringify as stringify7 } from "yaml";
 var init_certificate3 = __esm({
@@ -36295,7 +36030,7 @@ var init_cluster = __esm({
 
 // server/services/destination.ts
 import { TRPCError as TRPCError32 } from "@trpc/server";
-import { and as and29, eq as eq52 } from "drizzle-orm";
+import { and as and28, eq as eq51 } from "drizzle-orm";
 var init_destination5 = __esm({
   "server/services/destination.ts"() {
     "use strict";
@@ -36374,7 +36109,7 @@ var init_dns = __esm({
 
 // server/services/dns-provider.ts
 import { TRPCError as TRPCError33 } from "@trpc/server";
-import { eq as eq53 } from "drizzle-orm";
+import { eq as eq52 } from "drizzle-orm";
 var init_dns_provider3 = __esm({
   "server/services/dns-provider.ts"() {
     "use strict";
@@ -36417,7 +36152,7 @@ var init_docker_volume = __esm({
 
 // server/services/environment.ts
 import { TRPCError as TRPCError34 } from "@trpc/server";
-import { asc as asc2, eq as eq54 } from "drizzle-orm";
+import { asc as asc2, eq as eq53 } from "drizzle-orm";
 var init_environment3 = __esm({
   "server/services/environment.ts"() {
     "use strict";
@@ -36428,7 +36163,7 @@ var init_environment3 = __esm({
 
 // server/services/git-provider.ts
 import { TRPCError as TRPCError35 } from "@trpc/server";
-import { and as and30, eq as eq55 } from "drizzle-orm";
+import { and as and29, eq as eq54 } from "drizzle-orm";
 var removeGitProvider, findGitProviderById, updateGitProvider, getAccessibleGitProviderIds, assertGitProviderAccess, canViewGitProviderSecrets;
 var init_git_provider3 = __esm({
   "server/services/git-provider.ts"() {
@@ -36437,12 +36172,12 @@ var init_git_provider3 = __esm({
     init_schema2();
     init_license_key();
     removeGitProvider = async (gitProviderId) => {
-      const result = await db.delete(gitProvider).where(eq55(gitProvider.gitProviderId, gitProviderId)).returning();
+      const result = await db.delete(gitProvider).where(eq54(gitProvider.gitProviderId, gitProviderId)).returning();
       return result[0];
     };
     findGitProviderById = async (gitProviderId) => {
       const result = await db.query.gitProvider.findFirst({
-        where: eq55(gitProvider.gitProviderId, gitProviderId)
+        where: eq54(gitProvider.gitProviderId, gitProviderId)
       });
       if (!result) {
         throw new TRPCError35({
@@ -36455,12 +36190,12 @@ var init_git_provider3 = __esm({
     updateGitProvider = async (gitProviderId, input) => {
       return await db.update(gitProvider).set({
         ...input
-      }).where(eq55(gitProvider.gitProviderId, gitProviderId)).returning().then((response) => response[0]);
+      }).where(eq54(gitProvider.gitProviderId, gitProviderId)).returning().then((response) => response[0]);
     };
     getAccessibleGitProviderIds = async (session3) => {
       const { userId, activeOrganizationId } = session3;
       const allOrgProviders = await db.query.gitProvider.findMany({
-        where: eq55(gitProvider.organizationId, activeOrganizationId),
+        where: eq54(gitProvider.organizationId, activeOrganizationId),
         columns: {
           gitProviderId: true,
           userId: true,
@@ -36468,9 +36203,9 @@ var init_git_provider3 = __esm({
         }
       });
       const memberRecord = await db.query.member.findFirst({
-        where: and30(
-          eq55(member2.userId, userId),
-          eq55(member2.organizationId, activeOrganizationId)
+        where: and29(
+          eq54(member2.userId, userId),
+          eq54(member2.organizationId, activeOrganizationId)
         ),
         columns: { accessedGitProviders: true, role: true }
       });
@@ -36506,9 +36241,9 @@ var init_git_provider3 = __esm({
       if (provider.organizationId !== session3.activeOrganizationId) return false;
       if (provider.userId === session3.userId) return true;
       const memberRecord = await db.query.member.findFirst({
-        where: and30(
-          eq55(member2.userId, session3.userId),
-          eq55(member2.organizationId, session3.activeOrganizationId)
+        where: and29(
+          eq54(member2.userId, session3.userId),
+          eq54(member2.organizationId, session3.activeOrganizationId)
         ),
         columns: { role: true }
       });
@@ -36531,7 +36266,7 @@ var init_libsql3 = __esm({
 
 // server/services/libsql.ts
 import { TRPCError as TRPCError36 } from "@trpc/server";
-import { eq as eq56, getTableColumns } from "drizzle-orm";
+import { eq as eq55, getTableColumns } from "drizzle-orm";
 import { quote as quote24 } from "shell-quote";
 var init_libsql4 = __esm({
   "server/services/libsql.ts"() {
@@ -36573,7 +36308,7 @@ var init_mariadb3 = __esm({
 
 // server/services/mariadb.ts
 import { TRPCError as TRPCError38 } from "@trpc/server";
-import { eq as eq57, getTableColumns as getTableColumns2 } from "drizzle-orm";
+import { eq as eq56, getTableColumns as getTableColumns2 } from "drizzle-orm";
 import { quote as quote25 } from "shell-quote";
 var init_mariadb4 = __esm({
   "server/services/mariadb.ts"() {
@@ -36602,7 +36337,7 @@ var init_mongo3 = __esm({
 
 // server/services/mongo.ts
 import { TRPCError as TRPCError39 } from "@trpc/server";
-import { eq as eq58, getTableColumns as getTableColumns3 } from "drizzle-orm";
+import { eq as eq57, getTableColumns as getTableColumns3 } from "drizzle-orm";
 import { quote as quote26 } from "shell-quote";
 var init_mongo4 = __esm({
   "server/services/mongo.ts"() {
@@ -36631,7 +36366,7 @@ var init_mysql3 = __esm({
 
 // server/services/mysql.ts
 import { TRPCError as TRPCError40 } from "@trpc/server";
-import { eq as eq59, getTableColumns as getTableColumns4 } from "drizzle-orm";
+import { eq as eq58, getTableColumns as getTableColumns4 } from "drizzle-orm";
 import { quote as quote27 } from "shell-quote";
 var init_mysql4 = __esm({
   "server/services/mysql.ts"() {
@@ -36660,7 +36395,7 @@ var init_postgres3 = __esm({
 
 // server/services/postgres.ts
 import { TRPCError as TRPCError41 } from "@trpc/server";
-import { eq as eq60, getTableColumns as getTableColumns5 } from "drizzle-orm";
+import { eq as eq59, getTableColumns as getTableColumns5 } from "drizzle-orm";
 import { quote as quote28 } from "shell-quote";
 var init_postgres4 = __esm({
   "server/services/postgres.ts"() {
@@ -36689,7 +36424,7 @@ var init_redis3 = __esm({
 
 // server/services/redis.ts
 import { TRPCError as TRPCError42 } from "@trpc/server";
-import { eq as eq61 } from "drizzle-orm";
+import { eq as eq60 } from "drizzle-orm";
 import { quote as quote29 } from "shell-quote";
 var init_redis4 = __esm({
   "server/services/redis.ts"() {
@@ -36706,7 +36441,7 @@ var init_redis4 = __esm({
 
 // server/services/mount.ts
 import { TRPCError as TRPCError43 } from "@trpc/server";
-import { and as and31, eq as eq62, sql as sql21 } from "drizzle-orm";
+import { and as and30, eq as eq61, sql as sql21 } from "drizzle-orm";
 import { quote as quote30 } from "shell-quote";
 var init_mount3 = __esm({
   "server/services/mount.ts"() {
@@ -36732,7 +36467,7 @@ var init_mount3 = __esm({
 
 // server/services/notification.ts
 import { TRPCError as TRPCError44 } from "@trpc/server";
-import { eq as eq63 } from "drizzle-orm";
+import { eq as eq62 } from "drizzle-orm";
 var findNotificationById;
 var init_notification3 = __esm({
   "server/services/notification.ts"() {
@@ -36741,7 +36476,7 @@ var init_notification3 = __esm({
     init_schema2();
     findNotificationById = async (notificationId) => {
       const notification = await db.query.notifications.findFirst({
-        where: eq63(notifications2.notificationId, notificationId),
+        where: eq62(notifications2.notificationId, notificationId),
         with: {
           slack: true,
           telegram: true,
@@ -36776,7 +36511,7 @@ var init_overview_shared = __esm({
 });
 
 // server/services/overview.ts
-import { and as and32, desc as desc13, eq as eq64, inArray as inArray6, isNull as isNull5, max, or as or4 } from "drizzle-orm";
+import { and as and31, desc as desc12, eq as eq63, inArray as inArray6, isNull as isNull5, max, or as or4 } from "drizzle-orm";
 var init_overview = __esm({
   "server/services/overview.ts"() {
     "use strict";
@@ -36806,7 +36541,7 @@ var init_patch_repo = __esm({
 
 // server/services/port.ts
 import { TRPCError as TRPCError46 } from "@trpc/server";
-import { eq as eq65 } from "drizzle-orm";
+import { eq as eq64 } from "drizzle-orm";
 var init_port3 = __esm({
   "server/services/port.ts"() {
     "use strict";
@@ -36973,7 +36708,7 @@ var init_security3 = __esm({
 });
 
 // server/services/project-export-import/import.ts
-import { eq as eq66 } from "drizzle-orm";
+import { eq as eq65 } from "drizzle-orm";
 var DB_TYPES, PARENT_FIELDS;
 var init_import = __esm({
   "server/services/project-export-import/import.ts"() {
@@ -37022,7 +36757,7 @@ var init_project_export_import = __esm({
 
 // server/services/proprietary/forward-auth.ts
 import { TRPCError as TRPCError49 } from "@trpc/server";
-import { and as and33, asc as asc3, desc as desc14, eq as eq67, isNotNull as isNotNull6, isNull as isNull6 } from "drizzle-orm";
+import { and as and32, asc as asc3, desc as desc13, eq as eq66, isNotNull as isNotNull6, isNull as isNull6 } from "drizzle-orm";
 var init_forward_auth4 = __esm({
   "server/services/proprietary/forward-auth.ts"() {
     "use strict";
@@ -37089,7 +36824,7 @@ var init_whitelabeling = __esm({
 
 // server/services/redirect.ts
 import { TRPCError as TRPCError50 } from "@trpc/server";
-import { eq as eq68 } from "drizzle-orm";
+import { eq as eq67 } from "drizzle-orm";
 var init_redirect2 = __esm({
   "server/services/redirect.ts"() {
     "use strict";
@@ -37116,7 +36851,7 @@ var init_container = __esm({
 // server/utils/sandbox/exec.ts
 import { Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { nanoid as nanoid114 } from "nanoid";
+import { nanoid as nanoid112 } from "nanoid";
 var SANDBOX_EXEC_TIMEOUT_EXIT_CODE, SANDBOX_EXEC_MARKER_ENV, SANDBOX_EXEC_MAX_OUTPUT_BYTES, SANDBOX_EXEC_KILL_GRACE_MS, toSandboxEnvArray, getSandboxKillMarker, buildSandboxKillCommand, sleep2, createSandboxOutputSink, killByMarker, runSandboxExec;
 var init_exec = __esm({
   "server/utils/sandbox/exec.ts"() {
@@ -37171,7 +36906,7 @@ var init_exec = __esm({
     };
     runSandboxExec = async (docker3, containerId, options) => {
       const container = docker3.getContainer(containerId);
-      const marker = nanoid114();
+      const marker = nanoid112();
       const exec3 = await container.exec({
         Cmd: ["sh", "-c", options.cmd],
         AttachStdout: true,
@@ -37253,7 +36988,7 @@ var init_files = __esm({
 });
 
 // server/utils/sandbox/remote-exec.ts
-import { nanoid as nanoid115 } from "nanoid";
+import { nanoid as nanoid113 } from "nanoid";
 import { quote as quote33 } from "shell-quote";
 import { Client as Client3 } from "ssh2";
 var SSH_READY_TIMEOUT_MS, canUseSandboxRemoteExec, buildSandboxRemoteExecScript, connect, openChannel, runAndWait, sleep3, containerGoneError, runSandboxExecRemote;
@@ -37266,7 +37001,7 @@ var init_remote_exec = __esm({
     SSH_READY_TIMEOUT_MS = 2e4;
     canUseSandboxRemoteExec = (env) => toSandboxEnvArray(env).every((entry) => !/[\r\n\0]/.test(entry));
     buildSandboxRemoteExecScript = (containerId, options, marker, goneToken) => {
-      const delimiter = `TAPEHOST_ENV_${nanoid115().replace(/[^a-zA-Z0-9]/g, "")}`;
+      const delimiter = `TAPEHOST_ENV_${nanoid113().replace(/[^a-zA-Z0-9]/g, "")}`;
       const container = quote33([containerId]);
       const args = [
         "docker exec --env-file /dev/fd/3",
@@ -37326,8 +37061,8 @@ var init_remote_exec = __esm({
       statusCode: 404
     });
     runSandboxExecRemote = async (serverId, containerId, options) => {
-      const marker = nanoid115();
-      const goneToken = `tapehost-gone-${nanoid115()}`;
+      const marker = nanoid113();
+      const goneToken = `tapehost-gone-${nanoid113()}`;
       const script = buildSandboxRemoteExecScript(
         containerId,
         options,
@@ -37503,7 +37238,7 @@ var init_templates3 = __esm({
 
 // server/services/sandbox.ts
 import { TRPCError as TRPCError51 } from "@trpc/server";
-import { and as and34, desc as desc15, eq as eq69, isNull as isNull7, sql as sql22 } from "drizzle-orm";
+import { and as and33, desc as desc14, eq as eq68, isNull as isNull7, sql as sql22 } from "drizzle-orm";
 import { quote as quote34 } from "shell-quote";
 var SANDBOX_MAX_FILE_BYTES, STUCK_CREATING_MS, statusCodeOf, isNotFound, isContainerGone, runContainerExec, sandboxEndsAt, sandboxExpiryFrom, expireSandbox, settleSandboxStatus, markSandboxGone, withLiveContainer, findSandboxById, findAccessibleSandbox, updateSandboxById, assertSandboxRunning, touchSandbox, sandboxExecUser, execInSandbox, removeSandboxContainer;
 var init_sandbox3 = __esm({
@@ -37532,15 +37267,15 @@ var init_sandbox3 = __esm({
     sandboxExpiryFrom = (timeoutMs) => sql22`LEAST(now() + ${timeoutMs} * interval '1 millisecond', ${sandboxes2.deadlineAt})`;
     expireSandbox = async (sandbox) => {
       const [expired] = await db.update(sandboxes2).set({ status: "killed", killedAt: sandboxEndsAt }).where(
-        and34(
-          eq69(sandboxes2.sandboxId, sandbox.sandboxId),
-          eq69(sandboxes2.status, "running"),
+        and33(
+          eq68(sandboxes2.sandboxId, sandbox.sandboxId),
+          eq68(sandboxes2.status, "running"),
           sql22`${sandboxEndsAt} <= now()`
         )
       ).returning();
       if (!expired) {
         const current = await db.query.sandboxes.findFirst({
-          where: eq69(sandboxes2.sandboxId, sandbox.sandboxId)
+          where: eq68(sandboxes2.sandboxId, sandbox.sandboxId)
         });
         return { ...sandbox, ...current };
       }
@@ -37591,9 +37326,9 @@ var init_sandbox3 = __esm({
     };
     findSandboxById = async (sandboxId, organizationId) => {
       const result = await db.query.sandboxes.findFirst({
-        where: and34(
-          eq69(sandboxes2.sandboxId, sandboxId),
-          organizationId ? eq69(sandboxes2.organizationId, organizationId) : void 0
+        where: and33(
+          eq68(sandboxes2.sandboxId, sandboxId),
+          organizationId ? eq68(sandboxes2.organizationId, organizationId) : void 0
         ),
         with: {
           server: { columns: { serverId: true, name: true, serverStatus: true } }
@@ -37621,7 +37356,7 @@ var init_sandbox3 = __esm({
       return sandbox;
     };
     updateSandboxById = async (sandboxId, data) => {
-      const [result] = await db.update(sandboxes2).set(data).where(eq69(sandboxes2.sandboxId, sandboxId)).returning();
+      const [result] = await db.update(sandboxes2).set(data).where(eq68(sandboxes2.sandboxId, sandboxId)).returning();
       return result;
     };
     assertSandboxRunning = (sandbox) => {
@@ -37636,7 +37371,7 @@ var init_sandbox3 = __esm({
       const [result] = await db.update(sandboxes2).set({
         lastActivityAt: sql22`now()`,
         expiresAt: sandboxExpiryFrom(sandboxes2.timeoutMs)
-      }).where(eq69(sandboxes2.sandboxId, sandbox.sandboxId)).returning();
+      }).where(eq68(sandboxes2.sandboxId, sandbox.sandboxId)).returning();
       return result;
     };
     sandboxExecUser = (sandbox) => sandbox.user ?? SANDBOX_DEFAULT_USER;
@@ -37679,7 +37414,7 @@ var init_sandbox3 = __esm({
 
 // server/services/security.ts
 import { TRPCError as TRPCError52 } from "@trpc/server";
-import { eq as eq70 } from "drizzle-orm";
+import { eq as eq69 } from "drizzle-orm";
 var init_security4 = __esm({
   "server/services/security.ts"() {
     "use strict";
@@ -37794,7 +37529,7 @@ exit 1
 
 // server/services/server-health.ts
 import { TRPCError as TRPCError53 } from "@trpc/server";
-import { and as and35, eq as eq71, isNull as isNull8 } from "drizzle-orm";
+import { and as and34, eq as eq70, isNull as isNull8 } from "drizzle-orm";
 var init_server_health = __esm({
   "server/services/server-health.ts"() {
     "use strict";
@@ -38104,13 +37839,13 @@ var init_traefik_setup = __esm({
     };
     ANSI_COLOR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
     lastLogLine = (logs) => {
-      let text113 = "";
+      let text110 = "";
       for (let offset = 0; offset + 8 <= logs.length; ) {
         const size = logs.readUInt32BE(offset + 4);
-        text113 += logs.subarray(offset + 8, offset + 8 + size).toString();
+        text110 += logs.subarray(offset + 8, offset + 8 + size).toString();
         offset += 8 + size;
       }
-      const lines = text113.replace(ANSI_COLOR, "").trim().split("\n");
+      const lines = text110.replace(ANSI_COLOR, "").trim().split("\n");
       return (lines.at(-1) ?? "").trim().slice(0, 300);
     };
     initializeTraefikService = async ({
@@ -38277,7 +38012,7 @@ var init_traefik_setup = __esm({
 // server/services/settings.ts
 import { readdirSync } from "node:fs";
 import { join as join14 } from "node:path";
-import { and as and36, eq as eq72 } from "drizzle-orm";
+import { and as and35, eq as eq71 } from "drizzle-orm";
 import semver from "semver";
 var DEFAULT_UPDATE_DATA, getTapehostImageTag, getServiceImageDigest, getUpdateData, readDirectory, getDockerResourceType, reloadDockerResource, readEnvironmentVariables, readEnvironmentVariableList, readPorts, TAPEHOST_PANEL_PORT, PANEL_PORT_RECOVERY_COMMAND, isPanelPortPublished, isRequestFromPanelHost, togglePanelPort, checkPortInUse, writeTraefikSetup, splitImageReference, parseTraefikImageVersion, rejectAfter, OFFICIAL_TRAEFIK_REPOSITORIES, getTraefikOverview, pullTraefikImage, reconnectServicesToTraefik;
 var init_settings = __esm({
@@ -38762,9 +38497,9 @@ fi`;
     );
     reconnectServicesToTraefik = async (serverId) => {
       const composeResult = await db.query.compose.findMany({
-        where: and36(
-          ...serverId ? [eq72(compose2.serverId, serverId)] : [],
-          eq72(compose2.isolatedDeployment, true)
+        where: and35(
+          ...serverId ? [eq71(compose2.serverId, serverId)] : [],
+          eq71(compose2.isolatedDeployment, true)
         )
       });
       if (composeResult.length === 0) {
@@ -38796,7 +38531,7 @@ var init_remoteStream = __esm({
 
 // server/services/transfer.ts
 import { TRPCError as TRPCError55 } from "@trpc/server";
-import { eq as eq73, inArray as inArray7, sql as sql23 } from "drizzle-orm";
+import { eq as eq72, inArray as inArray7, sql as sql23 } from "drizzle-orm";
 import { quote as quote36 } from "shell-quote";
 var PROGRESS_STEP;
 var init_transfer3 = __esm({
@@ -38832,7 +38567,7 @@ var init_transfer3 = __esm({
 // server/services/user.ts
 import { TRPCError as TRPCError56 } from "@trpc/server";
 import * as bcrypt4 from "bcrypt";
-import { and as and37, desc as desc16, eq as eq74, gt as gt2, ne, sql as sql24 } from "drizzle-orm";
+import { and as and36, desc as desc15, eq as eq73, gt as gt2, ne, sql as sql24 } from "drizzle-orm";
 var findPasskeysByUserId, createOrganizationUserWithCredentials, updateUser, CLOUD_API_KEY_RATE_LIMIT, resolveApiKeyRateLimit, createApiKey, findCredentialAccount;
 var init_user3 = __esm({
   "server/services/user.ts"() {
@@ -38844,7 +38579,7 @@ var init_user3 = __esm({
     init_synthetic_email();
     findPasskeysByUserId = async (userId) => {
       return db.query.passkey.findMany({
-        where: eq74(passkey2.userId, userId),
+        where: eq73(passkey2.userId, userId),
         columns: {
           id: true,
           name: true,
@@ -38853,7 +38588,7 @@ var init_user3 = __esm({
           createdAt: true,
           aaguid: true
         },
-        orderBy: [desc16(passkey2.createdAt)]
+        orderBy: [desc15(passkey2.createdAt)]
       });
     };
     createOrganizationUserWithCredentials = async ({
@@ -38866,7 +38601,7 @@ var init_user3 = __esm({
       const now = /* @__PURE__ */ new Date();
       return await db.transaction(async (tx) => {
         const existingUser = await tx.query.user.findFirst({
-          where: eq74(user2.email, normalizedEmail),
+          where: eq73(user2.email, normalizedEmail),
           columns: {
             id: true
           }
@@ -38908,10 +38643,10 @@ var init_user3 = __esm({
         await tx.update(invitation2).set({
           status: "canceled"
         }).where(
-          and37(
-            eq74(invitation2.organizationId, organizationId),
-            eq74(invitation2.email, normalizedEmail),
-            eq74(invitation2.status, "pending")
+          and36(
+            eq73(invitation2.organizationId, organizationId),
+            eq73(invitation2.email, normalizedEmail),
+            eq73(invitation2.status, "pending")
           )
         );
         return {
@@ -38934,14 +38669,14 @@ var init_user3 = __esm({
           }
           const normalized = trimmed.toLowerCase();
           const current = await db.query.user.findFirst({
-            where: eq74(user2.id, userId),
+            where: eq73(user2.id, userId),
             columns: { email: true }
           });
           if (current?.email.toLowerCase() !== normalized) {
             const pendingInvitation = await db.query.invitation.findFirst({
-              where: and37(
-                eq74(sql24`lower(${invitation2.email})`, normalized),
-                eq74(invitation2.status, "pending"),
+              where: and36(
+                eq73(sql24`lower(${invitation2.email})`, normalized),
+                eq73(invitation2.status, "pending"),
                 gt2(invitation2.expiresAt, /* @__PURE__ */ new Date())
               )
             });
@@ -38949,7 +38684,7 @@ var init_user3 = __esm({
               throw new Error("This email address can't be used");
             }
             const duplicate = await db.query.user.findFirst({
-              where: and37(
+              where: and36(
                 sql24`lower(${user2.email}) = ${normalized}`,
                 ne(user2.id, userId)
               ),
@@ -38969,7 +38704,7 @@ var init_user3 = __esm({
       }
       const userResult = await db.update(user2).set({
         ...payload
-      }).where(eq74(user2.id, userId)).returning().then((res) => res[0]);
+      }).where(eq73(user2.id, userId)).returning().then((res) => res[0]);
       return userResult;
     };
     CLOUD_API_KEY_RATE_LIMIT = {
@@ -39001,15 +38736,15 @@ var init_user3 = __esm({
         }
       });
       if (input.metadata) {
-        await db.update(apikey2).set({ metadata: JSON.stringify(input.metadata) }).where(eq74(apikey2.id, result.id));
+        await db.update(apikey2).set({ metadata: JSON.stringify(input.metadata) }).where(eq73(apikey2.id, result.id));
       }
       return result;
     };
     findCredentialAccount = async (userId) => {
       return db.query.account.findFirst({
-        where: and37(
-          eq74(account2.userId, userId),
-          eq74(account2.providerId, "credential")
+        where: and36(
+          eq73(account2.userId, userId),
+          eq73(account2.providerId, "credential")
         ),
         columns: { id: true, password: true }
       });
@@ -39019,7 +38754,7 @@ var init_user3 = __esm({
 
 // server/services/vault-provider.ts
 import { TRPCError as TRPCError57 } from "@trpc/server";
-import { eq as eq75 } from "drizzle-orm";
+import { eq as eq74 } from "drizzle-orm";
 var init_vault_provider3 = __esm({
   "server/services/vault-provider.ts"() {
     "use strict";
@@ -39267,11 +39002,11 @@ var init_server_setup = __esm({
         ""
       );
     };
-    slugify = (text113) => {
-      if (!text113) {
+    slugify = (text110) => {
+      if (!text110) {
         return "";
       }
-      const cleanedText = text113.trim().replace(/[^a-zA-Z0-9\s]/g, "");
+      const cleanedText = text110.trim().replace(/[^a-zA-Z0-9\s]/g, "");
       return slug2(cleanedText, {
         lower: true,
         trim: true,
@@ -40258,7 +39993,7 @@ var init_database_backup = __esm({
 // server/utils/notifications/database-backup.ts
 import { render as render4 } from "@react-email/components";
 import { format as format4 } from "date-fns";
-import { and as and38, eq as eq76 } from "drizzle-orm";
+import { and as and37, eq as eq75 } from "drizzle-orm";
 var init_database_backup2 = __esm({
   "server/utils/notifications/database-backup.ts"() {
     "use strict";
@@ -40310,7 +40045,7 @@ var init_docker_cleanup = __esm({
 // server/utils/notifications/docker-cleanup.ts
 import { render as render5 } from "@react-email/components";
 import { format as format5 } from "date-fns";
-import { and as and39, eq as eq77 } from "drizzle-orm";
+import { and as and38, eq as eq76 } from "drizzle-orm";
 var sendDockerCleanupNotifications;
 var init_docker_cleanup2 = __esm({
   "server/utils/notifications/docker-cleanup.ts"() {
@@ -40323,9 +40058,9 @@ var init_docker_cleanup2 = __esm({
       const date = /* @__PURE__ */ new Date();
       const unixDate = ~~(Number(date) / 1e3);
       const notificationList = await db.query.notifications.findMany({
-        where: and39(
-          eq77(notifications2.dockerCleanup, true),
-          eq77(notifications2.organizationId, organizationId)
+        where: and38(
+          eq76(notifications2.dockerCleanup, true),
+          eq76(notifications2.organizationId, organizationId)
         ),
         with: {
           email: true,
@@ -40378,7 +40113,7 @@ var init_docker_cleanup2 = __esm({
             }
           }
           if (discord3) {
-            const decorate = (decoration, text113) => `${discord3.decoration ? decoration : ""} ${text113}`.trim();
+            const decorate = (decoration, text110) => `${discord3.decoration ? decoration : ""} ${text110}`.trim();
             await sendDiscordNotification(discord3, {
               title: decorate(">", "`\u2705` Docker Cleanup"),
               color: 5763719,
@@ -40410,7 +40145,7 @@ var init_docker_cleanup2 = __esm({
             });
           }
           if (gotify3) {
-            const decorate = (decoration, text113) => `${gotify3.decoration ? decoration : ""} ${text113}
+            const decorate = (decoration, text110) => `${gotify3.decoration ? decoration : ""} ${text110}
 `;
             await sendGotifyNotification(
               gotify3,
@@ -40607,7 +40342,7 @@ var init_redact = __esm({
 });
 
 // server/utils/backups/index.ts
-import { eq as eq78 } from "drizzle-orm";
+import { eq as eq77 } from "drizzle-orm";
 import { scheduleJob as scheduleJob2 } from "node-schedule";
 import { quote as quote37 } from "shell-quote";
 var init_backups3 = __esm({
@@ -40721,7 +40456,7 @@ var init_tapehost_backup = __esm({
 // server/utils/notifications/tapehost-backup.ts
 import { render as render6 } from "@react-email/components";
 import { format as format6 } from "date-fns";
-import { eq as eq79 } from "drizzle-orm";
+import { eq as eq78 } from "drizzle-orm";
 var init_tapehost_backup2 = __esm({
   "server/utils/notifications/tapehost-backup.ts"() {
     "use strict";
@@ -40813,7 +40548,7 @@ var init_drop = __esm({
 });
 
 // server/utils/crons/enterprise.ts
-import { and as and40, eq as eq80, isNotNull as isNotNull7 } from "drizzle-orm";
+import { and as and39, eq as eq79, isNotNull as isNotNull7 } from "drizzle-orm";
 import { scheduleJob as scheduleJob4 } from "node-schedule";
 var init_enterprise = __esm({
   "server/utils/crons/enterprise.ts"() {
@@ -40825,7 +40560,7 @@ var init_enterprise = __esm({
 });
 
 // server/utils/databases/rebuild.ts
-import { eq as eq81 } from "drizzle-orm";
+import { eq as eq80 } from "drizzle-orm";
 import { quote as quote41 } from "shell-quote";
 var init_rebuild = __esm({
   "server/utils/databases/rebuild.ts"() {
@@ -40958,8 +40693,8 @@ var init_gpu_setup = __esm({
           const { stdout: runtimeInfo } = serverId ? await execAsyncRemote(serverId, runtimeCommand) : await execAsync(runtimeCommand);
           const defaultCommand2 = 'docker info --format "{{.DefaultRuntime}}"';
           const { stdout: defaultRuntime } = serverId ? await execAsyncRemote(serverId, defaultCommand2) : await execAsync(defaultCommand2);
-          const runtimes2 = JSON.parse(runtimeInfo);
-          const hasNvidiaRuntime = "nvidia" in runtimes2;
+          const runtimes = JSON.parse(runtimeInfo);
+          const hasNvidiaRuntime = "nvidia" in runtimes;
           const isDefaultRuntime = defaultRuntime.trim() === "nvidia";
           runtimeConfigured = hasNvidiaRuntime && isDefaultRuntime;
         } catch (error) {
@@ -41134,7 +40869,7 @@ var init_tapehost_restart = __esm({
 // server/utils/notifications/tapehost-restart.ts
 import { render as render7 } from "@react-email/components";
 import { format as format7 } from "date-fns";
-import { eq as eq82 } from "drizzle-orm";
+import { eq as eq81 } from "drizzle-orm";
 var init_tapehost_restart2 = __esm({
   "server/utils/notifications/tapehost-restart.ts"() {
     "use strict";
@@ -41167,7 +40902,7 @@ var init_server_threshold = __esm({
 
 // server/utils/notifications/server-threshold.ts
 import { render as render8 } from "@react-email/components";
-import { and as and41, eq as eq83 } from "drizzle-orm";
+import { and as and40, eq as eq82 } from "drizzle-orm";
 var init_server_threshold2 = __esm({
   "server/utils/notifications/server-threshold.ts"() {
     "use strict";
@@ -41194,7 +40929,7 @@ var init_utils10 = __esm({
 });
 
 // server/utils/schedules/index.ts
-import { eq as eq84 } from "drizzle-orm";
+import { eq as eq83 } from "drizzle-orm";
 var init_schedules = __esm({
   "server/utils/schedules/index.ts"() {
     "use strict";
@@ -41205,7 +40940,7 @@ var init_schedules = __esm({
 });
 
 // server/utils/startup/cancel-deployments.ts
-import { eq as eq85, inArray as inArray8 } from "drizzle-orm";
+import { eq as eq84, inArray as inArray8 } from "drizzle-orm";
 var init_cancel_deployments = __esm({
   "server/utils/startup/cancel-deployments.ts"() {
     "use strict";
@@ -41376,7 +41111,7 @@ var init_volume_backup = __esm({
 // server/utils/notifications/volume-backup.ts
 import { render as render9 } from "@react-email/components";
 import { format as format8 } from "date-fns";
-import { and as and42, eq as eq86 } from "drizzle-orm";
+import { and as and41, eq as eq85 } from "drizzle-orm";
 var init_volume_backup2 = __esm({
   "server/utils/notifications/volume-backup.ts"() {
     "use strict";
@@ -41405,7 +41140,7 @@ var init_utils11 = __esm({
 });
 
 // server/utils/volume-backups/index.ts
-import { eq as eq87 } from "drizzle-orm";
+import { eq as eq86 } from "drizzle-orm";
 var init_volume_backups4 = __esm({
   "server/utils/volume-backups/index.ts"() {
     "use strict";
@@ -41912,7 +41647,7 @@ var init_bitbucket5 = __esm({
 
 // server/services/cli-device-auth.ts
 import { createHash as createHash7, randomBytes as randomBytes6 } from "node:crypto";
-import { and as and43, eq as eq88, lt } from "drizzle-orm";
+import { and as and42, eq as eq87, lt } from "drizzle-orm";
 function hashDeviceCode(code) {
   return createHash7("sha256").update(code).digest("hex");
 }
@@ -41943,8 +41678,8 @@ async function createCliDeviceSession(webBaseUrl) {
 async function expireStaleDevices() {
   const now = (/* @__PURE__ */ new Date()).toISOString();
   await db.update(cliDeviceAuth).set({ status: "expired" }).where(
-    and43(
-      eq88(cliDeviceAuth.status, "pending"),
+    and42(
+      eq87(cliDeviceAuth.status, "pending"),
       lt(cliDeviceAuth.expiresAt, now)
     )
   );
@@ -41953,7 +41688,7 @@ async function pollCliDevice(code) {
   await expireStaleDevices();
   const codeHash = hashDeviceCode(code);
   const row = await db.query.cliDeviceAuth.findFirst({
-    where: eq88(cliDeviceAuth.codeHash, codeHash)
+    where: eq87(cliDeviceAuth.codeHash, codeHash)
   });
   if (!row) {
     return { status: "expired" };
@@ -41970,7 +41705,7 @@ async function pollCliDevice(code) {
     await db.update(cliDeviceAuth).set({
       consumedAt: (/* @__PURE__ */ new Date()).toISOString(),
       apiKey: null
-    }).where(eq88(cliDeviceAuth.id, row.id));
+    }).where(eq87(cliDeviceAuth.id, row.id));
   }
   return {
     status: "completed",
@@ -41983,7 +41718,7 @@ async function confirmCliDevice(code, userId, organizationId) {
   await expireStaleDevices();
   const codeHash = hashDeviceCode(code);
   const row = await db.query.cliDeviceAuth.findFirst({
-    where: eq88(cliDeviceAuth.codeHash, codeHash)
+    where: eq87(cliDeviceAuth.codeHash, codeHash)
   });
   if (!row) {
     throw new Error("Invalid or expired CLI login code");
@@ -41998,15 +41733,14 @@ async function confirmCliDevice(code, userId, organizationId) {
     throw new Error("Invalid or expired CLI login code");
   }
   if (row.expiresAt < (/* @__PURE__ */ new Date()).toISOString()) {
-    await db.update(cliDeviceAuth).set({ status: "expired" }).where(eq88(cliDeviceAuth.id, row.id));
+    await db.update(cliDeviceAuth).set({ status: "expired" }).where(eq87(cliDeviceAuth.id, row.id));
     throw new Error("CLI login code expired");
   }
   const created = await createApiKey(userId, {
     name: `CLI ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}`,
     prefix: "thcli",
     metadata: {
-      organizationId: organizationId || "",
-      cliDevice: true
+      organizationId: organizationId || ""
     },
     rateLimitEnabled: false
   });
@@ -42015,7 +41749,7 @@ async function confirmCliDevice(code, userId, organizationId) {
     userId,
     organizationId,
     apiKey: created.key
-  }).where(eq88(cliDeviceAuth.id, row.id));
+  }).where(eq87(cliDeviceAuth.id, row.id));
   return true;
 }
 var DEVICE_TTL_MS;
@@ -42037,11 +41771,18 @@ var cliDeviceRouter;
 var init_cli_device = __esm({
   "server/api/routers/cli-device.ts"() {
     "use strict";
+    init_serverless();
     init_cli_device_auth2();
     init_trpc();
     cliDeviceRouter = createTRPCRouter({
       confirm: protectedProcedure.input(z98.object({ code: z98.string().min(4).max(64) })).mutation(async ({ input, ctx }) => {
         const organizationId = ctx.session.activeOrganizationId?.trim() ?? "";
+        if (!organizationId && !IS_SERVERLESS) {
+          throw new TRPCError62({
+            code: "PRECONDITION_FAILED",
+            message: "No active organization"
+          });
+        }
         try {
           await confirmCliDevice(input.code.trim(), ctx.user.id, organizationId);
           return { ok: true };
@@ -42057,7 +41798,7 @@ var init_cli_device = __esm({
 });
 
 // ../../packages/server/src/services/proprietary/sso.ts
-import { eq as eq89 } from "drizzle-orm";
+import { eq as eq88 } from "drizzle-orm";
 var init_sso4 = __esm({
   "../../packages/server/src/services/proprietary/sso.ts"() {
     "use strict";
@@ -42067,7 +41808,7 @@ var init_sso4 = __esm({
 });
 
 // ../../packages/server/src/services/proprietary/license-key.ts
-import { and as and44, eq as eq90 } from "drizzle-orm";
+import { and as and43, eq as eq89 } from "drizzle-orm";
 var init_license_key2 = __esm({
   "../../packages/server/src/services/proprietary/license-key.ts"() {
     "use strict";
@@ -42078,7 +41819,7 @@ var init_license_key2 = __esm({
 });
 
 // ../../packages/server/src/services/web-server-settings.ts
-import { and as and45, eq as eq91, isNull as isNull9, or as or5 } from "drizzle-orm";
+import { and as and44, eq as eq90, isNull as isNull9, or as or5 } from "drizzle-orm";
 var init_web_server_settings4 = __esm({
   "../../packages/server/src/services/web-server-settings.ts"() {
     "use strict";
@@ -42089,7 +41830,7 @@ var init_web_server_settings4 = __esm({
 
 // ../../packages/server/src/services/server.ts
 import { TRPCError as TRPCError63 } from "@trpc/server";
-import { and as and46, desc as desc17, eq as eq92, isNotNull as isNotNull8 } from "drizzle-orm";
+import { and as and45, desc as desc16, eq as eq91, isNotNull as isNotNull8 } from "drizzle-orm";
 var init_server5 = __esm({
   "../../packages/server/src/services/server.ts"() {
     "use strict";
@@ -42191,7 +41932,7 @@ var init_directory2 = __esm({
 });
 
 // ../../packages/server/src/utils/tracking/posthog.ts
-import { eq as eq93 } from "drizzle-orm";
+import { eq as eq92 } from "drizzle-orm";
 var init_posthog2 = __esm({
   "../../packages/server/src/utils/tracking/posthog.ts"() {
     "use strict";
@@ -42233,7 +41974,7 @@ var init_utils13 = __esm({
 
 // ../../packages/server/src/services/network.ts
 import { TRPCError as TRPCError64 } from "@trpc/server";
-import { and as and47, eq as eq94, inArray as inArray9, isNull as isNull10 } from "drizzle-orm";
+import { and as and46, eq as eq93, inArray as inArray9, isNull as isNull10 } from "drizzle-orm";
 var init_network6 = __esm({
   "../../packages/server/src/services/network.ts"() {
     "use strict";
@@ -42246,7 +41987,7 @@ var init_network6 = __esm({
 
 // ../../packages/server/src/services/registry.ts
 import { TRPCError as TRPCError65 } from "@trpc/server";
-import { eq as eq95 } from "drizzle-orm";
+import { eq as eq94 } from "drizzle-orm";
 var init_registry5 = __esm({
   "../../packages/server/src/services/registry.ts"() {
     "use strict";
@@ -42338,7 +42079,7 @@ var init_scaleway2 = __esm({
 });
 
 // ../../packages/server/src/utils/vault/index.ts
-import { eq as eq96 } from "drizzle-orm";
+import { eq as eq95 } from "drizzle-orm";
 var init_vault2 = __esm({
   "../../packages/server/src/utils/vault/index.ts"() {
     "use strict";
@@ -42356,7 +42097,7 @@ var init_vault2 = __esm({
 });
 
 // ../../packages/server/src/services/rollbacks.ts
-import { eq as eq97 } from "drizzle-orm";
+import { eq as eq96 } from "drizzle-orm";
 var init_rollbacks4 = __esm({
   "../../packages/server/src/services/rollbacks.ts"() {
     "use strict";
@@ -42431,7 +42172,7 @@ var init_static2 = __esm({
 });
 
 // ../../packages/server/src/utils/builders/nixpacks.ts
-import { nanoid as nanoid116 } from "nanoid";
+import { nanoid as nanoid114 } from "nanoid";
 import { quote as quote50 } from "shell-quote";
 var init_nixpacks2 = __esm({
   "../../packages/server/src/utils/builders/nixpacks.ts"() {
@@ -42452,7 +42193,7 @@ var init_paketo2 = __esm({
 });
 
 // ../../packages/server/src/utils/builders/railpack.ts
-import { nanoid as nanoid117 } from "nanoid";
+import { nanoid as nanoid115 } from "nanoid";
 import { quote as quote51 } from "shell-quote";
 var init_railpack2 = __esm({
   "../../packages/server/src/utils/builders/railpack.ts"() {
@@ -42526,7 +42267,7 @@ var init_utils15 = __esm({
 // ../../packages/server/src/utils/notifications/build-error.ts
 import { render as render10 } from "@react-email/components";
 import { format as format9 } from "date-fns";
-import { and as and48, eq as eq98 } from "drizzle-orm";
+import { and as and47, eq as eq97 } from "drizzle-orm";
 var init_build_error2 = __esm({
   "../../packages/server/src/utils/notifications/build-error.ts"() {
     "use strict";
@@ -42572,7 +42313,7 @@ var init_build_success3 = __esm({
 // ../../packages/server/src/utils/notifications/build-success.ts
 import { render as render11 } from "@react-email/components";
 import { format as format10 } from "date-fns";
-import { and as and49, eq as eq99 } from "drizzle-orm";
+import { and as and48, eq as eq98 } from "drizzle-orm";
 var init_build_success4 = __esm({
   "../../packages/server/src/utils/notifications/build-success.ts"() {
     "use strict";
@@ -42585,7 +42326,7 @@ var init_build_success4 = __esm({
 
 // ../../packages/server/src/services/bitbucket.ts
 import { TRPCError as TRPCError66 } from "@trpc/server";
-import { eq as eq100 } from "drizzle-orm";
+import { eq as eq99 } from "drizzle-orm";
 var init_bitbucket6 = __esm({
   "../../packages/server/src/services/bitbucket.ts"() {
     "use strict";
@@ -42616,7 +42357,7 @@ var init_docker4 = __esm({
 
 // ../../packages/server/src/services/ssh-key.ts
 import { TRPCError as TRPCError68 } from "@trpc/server";
-import { eq as eq101 } from "drizzle-orm";
+import { eq as eq100 } from "drizzle-orm";
 var init_ssh_key4 = __esm({
   "../../packages/server/src/services/ssh-key.ts"() {
     "use strict";
@@ -42638,7 +42379,7 @@ var init_git2 = __esm({
 
 // ../../packages/server/src/services/gitea.ts
 import { TRPCError as TRPCError69 } from "@trpc/server";
-import { eq as eq102 } from "drizzle-orm";
+import { eq as eq101 } from "drizzle-orm";
 var init_gitea5 = __esm({
   "../../packages/server/src/services/gitea.ts"() {
     "use strict";
@@ -42691,7 +42432,7 @@ var init_middleware2 = __esm({
 });
 
 // ../../packages/server/src/utils/traefik/forward-auth.ts
-import { eq as eq103, isNull as isNull11 } from "drizzle-orm";
+import { eq as eq102, isNull as isNull11 } from "drizzle-orm";
 var init_forward_auth5 = __esm({
   "../../packages/server/src/utils/traefik/forward-auth.ts"() {
     "use strict";
@@ -42733,7 +42474,7 @@ var init_cdn2 = __esm({
 import dns2 from "node:dns";
 import { promisify as promisify2 } from "node:util";
 import { TRPCError as TRPCError71 } from "@trpc/server";
-import { eq as eq104 } from "drizzle-orm";
+import { eq as eq103 } from "drizzle-orm";
 var resolveDns42, resolveDns62;
 var init_domain9 = __esm({
   "../../packages/server/src/services/domain.ts"() {
@@ -42755,7 +42496,7 @@ var init_domain9 = __esm({
 
 // ../../packages/server/src/services/preview-deployment.ts
 import { TRPCError as TRPCError72 } from "@trpc/server";
-import { and as and50, desc as desc18, eq as eq105 } from "drizzle-orm";
+import { and as and49, desc as desc17, eq as eq104 } from "drizzle-orm";
 var init_preview_deployment2 = __esm({
   "../../packages/server/src/services/preview-deployment.ts"() {
     "use strict";
@@ -42778,7 +42519,7 @@ var init_preview_deployment2 = __esm({
 
 // ../../packages/server/src/services/github.ts
 import { TRPCError as TRPCError73 } from "@trpc/server";
-import { eq as eq106 } from "drizzle-orm";
+import { eq as eq105 } from "drizzle-orm";
 var init_github7 = __esm({
   "../../packages/server/src/services/github.ts"() {
     "use strict";
@@ -42805,7 +42546,7 @@ var init_github8 = __esm({
 
 // ../../packages/server/src/services/gitlab.ts
 import { TRPCError as TRPCError75 } from "@trpc/server";
-import { eq as eq107 } from "drizzle-orm";
+import { eq as eq106 } from "drizzle-orm";
 var init_gitlab5 = __esm({
   "../../packages/server/src/services/gitlab.ts"() {
     "use strict";
@@ -42828,7 +42569,7 @@ var init_gitlab6 = __esm({
 
 // ../../packages/server/src/services/admin.ts
 import { TRPCError as TRPCError77 } from "@trpc/server";
-import { eq as eq108, isNotNull as isNotNull9 } from "drizzle-orm";
+import { eq as eq107, isNotNull as isNotNull9 } from "drizzle-orm";
 var TRUSTED_ORIGINS_CACHE_TTL_MS2;
 var init_admin3 = __esm({
   "../../packages/server/src/services/admin.ts"() {
@@ -42928,7 +42669,7 @@ var init_collision2 = __esm({
 });
 
 // ../../packages/server/src/utils/docker/domain.ts
-import { eq as eq109, inArray as inArray10 } from "drizzle-orm";
+import { eq as eq108, inArray as inArray10 } from "drizzle-orm";
 import { quote as quote60 } from "shell-quote";
 import { parse as parse14, stringify as stringify14 } from "yaml";
 var init_domain10 = __esm({
@@ -42966,7 +42707,7 @@ var init_compose8 = __esm({
 
 // ../../packages/server/src/services/compose.ts
 import { TRPCError as TRPCError78 } from "@trpc/server";
-import { eq as eq110 } from "drizzle-orm";
+import { eq as eq109 } from "drizzle-orm";
 var init_compose9 = __esm({
   "../../packages/server/src/services/compose.ts"() {
     "use strict";
@@ -42995,7 +42736,7 @@ var init_compose9 = __esm({
 
 // ../../packages/server/src/services/patch.ts
 import { TRPCError as TRPCError79 } from "@trpc/server";
-import { and as and51, eq as eq111 } from "drizzle-orm";
+import { and as and50, eq as eq110 } from "drizzle-orm";
 import { quote as quote62 } from "shell-quote";
 var init_patch4 = __esm({
   "../../packages/server/src/services/patch.ts"() {
@@ -43011,7 +42752,7 @@ var init_patch4 = __esm({
 
 // ../../packages/server/src/services/application.ts
 import { TRPCError as TRPCError80 } from "@trpc/server";
-import { eq as eq112 } from "drizzle-orm";
+import { eq as eq111 } from "drizzle-orm";
 var init_application6 = __esm({
   "../../packages/server/src/services/application.ts"() {
     "use strict";
@@ -43044,7 +42785,7 @@ var init_application6 = __esm({
 
 // ../../packages/server/src/services/backup.ts
 import { TRPCError as TRPCError81 } from "@trpc/server";
-import { eq as eq113 } from "drizzle-orm";
+import { eq as eq112 } from "drizzle-orm";
 var init_backup3 = __esm({
   "../../packages/server/src/services/backup.ts"() {
     "use strict";
@@ -43220,7 +42961,7 @@ var init_access_control2 = __esm({
 
 // ../../packages/server/src/services/permission.ts
 import { TRPCError as TRPCError82 } from "@trpc/server";
-import { and as and52, eq as eq114 } from "drizzle-orm";
+import { and as and51, eq as eq113 } from "drizzle-orm";
 var serviceTables2;
 var init_permission3 = __esm({
   "../../packages/server/src/services/permission.ts"() {
@@ -43245,7 +42986,7 @@ var init_permission3 = __esm({
 
 // ../../packages/server/src/services/schedule.ts
 import { TRPCError as TRPCError83 } from "@trpc/server";
-import { eq as eq115 } from "drizzle-orm";
+import { eq as eq114 } from "drizzle-orm";
 import { quote as quote63 } from "shell-quote";
 var init_schedule4 = __esm({
   "../../packages/server/src/services/schedule.ts"() {
@@ -43262,7 +43003,7 @@ var init_schedule4 = __esm({
 
 // ../../packages/server/src/services/volume-backups.ts
 import { TRPCError as TRPCError84 } from "@trpc/server";
-import { and as and53, eq as eq116 } from "drizzle-orm";
+import { and as and52, eq as eq115 } from "drizzle-orm";
 var init_volume_backups5 = __esm({
   "../../packages/server/src/services/volume-backups.ts"() {
     "use strict";
@@ -43278,7 +43019,7 @@ var init_volume_backups5 = __esm({
 // ../../packages/server/src/services/deployment.ts
 import { TRPCError as TRPCError85 } from "@trpc/server";
 import { format as format11 } from "date-fns";
-import { and as and54, desc as desc19, eq as eq117, inArray as inArray11, or as or6, sql as sql25 } from "drizzle-orm";
+import { and as and53, desc as desc18, eq as eq116, inArray as inArray11, or as or6, sql as sql25 } from "drizzle-orm";
 import { quote as quote64 } from "shell-quote";
 var findAllDeploymentsByProjectId;
 var init_deployment4 = __esm({
@@ -43301,8 +43042,8 @@ var init_deployment4 = __esm({
     init_volume_backups5();
     findAllDeploymentsByProjectId = async (projectId) => {
       return db2.query.deployments.findMany({
-        where: eq117(deployments.projectId, projectId),
-        orderBy: desc19(deployments.createdAt)
+        where: eq116(deployments.projectId, projectId),
+        orderBy: desc18(deployments.createdAt)
       });
     };
   }
@@ -43521,7 +43262,7 @@ var init_in_memory_queue = __esm({
 });
 
 // server/queues/concurrency.ts
-import { eq as eq118 } from "drizzle-orm";
+import { eq as eq117 } from "drizzle-orm";
 var resolveBuildsConcurrency, normalize;
 var init_concurrency = __esm({
   "server/queues/concurrency.ts"() {
@@ -43537,7 +43278,7 @@ var init_concurrency = __esm({
           return normalize(settings?.buildsConcurrency ?? 1);
         }
         const currentServer = await db.query.server.findFirst({
-          where: eq118(server2.serverId, partition),
+          where: eq117(server2.serverId, partition),
           columns: { buildsConcurrency: true }
         });
         return normalize(currentServer?.buildsConcurrency ?? 1);
@@ -43627,7 +43368,7 @@ var reconcile_queue_partitions_exports = {};
 __export(reconcile_queue_partitions_exports, {
   reconcileOrphanedQueueRows: () => reconcileOrphanedQueueRows
 });
-import { and as and55, eq as eq119, inArray as inArray12, sql as sql26 } from "drizzle-orm";
+import { and as and54, eq as eq118, inArray as inArray12, sql as sql26 } from "drizzle-orm";
 var reconcileOrphanedQueueRows;
 var init_reconcile_queue_partitions = __esm({
   "server/queues/reconcile-queue-partitions.ts"() {
@@ -43643,9 +43384,9 @@ var init_reconcile_queue_partitions = __esm({
         deployStatus: deployments.status
       }).from(deploymentQueue2).innerJoin(
         deployments,
-        eq119(deployments.deploymentId, deploymentQueue2.deploymentId)
+        eq118(deployments.deploymentId, deploymentQueue2.deploymentId)
       ).where(
-        and55(
+        and54(
           inArray12(deploymentQueue2.status, ["queued", "claimed"]),
           inArray12(deployments.status, ["cancelled", "done", "error"])
         )
@@ -43661,7 +43402,7 @@ var init_reconcile_queue_partitions = __esm({
           leaseExpiresAt: null,
           workerId: null,
           claimedAt: null
-        }).where(eq119(deploymentQueue2.queueId, row.queueId));
+        }).where(eq118(deploymentQueue2.queueId, row.queueId));
         console.log(
           `reconciled queue ${row.queueId} (${row.queueStatus}) for deployment ${row.deploymentId} (${row.deployStatus})`
         );
@@ -43671,11 +43412,11 @@ var init_reconcile_queue_partitions = __esm({
         deploymentId: deploymentQueue2.deploymentId
       }).from(deploymentQueue2).innerJoin(
         deployments,
-        eq119(deployments.deploymentId, deploymentQueue2.deploymentId)
+        eq118(deployments.deploymentId, deploymentQueue2.deploymentId)
       ).where(
-        and55(
-          eq119(deploymentQueue2.status, "claimed"),
-          eq119(deployments.status, "queued"),
+        and54(
+          eq118(deploymentQueue2.status, "claimed"),
+          eq118(deployments.status, "queued"),
           sql26`${deploymentQueue2.leaseExpiresAt} < ${now}`
         )
       ).limit(limit);
@@ -43686,7 +43427,7 @@ var init_reconcile_queue_partitions = __esm({
           workerId: null,
           claimedAt: null,
           lastError: null
-        }).where(eq119(deploymentQueue2.queueId, row.queueId));
+        }).where(eq118(deploymentQueue2.queueId, row.queueId));
         console.log(`re-queued stale claim ${row.queueId}`);
       }
       const staleRunningMs = Number(
@@ -43698,11 +43439,11 @@ var init_reconcile_queue_partitions = __esm({
         deploymentId: deploymentQueue2.deploymentId
       }).from(deploymentQueue2).innerJoin(
         deployments,
-        eq119(deployments.deploymentId, deploymentQueue2.deploymentId)
+        eq118(deployments.deploymentId, deploymentQueue2.deploymentId)
       ).where(
-        and55(
-          eq119(deploymentQueue2.status, "claimed"),
-          eq119(deployments.status, "running"),
+        and54(
+          eq118(deploymentQueue2.status, "claimed"),
+          eq118(deployments.status, "running"),
           sql26`${deployments.startedAt} < ${staleBefore}`
         )
       ).limit(limit);
@@ -43727,82 +43468,8 @@ var init_reconcile_queue_partitions = __esm({
 
 // server/queues/reconcile-stuck-deployments.ts
 import fs19 from "node:fs/promises";
-import { desc as desc20, eq as eq120 } from "drizzle-orm";
-async function lastLogLine2(deploymentId) {
-  const row = await db.select({ chunk: deploymentLog.chunk }).from(deploymentLog).where(eq120(deploymentLog.deploymentId, deploymentId)).orderBy(desc20(deploymentLog.seq)).limit(1);
-  return row[0]?.chunk?.trim() ?? null;
-}
-async function reconcileGhostWorkerComplete(limit) {
-  const rows = await db.select({
-    deploymentId: deployments.deploymentId,
-    projectId: deployments.projectId,
-    startedAt: deployments.startedAt,
-    queueId: deploymentQueue2.queueId,
-    queueStatus: deploymentQueue2.status,
-    dispatchedAt: deploymentQueue2.dispatchedAt
-  }).from(deployments).innerJoin(
-    deploymentQueue2,
-    eq120(deploymentQueue2.deploymentId, deployments.deploymentId)
-  ).where(eq120(deployments.status, "running")).orderBy(desc20(deployments.startedAt)).limit(limit);
-  for (const row of rows) {
-    if (row.queueStatus !== "claimed" || !row.dispatchedAt) {
-      continue;
-    }
-    const startedMs = row.startedAt ? Date.parse(row.startedAt) : 0;
-    if (startedMs && Date.now() - startedMs < GHOST_COMPLETE_GRACE_MS) {
-      continue;
-    }
-    const last = await lastLogLine2(row.deploymentId);
-    if (last !== "complete") {
-      continue;
-    }
-    const chunks = await db.select({ chunk: deploymentLog.chunk }).from(deploymentLog).where(eq120(deploymentLog.deploymentId, row.deploymentId)).orderBy(desc20(deploymentLog.seq)).limit(30);
-    const text113 = chunks.map((c) => c.chunk).join("\n");
-    if (successMarkers.some((m) => text113.includes(m))) {
-      continue;
-    }
-    const msg = "Build worker finished but the control plane did not accept the complete callback (check API logs and TAPEHOST_API_URL on the build worker).";
-    await terminalPostgresDeploymentJob(row.queueId, row.deploymentId, new Error(msg));
-    if (row.projectId) {
-      await updateProjectStatus(row.projectId, "error");
-    }
-    console.log(
-      `reconciled ghost-complete deployment ${row.deploymentId} \u2192 error`
-    );
-  }
-}
-async function reconcileFileLogSuccess(limit) {
-  const rows = await db.select({
-    deploymentId: deployments.deploymentId,
-    applicationId: deployments.applicationId,
-    projectId: deployments.projectId,
-    logPath: deployments.logPath
-  }).from(deployments).where(eq120(deployments.status, "running")).orderBy(desc20(deployments.startedAt)).limit(limit);
-  for (const row of rows) {
-    if (!row.logPath?.trim()) {
-      continue;
-    }
-    let log = "";
-    try {
-      log = await fs19.readFile(row.logPath, "utf8");
-    } catch {
-      continue;
-    }
-    if (!successMarkers.some((m) => log.includes(m))) {
-      continue;
-    }
-    await updateDeploymentStatus(row.deploymentId, "done");
-    if (row.projectId) {
-      await updateProjectStatus(row.projectId, "done");
-    } else if (row.applicationId) {
-      await updateApplicationStatus(row.applicationId, "done");
-    }
-    console.log(
-      `reconciled stuck deployment ${row.deploymentId} \u2192 done (log success marker)`
-    );
-  }
-}
-var successMarkers, GHOST_COMPLETE_GRACE_MS, reconcileStuckRunningDeployments;
+import { desc as desc19, eq as eq119 } from "drizzle-orm";
+var successMarkers, reconcileStuckRunningDeployments;
 var init_reconcile_stuck_deployments = __esm({
   "server/queues/reconcile-stuck-deployments.ts"() {
     "use strict";
@@ -43810,20 +43477,33 @@ var init_reconcile_stuck_deployments = __esm({
     init_schema2();
     init_application4();
     init_deployment3();
-    init_project4();
-    init_serverless();
-    init_postgres_deployment_queue();
     successMarkers = [
       "Deployment complete \u2014 on-chain container",
       "publish ok"
     ];
-    GHOST_COMPLETE_GRACE_MS = 3 * 60 * 1e3;
     reconcileStuckRunningDeployments = async (limit = 10) => {
-      if (IS_SERVERLESS) {
-        await reconcileGhostWorkerComplete(limit);
-        return;
+      const rows = await db.select({
+        deploymentId: deployments.deploymentId,
+        applicationId: deployments.applicationId,
+        logPath: deployments.logPath
+      }).from(deployments).where(eq119(deployments.status, "running")).orderBy(desc19(deployments.startedAt)).limit(limit);
+      for (const row of rows) {
+        if (!row.logPath || !row.applicationId) continue;
+        let log = "";
+        try {
+          log = await fs19.readFile(row.logPath, "utf8");
+        } catch {
+          continue;
+        }
+        if (!successMarkers.some((m) => log.includes(m))) {
+          continue;
+        }
+        await updateDeploymentStatus(row.deploymentId, "done");
+        await updateApplicationStatus(row.applicationId, "done");
+        console.log(
+          `reconciled stuck deployment ${row.deploymentId} \u2192 done (log success marker)`
+        );
       }
-      await reconcileFileLogSuccess(limit);
     };
   }
 });
@@ -43938,11 +43618,10 @@ __export(postgres_deployment_queue_exports, {
   enqueuePostgresDeploymentJob: () => enqueuePostgresDeploymentJob,
   failPostgresDeploymentJob: () => failPostgresDeploymentJob,
   queuePartitionKey: () => queuePartitionKey,
-  releaseExpiredDeploymentLeases: () => releaseExpiredDeploymentLeases,
-  terminalPostgresDeploymentJob: () => terminalPostgresDeploymentJob
+  releaseExpiredDeploymentLeases: () => releaseExpiredDeploymentLeases
 });
-import { and as and56, asc as asc4, eq as eq121, inArray as inArray13, sql as sql27 } from "drizzle-orm";
-var LEASE_MS, queuePartitionKey, enqueuePostgresDeploymentJob, claimNextPostgresDeploymentJob, terminalPostgresDeploymentJob, completePostgresDeploymentJob, failPostgresDeploymentJob, releaseExpiredDeploymentLeases;
+import { and as and55, asc as asc4, eq as eq120, inArray as inArray13, sql as sql27 } from "drizzle-orm";
+var LEASE_MS, queuePartitionKey, enqueuePostgresDeploymentJob, claimNextPostgresDeploymentJob, completePostgresDeploymentJob, failPostgresDeploymentJob, releaseExpiredDeploymentLeases;
 var init_postgres_deployment_queue = __esm({
   "server/queues/postgres-deployment-queue.ts"() {
     "use strict";
@@ -43971,9 +43650,9 @@ var init_postgres_deployment_queue = __esm({
     };
     claimNextPostgresDeploymentJob = async (workerId) => {
       return db.transaction(async (tx) => {
-        const waiting = await tx.select().from(deploymentQueue2).where(eq121(deploymentQueue2.status, "queued")).orderBy(asc4(deploymentQueue2.createdAt)).limit(50).for("update", { skipLocked: true });
+        const waiting = await tx.select().from(deploymentQueue2).where(eq120(deploymentQueue2.status, "queued")).orderBy(asc4(deploymentQueue2.createdAt)).limit(50).for("update", { skipLocked: true });
         const activePartitions = new Set(
-          (await tx.select({ partitionKey: deploymentQueue2.partitionKey }).from(deploymentQueue2).where(eq121(deploymentQueue2.status, "claimed"))).map((r) => r.partitionKey)
+          (await tx.select({ partitionKey: deploymentQueue2.partitionKey }).from(deploymentQueue2).where(eq120(deploymentQueue2.status, "claimed"))).map((r) => r.partitionKey)
         );
         const waitingIds = waiting.map((w) => w.deploymentId);
         const deployStatus = /* @__PURE__ */ new Map();
@@ -44000,11 +43679,11 @@ var init_postgres_deployment_queue = __esm({
           leaseExpiresAt: leaseUntil,
           workerId,
           attempt: row.attempt + 1
-        }).where(eq121(deploymentQueue2.queueId, row.queueId));
+        }).where(eq120(deploymentQueue2.queueId, row.queueId));
         await tx.update(deployments).set({
           status: "running",
           startedAt: claimedAt
-        }).where(eq121(deployments.deploymentId, row.deploymentId));
+        }).where(eq120(deployments.deploymentId, row.deploymentId));
         let job;
         try {
           job = JSON.parse(row.payload);
@@ -44012,50 +43691,23 @@ var init_postgres_deployment_queue = __esm({
           await tx.update(deploymentQueue2).set({
             status: "failed",
             lastError: "invalid payload json"
-          }).where(eq121(deploymentQueue2.queueId, row.queueId));
+          }).where(eq120(deploymentQueue2.queueId, row.queueId));
           await tx.update(deployments).set({
             status: "error",
             errorMessage: "invalid queue payload",
             finishedAt: claimedAt
-          }).where(eq121(deployments.deploymentId, row.deploymentId));
+          }).where(eq120(deployments.deploymentId, row.deploymentId));
           return null;
         }
         return {
           queueId: row.queueId,
           deploymentId: row.deploymentId,
-          job,
-          attempt: row.attempt + 1
+          job
         };
       });
     };
-    terminalPostgresDeploymentJob = async (queueId, deploymentId, error) => {
-      const message = error instanceof Error ? error.message : String(error);
-      const now = (/* @__PURE__ */ new Date()).toISOString();
-      await failPostgresDeploymentJob(queueId, error);
-      const deployment = await db.query.deployments.findFirst({
-        where: eq121(deployments.deploymentId, deploymentId),
-        columns: { projectId: true }
-      });
-      await db.update(deployments).set({
-        status: "error",
-        errorMessage: message,
-        finishedAt: now
-      }).where(eq121(deployments.deploymentId, deploymentId));
-      if (deployment?.projectId) {
-        const { updateProjectStatus: updateProjectStatus2 } = await Promise.resolve().then(() => (init_project4(), project_exports));
-        await updateProjectStatus2(deployment.projectId, "error");
-      }
-      try {
-        const { appendDeploymentLogChunks: appendDeploymentLogChunks2 } = await Promise.resolve().then(() => (init_deployment_logs(), deployment_logs_exports));
-        await appendDeploymentLogChunks2(deploymentId, [
-          "--- deployment failed (queue) ---",
-          message
-        ]);
-      } catch {
-      }
-    };
     completePostgresDeploymentJob = async (queueId) => {
-      await db.update(deploymentQueue2).set({ status: "done", leaseExpiresAt: null }).where(eq121(deploymentQueue2.queueId, queueId));
+      await db.update(deploymentQueue2).set({ status: "done", leaseExpiresAt: null }).where(eq120(deploymentQueue2.queueId, queueId));
     };
     failPostgresDeploymentJob = async (queueId, error) => {
       const message = error instanceof Error ? error.message : String(error);
@@ -44063,7 +43715,7 @@ var init_postgres_deployment_queue = __esm({
         status: "failed",
         lastError: message,
         leaseExpiresAt: null
-      }).where(eq121(deploymentQueue2.queueId, queueId));
+      }).where(eq120(deploymentQueue2.queueId, queueId));
     };
     releaseExpiredDeploymentLeases = async () => {
       const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -44071,8 +43723,8 @@ var init_postgres_deployment_queue = __esm({
         queueId: deploymentQueue2.queueId,
         deploymentId: deploymentQueue2.deploymentId
       }).from(deploymentQueue2).where(
-        and56(
-          eq121(deploymentQueue2.status, "claimed"),
+        and55(
+          eq120(deploymentQueue2.status, "claimed"),
           sql27`${deploymentQueue2.leaseExpiresAt} < ${now}`
         )
       );
@@ -44082,9 +43734,9 @@ var init_postgres_deployment_queue = __esm({
           errorMessage: "Build worker lease expired (hung, crashed, or API restarted). Check the deployment log.",
           finishedAt: now
         }).where(
-          and56(
-            eq121(deployments.deploymentId, row.deploymentId),
-            eq121(deployments.status, "running")
+          and55(
+            eq120(deployments.deploymentId, row.deploymentId),
+            eq120(deployments.status, "running")
           )
         );
         await db.update(deploymentQueue2).set({
@@ -44093,7 +43745,7 @@ var init_postgres_deployment_queue = __esm({
           leaseExpiresAt: null,
           workerId: null,
           lastError: "lease expired"
-        }).where(eq121(deploymentQueue2.queueId, row.queueId));
+        }).where(eq120(deploymentQueue2.queueId, row.queueId));
       }
     };
   }
@@ -44107,7 +43759,7 @@ __export(cancel_serverless_deployment_exports, {
   cancelServerlessDeploymentsForProject: () => cancelServerlessDeploymentsForProject
 });
 import fs20 from "node:fs/promises";
-import { and as and57, eq as eq122, inArray as inArray14, or as or7 } from "drizzle-orm";
+import { and as and56, eq as eq121, inArray as inArray14, or as or7 } from "drizzle-orm";
 var terminalDeployStatuses, cancelServerlessDeployment, cancelServerlessDeploymentsForProject, cancelServerlessDeploymentsForApplication;
 var init_cancel_serverless_deployment = __esm({
   "server/queues/cancel-serverless-deployment.ts"() {
@@ -44134,7 +43786,7 @@ var init_cancel_serverless_deployment = __esm({
         finishedAt,
         errorMessage: reason,
         pid: null
-      }).where(eq122(deployments.deploymentId, deploymentId));
+      }).where(eq121(deployments.deploymentId, deploymentId));
       await db.update(deploymentQueue2).set({
         status: "failed",
         lastError: reason,
@@ -44142,8 +43794,8 @@ var init_cancel_serverless_deployment = __esm({
         workerId: null,
         claimedAt: null
       }).where(
-        and57(
-          eq122(deploymentQueue2.deploymentId, deploymentId),
+        and56(
+          eq121(deploymentQueue2.deploymentId, deploymentId),
           inArray14(deploymentQueue2.status, ["queued", "claimed"])
         )
       );
@@ -44175,17 +43827,17 @@ ${reason}
         descriptionLog: ""
       });
       const queueRows = await db.select({ deploymentId: deploymentQueue2.deploymentId }).from(deploymentQueue2).where(
-        and57(
-          eq122(deploymentQueue2.partitionKey, partitionKey),
+        and56(
+          eq121(deploymentQueue2.partitionKey, partitionKey),
           inArray14(deploymentQueue2.status, ["queued", "claimed"])
         )
       );
       const activeDeployments = await db.select({ deploymentId: deployments.deploymentId }).from(deployments).where(
-        and57(
-          eq122(deployments.projectId, projectId),
+        and56(
+          eq121(deployments.projectId, projectId),
           or7(
-            eq122(deployments.status, "queued"),
-            eq122(deployments.status, "running")
+            eq121(deployments.status, "queued"),
+            eq121(deployments.status, "running")
           )
         )
       );
@@ -44510,7 +44162,7 @@ var init_tape_access2 = __esm({
 
 // server/api/routers/deployment.ts
 import { TRPCError as TRPCError87 } from "@trpc/server";
-import { and as and58, desc as desc21, eq as eq123, isNotNull as isNotNull10 } from "drizzle-orm";
+import { and as and57, desc as desc20, eq as eq122, isNotNull as isNotNull10 } from "drizzle-orm";
 import { z as z99 } from "zod";
 var deploymentRouter;
 var init_deployment5 = __esm({
@@ -44532,7 +44184,7 @@ var init_deployment5 = __esm({
     deploymentRouter = createTRPCRouter({
       allByProject: protectedProcedure.input(z99.object({ projectId: z99.string().min(1) })).query(async ({ input, ctx }) => {
         const project = await db.query.projects.findFirst({
-          where: eq123(projects.projectId, input.projectId)
+          where: eq122(projects.projectId, input.projectId)
         });
         if (!project) {
           throw new TRPCError87({
@@ -44581,12 +44233,12 @@ var init_deployment5 = __esm({
           deployment: ["read"]
         });
         const row = await db.query.deployments.findFirst({
-          where: and58(
-            eq123(deployments.applicationId, input.applicationId),
-            eq123(deployments.status, "done"),
+          where: and57(
+            eq122(deployments.applicationId, input.applicationId),
+            eq122(deployments.status, "done"),
             isNotNull10(deployments.dewebPublish)
           ),
-          orderBy: desc21(deployments.finishedAt)
+          orderBy: desc20(deployments.finishedAt)
         });
         if (!row) {
           return null;
@@ -44651,7 +44303,7 @@ var init_deployment5 = __esm({
         let rows;
         if (IS_CLOUD) {
           const servers = await db.query.server.findMany({
-            where: eq123(server2.organizationId, orgId),
+            where: eq122(server2.organizationId, orgId),
             columns: { serverId: true }
           });
           const serverRowsArrays = await Promise.all(
@@ -44699,7 +44351,7 @@ var init_deployment5 = __esm({
       allByType: protectedProcedure.input(apiFindAllByType).query(async ({ input, ctx }) => {
         if (input.type === "project") {
           const project = await db.query.projects.findFirst({
-            where: eq123(projects.projectId, input.id)
+            where: eq122(projects.projectId, input.id)
           });
           if (!project) {
             throw new TRPCError87({
@@ -44769,8 +44421,8 @@ var init_deployment5 = __esm({
           }
         }
         const deploymentsList = await db.query.deployments.findMany({
-          where: eq123(deployments[`${input.type}Id`], input.id),
-          orderBy: desc21(deployments.createdAt),
+          where: eq122(deployments[`${input.type}Id`], input.id),
+          orderBy: desc20(deployments.createdAt),
           with: {
             rollback: { columns: { fullContext: false } }
           }
@@ -44891,7 +44543,7 @@ var init_deployment5 = __esm({
 });
 
 // server/api/routers/deployment-gas.ts
-import { eq as eq124 } from "drizzle-orm";
+import { eq as eq123 } from "drizzle-orm";
 import { TRPCError as TRPCError88 } from "@trpc/server";
 import { z as z100 } from "zod";
 var customerService, fileInput, deploymentGasRouter;
@@ -44904,7 +44556,6 @@ var init_deployment_gas2 = __esm({
     init_db();
     init_schema2();
     init_project4();
-    init_deployment_networks2();
     init_trpc();
     customerService = new OperatorWalletCustomerService2();
     fileInput = z100.object({
@@ -44921,17 +44572,8 @@ var init_deployment_gas2 = __esm({
           networkProfile: z100.enum(["operator-testnet-1952", "operator-mainnet-fork"]).optional()
         })
       ).mutation(async ({ ctx, input }) => {
-        try {
-          assertMainnetForkDeployRequestedAllowed(input.networkProfile);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : MAINNET_DEPLOY_UNAVAILABLE_MESSAGE;
-          throw new TRPCError88({
-            code: message === MAINNET_DEPLOY_UNAVAILABLE_MESSAGE ? "BAD_REQUEST" : "INTERNAL_SERVER_ERROR",
-            message
-          });
-        }
         const project = await db.query.projects.findFirst({
-          where: eq124(projects.projectId, input.projectId)
+          where: eq123(projects.projectId, input.projectId)
         });
         if (!project) {
           throw new TRPCError88({
@@ -44998,7 +44640,7 @@ var init_on_chain = __esm({
 });
 
 // ../../packages/server/src/lib/operator-migration/service.ts
-import { and as and59, desc as desc22, eq as eq125, inArray as inArray15, isNotNull as isNotNull11, isNull as isNull12, or as or8, lt as lt2 } from "drizzle-orm";
+import { and as and58, desc as desc21, eq as eq124, inArray as inArray15, isNotNull as isNotNull11, isNull as isNull12, or as or8, lt as lt2 } from "drizzle-orm";
 import { randomUUID as randomUUID3 } from "node:crypto";
 import { getAddress as getAddress7 } from "viem";
 function addressesEqual(a, b) {
@@ -45006,16 +44648,16 @@ function addressesEqual(a, b) {
 }
 async function latestDoneDewebDeployment(applicationId) {
   return db2.query.deployments.findFirst({
-    where: and59(
-      eq125(deployments.applicationId, applicationId),
-      eq125(deployments.status, "done"),
+    where: and58(
+      eq124(deployments.applicationId, applicationId),
+      eq124(deployments.status, "done"),
       isNotNull11(deployments.dewebPublish)
     ),
-    orderBy: desc22(deployments.finishedAt)
+    orderBy: desc21(deployments.finishedAt)
   });
 }
 async function ensureDewebSiteMigrationRecord(applicationId) {
-  const existing = await db2.select().from(dewebSiteMigrations).where(eq125(dewebSiteMigrations.applicationId, applicationId)).limit(1);
+  const existing = await db2.select().from(dewebSiteMigrations).where(eq124(dewebSiteMigrations.applicationId, applicationId)).limit(1);
   if (existing[0]) {
     return existing[0];
   }
@@ -45025,9 +44667,9 @@ async function ensureDewebSiteMigrationRecord(applicationId) {
   }
   const customerUserId = await resolveCustomerUserIdForApplication(applicationId);
   const wallet = await db2.select().from(operatorWallets).where(
-    and59(
-      eq125(operatorWallets.customerUserId, customerUserId),
-      eq125(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
+    and58(
+      eq124(operatorWallets.customerUserId, customerUserId),
+      eq124(operatorWallets.status, OPERATOR_WALLET_STATUS_ACTIVE2)
     )
   ).limit(1);
   if (!wallet[0]) {
@@ -45058,7 +44700,7 @@ async function ensureDewebSiteMigrationRecord(applicationId) {
 }
 async function reconcileDewebSiteMigration(applicationId) {
   const row = await ensureDewebSiteMigrationRecord(applicationId);
-  const wallet = await db2.select().from(operatorWallets).where(eq125(operatorWallets.id, row.operatorWalletId)).limit(1);
+  const wallet = await db2.select().from(operatorWallets).where(eq124(operatorWallets.id, row.operatorWalletId)).limit(1);
   if (!wallet[0]) {
     throw new Error("operator wallet missing for migration row");
   }
@@ -45077,7 +44719,7 @@ async function reconcileDewebSiteMigration(applicationId) {
     completedAt: migrated ? row.completedAt ?? /* @__PURE__ */ new Date() : null,
     lockedAt: migrated ? null : row.lockedAt,
     updatedAt: /* @__PURE__ */ new Date()
-  }).where(eq125(dewebSiteMigrations.id, row.id)).returning();
+  }).where(eq124(dewebSiteMigrations.id, row.id)).returning();
   return updated;
 }
 async function listDewebSiteMigrationStatuses() {
@@ -45085,14 +44727,14 @@ async function listDewebSiteMigrationStatuses() {
 }
 async function backfillDewebSiteMigrationRecords() {
   const apps = await db2.selectDistinct({ applicationId: deployments.applicationId }).from(deployments).where(
-    and59(
-      eq125(deployments.status, "done"),
+    and58(
+      eq124(deployments.status, "done"),
       isNotNull11(deployments.dewebPublish)
     )
   );
   let created = 0;
   for (const { applicationId } of apps) {
-    const before = await db2.select({ id: dewebSiteMigrations.id }).from(dewebSiteMigrations).where(eq125(dewebSiteMigrations.applicationId, applicationId)).limit(1);
+    const before = await db2.select({ id: dewebSiteMigrations.id }).from(dewebSiteMigrations).where(eq124(dewebSiteMigrations.applicationId, applicationId)).limit(1);
     if (before[0]) {
       continue;
     }
@@ -45157,7 +44799,7 @@ var init_deweb_site_migration3 = __esm({
 
 // server/api/routers/git-provider.ts
 import { TRPCError as TRPCError90 } from "@trpc/server";
-import { desc as desc23, eq as eq126, inArray as inArray16 } from "drizzle-orm";
+import { desc as desc22, eq as eq125, inArray as inArray16 } from "drizzle-orm";
 var gitProviderRouter;
 var init_git_provider4 = __esm({
   "server/api/routers/git-provider.ts"() {
@@ -45183,7 +44825,7 @@ var init_git_provider4 = __esm({
             github: true,
             gitea: true
           },
-          orderBy: desc23(gitProvider.createdAt),
+          orderBy: desc22(gitProvider.createdAt),
           where: inArray16(gitProvider.gitProviderId, [...accessibleIds])
         });
         const platformGithub = getPlatformGithubConfig();
@@ -45262,8 +44904,8 @@ var init_git_provider4 = __esm({
             name: true,
             providerType: true
           },
-          orderBy: desc23(gitProvider.createdAt),
-          where: eq126(gitProvider.organizationId, ctx.session.activeOrganizationId)
+          orderBy: desc22(gitProvider.createdAt),
+          where: eq125(gitProvider.organizationId, ctx.session.activeOrganizationId)
         });
       }),
       remove: withPermission("gitProviders", "delete").input(apiRemoveGitProvider2).mutation(async ({ input, ctx }) => {
@@ -45572,67 +45214,11 @@ var init_github_installation_display = __esm({
   }
 });
 
-// server/utils/platform-github-install-sync.ts
-import { createAppAuth as createAppAuth4 } from "@octokit/auth-app";
-import { eq as eq127 } from "drizzle-orm";
-import { Octokit as Octokit4 } from "octokit";
-var platformGithubOctokit, listUnlinkedPlatformInstallationIds, tryLinkPendingPlatformInstallation;
-var init_platform_github_install_sync = __esm({
-  "server/utils/platform-github-install-sync.ts"() {
-    "use strict";
-    init_server4();
-    init_db();
-    init_schema2();
-    init_github_installation_display();
-    platformGithubOctokit = (cfg) => new Octokit4({
-      authStrategy: createAppAuth4,
-      auth: {
-        appId: cfg.githubAppId,
-        privateKey: cfg.githubPrivateKey,
-        clientId: cfg.githubClientId,
-        clientSecret: cfg.githubClientSecret
-      }
-    });
-    listUnlinkedPlatformInstallationIds = async (cfg) => {
-      const octokit = platformGithubOctokit(cfg);
-      const installations = await octokit.paginate(
-        octokit.rest.apps.listInstallations
-      );
-      const linkedRows = await db.query.github.findMany({
-        where: eq127(github.githubAppId, cfg.githubAppId),
-        columns: { githubInstallationId: true }
-      });
-      const linkedIds = new Set(
-        linkedRows.map((row) => row.githubInstallationId).filter((id) => Boolean(id))
-      );
-      return installations.map((installation) => String(installation.id)).filter((id) => !linkedIds.has(id));
-    };
-    tryLinkPendingPlatformInstallation = async (githubId, cfg) => {
-      const provider = await db.query.github.findFirst({
-        where: eq127(github.githubId, githubId),
-        with: { gitProvider: true }
-      });
-      if (!provider?.gitProvider || provider.githubInstallationId) {
-        return null;
-      }
-      const unlinked = await listUnlinkedPlatformInstallationIds(cfg);
-      const installationId = unlinked.at(-1);
-      if (!installationId) {
-        return null;
-      }
-      await updateGithub(githubId, { githubInstallationId: installationId });
-      await syncGitProviderNameFromInstallation(
-        provider.gitProvider.gitProviderId,
-        installationId
-      );
-      return installationId;
-    };
-  }
-});
-
 // server/api/routers/github.ts
+import { createAppAuth as createAppAuth4 } from "@octokit/auth-app";
 import { TRPCError as TRPCError92 } from "@trpc/server";
-import { eq as eq128 } from "drizzle-orm";
+import { eq as eq126 } from "drizzle-orm";
+import { Octokit as Octokit4 } from "octokit";
 import { z as z102 } from "zod";
 var githubRouter;
 var init_github9 = __esm({
@@ -45647,7 +45233,6 @@ var init_github9 = __esm({
     init_schema2();
     init_github_installation_display();
     init_platform_github();
-    init_platform_github_install_sync();
     init_public_app_url();
     githubRouter = createTRPCRouter({
       publicAppUrl: protectedProcedure.query(() => {
@@ -45673,7 +45258,7 @@ var init_github9 = __esm({
         let connected = false;
         if (cfg) {
           const rows = await db.query.github.findMany({
-            where: eq128(github.githubAppId, cfg.githubAppId),
+            where: eq126(github.githubAppId, cfg.githubAppId),
             with: { gitProvider: true }
           });
           const orgRows = rows.filter(
@@ -45681,19 +45266,9 @@ var init_github9 = __esm({
           );
           const pending = orgRows.find((row) => !row.githubInstallationId);
           if (pending) {
-            const linked = await tryLinkPendingPlatformInstallation(
-              pending.githubId,
-              cfg
-            );
-            if (linked) {
-              connected = true;
-            } else {
-              pendingGithubId = pending.githubId;
-            }
+            pendingGithubId = pending.githubId;
           }
-          if (!connected) {
-            connected = orgRows.some((row) => haveGithubRequirements(row));
-          }
+          connected = orgRows.some((row) => haveGithubRequirements(row));
         }
         return {
           platformAppConfigured: !!cfg,
@@ -45733,7 +45308,7 @@ var init_github9 = __esm({
           });
         }
         const rows = await db.query.github.findMany({
-          where: eq128(github.githubAppId, cfg.githubAppId),
+          where: eq126(github.githubAppId, cfg.githubAppId),
           with: { gitProvider: true }
         });
         const orgProvider = rows.find(
@@ -45772,17 +45347,6 @@ var init_github9 = __esm({
               alreadyConnected: false,
               githubId: created2.githubId,
               installUrl: platformInstallUrl(created2.githubId, true)
-            };
-          }
-          const linked = await tryLinkPendingPlatformInstallation(
-            orgProvider.githubId,
-            cfg
-          );
-          if (linked) {
-            return {
-              alreadyConnected: true,
-              githubId: orgProvider.githubId,
-              installUrl: null
             };
           }
           return {
@@ -45833,7 +45397,7 @@ var init_github9 = __esm({
             });
           }
           const rows = await db.query.github.findMany({
-            where: eq128(github.githubAppId, cfg.githubAppId),
+            where: eq126(github.githubAppId, cfg.githubAppId),
             with: { gitProvider: true }
           });
           const orgProvider = rows.find(
@@ -45851,20 +45415,32 @@ var init_github9 = __esm({
               alreadyLinked: true
             };
           }
-          const unlinked = await listUnlinkedPlatformInstallationIds(cfg);
-          if (unlinked.length === 0) {
+          const octokit = new Octokit4({
+            authStrategy: createAppAuth4,
+            auth: {
+              appId: cfg.githubAppId,
+              privateKey: cfg.githubPrivateKey,
+              clientId: cfg.githubClientId,
+              clientSecret: cfg.githubClientSecret
+            }
+          });
+          const installations = await octokit.paginate(
+            octokit.rest.apps.listInstallations
+          );
+          if (installations.length === 0) {
             throw new TRPCError92({
               code: "NOT_FOUND",
               message: "No GitHub App installations found. Install the app on GitHub first."
             });
           }
-          const githubInstallationId = unlinked.at(-1);
-          if (!githubInstallationId) {
+          const installation = installations.at(-1);
+          if (!installation?.id) {
             throw new TRPCError92({
               code: "INTERNAL_SERVER_ERROR",
               message: "Could not resolve GitHub installation."
             });
           }
+          const githubInstallationId = String(installation.id);
           await updateGithub(orgProvider.githubId, { githubInstallationId });
           await syncGitProviderNameFromInstallation(
             orgProvider.gitProviderId,
@@ -45899,22 +45475,6 @@ var init_github9 = __esm({
         return await getGithubBranches(input);
       }),
       githubProviders: protectedProcedure.query(async ({ ctx }) => {
-        const platformCfg = getPlatformGithubConfig();
-        if (platformCfg) {
-          const platformRows = await db.query.github.findMany({
-            where: eq128(github.githubAppId, platformCfg.githubAppId),
-            with: { gitProvider: true }
-          });
-          const pending = platformRows.find(
-            (row) => row.gitProvider.organizationId === ctx.session.activeOrganizationId && !row.githubInstallationId
-          );
-          if (pending) {
-            await tryLinkPendingPlatformInstallation(
-              pending.githubId,
-              platformCfg
-            );
-          }
-        }
         const accessibleIds = await getAccessibleGitProviderIds(ctx.session);
         let result = await db.query.github.findMany({
           with: {
@@ -45924,6 +45484,7 @@ var init_github9 = __esm({
         result = result.filter(
           (provider) => provider.gitProvider.organizationId === ctx.session.activeOrganizationId && accessibleIds.has(provider.gitProvider.gitProviderId)
         );
+        const platformCfg = getPlatformGithubConfig();
         const platformDefaultName = platformCfg?.name;
         const filtered = [];
         for (const provider of result.filter((p) => haveGithubRequirements(p))) {
@@ -46097,7 +45658,7 @@ var init_gitlab7 = __esm({
 });
 
 // server/api/routers/notification.ts
-import { eq as eq129 } from "drizzle-orm";
+import { eq as eq127 } from "drizzle-orm";
 var notificationRouter;
 var init_notification4 = __esm({
   "server/api/routers/notification.ts"() {
@@ -46109,7 +45670,7 @@ var init_notification4 = __esm({
       getEmailProviders: withPermission("notification", "read").query(
         async ({ ctx }) => {
           return await db.query.notifications.findMany({
-            where: eq129(
+            where: eq127(
               notifications2.organizationId,
               ctx.session.activeOrganizationId
             ),
@@ -46121,112 +45682,6 @@ var init_notification4 = __esm({
         }
       )
     });
-  }
-});
-
-// ../../packages/server/src/lib/operator-wallet/transfer-funds.ts
-import { getAddress as getAddress8, isAddress as isAddress4 } from "viem";
-async function transferOperatorFunds(input) {
-  if (input.amountWei <= 0n) {
-    throw new OperatorWalletTransferError("transfer amount must be greater than zero");
-  }
-  if (!isAddress4(input.to)) {
-    throw new OperatorWalletTransferError("invalid recipient address");
-  }
-  const networkProfile = normalizeDeploymentNetworkProfile(input.networkProfile);
-  const chainId = NETWORK_PROFILE_CHAIN_ID[networkProfile] ?? input.wallet.chainId;
-  if (!isOperatorWalletChainAllowed2(chainId)) {
-    throw new OperatorWalletTransferError(`chain ${chainId} is not supported`);
-  }
-  const recipient = getAddress8(input.to);
-  const operatorAddress = getAddress8(input.wallet.operatorAddress);
-  if (recipient.toLowerCase() === operatorAddress.toLowerCase()) {
-    throw new OperatorWalletTransferError(
-      "recipient must differ from the operator wallet address"
-    );
-  }
-  const client = createTapekitPublicClientForProfile(networkProfile, chainId);
-  const [balanceWei, nonce, gasPrice] = await Promise.all([
-    client.getBalance({ address: operatorAddress }),
-    client.getTransactionCount({ address: operatorAddress }),
-    client.getGasPrice()
-  ]);
-  const gasCostWei = NATIVE_TRANSFER_GAS_UNITS * gasPrice;
-  const totalCostWei = input.amountWei + gasCostWei;
-  if (balanceWei < totalCostWei) {
-    throw new OperatorWalletTransferError(
-      "operator balance is insufficient for this transfer and network fee"
-    );
-  }
-  const manager = input.manager ?? new OperatorWalletManager();
-  const { signedTransaction, signerAddress } = await manager.signPublishingTransactionForWallet(
-    input.customerUserId,
-    input.wallet.id,
-    {
-      type: "legacy",
-      chainId,
-      nonce,
-      to: recipient,
-      data: "0x",
-      value: input.amountWei,
-      gas: NATIVE_TRANSFER_GAS_UNITS,
-      gasPrice
-    }
-  );
-  const transactionHash = await client.sendRawTransaction({
-    serializedTransaction: signedTransaction
-  });
-  await recordOperatorWalletLifecycleEvent(db2, {
-    operatorWalletId: input.wallet.id,
-    customerUserId: input.customerUserId,
-    eventType: OPERATOR_WALLET_LIFECYCLE_FUNDS_TRANSFERRED,
-    actorUserId: input.actorUserId,
-    detail: JSON.stringify({
-      to: recipient,
-      amountWei: input.amountWei.toString(),
-      chainId,
-      networkProfile,
-      transactionHash
-    })
-  });
-  return {
-    transactionHash,
-    from: signerAddress,
-    to: recipient,
-    amountWei: input.amountWei.toString(),
-    chainId,
-    networkProfile
-  };
-}
-var NATIVE_TRANSFER_GAS_UNITS;
-var init_transfer_funds = __esm({
-  "../../packages/server/src/lib/operator-wallet/transfer-funds.ts"() {
-    "use strict";
-    init_operator_wallet2();
-    init_db2();
-    init_deployment_networks();
-    init_network5();
-    init_chain_client();
-    init_errors();
-    init_lifecycle_events();
-    init_manager();
-    NATIVE_TRANSFER_GAS_UNITS = 21000n;
-  }
-});
-
-// server/lib/operator-wallet/transfer-funds.ts
-var init_transfer_funds2 = __esm({
-  "server/lib/operator-wallet/transfer-funds.ts"() {
-    "use strict";
-    init_transfer_funds();
-  }
-});
-
-// server/lib/deweb-publish/network.ts
-var init_network8 = __esm({
-  "server/lib/deweb-publish/network.ts"() {
-    "use strict";
-    init_network5();
   }
 });
 
@@ -46303,12 +45758,6 @@ function mapOperatorWalletError(err) {
       message: "operator wallet encryption is not configured"
     });
   }
-  if (err instanceof OperatorWalletTransferError2 || err instanceof Error && err.name === "OperatorWalletTransferError") {
-    throw new TRPCError94({
-      code: "BAD_REQUEST",
-      message: err.message
-    });
-  }
   if (err instanceof OperatorWalletLifecycleError2) {
     throw new TRPCError94({
       code: "BAD_REQUEST",
@@ -46339,8 +45788,6 @@ var init_operator_wallet5 = __esm({
     "use strict";
     init_customer_service2();
     init_errors2();
-    init_transfer_funds2();
-    init_network8();
     init_balance_snapshot2();
     init_customer_resolution2();
     init_serverless();
@@ -46396,35 +45843,6 @@ var init_operator_wallet5 = __esm({
             customerUserId,
             customerService2
           );
-        } catch (err) {
-          mapOperatorWalletError(err);
-        }
-      }),
-      transfer: protectedProcedure.input(
-        z103.object({
-          to: z103.string().trim().min(1),
-          amountWei: z103.string().trim().regex(/^\d+$/, "amount must be a wei integer"),
-          networkProfile: z103.enum(DEPLOYABLE_DEWEB_NETWORK_PROFILES).optional()
-        })
-      ).mutation(async ({ ctx, input }) => {
-        try {
-          const customerUserId = await resolveOperatorCustomerUserId(ctx);
-          assertOperatorWalletMutationAllowed(ctx, customerUserId);
-          const wallet = await customerService2.getForAuthenticatedCustomer(customerUserId);
-          if (!wallet) {
-            throw new TRPCError94({
-              code: "NOT_FOUND",
-              message: "no active operator wallet"
-            });
-          }
-          return await transferOperatorFunds({
-            customerUserId,
-            actorUserId: ctx.user.id,
-            wallet,
-            to: input.to,
-            amountWei: BigInt(input.amountWei),
-            networkProfile: input.networkProfile
-          });
         } catch (err) {
           mapOperatorWalletError(err);
         }
@@ -46486,7 +45904,7 @@ var init_operator_wallet5 = __esm({
 
 // server/api/utils/plan-limits.ts
 import { TRPCError as TRPCError95 } from "@trpc/server";
-import { eq as eq130 } from "drizzle-orm";
+import { eq as eq128 } from "drizzle-orm";
 var UNLIMITED, PLAN_LIMITS, resourceLabels, assertLimitForPlan, assertOrganizationLimit, assertMemberLimit;
 var init_plan_limits = __esm({
   "server/api/utils/plan-limits.ts"() {
@@ -46541,14 +45959,14 @@ var init_plan_limits = __esm({
     assertOrganizationLimit = async (userId) => {
       const plan = await getCurrentPlanForUser(userId);
       const organizations = await db.query.organization.findMany({
-        where: eq130(organization2.ownerId, userId)
+        where: eq128(organization2.ownerId, userId)
       });
       assertLimitForPlan(plan, "organization", organizations.length);
     };
     assertMemberLimit = async (organizationId) => {
       const plan = await getCurrentPlan(organizationId);
       const members = await db.query.member.findMany({
-        where: eq130(member2.organizationId, organizationId)
+        where: eq128(member2.organizationId, organizationId)
       });
       assertLimitForPlan(plan, "member", members.length);
     };
@@ -46561,11 +45979,11 @@ var slugify2;
 var init_slug = __esm({
   "lib/slug.ts"() {
     "use strict";
-    slugify2 = (text113) => {
-      if (!text113) {
+    slugify2 = (text110) => {
+      if (!text110) {
         return "";
       }
-      const cleanedText = text113.trim().replace(/[^a-zA-Z0-9\s]/g, "") || "service";
+      const cleanedText = text110.trim().replace(/[^a-zA-Z0-9\s]/g, "") || "service";
       return slug3(cleanedText, {
         lower: true,
         trim: true,
@@ -46577,13 +45995,13 @@ var init_slug = __esm({
 
 // server/api/routers/organization.ts
 import { TRPCError as TRPCError96 } from "@trpc/server";
-import { and as and60, desc as desc24, eq as eq131, exists, inArray as inArray17 } from "drizzle-orm";
-import { nanoid as nanoid118 } from "nanoid";
+import { and as and59, desc as desc23, eq as eq129, exists, inArray as inArray17 } from "drizzle-orm";
+import { nanoid as nanoid116 } from "nanoid";
 import { z as z104 } from "zod";
 async function ensureOrganizationSlugAvailable(slug4, exceptOrganizationId) {
   const slugValue = slug4.trim();
   const taken = await db.query.organization.findFirst({
-    where: eq131(organization2.slug, slugValue),
+    where: eq129(organization2.slug, slugValue),
     columns: { id: true }
   });
   if (taken && taken.id !== exceptOrganizationId) {
@@ -46597,19 +46015,19 @@ async function ensureOrganizationSlugAvailable(slug4, exceptOrganizationId) {
 async function resolveOrganizationSlug(requestedSlug, name) {
   const fromInput = requestedSlug?.trim();
   const candidate = (fromInput || slugify2(name) || "").slice(0, 64);
-  const slugValue = candidate || nanoid118(10);
+  const slugValue = candidate || nanoid116(10);
   return ensureOrganizationSlugAvailable(slugValue);
 }
 async function insertOrganizationInvitation(input) {
   const email3 = input.email.toLowerCase();
   const existingUser = await db.query.user.findFirst({
-    where: eq131(user2.email, email3)
+    where: eq129(user2.email, email3)
   });
   if (existingUser) {
     const existingMember = await db.query.member.findFirst({
-      where: and60(
-        eq131(member2.organizationId, input.organizationId),
-        eq131(member2.userId, existingUser.id)
+      where: and59(
+        eq129(member2.organizationId, input.organizationId),
+        eq129(member2.userId, existingUser.id)
       )
     });
     if (existingMember) {
@@ -46620,10 +46038,10 @@ async function insertOrganizationInvitation(input) {
     }
   }
   const existingInvitation = await db.query.invitation.findFirst({
-    where: and60(
-      eq131(invitation2.organizationId, input.organizationId),
-      eq131(invitation2.email, email3),
-      eq131(invitation2.status, "pending")
+    where: and59(
+      eq129(invitation2.organizationId, input.organizationId),
+      eq129(invitation2.email, email3),
+      eq129(invitation2.status, "pending")
     )
   });
   if (existingInvitation) {
@@ -46639,7 +46057,7 @@ async function insertOrganizationInvitation(input) {
     });
   }
   const [created] = await db.insert(invitation2).values({
-    id: nanoid118(),
+    id: nanoid116(),
     organizationId: input.organizationId,
     email: email3,
     role: input.role,
@@ -46709,7 +46127,7 @@ var init_organization2 = __esm({
           });
         }
         const existingMemberships = await db.query.member.findMany({
-          where: eq131(member2.userId, ctx.user.id)
+          where: eq129(member2.userId, ctx.user.id)
         });
         await db.insert(member2).values({
           organizationId: result.id,
@@ -46746,15 +46164,15 @@ var init_organization2 = __esm({
         const memberResult = await db.query.organization.findMany({
           where: (organization5) => exists(
             db.select().from(member2).where(
-              and60(
-                eq131(member2.organizationId, organization5.id),
-                eq131(member2.userId, ctx.user.id)
+              and59(
+                eq129(member2.organizationId, organization5.id),
+                eq129(member2.userId, ctx.user.id)
               )
             )
           ),
           with: {
             members: {
-              where: eq131(member2.userId, ctx.user.id)
+              where: eq129(member2.userId, ctx.user.id)
             }
           }
         });
@@ -46766,9 +46184,9 @@ var init_organization2 = __esm({
         })
       ).query(async ({ ctx, input }) => {
         const userMember = await db.query.member.findFirst({
-          where: and60(
-            eq131(member2.organizationId, input.organizationId),
-            eq131(member2.userId, ctx.user.id)
+          where: and59(
+            eq129(member2.organizationId, input.organizationId),
+            eq129(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46778,7 +46196,7 @@ var init_organization2 = __esm({
           });
         }
         return await db.query.organization.findFirst({
-          where: eq131(organization2.id, input.organizationId)
+          where: eq129(organization2.id, input.organizationId)
         });
       }),
       update: protectedProcedure.input(
@@ -46791,7 +46209,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq131(organization2.id, input.organizationId)
+          where: eq129(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -46800,9 +46218,9 @@ var init_organization2 = __esm({
           });
         }
         const userMember = await db.query.member.findFirst({
-          where: and60(
-            eq131(member2.organizationId, input.organizationId),
-            eq131(member2.userId, ctx.user.id)
+          where: and59(
+            eq129(member2.organizationId, input.organizationId),
+            eq129(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46827,9 +46245,9 @@ var init_organization2 = __esm({
           }
           if (!["admin", "member"].includes(input.defaultRole)) {
             const customRole = await db.query.organizationRole.findFirst({
-              where: and60(
-                eq131(organizationRole2.organizationId, input.organizationId),
-                eq131(organizationRole2.role, input.defaultRole)
+              where: and59(
+                eq129(organizationRole2.organizationId, input.organizationId),
+                eq129(organizationRole2.role, input.defaultRole)
               )
             });
             if (!customRole) {
@@ -46857,7 +46275,7 @@ var init_organization2 = __esm({
           ...input.defaultRole !== void 0 && {
             defaultRole: input.defaultRole
           }
-        }).where(eq131(organization2.id, input.organizationId)).returning();
+        }).where(eq129(organization2.id, input.organizationId)).returning();
         await audit(ctx, {
           action: "update",
           resourceType: "organization",
@@ -46872,7 +46290,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq131(organization2.id, input.organizationId)
+          where: eq129(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -46881,9 +46299,9 @@ var init_organization2 = __esm({
           });
         }
         const userMember = await db.query.member.findFirst({
-          where: and60(
-            eq131(member2.organizationId, input.organizationId),
-            eq131(member2.userId, ctx.user.id)
+          where: and59(
+            eq129(member2.organizationId, input.organizationId),
+            eq129(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46900,7 +46318,7 @@ var init_organization2 = __esm({
           });
         }
         const ownerOrgs = await db.query.organization.findMany({
-          where: eq131(organization2.ownerId, ctx.user.id)
+          where: eq129(organization2.ownerId, ctx.user.id)
         });
         if (ownerOrgs.length <= 1) {
           throw new TRPCError96({
@@ -46929,13 +46347,13 @@ var init_organization2 = __esm({
           await assertMemberLimit(orgId);
         }
         const existingUser = await db.query.user.findFirst({
-          where: eq131(user2.email, email3)
+          where: eq129(user2.email, email3)
         });
         if (existingUser) {
           const existingMember = await db.query.member.findFirst({
-            where: and60(
-              eq131(member2.organizationId, orgId),
-              eq131(member2.userId, existingUser.id)
+            where: and59(
+              eq129(member2.organizationId, orgId),
+              eq129(member2.userId, existingUser.id)
             )
           });
           if (existingMember) {
@@ -46946,10 +46364,10 @@ var init_organization2 = __esm({
           }
         }
         const existingInvitation = await db.query.invitation.findFirst({
-          where: and60(
-            eq131(invitation2.organizationId, orgId),
-            eq131(invitation2.email, email3),
-            eq131(invitation2.status, "pending")
+          where: and59(
+            eq129(invitation2.organizationId, orgId),
+            eq129(invitation2.email, email3),
+            eq129(invitation2.status, "pending")
           )
         });
         if (existingInvitation) {
@@ -46978,9 +46396,9 @@ var init_organization2 = __esm({
         }
         if (!IS_CLOUD && !["owner", "admin", "member"].includes(input.role)) {
           const customRole = await db.query.organizationRole.findFirst({
-            where: and60(
-              eq131(organizationRole2.organizationId, orgId),
-              eq131(organizationRole2.role, input.role)
+            where: and59(
+              eq129(organizationRole2.organizationId, orgId),
+              eq129(organizationRole2.role, input.role)
             )
           });
           if (!customRole) {
@@ -46991,7 +46409,7 @@ var init_organization2 = __esm({
           }
         }
         const [created] = await db.insert(invitation2).values({
-          id: nanoid118(),
+          id: nanoid116(),
           organizationId: orgId,
           email: email3,
           role: input.role,
@@ -47003,7 +46421,7 @@ var init_organization2 = __esm({
           const appOrigin = (process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || (process.env.NODE_ENV === "development" ? "http://localhost:5173" : "https://app.tapehost.com")).replace(/\/$/, "");
           const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
           const org = await db.query.organization.findFirst({
-            where: eq131(organization2.id, orgId)
+            where: eq129(organization2.id, orgId)
           });
           await sendInvitationEmail({
             email: email3,
@@ -47024,16 +46442,16 @@ var init_organization2 = __esm({
       }),
       allInvitations: withPermission("member", "create").query(async ({ ctx }) => {
         return await db.query.invitation.findMany({
-          where: and60(
-            eq131(invitation2.organizationId, ctx.session.activeOrganizationId),
+          where: and59(
+            eq129(invitation2.organizationId, ctx.session.activeOrganizationId),
             inArray17(invitation2.status, ["pending", "rejected"])
           ),
-          orderBy: [desc24(invitation2.createdAt)]
+          orderBy: [desc23(invitation2.createdAt)]
         });
       }),
       removeInvitation: withPermission("member", "create").input(z104.object({ invitationId: z104.string() })).mutation(async ({ ctx, input }) => {
         const invitationResult = await db.query.invitation.findFirst({
-          where: eq131(invitation2.id, input.invitationId)
+          where: eq129(invitation2.id, input.invitationId)
         });
         if (!invitationResult) {
           throw new TRPCError96({
@@ -47047,7 +46465,7 @@ var init_organization2 = __esm({
             message: "You are not allowed to remove this invitation"
           });
         }
-        const result = await db.delete(invitation2).where(eq131(invitation2.id, input.invitationId));
+        const result = await db.delete(invitation2).where(eq129(invitation2.id, input.invitationId));
         await audit(ctx, {
           action: "delete",
           resourceType: "organization",
@@ -47064,7 +46482,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const target = await db.query.member.findFirst({
-          where: eq131(member2.id, input.memberId),
+          where: eq129(member2.id, input.memberId),
           with: { user: true }
         });
         if (!target) {
@@ -47109,12 +46527,12 @@ var init_organization2 = __esm({
         }
         if (!IS_CLOUD && input.role !== "admin" && input.role !== "member") {
           const customRole = await db.query.organizationRole.findFirst({
-            where: and60(
-              eq131(
+            where: and59(
+              eq129(
                 organizationRole2.organizationId,
                 ctx.session.activeOrganizationId
               ),
-              eq131(organizationRole2.role, input.role)
+              eq129(organizationRole2.role, input.role)
             )
           });
           if (!customRole) {
@@ -47124,7 +46542,7 @@ var init_organization2 = __esm({
             });
           }
         }
-        await db.update(member2).set({ role: input.role }).where(eq131(member2.id, input.memberId));
+        await db.update(member2).set({ role: input.role }).where(eq129(member2.id, input.memberId));
         await audit(ctx, {
           action: "update",
           resourceType: "user",
@@ -47140,7 +46558,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq131(organization2.id, input.organizationId)
+          where: eq129(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -47149,9 +46567,9 @@ var init_organization2 = __esm({
           });
         }
         const membership = await db.query.member.findFirst({
-          where: and60(
-            eq131(member2.organizationId, input.organizationId),
-            eq131(member2.userId, ctx.user.id)
+          where: and59(
+            eq129(member2.organizationId, input.organizationId),
+            eq129(member2.userId, ctx.user.id)
           )
         });
         if (!membership) {
@@ -47173,19 +46591,19 @@ var init_organization2 = __esm({
           memberRole: membership.role
         });
         await db.delete(member2).where(
-          and60(
-            eq131(member2.organizationId, input.organizationId),
-            eq131(member2.userId, ctx.user.id)
+          and59(
+            eq129(member2.organizationId, input.organizationId),
+            eq129(member2.userId, ctx.user.id)
           )
         );
         if (ctx.session.activeOrganizationId === input.organizationId) {
           const fallback = await db.query.member.findFirst({
-            where: eq131(member2.userId, ctx.user.id),
-            orderBy: [desc24(member2.isDefault), desc24(member2.createdAt)]
+            where: eq129(member2.userId, ctx.user.id),
+            orderBy: [desc23(member2.isDefault), desc23(member2.createdAt)]
           });
           await db.update(session2).set({
             activeOrganizationId: fallback?.organizationId ?? null
-          }).where(eq131(session2.id, ctx.session.id));
+          }).where(eq129(session2.id, ctx.session.id));
         }
         await audit(ctx, {
           action: "delete",
@@ -47206,9 +46624,9 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const userMember = await db.query.member.findFirst({
-          where: and60(
-            eq131(member2.organizationId, input.organizationId),
-            eq131(member2.userId, ctx.user.id)
+          where: and59(
+            eq129(member2.organizationId, input.organizationId),
+            eq129(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -47217,11 +46635,11 @@ var init_organization2 = __esm({
             message: "You are not a member of this organization"
           });
         }
-        await db.update(member2).set({ isDefault: false }).where(eq131(member2.userId, ctx.user.id));
+        await db.update(member2).set({ isDefault: false }).where(eq129(member2.userId, ctx.user.id));
         await db.update(member2).set({ isDefault: true }).where(
-          and60(
-            eq131(member2.organizationId, input.organizationId),
-            eq131(member2.userId, ctx.user.id)
+          and59(
+            eq129(member2.organizationId, input.organizationId),
+            eq129(member2.userId, ctx.user.id)
           )
         );
         await audit(ctx, {
@@ -47237,7 +46655,7 @@ var init_organization2 = __esm({
           return null;
         }
         return await db.query.organization.findFirst({
-          where: eq131(organization2.id, ctx.session.activeOrganizationId)
+          where: eq129(organization2.id, ctx.session.activeOrganizationId)
         });
       })
     });
@@ -47288,7 +46706,7 @@ var init_whitelabeling2 = __esm({
 
 // server/services/ensure-cli-project.ts
 import { TRPCError as TRPCError97 } from "@trpc/server";
-import { and as and61, eq as eq132 } from "drizzle-orm";
+import { and as and60, eq as eq130 } from "drizzle-orm";
 async function ensureCliProject(ctx, input) {
   if (!IS_SERVERLESS) {
     throw new TRPCError97({
@@ -47314,11 +46732,11 @@ async function ensureCliProject(ctx, input) {
     ownerUserId: ctx.user.id,
     organizationId
   };
-  const orgFilter = eq132(projects.organizationId, organizationId);
+  const orgFilter = eq130(projects.organizationId, organizationId);
   const existing = await db.query.projects.findFirst({
-    where: and61(
-      eq132(projects.ownerUserId, scope.ownerUserId),
-      eq132(projects.name, projectName),
+    where: and60(
+      eq130(projects.ownerUserId, scope.ownerUserId),
+      eq130(projects.name, projectName),
       orgFilter
     ),
     columns: { projectId: true, sourceType: true }
@@ -47367,16 +46785,15 @@ var init_ensure_cli_project = __esm({
 });
 
 // ../../packages/server/src/lib/operator-publishing/validate-deployment-gas-enqueue.ts
-import { eq as eq133 } from "drizzle-orm";
+import { eq as eq131 } from "drizzle-orm";
 async function validateDeploymentGasEnqueue(input) {
-  assertMainnetForkDeployRequestedAllowed(input.networkProfile);
   const deployUnitId = input.projectId ?? input.applicationId;
   if (!deployUnitId) {
     throw new Error("validateDeploymentGasEnqueue requires projectId or applicationId");
   }
   if (input.projectId) {
     const project = await db2.query.projects.findFirst({
-      where: eq133(projects.projectId, input.projectId),
+      where: eq131(projects.projectId, input.projectId),
       columns: { buildType: true }
     });
     if (!project || project.buildType !== "static") {
@@ -47384,7 +46801,7 @@ async function validateDeploymentGasEnqueue(input) {
     }
   } else if (input.applicationId) {
     const app = await db2.query.applications.findFirst({
-      where: eq133(applications.applicationId, input.applicationId),
+      where: eq131(applications.applicationId, input.applicationId),
       columns: { buildType: true }
     });
     if (!app || app.buildType !== "static") {
@@ -47425,7 +46842,6 @@ var init_validate_deployment_gas_enqueue = __esm({
     init_db2();
     init_application();
     init_project();
-    init_deployment_networks();
     init_customer_service();
     init_deployment_gas_preflight();
   }
@@ -47445,15 +46861,8 @@ var init_validate_deployment_gas_enqueue2 = __esm({
 
 // server/api/routers/project.ts
 import { TRPCError as TRPCError98 } from "@trpc/server";
-import { and as and62, desc as desc25, eq as eq134, ilike as ilike2, or as or9, sql as sql28 } from "drizzle-orm";
+import { and as and61, desc as desc24, eq as eq132, ilike as ilike2, or as or9, sql as sql28 } from "drizzle-orm";
 import { z as z105 } from "zod";
-function throwDeploymentGasValidationError(error) {
-  const message = error instanceof Error ? error.message : "deployment gas preflight failed";
-  throw new TRPCError98({
-    code: message === MAINNET_DEPLOY_UNAVAILABLE_MESSAGE ? "BAD_REQUEST" : "PRECONDITION_FAILED",
-    message
-  });
-}
 function buildServiceFilter(fieldName, accessedServices) {
   return accessedServices.length === 0 ? sql28`false` : sql28`${fieldName} IN (${sql28.join(
     accessedServices.map((serviceId) => sql28`${serviceId}`),
@@ -47468,7 +46877,6 @@ var init_project5 = __esm({
     init_db();
     init_permission();
     init_project4();
-    init_deployment_networks2();
     init_wallet_auth();
     init_trpc();
     init_audit();
@@ -47541,9 +46949,9 @@ var init_project5 = __esm({
             });
           }
           const project2 = await db.query.projects.findFirst({
-            where: and62(
-              eq134(projects.projectId, input.projectId),
-              eq134(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and61(
+              eq132(projects.projectId, input.projectId),
+              eq132(projects.organizationId, ctx.session.activeOrganizationId)
             ),
             with: {
               environments: {
@@ -47643,12 +47051,12 @@ var init_project5 = __esm({
             sql28`, `
           )})`;
           return await db.query.projects.findMany({
-            where: and62(
+            where: and61(
               sql28`${projects.projectId} IN (${sql28.join(
                 accessedProjects.map((projectId) => sql28`${projectId}`),
                 sql28`, `
               )})`,
-              eq134(projects.organizationId, ctx.session.activeOrganizationId)
+              eq132(projects.organizationId, ctx.session.activeOrganizationId)
             ),
             with: {
               environments: {
@@ -47742,7 +47150,7 @@ var init_project5 = __esm({
                 }
               }
             },
-            orderBy: desc25(projects.createdAt)
+            orderBy: desc24(projects.createdAt)
           });
         }
         return await db.query.projects.findMany({
@@ -47817,15 +47225,15 @@ var init_project5 = __esm({
               }
             }
           },
-          where: eq134(projects.organizationId, ctx.session.activeOrganizationId),
-          orderBy: desc25(projects.createdAt)
+          where: eq132(projects.organizationId, ctx.session.activeOrganizationId),
+          orderBy: desc24(projects.createdAt)
         });
       }),
       allForPermissions: withPermission("member", "update").query(
         async ({ ctx }) => {
           return await db.query.projects.findMany({
-            where: eq134(projects.organizationId, ctx.session.activeOrganizationId),
-            orderBy: desc25(projects.createdAt),
+            where: eq132(projects.organizationId, ctx.session.activeOrganizationId),
+            orderBy: desc24(projects.createdAt),
             columns: {
               projectId: true,
               name: true
@@ -47975,12 +47383,12 @@ var init_project5 = __esm({
             };
           }
         }
-        const projectIdFilter = isPrivileged ? eq134(projects.organizationId, ctx.session.activeOrganizationId) : and62(
+        const projectIdFilter = isPrivileged ? eq132(projects.organizationId, ctx.session.activeOrganizationId) : and61(
           sql28`${projects.projectId} IN (${sql28.join(
             accessedProjects.map((id) => sql28`${id}`),
             sql28`, `
           )})`,
-          eq134(projects.organizationId, ctx.session.activeOrganizationId)
+          eq132(projects.organizationId, ctx.session.activeOrganizationId)
         );
         const environmentFilter = isPrivileged ? void 0 : accessedEnvironments.length === 0 ? sql28`false` : sql28`${environments2.environmentId} IN (${sql28.join(
           accessedEnvironments.map((envId) => sql28`${envId}`),
@@ -48074,7 +47482,7 @@ var init_project5 = __esm({
             message: "No active organization"
           });
         }
-        const projectWhere = eq134(
+        const projectWhere = eq132(
           projects.organizationId,
           ctx.session.activeOrganizationId
         );
@@ -48116,7 +47524,7 @@ var init_project5 = __esm({
         })
       ).query(async ({ ctx, input }) => {
         const baseConditions = [
-          eq134(projects.organizationId, ctx.session.activeOrganizationId)
+          eq132(projects.organizationId, ctx.session.activeOrganizationId)
         ];
         if (input.q?.trim()) {
           const term = `%${input.q.trim()}%`;
@@ -48148,13 +47556,13 @@ var init_project5 = __esm({
             )})`
           );
         }
-        const where = and62(...baseConditions);
+        const where = and61(...baseConditions);
         const [items, countResult] = await Promise.all([
           db.query.projects.findMany({
             where,
             limit: input.limit,
             offset: input.offset,
-            orderBy: desc25(projects.createdAt),
+            orderBy: desc24(projects.createdAt),
             columns: {
               projectId: true,
               name: true,
@@ -48279,7 +47687,10 @@ var init_project5 = __esm({
             networkProfile: input.networkProfile
           });
         } catch (error) {
-          throwDeploymentGasValidationError(error);
+          throw new TRPCError98({
+            code: "PRECONDITION_FAILED",
+            message: error instanceof Error ? error.message : "deployment gas preflight failed"
+          });
         }
         const jobData = {
           projectId: input.projectId,
@@ -48316,7 +47727,10 @@ var init_project5 = __esm({
             networkProfile: input.networkProfile
           });
         } catch (error) {
-          throwDeploymentGasValidationError(error);
+          throw new TRPCError98({
+            code: "PRECONDITION_FAILED",
+            message: error instanceof Error ? error.message : "deployment gas preflight failed"
+          });
         }
         const jobData = {
           projectId: input.projectId,
@@ -48348,10 +47762,10 @@ var init_project5 = __esm({
       reserveCliDeploy: protectedProcedure.input(apiDeployProject).mutation(async ({ input, ctx }) => {
         const project = await findProjectById(input.projectId);
         assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
-        if (project.sourceType !== "cli" && project.sourceType !== "studio") {
+        if (project.sourceType !== "cli") {
           throw new TRPCError98({
             code: "PRECONDITION_FAILED",
-            message: "reserveCliDeploy requires a CLI- or Studio-sourced project"
+            message: "reserveCliDeploy requires a CLI-sourced project"
           });
         }
         const { validateDeploymentGasEnqueue: validateDeploymentGasEnqueue2 } = await Promise.resolve().then(() => (init_validate_deployment_gas_enqueue2(), validate_deployment_gas_enqueue_exports));
@@ -48363,7 +47777,10 @@ var init_project5 = __esm({
             networkProfile: input.networkProfile
           });
         } catch (error) {
-          throwDeploymentGasValidationError(error);
+          throw new TRPCError98({
+            code: "PRECONDITION_FAILED",
+            message: error instanceof Error ? error.message : "deployment gas preflight failed"
+          });
         }
         const deployment = await createQueuedDeployment({
           projectId: input.projectId,
@@ -48380,17 +47797,11 @@ var init_project5 = __esm({
       ).mutation(async ({ input, ctx }) => {
         const project = await findProjectById(input.projectId);
         assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
-        if (project.sourceType !== "cli" && project.sourceType !== "studio") {
+        if (project.sourceType !== "cli") {
           throw new TRPCError98({
             code: "PRECONDITION_FAILED",
-            message: "commitCliDeploy requires a CLI- or Studio-sourced project"
+            message: "commitCliDeploy requires a CLI-sourced project"
           });
-        }
-        const { assertMainnetForkDeployRequestedAllowed: assertMainnetForkDeployRequestedAllowed2 } = await Promise.resolve().then(() => (init_deployment_networks2(), deployment_networks_exports));
-        try {
-          assertMainnetForkDeployRequestedAllowed2(input.networkProfile);
-        } catch (error) {
-          throwDeploymentGasValidationError(error);
         }
         if (!await stagedCliZipExists(input.deploymentId)) {
           throw new TRPCError98({
@@ -48486,12 +47897,9 @@ var init_package = __esm({
         "@ai-sdk/azure": "^3.0.30",
         "@ai-sdk/cohere": "^3.0.21",
         "@ai-sdk/deepinfra": "^2.0.34",
-        "@ai-sdk/google": "^2.0.115",
-        "@ai-sdk/groq": "^2.0.66",
         "@ai-sdk/mistral": "^3.0.20",
         "@ai-sdk/openai": "^3.0.29",
         "@ai-sdk/openai-compatible": "^2.0.30",
-        "@anthropic-ai/sdk": "^0.57.0",
         "@aws-sdk/client-cloudwatch": "^3.1108.0",
         "@aws-sdk/client-cloudwatch-logs": "^3.1108.0",
         "@aws-sdk/client-route-53": "^3.1108.0",
@@ -48502,7 +47910,6 @@ var init_package = __esm({
         "@better-auth/scim": "1.6.23",
         "@better-auth/sso": "1.6.23",
         "@better-auth/utils": "0.4.2",
-        "@e2b/code-interpreter": "^2.9.1",
         "@faker-js/faker": "^10.5.0",
         "@octokit/auth-app": "^6.1.3",
         "@octokit/rest": "^20.1.2",
@@ -48513,7 +47920,6 @@ var init_package = __esm({
         "@tapehost/server": "link:./server",
         "@tapehost/trpc-openapi": "workspace:*",
         "@trpc/server": "11.10.0",
-        "@vercel/sandbox": "^0.0.17",
         "adm-zip": "^0.6.1",
         ai: "^6.0.86",
         "ai-sdk-ollama": "^3.7.0",
@@ -48528,12 +47934,8 @@ var init_package = __esm({
         "drizzle-dbml-generator": "0.10.0",
         "drizzle-orm": "0.45.2",
         "drizzle-zod": "0.5.1",
-        esbuild: "0.25.0",
-        "esbuild-plugin-alias": "0.2.1",
         express: "^5.1.0",
-        "groq-sdk": "^0.29.0",
         lodash: "4.18.1",
-        "lodash-es": "^4.18.1",
         micromatch: "4.0.8",
         nanoid: "3.3.18",
         "node-os-utils": "2.0.1",
@@ -48563,7 +47965,9 @@ var init_package = __esm({
         ws: "8.21.0",
         yaml: "2.8.3",
         zod: "^4.6.6",
-        "zod-form-data": "^3.0.1"
+        "zod-form-data": "^3.0.1",
+        esbuild: "0.25.0",
+        "esbuild-plugin-alias": "0.2.1"
       },
       devDependencies: {
         "@types/bcrypt": "6.0.0",
@@ -48616,7 +48020,7 @@ var init_package = __esm({
 import path22 from "node:path";
 import { generateOpenApiDocument } from "@tapehost/trpc-openapi";
 import { TRPCError as TRPCError99 } from "@trpc/server";
-import { eq as eq135, sql as sql29 } from "drizzle-orm";
+import { eq as eq133, sql as sql29 } from "drizzle-orm";
 import { scheduledJobs as scheduledJobs5, scheduleJob as scheduleJob7 } from "node-schedule";
 import { parse as parse15, stringify as stringify15 } from "yaml";
 import { z as z106 } from "zod";
@@ -49457,10 +48861,10 @@ var init_settings2 = __esm({
       }),
       isUserSubscribed: protectedProcedure.query(async ({ ctx }) => {
         const haveServers = await db.query.server.findMany({
-          where: eq135(server2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: eq133(server2.organizationId, ctx.session?.activeOrganizationId || "")
         });
         const haveProjects = await db.query.projects.findMany({
-          where: eq135(
+          where: eq133(
             projects.organizationId,
             ctx.session?.activeOrganizationId || ""
           )
@@ -49733,1106 +49137,6 @@ var init_settings2 = __esm({
   }
 });
 
-// server/studio/config.ts
-var studioModel, studioTemperature;
-var init_config = __esm({
-  "server/studio/config.ts"() {
-    "use strict";
-    studioModel = "nvidia/nemotron-3.5-super-vl:free";
-    studioTemperature = 0.7;
-  }
-});
-
-// server/studio/lib/openrouter.ts
-import { createOpenAI } from "@ai-sdk/openai";
-var createOpenRouter;
-var init_openrouter = __esm({
-  "server/studio/lib/openrouter.ts"() {
-    "use strict";
-    createOpenRouter = () => createOpenAI({
-      apiKey: process.env.OPENROUTER_API_KEY,
-      baseURL: "https://openrouter.ai/api/v1",
-      headers: { "X-Title": "Tapehost" }
-    });
-  }
-});
-
-// server/studio/sandbox/vercel-provider.ts
-import { Sandbox } from "@vercel/sandbox";
-var VercelProvider;
-var init_vercel_provider = __esm({
-  "server/studio/sandbox/vercel-provider.ts"() {
-    "use strict";
-    VercelProvider = class {
-      /** Raw `@vercel/sandbox` instance; handlers that need `runCommand({ cmd, args })` use it directly. */
-      sandbox = null;
-      sandboxInfo = null;
-      existingFiles = /* @__PURE__ */ new Set();
-      async createSandbox() {
-        try {
-          if (this.sandbox) {
-            try {
-              await this.sandbox.stop();
-            } catch (e) {
-              console.error("Failed to stop existing sandbox:", e);
-            }
-            this.sandbox = null;
-          }
-          this.existingFiles.clear();
-          const sandboxConfig = {
-            timeout: 3e5,
-            // 5 minutes in ms
-            runtime: "node22",
-            // Use node22 runtime for Vercel sandboxes
-            ports: [5173]
-            // Vite port
-          };
-          if (process.env.VERCEL_TOKEN && process.env.VERCEL_TEAM_ID && process.env.VERCEL_PROJECT_ID) {
-            sandboxConfig.teamId = process.env.VERCEL_TEAM_ID;
-            sandboxConfig.projectId = process.env.VERCEL_PROJECT_ID;
-            sandboxConfig.token = process.env.VERCEL_TOKEN;
-          } else if (process.env.VERCEL_OIDC_TOKEN) {
-            sandboxConfig.oidcToken = process.env.VERCEL_OIDC_TOKEN;
-          }
-          this.sandbox = await Sandbox.create(sandboxConfig);
-          const sandboxId = this.sandbox.sandboxId;
-          const sandboxUrl = this.sandbox.domain(5173);
-          this.sandboxInfo = {
-            sandboxId,
-            url: sandboxUrl,
-            provider: "vercel",
-            createdAt: /* @__PURE__ */ new Date()
-          };
-          return this.sandboxInfo;
-        } catch (error) {
-          console.error("[VercelProvider] Error creating sandbox:", error);
-          throw error;
-        }
-      }
-      async runCommand(command) {
-        if (!this.sandbox) {
-          throw new Error("No active sandbox");
-        }
-        try {
-          const parts = command.split(" ");
-          const cmd = parts[0];
-          const args = parts.slice(1);
-          const result = await this.sandbox.runCommand({
-            cmd,
-            args,
-            cwd: "/vercel/sandbox",
-            env: {}
-          });
-          let stdout = "";
-          let stderr = "";
-          try {
-            if (typeof result.stdout === "function") {
-              stdout = await result.stdout();
-            } else {
-              stdout = result.stdout || "";
-            }
-          } catch (e) {
-            stdout = "";
-          }
-          try {
-            if (typeof result.stderr === "function") {
-              stderr = await result.stderr();
-            } else {
-              stderr = result.stderr || "";
-            }
-          } catch (e) {
-            stderr = "";
-          }
-          return {
-            stdout,
-            stderr,
-            exitCode: result.exitCode || 0,
-            success: result.exitCode === 0
-          };
-        } catch (error) {
-          return {
-            stdout: "",
-            stderr: error.message || "Command failed",
-            exitCode: 1,
-            success: false
-          };
-        }
-      }
-      async writeFile(path24, content) {
-        if (!this.sandbox) {
-          throw new Error("No active sandbox");
-        }
-        const fullPath = path24.startsWith("/") ? path24 : `/vercel/sandbox/${path24}`;
-        try {
-          const buffer2 = Buffer.from(content, "utf-8");
-          await this.sandbox.writeFiles([{
-            path: fullPath,
-            content: buffer2
-          }]);
-          this.existingFiles.add(path24);
-        } catch (writeError) {
-          console.error(`[VercelProvider] writeFiles failed for ${fullPath}:`, {
-            error: writeError,
-            message: writeError?.message,
-            response: writeError?.response,
-            statusCode: writeError?.response?.status,
-            responseData: writeError?.response?.data
-          });
-          const dir = fullPath.substring(0, fullPath.lastIndexOf("/"));
-          if (dir) {
-            const mkdirResult = await this.sandbox.runCommand({
-              cmd: "mkdir",
-              args: ["-p", dir]
-            });
-          }
-          const escapedContent = content.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$").replace(/`/g, "\\`").replace(/\n/g, "\\n");
-          const writeResult = await this.sandbox.runCommand({
-            cmd: "sh",
-            args: ["-c", `echo "${escapedContent}" > "${fullPath}"`]
-          });
-          if (writeResult.exitCode === 0) {
-            this.existingFiles.add(path24);
-          } else {
-            throw new Error(`Failed to write file via command: ${writeResult.stderr}`);
-          }
-        }
-      }
-      async readFile(path24) {
-        if (!this.sandbox) {
-          throw new Error("No active sandbox");
-        }
-        const fullPath = path24.startsWith("/") ? path24 : `/vercel/sandbox/${path24}`;
-        const result = await this.sandbox.runCommand({
-          cmd: "cat",
-          args: [fullPath]
-        });
-        let stdout = "";
-        let stderr = "";
-        try {
-          if (typeof result.stdout === "function") {
-            stdout = await result.stdout();
-          } else {
-            stdout = result.stdout || "";
-          }
-        } catch (e) {
-          stdout = "";
-        }
-        try {
-          if (typeof result.stderr === "function") {
-            stderr = await result.stderr();
-          } else {
-            stderr = result.stderr || "";
-          }
-        } catch (e) {
-          stderr = "";
-        }
-        if (result.exitCode !== 0) {
-          throw new Error(`Failed to read file: ${stderr}`);
-        }
-        return stdout;
-      }
-      async listFiles(directory = "/vercel/sandbox") {
-        if (!this.sandbox) {
-          throw new Error("No active sandbox");
-        }
-        const result = await this.sandbox.runCommand({
-          cmd: "sh",
-          args: ["-c", `find ${directory} -type f -not -path "*/node_modules/*" -not -path "*/.git/*" -not -path "*/.next/*" -not -path "*/dist/*" -not -path "*/build/*" | sed "s|^${directory}/||"`],
-          cwd: "/"
-        });
-        let stdout = "";
-        try {
-          if (typeof result.stdout === "function") {
-            stdout = await result.stdout();
-          } else {
-            stdout = result.stdout || "";
-          }
-        } catch (e) {
-          stdout = "";
-        }
-        if (result.exitCode !== 0) {
-          return [];
-        }
-        return stdout.split("\n").filter((line) => line.trim() !== "");
-      }
-      async installPackages(packages) {
-        if (!this.sandbox) {
-          throw new Error("No active sandbox");
-        }
-        const flags = process.env.NPM_FLAGS || "";
-        const args = ["install"];
-        if (flags) {
-          args.push(...flags.split(" "));
-        }
-        args.push(...packages);
-        const result = await this.sandbox.runCommand({
-          cmd: "npm",
-          args,
-          cwd: "/vercel/sandbox"
-        });
-        let stdout = "";
-        let stderr = "";
-        try {
-          if (typeof result.stdout === "function") {
-            stdout = await result.stdout();
-          } else {
-            stdout = result.stdout || "";
-          }
-        } catch (e) {
-          stdout = "";
-        }
-        try {
-          if (typeof result.stderr === "function") {
-            stderr = await result.stderr();
-          } else {
-            stderr = result.stderr || "";
-          }
-        } catch (e) {
-          stderr = "";
-        }
-        if (result.exitCode === 0 && process.env.AUTO_RESTART_VITE === "true") {
-          await this.restartViteServer();
-        }
-        return {
-          stdout,
-          stderr,
-          exitCode: result.exitCode || 0,
-          success: result.exitCode === 0
-        };
-      }
-      async setupViteApp() {
-        if (!this.sandbox) {
-          throw new Error("No active sandbox");
-        }
-        const mkdirResult = await this.sandbox.runCommand({
-          cmd: "mkdir",
-          args: ["-p", "/vercel/sandbox/src"]
-        });
-        const packageJson = {
-          name: "sandbox-app",
-          version: "1.0.0",
-          type: "module",
-          scripts: {
-            dev: "vite --host",
-            build: "vite build",
-            preview: "vite preview"
-          },
-          dependencies: {
-            react: "^18.2.0",
-            "react-dom": "^18.2.0"
-          },
-          devDependencies: {
-            "@vitejs/plugin-react": "^4.0.0",
-            vite: "^4.3.9",
-            tailwindcss: "^3.3.0",
-            postcss: "^8.4.31",
-            autoprefixer: "^10.4.16"
-          }
-        };
-        await this.writeFile("package.json", JSON.stringify(packageJson, null, 2));
-        const viteConfig = `import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    host: '0.0.0.0',
-    port: 5173,
-    strictPort: true,
-    allowedHosts: [
-      '.vercel.run',  // Allow all Vercel sandbox domains
-      '.e2b.dev',     // Allow all E2B sandbox domains
-      'localhost'
-    ],
-    hmr: {
-      clientPort: 443,
-      protocol: 'wss'
-    }
-  }
-})`;
-        await this.writeFile("vite.config.js", viteConfig);
-        const tailwindConfig = `/** @type {import('tailwindcss').Config} */
-export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
-  theme: {
-    extend: {},
-  },
-  plugins: [],
-}`;
-        await this.writeFile("tailwind.config.js", tailwindConfig);
-        const postcssConfig = `export default {
-  plugins: {
-    tailwindcss: {},
-    autoprefixer: {},
-  },
-}`;
-        await this.writeFile("postcss.config.js", postcssConfig);
-        const indexHtml = `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sandbox App</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
-</html>`;
-        await this.writeFile("index.html", indexHtml);
-        const mainJsx = `import React from 'react'
-import ReactDOM from 'react-dom/client'
-import App from './App.jsx'
-import './index.css'
-
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-)`;
-        await this.writeFile("src/main.jsx", mainJsx);
-        const appJsx = `function App() {
-  return (
-    <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center p-4">
-      <div className="text-center max-w-2xl">
-        <p className="text-lg text-gray-400">
-          Vercel Sandbox Ready<br/>
-          Start building your React app with Vite and Tailwind CSS!
-        </p>
-      </div>
-    </div>
-  )
-}
-
-export default App`;
-        await this.writeFile("src/App.jsx", appJsx);
-        const indexCss = `@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-  background-color: rgb(17 24 39);
-}`;
-        await this.writeFile("src/index.css", indexCss);
-        try {
-          const installResult = await this.sandbox.runCommand({
-            cmd: "npm",
-            args: ["install"],
-            cwd: "/vercel/sandbox"
-          });
-          if (installResult.exitCode === 0) {
-          } else {
-            console.warn("[VercelProvider] npm install had issues:", installResult.stderr);
-          }
-        } catch (error) {
-          console.error("[VercelProvider] npm install error:", {
-            message: error?.message,
-            response: error?.response?.status,
-            responseText: error?.text
-          });
-          try {
-            const altResult = await this.sandbox.runCommand({
-              cmd: "sh",
-              args: ["-c", "cd /vercel/sandbox && npm install"],
-              cwd: "/vercel/sandbox"
-            });
-            if (altResult.exitCode === 0) {
-            } else {
-              console.warn("[VercelProvider] Alternative npm install also had issues:", altResult.stderr);
-            }
-          } catch (altError) {
-            console.error("[VercelProvider] Alternative npm install also failed:", altError);
-            console.warn("[VercelProvider] Continuing without npm install - packages may need to be installed manually");
-          }
-        }
-        await this.sandbox.runCommand({
-          cmd: "sh",
-          args: ["-c", "pkill -f vite || true"],
-          cwd: "/"
-        });
-        await this.sandbox.runCommand({
-          cmd: "sh",
-          args: ["-c", "nohup npm run dev > /tmp/vite.log 2>&1 &"],
-          cwd: "/vercel/sandbox"
-        });
-        await new Promise((resolve2) => setTimeout(resolve2, 7e3));
-        this.existingFiles.add("src/App.jsx");
-        this.existingFiles.add("src/main.jsx");
-        this.existingFiles.add("src/index.css");
-        this.existingFiles.add("index.html");
-        this.existingFiles.add("package.json");
-        this.existingFiles.add("vite.config.js");
-        this.existingFiles.add("tailwind.config.js");
-        this.existingFiles.add("postcss.config.js");
-      }
-      async restartViteServer() {
-        if (!this.sandbox) {
-          throw new Error("No active sandbox");
-        }
-        await this.sandbox.runCommand({
-          cmd: "sh",
-          args: ["-c", "pkill -f vite || true"],
-          cwd: "/"
-        });
-        await new Promise((resolve2) => setTimeout(resolve2, 2e3));
-        await this.sandbox.runCommand({
-          cmd: "sh",
-          args: ["-c", "nohup npm run dev > /tmp/vite.log 2>&1 &"],
-          cwd: "/vercel/sandbox"
-        });
-        await new Promise((resolve2) => setTimeout(resolve2, 7e3));
-      }
-      getSandboxUrl() {
-        return this.sandboxInfo?.url || null;
-      }
-      getSandboxInfo() {
-        return this.sandboxInfo;
-      }
-      async terminate() {
-        if (this.sandbox) {
-          try {
-            await this.sandbox.stop();
-          } catch (e) {
-            console.error("Failed to terminate sandbox:", e);
-          }
-          this.sandbox = null;
-          this.sandboxInfo = null;
-        }
-      }
-      isAlive() {
-        return !!this.sandbox;
-      }
-    };
-  }
-});
-
-// server/studio/studio-actor.ts
-import { AsyncLocalStorage } from "node:async_hooks";
-var STUDIO_PROJECT_HEADER, studioActorStorage, getStudioActor, runWithStudioActor;
-var init_studio_actor = __esm({
-  "server/studio/studio-actor.ts"() {
-    "use strict";
-    STUDIO_PROJECT_HEADER = "x-tapehost-studio-project";
-    studioActorStorage = new AsyncLocalStorage();
-    getStudioActor = () => {
-      const fromAls = studioActorStorage.getStore();
-      if (fromAls) {
-        return fromAls;
-      }
-      throw new Error("Studio session context missing");
-    };
-    runWithStudioActor = (actor, fn) => {
-      return Promise.resolve(studioActorStorage.run(actor, fn));
-    };
-  }
-});
-
-// server/studio/studio-runtime.ts
-var runtimes, runtimeKey, getStudioRuntime, clearStudioRuntime;
-var init_studio_runtime = __esm({
-  "server/studio/studio-runtime.ts"() {
-    "use strict";
-    init_studio_actor();
-    runtimes = /* @__PURE__ */ new Map();
-    runtimeKey = (actor) => `${actor.organizationId}:${actor.projectId}`;
-    getStudioRuntime = () => {
-      const key = runtimeKey(getStudioActor());
-      let rt = runtimes.get(key);
-      if (!rt) {
-        rt = {
-          activeSandboxProvider: null,
-          sandboxData: null,
-          existingFiles: /* @__PURE__ */ new Set(),
-          sandboxState: { fileCache: null },
-          conversationState: null
-        };
-        runtimes.set(key, rt);
-      }
-      return rt;
-    };
-    clearStudioRuntime = (actor) => {
-      runtimes.delete(runtimeKey(actor));
-    };
-  }
-});
-
-// server/services/studio-vercel-sandbox.ts
-import { eq as eq136 } from "drizzle-orm";
-var getStudioSandboxRow, markStudioSandboxActivity, saveStudioProjectFiles, loadStudioProjectFiles, isSandboxAlive, restoreStudioFiles, ensureInContext, ensureProjectVercelSandbox, killProjectVercelSandbox;
-var init_studio_vercel_sandbox2 = __esm({
-  "server/services/studio-vercel-sandbox.ts"() {
-    "use strict";
-    init_db();
-    init_studio_session();
-    init_studio_vercel_sandbox();
-    init_vercel_provider();
-    init_studio_actor();
-    init_studio_runtime();
-    getStudioSandboxRow = async (projectId) => {
-      const [row] = await db.select().from(studioVercelSandbox).where(eq136(studioVercelSandbox.projectId, projectId)).limit(1);
-      return row ?? null;
-    };
-    markStudioSandboxActivity = async (projectId) => {
-      await db.update(studioVercelSandbox).set({ lastActivityAt: /* @__PURE__ */ new Date() }).where(eq136(studioVercelSandbox.projectId, projectId));
-    };
-    saveStudioProjectFiles = async (projectId, files) => {
-      await db.update(studioSession).set({ files, updatedAt: /* @__PURE__ */ new Date() }).where(eq136(studioSession.projectId, projectId));
-    };
-    loadStudioProjectFiles = async (projectId) => {
-      const [row] = await db.select({ files: studioSession.files }).from(studioSession).where(eq136(studioSession.projectId, projectId)).limit(1);
-      return row?.files ?? {};
-    };
-    isSandboxAlive = async (provider) => {
-      try {
-        const result = await provider.runCommand("true");
-        return result.exitCode === 0;
-      } catch {
-        return false;
-      }
-    };
-    restoreStudioFiles = async (provider, files) => {
-      for (const [path24, content] of Object.entries(files)) {
-        if (path24 === "package.json") continue;
-        const dir = path24.includes("/") ? path24.slice(0, path24.lastIndexOf("/")) : "";
-        if (dir) await provider.runCommand(`mkdir -p /vercel/sandbox/${dir}`);
-        await provider.writeFile(path24, content);
-      }
-      if (files["package.json"] !== void 0) {
-        await provider.writeFile("package.json", files["package.json"]);
-        await provider.runCommand("npm install");
-      }
-      await provider.restartViteServer();
-    };
-    ensureInContext = async (actor) => {
-      const existing = await getStudioSandboxRow(actor.projectId);
-      const rt = getStudioRuntime();
-      if (existing?.status === "running" && rt.activeSandboxProvider && rt.sandboxData?.sandboxId === existing.vercelSandboxId && await isSandboxAlive(rt.activeSandboxProvider)) {
-        await markStudioSandboxActivity(actor.projectId);
-        return {
-          sandboxId: existing.vercelSandboxId,
-          url: existing.previewUrl,
-          created: false,
-          restored: false
-        };
-      }
-      await rt.activeSandboxProvider?.terminate().catch(() => {
-      });
-      const provider = new VercelProvider();
-      const sandboxInfo = await provider.createSandbox();
-      await provider.setupViteApp();
-      const saved = await loadStudioProjectFiles(actor.projectId);
-      const savedPaths = Object.keys(saved);
-      if (savedPaths.length > 0) {
-        await restoreStudioFiles(provider, saved);
-      }
-      rt.activeSandboxProvider = provider;
-      rt.sandboxData = { sandboxId: sandboxInfo.sandboxId, url: sandboxInfo.url };
-      rt.existingFiles = new Set(savedPaths);
-      const now = Date.now();
-      rt.sandboxState = {
-        fileCache: {
-          files: Object.fromEntries(
-            savedPaths.map((path24) => [
-              path24,
-              { content: saved[path24], lastModified: now }
-            ])
-          ),
-          lastSync: now,
-          sandboxId: sandboxInfo.sandboxId
-        }
-      };
-      const nowDate = /* @__PURE__ */ new Date();
-      if (existing) {
-        await db.update(studioVercelSandbox).set({
-          vercelSandboxId: sandboxInfo.sandboxId,
-          previewUrl: sandboxInfo.url,
-          status: "running",
-          lastActivityAt: nowDate
-        }).where(eq136(studioVercelSandbox.id, existing.id));
-      } else {
-        await db.insert(studioVercelSandbox).values({
-          projectId: actor.projectId,
-          userId: actor.userId,
-          organizationId: actor.organizationId,
-          vercelSandboxId: sandboxInfo.sandboxId,
-          previewUrl: sandboxInfo.url,
-          provider: "vercel",
-          status: "running",
-          lastActivityAt: nowDate
-        });
-      }
-      return {
-        sandboxId: sandboxInfo.sandboxId,
-        url: sandboxInfo.url,
-        created: true,
-        restored: savedPaths.length > 0
-      };
-    };
-    ensureProjectVercelSandbox = (actor) => runWithStudioActor(actor, () => ensureInContext(actor));
-    killProjectVercelSandbox = (actor) => runWithStudioActor(actor, async () => {
-      await getStudioRuntime().activeSandboxProvider?.terminate();
-      clearStudioRuntime(actor);
-      await db.update(studioVercelSandbox).set({ status: "killed", lastActivityAt: /* @__PURE__ */ new Date() }).where(eq136(studioVercelSandbox.projectId, actor.projectId));
-    });
-  }
-});
-
-// server/services/studio-session.ts
-import { TRPCError as TRPCError100 } from "@trpc/server";
-import { generateObject } from "ai";
-import { and as and63, desc as desc26, eq as eq137, inArray as inArray18 } from "drizzle-orm";
-import { z as z107 } from "zod";
-var assertStudioProject, listStudioSessions, createStudioSession, getStudioSession, createStudioChat, getStudioChat, appendStudioChatMessages, autoNameSchema, autoNameStudio, getStudioSandboxRowOptional;
-var init_studio_session2 = __esm({
-  "server/services/studio-session.ts"() {
-    "use strict";
-    init_db();
-    init_schema2();
-    init_project4();
-    init_studio_chat();
-    init_studio_session();
-    init_studio_vercel_sandbox();
-    init_config();
-    init_openrouter();
-    init_studio_vercel_sandbox2();
-    assertStudioProject = async (projectId, organizationId) => {
-      const project = await findProjectById(projectId);
-      if (!organizationId?.trim()) {
-        throw new TRPCError100({
-          code: "PRECONDITION_FAILED",
-          message: "Active organization required"
-        });
-      }
-      assertUserCanAccessProject(project, organizationId);
-      if (project.sourceType !== "studio") {
-        throw new TRPCError100({
-          code: "PRECONDITION_FAILED",
-          message: "Not a Studio project"
-        });
-      }
-      const [row] = await db.select().from(studioSession).where(eq137(studioSession.projectId, projectId)).limit(1);
-      if (!row) {
-        throw new TRPCError100({
-          code: "NOT_FOUND",
-          message: "Studio session not found"
-        });
-      }
-      return { project, session: row };
-    };
-    listStudioSessions = async (scope) => {
-      const rows = await db.select({
-        projectId: studioSession.projectId,
-        name: projects.name,
-        createdAt: studioSession.createdAt,
-        previewUrl: studioVercelSandbox.previewUrl,
-        sandboxStatus: studioVercelSandbox.status
-      }).from(studioSession).innerJoin(projects, eq137(projects.projectId, studioSession.projectId)).leftJoin(
-        studioVercelSandbox,
-        eq137(studioVercelSandbox.projectId, studioSession.projectId)
-      ).where(
-        and63(
-          eq137(studioSession.organizationId, scope.organizationId),
-          eq137(studioSession.createdByUserId, scope.ownerUserId)
-        )
-      ).orderBy(desc26(studioSession.createdAt));
-      const projectIds = rows.map((r) => r.projectId);
-      const chatRows = projectIds.length ? await db.select({
-        id: studioChat.id,
-        projectId: studioChat.projectId,
-        title: studioChat.title,
-        updatedAt: studioChat.updatedAt
-      }).from(studioChat).where(inArray18(studioChat.projectId, projectIds)).orderBy(desc26(studioChat.updatedAt)) : [];
-      const chatsByProject = /* @__PURE__ */ new Map();
-      for (const chat of chatRows) {
-        const list = chatsByProject.get(chat.projectId) ?? [];
-        list.push({
-          id: chat.id,
-          title: chat.title,
-          updatedAt: chat.updatedAt
-        });
-        chatsByProject.set(chat.projectId, list);
-      }
-      return rows.map((row) => ({
-        projectId: row.projectId,
-        name: row.name,
-        createdAt: row.createdAt,
-        previewUrl: row.sandboxStatus === "running" ? row.previewUrl ?? null : null,
-        chats: chatsByProject.get(row.projectId) ?? []
-      }));
-    };
-    createStudioSession = async (scope, input) => {
-      const name = input.name?.trim() || "Untitled site";
-      const { project } = await createProject(
-        {
-          name,
-          description: "Created in Tapehost Studio",
-          sourceType: "studio",
-          buildType: "static"
-        },
-        scope
-      );
-      await db.insert(studioSession).values({
-        projectId: project.projectId,
-        organizationId: scope.organizationId,
-        createdByUserId: scope.ownerUserId
-      });
-      const [initialChat] = await db.insert(studioChat).values({
-        projectId: project.projectId,
-        title: name,
-        messages: []
-      }).returning({ id: studioChat.id, title: studioChat.title });
-      const actor = {
-        userId: scope.ownerUserId,
-        organizationId: scope.organizationId,
-        projectId: project.projectId
-      };
-      let sandbox = null;
-      try {
-        sandbox = await ensureProjectVercelSandbox(actor);
-      } catch (error) {
-        console.warn(
-          "[studio] initial sandbox provisioning failed (user can retry ensureSandbox)",
-          error
-        );
-      }
-      return {
-        projectId: project.projectId,
-        chatId: initialChat.id,
-        name: project.name,
-        previewUrl: sandbox?.url ?? null,
-        sandboxId: sandbox?.sandboxId ?? null
-      };
-    };
-    getStudioSession = async (projectId, organizationId) => {
-      const { project } = await assertStudioProject(projectId, organizationId);
-      const sandbox = await getStudioSandboxRowOptional(projectId);
-      const chats = await db.select({
-        id: studioChat.id,
-        title: studioChat.title,
-        updatedAt: studioChat.updatedAt
-      }).from(studioChat).where(eq137(studioChat.projectId, projectId)).orderBy(desc26(studioChat.updatedAt));
-      return {
-        projectId: project.projectId,
-        name: project.name,
-        previewUrl: sandbox?.status === "running" ? sandbox.previewUrl : null,
-        sandboxId: sandbox?.status === "running" ? sandbox.vercelSandboxId : null,
-        chats
-      };
-    };
-    createStudioChat = async (projectId, organizationId, title) => {
-      await assertStudioProject(projectId, organizationId);
-      const [created] = await db.insert(studioChat).values({
-        projectId,
-        title: title?.trim() || "New chat",
-        messages: []
-      }).returning({
-        id: studioChat.id,
-        projectId: studioChat.projectId,
-        title: studioChat.title,
-        updatedAt: studioChat.updatedAt
-      });
-      return created;
-    };
-    getStudioChat = async (chatId, organizationId) => {
-      const [chat] = await db.select({
-        id: studioChat.id,
-        projectId: studioChat.projectId,
-        title: studioChat.title,
-        messages: studioChat.messages,
-        updatedAt: studioChat.updatedAt
-      }).from(studioChat).where(eq137(studioChat.id, chatId)).limit(1);
-      if (!chat) {
-        throw new TRPCError100({ code: "NOT_FOUND", message: "Chat not found" });
-      }
-      await assertStudioProject(chat.projectId, organizationId);
-      return chat;
-    };
-    appendStudioChatMessages = async (chatId, organizationId, incoming, title) => {
-      const chat = await getStudioChat(chatId, organizationId);
-      const nextMessages = [...chat.messages, ...incoming];
-      const nextTitle = title?.trim() && chat.title === "New chat" ? title.trim() : chat.title;
-      const now = /* @__PURE__ */ new Date();
-      await db.update(studioChat).set({
-        messages: nextMessages,
-        title: nextTitle,
-        updatedAt: now
-      }).where(eq137(studioChat.id, chatId));
-      return { id: chatId, title: nextTitle, messages: nextMessages };
-    };
-    autoNameSchema = z107.object({
-      projectName: z107.string().min(1).max(48).describe("Short 2-4 word brand or site name in Title Case"),
-      chatTitle: z107.string().min(1).max(64).describe("Concise 3-6 word summary of what the user asked for")
-    });
-    autoNameStudio = async (input) => {
-      await assertStudioProject(input.projectId, input.organizationId);
-      const fallback = input.prompt.trim().slice(0, 48).replace(/\s+/g, " ") || "Untitled site";
-      let projectName = fallback;
-      let chatTitle = fallback;
-      try {
-        const { object } = await generateObject({
-          model: createOpenRouter()(studioModel),
-          schema: autoNameSchema,
-          prompt: `Generate a concise project name and chat title for this web app request.
-
-User request: "${input.prompt.slice(0, 400)}"`
-        });
-        if (object.projectName.trim()) projectName = object.projectName.trim();
-        if (object.chatTitle.trim()) chatTitle = object.chatTitle.trim();
-      } catch (error) {
-        console.warn("[studio] autoName fallback:", error);
-      }
-      if (input.renameProject) {
-        await db.update(projects).set({ name: projectName }).where(eq137(projects.projectId, input.projectId));
-      }
-      await db.update(studioChat).set({ title: chatTitle, updatedAt: /* @__PURE__ */ new Date() }).where(
-        and63(
-          eq137(studioChat.id, input.chatId),
-          eq137(studioChat.projectId, input.projectId)
-        )
-      );
-      return { projectName, chatTitle };
-    };
-    getStudioSandboxRowOptional = async (projectId) => {
-      const [row] = await db.select().from(studioVercelSandbox).where(eq137(studioVercelSandbox.projectId, projectId)).limit(1);
-      return row ?? null;
-    };
-  }
-});
-
-// server/services/studio-sandbox-export.ts
-var readText, exportStudioSandboxZip;
-var init_studio_sandbox_export = __esm({
-  "server/services/studio-sandbox-export.ts"() {
-    "use strict";
-    init_studio_actor();
-    init_studio_runtime();
-    init_studio_vercel_sandbox2();
-    readText = async (out) => (await out()).trim();
-    exportStudioSandboxZip = (actor) => runWithStudioActor(actor, async () => {
-      await ensureProjectVercelSandbox(actor);
-      const sandbox = getStudioRuntime().activeSandboxProvider?.sandbox;
-      if (!sandbox) throw new Error("Studio sandbox is not active");
-      const zip = await sandbox.runCommand({
-        cmd: "bash",
-        args: [
-          "-c",
-          `cd /vercel/sandbox && zip -r /tmp/project.zip . -x "node_modules/*" ".git/*" ".next/*" "dist/*" "build/*" "*.log"`
-        ]
-      });
-      if (zip.exitCode !== 0) {
-        throw new Error(await readText(zip.stderr) || "Failed to zip sandbox");
-      }
-      const encoded = await sandbox.runCommand({
-        cmd: "base64",
-        args: ["/tmp/project.zip"]
-      });
-      if (encoded.exitCode !== 0) {
-        throw new Error(
-          await readText(encoded.stderr) || "Failed to read sandbox zip"
-        );
-      }
-      return Buffer.from(await readText(encoded.stdout), "base64");
-    });
-  }
-});
-
-// server/api/routers/studio.ts
-import { TRPCError as TRPCError101 } from "@trpc/server";
-import { z as z108 } from "zod";
-var requireOrg, studioRouter;
-var init_studio = __esm({
-  "server/api/routers/studio.ts"() {
-    "use strict";
-    init_trpc();
-    init_studio_session2();
-    init_studio_vercel_sandbox2();
-    init_studio_sandbox_export();
-    init_deployment3();
-    init_cli_source_staging();
-    init_postgres_deployment_queue();
-    init_schema2();
-    requireOrg = (organizationId) => {
-      if (!organizationId?.trim()) {
-        throw new TRPCError101({
-          code: "PRECONDITION_FAILED",
-          message: "Active organization required"
-        });
-      }
-      return organizationId;
-    };
-    studioRouter = createTRPCRouter({
-      list: protectedProcedure.query(async ({ ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        return listStudioSessions({
-          ownerUserId: ctx.user.id,
-          organizationId
-        });
-      }),
-      create: protectedProcedure.input(
-        z108.object({
-          name: z108.string().min(1).max(128).optional()
-        })
-      ).mutation(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        return createStudioSession(
-          {
-            ownerUserId: ctx.user.id,
-            organizationId
-          },
-          { name: input.name }
-        );
-      }),
-      get: protectedProcedure.input(z108.object({ projectId: z108.string().min(1) })).query(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        return getStudioSession(input.projectId, organizationId);
-      }),
-      createChat: protectedProcedure.input(
-        z108.object({
-          projectId: z108.string().min(1),
-          title: z108.string().min(1).max(128).optional()
-        })
-      ).mutation(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        return createStudioChat(input.projectId, organizationId, input.title);
-      }),
-      getChat: protectedProcedure.input(z108.object({ chatId: z108.string().min(1) })).query(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        return getStudioChat(input.chatId, organizationId);
-      }),
-      appendMessages: protectedProcedure.input(
-        z108.object({
-          chatId: z108.string().min(1),
-          title: z108.string().min(1).max(128).optional(),
-          messages: z108.array(
-            z108.object({
-              id: z108.string().min(1),
-              role: z108.enum(["user", "ai", "system", "error"]),
-              content: z108.string(),
-              files: z108.array(z108.string()).optional()
-            })
-          )
-        })
-      ).mutation(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        return appendStudioChatMessages(
-          input.chatId,
-          organizationId,
-          input.messages,
-          input.title
-        );
-      }),
-      autoName: protectedProcedure.input(
-        z108.object({
-          projectId: z108.string().min(1),
-          chatId: z108.string().min(1),
-          prompt: z108.string().min(1).max(2e3),
-          renameProject: z108.boolean().default(false)
-        })
-      ).mutation(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        return autoNameStudio({
-          projectId: input.projectId,
-          chatId: input.chatId,
-          organizationId,
-          prompt: input.prompt,
-          renameProject: input.renameProject
-        });
-      }),
-      sandbox: protectedProcedure.input(z108.object({ projectId: z108.string().min(1) })).query(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        await assertStudioProject(input.projectId, organizationId);
-        const row = await getStudioSandboxRow(input.projectId);
-        if (!row || row.status !== "running") {
-          return null;
-        }
-        return {
-          sandboxId: row.vercelSandboxId,
-          previewUrl: row.previewUrl,
-          provider: row.provider,
-          lastActivityAt: row.lastActivityAt
-        };
-      }),
-      ensureSandbox: protectedProcedure.input(z108.object({ projectId: z108.string().min(1) })).mutation(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        await assertStudioProject(input.projectId, organizationId);
-        return ensureProjectVercelSandbox({
-          userId: ctx.user.id,
-          organizationId,
-          projectId: input.projectId
-        });
-      }),
-      killSandbox: protectedProcedure.input(z108.object({ projectId: z108.string().min(1) })).mutation(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        await assertStudioProject(input.projectId, organizationId);
-        await killProjectVercelSandbox({
-          userId: ctx.user.id,
-          organizationId,
-          projectId: input.projectId
-        });
-        return { ok: true };
-      }),
-      publish: protectedProcedure.input(apiDeployProject).mutation(async ({ input, ctx }) => {
-        const organizationId = requireOrg(ctx.session.activeOrganizationId);
-        await assertStudioProject(input.projectId, organizationId);
-        const { validateDeploymentGasEnqueue: validateDeploymentGasEnqueue2 } = await Promise.resolve().then(() => (init_validate_deployment_gas_enqueue2(), validate_deployment_gas_enqueue_exports));
-        try {
-          await validateDeploymentGasEnqueue2({
-            projectId: input.projectId,
-            customerUserId: ctx.user.id,
-            gasPreflightAck: input.gasPreflightAck,
-            networkProfile: input.networkProfile
-          });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "deployment gas preflight failed";
-          throw new TRPCError101({
-            code: "PRECONDITION_FAILED",
-            message
-          });
-        }
-        const deployment = await createQueuedDeployment({
-          projectId: input.projectId,
-          title: input.title || "Studio publish",
-          description: input.description || "Published from Studio",
-          targetNetworkProfile: input.networkProfile,
-          source: "studio"
-        });
-        const zip = await exportStudioSandboxZip({
-          userId: ctx.user.id,
-          organizationId,
-          projectId: input.projectId
-        });
-        assertValidCliZipBuffer(zip);
-        await writeStagedCliZip(deployment.deploymentId, zip);
-        if (!await stagedCliZipExists(deployment.deploymentId)) {
-          throw new TRPCError101({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Failed to stage Studio source"
-          });
-        }
-        const { assertMainnetForkDeployRequestedAllowed: assertMainnetForkDeployRequestedAllowed2 } = await Promise.resolve().then(() => (init_deployment_networks2(), deployment_networks_exports));
-        assertMainnetForkDeployRequestedAllowed2(input.networkProfile);
-        const jobData = {
-          projectId: input.projectId,
-          titleLog: input.title || "Studio publish",
-          descriptionLog: "Published from Tapehost Studio",
-          type: "deploy",
-          applicationType: "project",
-          gasPreflightAck: input.gasPreflightAck,
-          networkProfile: input.networkProfile
-        };
-        await enqueuePostgresDeploymentJob(jobData, {
-          deploymentId: deployment.deploymentId
-        });
-        return { deploymentId: deployment.deploymentId };
-      })
-    });
-  }
-});
-
 // server/api/routers/stripe.ts
 var stripeRouter;
 var init_stripe2 = __esm({
@@ -50852,9 +49156,9 @@ var init_stripe2 = __esm({
 });
 
 // server/api/routers/tag.ts
-import { TRPCError as TRPCError102 } from "@trpc/server";
-import { and as and64, eq as eq138 } from "drizzle-orm";
-import { z as z109 } from "zod";
+import { TRPCError as TRPCError100 } from "@trpc/server";
+import { and as and62, eq as eq134 } from "drizzle-orm";
+import { z as z107 } from "zod";
 var tagRouter;
 var init_tag3 = __esm({
   "server/api/routers/tag.ts"() {
@@ -50874,12 +49178,12 @@ var init_tag3 = __esm({
           return newTag[0];
         } catch (error) {
           if (error instanceof Error && error.message.includes("unique_org_tag_name")) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "CONFLICT",
               message: "A tag with this name already exists in your organization"
             });
           }
-          throw new TRPCError102({
+          throw new TRPCError100({
             code: "BAD_REQUEST",
             message: `Error creating tag: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -50889,12 +49193,12 @@ var init_tag3 = __esm({
       all: protectedProcedure.query(async ({ ctx }) => {
         try {
           const organizationTags = await db.query.tags.findMany({
-            where: eq138(tags2.organizationId, ctx.session.activeOrganizationId),
+            where: eq134(tags2.organizationId, ctx.session.activeOrganizationId),
             orderBy: (tags3, { asc: asc8 }) => [asc8(tags3.name)]
           });
           return organizationTags;
         } catch (error) {
-          throw new TRPCError102({
+          throw new TRPCError100({
             code: "INTERNAL_SERVER_ERROR",
             message: `Error fetching tags: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -50904,23 +49208,23 @@ var init_tag3 = __esm({
       one: protectedProcedure.input(apiFindOneTag2).query(async ({ input, ctx }) => {
         try {
           const tag = await db.query.tags.findFirst({
-            where: and64(
-              eq138(tags2.tagId, input.tagId),
-              eq138(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq134(tags2.tagId, input.tagId),
+              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "NOT_FOUND",
               message: "Tag not found"
             });
           }
           return tag;
         } catch (error) {
-          if (error instanceof TRPCError102) {
+          if (error instanceof TRPCError100) {
             throw error;
           }
-          throw new TRPCError102({
+          throw new TRPCError100({
             code: "INTERNAL_SERVER_ERROR",
             message: `Error fetching tag: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -50930,13 +49234,13 @@ var init_tag3 = __esm({
       update: withPermission("tag", "update").input(apiUpdateTag2).mutation(async ({ input, ctx }) => {
         try {
           const existingTag = await db.query.tags.findFirst({
-            where: and64(
-              eq138(tags2.tagId, input.tagId),
-              eq138(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq134(tags2.tagId, input.tagId),
+              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!existingTag) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "NOT_FOUND",
               message: "Tag not found or you don't have permission to update it"
             });
@@ -50944,19 +49248,19 @@ var init_tag3 = __esm({
           const updatedTag = await db.update(tags2).set({
             ...input.name !== void 0 && { name: input.name },
             ...input.color !== void 0 && { color: input.color }
-          }).where(eq138(tags2.tagId, input.tagId)).returning();
+          }).where(eq134(tags2.tagId, input.tagId)).returning();
           return updatedTag[0];
         } catch (error) {
-          if (error instanceof TRPCError102) {
+          if (error instanceof TRPCError100) {
             throw error;
           }
           if (error instanceof Error && error.message.includes("unique_org_tag_name")) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "CONFLICT",
               message: "A tag with this name already exists in your organization"
             });
           }
-          throw new TRPCError102({
+          throw new TRPCError100({
             code: "BAD_REQUEST",
             message: `Error updating tag: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -50966,24 +49270,24 @@ var init_tag3 = __esm({
       remove: withPermission("tag", "delete").input(apiRemoveTag2).mutation(async ({ input, ctx }) => {
         try {
           const existingTag = await db.query.tags.findFirst({
-            where: and64(
-              eq138(tags2.tagId, input.tagId),
-              eq138(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq134(tags2.tagId, input.tagId),
+              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!existingTag) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "NOT_FOUND",
               message: "Tag not found or you don't have permission to delete it"
             });
           }
-          await db.delete(tags2).where(eq138(tags2.tagId, input.tagId));
+          await db.delete(tags2).where(eq134(tags2.tagId, input.tagId));
           return { success: true };
         } catch (error) {
-          if (error instanceof TRPCError102) {
+          if (error instanceof TRPCError100) {
             throw error;
           }
-          throw new TRPCError102({
+          throw new TRPCError100({
             code: "BAD_REQUEST",
             message: `Error deleting tag: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -50991,9 +49295,9 @@ var init_tag3 = __esm({
         }
       }),
       assignToProject: protectedProcedure.input(
-        z109.object({
-          projectId: z109.string().min(1),
-          tagId: z109.string().min(1)
+        z107.object({
+          projectId: z107.string().min(1),
+          tagId: z107.string().min(1)
         })
       ).mutation(async ({ input, ctx }) => {
         try {
@@ -51002,31 +49306,31 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and64(
-              eq138(projects.projectId, input.projectId),
-              eq138(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq134(projects.projectId, input.projectId),
+              eq134(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "NOT_FOUND",
               message: "Project not found or you don't have permission to modify it"
             });
           }
           if (memberRecord.role !== "owner" && memberRecord.role !== "admin" && !memberRecord.accessedProjects.includes(input.projectId)) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "UNAUTHORIZED",
               message: "You don't have access to this project"
             });
           }
           const tag = await db.query.tags.findFirst({
-            where: and64(
-              eq138(tags2.tagId, input.tagId),
-              eq138(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq134(tags2.tagId, input.tagId),
+              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "NOT_FOUND",
               message: "Tag not found or you don't have permission to use it"
             });
@@ -51037,16 +49341,16 @@ var init_tag3 = __esm({
           }).returning();
           return newAssociation[0];
         } catch (error) {
-          if (error instanceof TRPCError102) {
+          if (error instanceof TRPCError100) {
             throw error;
           }
           if (error instanceof Error && error.message.includes("unique_project_tag")) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "CONFLICT",
               message: "This tag is already assigned to this project"
             });
           }
-          throw new TRPCError102({
+          throw new TRPCError100({
             code: "BAD_REQUEST",
             message: `Error assigning tag to project: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -51054,9 +49358,9 @@ var init_tag3 = __esm({
         }
       }),
       removeFromProject: protectedProcedure.input(
-        z109.object({
-          projectId: z109.string().min(1),
-          tagId: z109.string().min(1)
+        z107.object({
+          projectId: z107.string().min(1),
+          tagId: z107.string().min(1)
         })
       ).mutation(async ({ input, ctx }) => {
         try {
@@ -51065,47 +49369,47 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and64(
-              eq138(projects.projectId, input.projectId),
-              eq138(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq134(projects.projectId, input.projectId),
+              eq134(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "NOT_FOUND",
               message: "Project not found or you don't have permission to modify it"
             });
           }
           if (memberRecord.role !== "owner" && memberRecord.role !== "admin" && !memberRecord.accessedProjects.includes(input.projectId)) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "UNAUTHORIZED",
               message: "You don't have access to this project"
             });
           }
           const tag = await db.query.tags.findFirst({
-            where: and64(
-              eq138(tags2.tagId, input.tagId),
-              eq138(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq134(tags2.tagId, input.tagId),
+              eq134(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "NOT_FOUND",
               message: "Tag not found or you don't have permission to use it"
             });
           }
           await db.delete(projectTags2).where(
-            and64(
-              eq138(projectTags2.projectId, input.projectId),
-              eq138(projectTags2.tagId, input.tagId)
+            and62(
+              eq134(projectTags2.projectId, input.projectId),
+              eq134(projectTags2.tagId, input.tagId)
             )
           );
           return { success: true };
         } catch (error) {
-          if (error instanceof TRPCError102) {
+          if (error instanceof TRPCError100) {
             throw error;
           }
-          throw new TRPCError102({
+          throw new TRPCError100({
             code: "BAD_REQUEST",
             message: `Error removing tag from project: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -51113,9 +49417,9 @@ var init_tag3 = __esm({
         }
       }),
       bulkAssign: protectedProcedure.input(
-        z109.object({
-          projectId: z109.string().min(1),
-          tagIds: z109.array(z109.string().min(1))
+        z107.object({
+          projectId: z107.string().min(1),
+          tagIds: z107.array(z107.string().min(1))
         })
       ).mutation(async ({ input, ctx }) => {
         try {
@@ -51124,27 +49428,27 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and64(
-              eq138(projects.projectId, input.projectId),
-              eq138(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and62(
+              eq134(projects.projectId, input.projectId),
+              eq134(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "NOT_FOUND",
               message: "Project not found or you don't have permission to modify it"
             });
           }
           if (memberRecord.role !== "owner" && memberRecord.role !== "admin" && !memberRecord.accessedProjects.includes(input.projectId)) {
-            throw new TRPCError102({
+            throw new TRPCError100({
               code: "UNAUTHORIZED",
               message: "You don't have access to this project"
             });
           }
           if (input.tagIds.length > 0) {
             const tagCount = await db.query.tags.findMany({
-              where: and64(
-                eq138(tags2.organizationId, ctx.session.activeOrganizationId)
+              where: and62(
+                eq134(tags2.organizationId, ctx.session.activeOrganizationId)
               )
             });
             const validTagIds = tagCount.map((tag) => tag.tagId);
@@ -51152,13 +49456,13 @@ var init_tag3 = __esm({
               (id) => !validTagIds.includes(id)
             );
             if (invalidTags.length > 0) {
-              throw new TRPCError102({
+              throw new TRPCError100({
                 code: "NOT_FOUND",
                 message: "One or more tags not found in your organization"
               });
             }
           }
-          await db.delete(projectTags2).where(eq138(projectTags2.projectId, input.projectId));
+          await db.delete(projectTags2).where(eq134(projectTags2.projectId, input.projectId));
           if (input.tagIds.length > 0) {
             await db.insert(projectTags2).values(
               input.tagIds.map((tagId) => ({
@@ -51169,10 +49473,10 @@ var init_tag3 = __esm({
           }
           return { success: true };
         } catch (error) {
-          if (error instanceof TRPCError102) {
+          if (error instanceof TRPCError100) {
             throw error;
           }
-          throw new TRPCError102({
+          throw new TRPCError100({
             code: "BAD_REQUEST",
             message: `Error bulk assigning tags to project: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -51184,13 +49488,13 @@ var init_tag3 = __esm({
 });
 
 // lib/api-keys.ts
-import { z as z110 } from "zod";
+import { z as z108 } from "zod";
 var API_KEY_NAME_MAX_LENGTH, apiKeyNameSchema;
 var init_api_keys = __esm({
   "lib/api-keys.ts"() {
     "use strict";
     API_KEY_NAME_MAX_LENGTH = 32;
-    apiKeyNameSchema = z110.string().min(1, "Name is required").max(
+    apiKeyNameSchema = z108.string().min(1, "Name is required").max(
       API_KEY_NAME_MAX_LENGTH,
       `Name must be at most ${API_KEY_NAME_MAX_LENGTH} characters`
     );
@@ -51198,10 +49502,10 @@ var init_api_keys = __esm({
 });
 
 // server/api/routers/user.ts
-import { TRPCError as TRPCError103 } from "@trpc/server";
+import { TRPCError as TRPCError101 } from "@trpc/server";
 import * as bcrypt5 from "bcrypt";
-import { and as and65, asc as asc5, desc as desc27, eq as eq139, gt as gt3, ne as ne2 } from "drizzle-orm";
-import { z as z111 } from "zod";
+import { and as and63, asc as asc5, desc as desc25, eq as eq135, gt as gt3, ne as ne2 } from "drizzle-orm";
+import { z as z109 } from "zod";
 var apiCreateApiKey, hasRootAccess, userRouter;
 var init_user4 = __esm({
   "server/api/routers/user.ts"() {
@@ -51221,21 +49525,21 @@ var init_user4 = __esm({
     init_account_deletion();
     init_user_contact();
     init_trpc();
-    apiCreateApiKey = z111.object({
+    apiCreateApiKey = z109.object({
       name: apiKeyNameSchema,
-      prefix: z111.string().optional(),
-      expiresIn: z111.number().optional(),
-      metadata: z111.object({
-        organizationId: z111.string()
+      prefix: z109.string().optional(),
+      expiresIn: z109.number().optional(),
+      metadata: z109.object({
+        organizationId: z109.string()
       }),
       // Rate limiting
-      rateLimitEnabled: z111.boolean().optional(),
-      rateLimitTimeWindow: z111.number().optional(),
-      rateLimitMax: z111.number().optional(),
+      rateLimitEnabled: z109.boolean().optional(),
+      rateLimitTimeWindow: z109.number().optional(),
+      rateLimitMax: z109.number().optional(),
       // Request limiting
-      remaining: z111.number().optional(),
-      refillAmount: z111.number().optional(),
-      refillInterval: z111.number().optional()
+      remaining: z109.number().optional(),
+      refillAmount: z109.number().optional(),
+      refillInterval: z109.number().optional()
     });
     hasRootAccess = (ctx) => {
       if (!IS_CLOUD) {
@@ -51247,7 +49551,7 @@ var init_user4 = __esm({
     userRouter = createTRPCRouter({
       all: withPermission("member", "read").query(async ({ ctx }) => {
         return await db.query.member.findMany({
-          where: eq139(member2.organizationId, ctx.session.activeOrganizationId),
+          where: eq135(member2.organizationId, ctx.session.activeOrganizationId),
           with: {
             user: true
           },
@@ -51255,21 +49559,21 @@ var init_user4 = __esm({
         });
       }),
       one: protectedProcedure.input(
-        z111.object({
-          userId: z111.string()
+        z109.object({
+          userId: z109.string()
         })
       ).query(async ({ input, ctx }) => {
         const memberResult = await db.query.member.findFirst({
-          where: and65(
-            eq139(member2.userId, input.userId),
-            eq139(member2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: and63(
+            eq135(member2.userId, input.userId),
+            eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
           ),
           with: {
             user: true
           }
         });
         if (!memberResult) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "NOT_FOUND",
             message: "User not found in this organization"
           });
@@ -51277,7 +49581,7 @@ var init_user4 = __esm({
         if (memberResult.userId !== ctx.user.id && ctx.user.role !== "owner" && ctx.user.role !== "admin") {
           const canUpdate = await hasPermission(ctx, { member: ["update"] });
           if (!canUpdate) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "UNAUTHORIZED",
               message: "You are not authorized to access this user"
             });
@@ -51333,11 +49637,11 @@ var init_user4 = __esm({
         if (IS_SERVERLESS && !organizationId) {
           const base = await findMemberByUserId(ctx.user.id, organizationId);
           const userRow = await db.query.user.findFirst({
-            where: eq139(user2.id, ctx.user.id),
+            where: eq135(user2.id, ctx.user.id),
             ...userProfileWith
           });
           if (!userRow) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "NOT_FOUND",
               message: "User not found"
             });
@@ -51345,9 +49649,9 @@ var init_user4 = __esm({
           return { ...base, user: userRow };
         }
         return await db.query.member.findFirst({
-          where: and65(
-            eq139(member2.userId, ctx.user.id),
-            eq139(member2.organizationId, organizationId)
+          where: and63(
+            eq135(member2.userId, ctx.user.id),
+            eq135(member2.organizationId, organizationId)
           ),
           with: {
             user: userProfileWith
@@ -51366,9 +49670,9 @@ var init_user4 = __esm({
       getBackups: adminProcedure.query(async ({ ctx }) => {
         try {
           const memberResult = await db.query.member.findFirst({
-            where: and65(
-              eq139(member2.userId, ctx.user.id),
-              eq139(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and63(
+              eq135(member2.userId, ctx.user.id),
+              eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
             ),
             with: {
               user: {
@@ -51387,7 +49691,7 @@ var init_user4 = __esm({
           return memberResult?.user;
         } catch (error) {
           console.error("Failed to retrieve backups:", error);
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "INTERNAL_SERVER_ERROR",
             message: "Failed to retrieve backups"
           });
@@ -51396,9 +49700,9 @@ var init_user4 = __esm({
       getServerMetrics: withPermission("monitoring", "read").query(
         async ({ ctx }) => {
           const memberResult = await db.query.member.findFirst({
-            where: and65(
-              eq139(member2.userId, ctx.user.id),
-              eq139(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and63(
+              eq135(member2.userId, ctx.user.id),
+              eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
             ),
             with: {
               user: true
@@ -51410,30 +49714,30 @@ var init_user4 = __esm({
       update: protectedProcedure.input(apiUpdateUser2).mutation(async ({ input, ctx }) => {
         if (input.password || input.currentPassword) {
           const currentAuth = await db.query.account.findFirst({
-            where: eq139(account2.userId, ctx.user.id)
+            where: eq135(account2.userId, ctx.user.id)
           });
           const correctPassword = bcrypt5.compareSync(
             input.currentPassword || "",
             currentAuth?.password || ""
           );
           if (!correctPassword) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "BAD_REQUEST",
               message: "Current password is incorrect"
             });
           }
           if (!input.password) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "BAD_REQUEST",
               message: "New password is required"
             });
           }
           await db.update(account2).set({
             password: bcrypt5.hashSync(input.password, 10)
-          }).where(eq139(account2.userId, ctx.user.id));
+          }).where(eq135(account2.userId, ctx.user.id));
           await db.delete(session2).where(
-            and65(
-              eq139(session2.userId, ctx.user.id),
+            and63(
+              eq135(session2.userId, ctx.user.id),
               ne2(session2.id, ctx.session.id)
             )
           );
@@ -51448,7 +49752,7 @@ var init_user4 = __esm({
           });
           return result;
         } catch (error) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "BAD_REQUEST",
             message: error instanceof Error ? error.message : "Failed to update user"
           });
@@ -51466,21 +49770,21 @@ var init_user4 = __esm({
           userAgent: session2.userAgent,
           createdAt: session2.createdAt,
           expiresAt: session2.expiresAt
-        }).from(session2).innerJoin(user2, eq139(session2.userId, user2.id)).innerJoin(
+        }).from(session2).innerJoin(user2, eq135(session2.userId, user2.id)).innerJoin(
           member2,
-          and65(
-            eq139(member2.userId, session2.userId),
-            eq139(member2.organizationId, ctx.session.activeOrganizationId)
+          and63(
+            eq135(member2.userId, session2.userId),
+            eq135(member2.organizationId, ctx.session.activeOrganizationId)
           )
-        ).where(isOwner ? void 0 : eq139(session2.userId, ctx.user.id)).orderBy(desc27(session2.createdAt));
+        ).where(isOwner ? void 0 : eq135(session2.userId, ctx.user.id)).orderBy(desc25(session2.createdAt));
         return sessions.map((s) => ({
           ...s,
           isCurrent: s.id === ctx.session.id
         }));
       }),
       revokeSession: protectedProcedure.input(
-        z111.object({
-          sessionId: z111.string()
+        z109.object({
+          sessionId: z109.string()
         })
       ).mutation(async ({ input, ctx }) => {
         const isOwner = ctx.user.role === "owner";
@@ -51488,32 +49792,32 @@ var init_user4 = __esm({
           id: session2.id,
           userId: session2.userId,
           userEmail: user2.email
-        }).from(session2).innerJoin(user2, eq139(session2.userId, user2.id)).innerJoin(
+        }).from(session2).innerJoin(user2, eq135(session2.userId, user2.id)).innerJoin(
           member2,
-          and65(
-            eq139(member2.userId, session2.userId),
-            eq139(member2.organizationId, ctx.session.activeOrganizationId)
+          and63(
+            eq135(member2.userId, session2.userId),
+            eq135(member2.organizationId, ctx.session.activeOrganizationId)
           )
-        ).where(eq139(session2.id, input.sessionId));
+        ).where(eq135(session2.id, input.sessionId));
         if (!targetSession) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "NOT_FOUND",
             message: "Session not found"
           });
         }
         if (targetSession.id === ctx.session.id) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "BAD_REQUEST",
             message: "Cannot revoke your own session. Use logout instead."
           });
         }
         if (!isOwner && targetSession.userId !== ctx.user.id) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "You can only revoke your own sessions"
           });
         }
-        await db.delete(session2).where(eq139(session2.id, input.sessionId));
+        await db.delete(session2).where(eq135(session2.id, input.sessionId));
         await audit(ctx, {
           action: "logout",
           resourceType: "session",
@@ -51537,45 +49841,45 @@ var init_user4 = __esm({
         }
       ),
       remove: protectedProcedure.input(
-        z111.object({
-          userId: z111.string()
+        z109.object({
+          userId: z109.string()
         })
       ).mutation(async ({ input, ctx }) => {
         if (IS_CLOUD) {
           return true;
         }
         if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "Only owners or admins can delete users"
           });
         }
         const targetMember = await db.query.member.findFirst({
-          where: and65(
-            eq139(member2.userId, input.userId),
-            eq139(member2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: and63(
+            eq135(member2.userId, input.userId),
+            eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
           )
         });
         if (!targetMember) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "NOT_FOUND",
             message: "Target user is not a member of this organization"
           });
         }
         if (targetMember.role === "owner") {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "You cannot delete the organization owner"
           });
         }
         if (targetMember.role === "admin" && input.userId === ctx.user.id) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "Admins cannot delete themselves. Ask the owner or another admin."
           });
         }
         if (ctx.user.role === "admin" && targetMember.role === "admin") {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "Only the organization owner can delete admins. Admins can only delete members."
           });
@@ -51592,21 +49896,21 @@ var init_user4 = __esm({
         const credential = await findCredentialAccount(ctx.user.id);
         return !!credential?.password;
       }),
-      requestAccountDeletionCode: protectedProcedure.input(z111.object({ password: z111.string().optional() })).mutation(async ({ ctx, input }) => {
+      requestAccountDeletionCode: protectedProcedure.input(z109.object({ password: z109.string().optional() })).mutation(async ({ ctx, input }) => {
         await assertSelfServiceAccountDeletionAllowed(ctx);
         if (!isDeliverableUserEmail(ctx.user.email)) {
           const primary = (await db.query.user.findFirst({
-            where: eq139(user2.id, ctx.user.id),
+            where: eq135(user2.id, ctx.user.id),
             columns: { primaryWalletAddress: true }
           }))?.primaryWalletAddress;
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "BAD_REQUEST",
             message: primary ? "Confirm account deletion by signing with your linked wallet in the dialog below." : "Add a contact email in profile settings, or link a wallet, before deleting your account."
           });
         }
         const credential = await findCredentialAccount(ctx.user.id);
         if (credential?.password && !bcrypt5.compareSync(input.password ?? "", credential.password)) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "BAD_REQUEST",
             message: "The password is incorrect"
           });
@@ -51621,14 +49925,14 @@ var init_user4 = __esm({
           });
         } catch (error) {
           console.error(error);
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "INTERNAL_SERVER_ERROR",
             message: "The confirmation email could not be sent"
           });
         }
         return { expiresInMinutes: ACCOUNT_DELETION_CODE_TTL_MINUTES };
       }),
-      deleteAccount: protectedProcedure.input(z111.object({ code: z111.string().min(1) })).mutation(async ({ ctx, input }) => {
+      deleteAccount: protectedProcedure.input(z109.object({ code: z109.string().min(1) })).mutation(async ({ ctx, input }) => {
         await assertSelfServiceAccountDeletionAllowed(ctx);
         const { requestedAt } = await consumeAccountDeletionCode(
           ctx.user.id,
@@ -51642,25 +49946,25 @@ var init_user4 = __esm({
         });
         return deleteAccount(ctx.user.id, ctx.user.id, { requestedAt });
       }),
-      deleteAccountByEmail: protectedProcedure.input(z111.object({ email: z111.string().email() })).mutation(async ({ ctx, input }) => {
+      deleteAccountByEmail: protectedProcedure.input(z109.object({ email: z109.string().email() })).mutation(async ({ ctx, input }) => {
         if (!hasRootAccess(ctx)) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "Only the root account can delete accounts by email"
           });
         }
         const target = await db.query.user.findFirst({
-          where: eq139(user2.email, input.email.trim().toLowerCase()),
+          where: eq135(user2.email, input.email.trim().toLowerCase()),
           columns: { id: true }
         });
         if (!target) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "NOT_FOUND",
             message: "No account found with that email"
           });
         }
         if (getRootAdminIds().includes(target.id)) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "BAD_REQUEST",
             message: "The root account cannot be deleted"
           });
@@ -51676,7 +49980,7 @@ var init_user4 = __esm({
             ctx.session?.activeOrganizationId || ""
           );
           if (organization5?.ownerId !== ctx.user.ownerId) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "UNAUTHORIZED",
               message: "You are not allowed to assign permissions"
             });
@@ -51690,9 +49994,9 @@ var init_user4 = __esm({
             ...licensed && accessedGitProviders !== void 0 ? { accessedGitProviders } : {},
             ...licensed && accessedServers !== void 0 ? { accessedServers } : {}
           }).where(
-            and65(
-              eq139(member2.userId, input.id),
-              eq139(
+            and63(
+              eq135(member2.userId, input.id),
+              eq135(
                 member2.organizationId,
                 ctx.session?.activeOrganizationId || ""
               )
@@ -51713,10 +50017,10 @@ var init_user4 = __esm({
           return [];
         }
         return await db.query.invitation.findMany({
-          where: and65(
-            eq139(invitation2.email, ctx.user.email),
+          where: and63(
+            eq135(invitation2.email, ctx.user.email),
             gt3(invitation2.expiresAt, /* @__PURE__ */ new Date()),
-            eq139(invitation2.status, "pending")
+            eq135(invitation2.status, "pending")
           ),
           with: {
             organization: true
@@ -51728,11 +50032,11 @@ var init_user4 = __esm({
         return listTeamNotificationsForOrgOwner2(ctx.user.id);
       }),
       getContainerMetrics: withPermission("monitoring", "read").input(
-        z111.object({
-          url: z111.string(),
-          token: z111.string(),
-          appName: z111.string(),
-          dataPoints: z111.string()
+        z109.object({
+          url: z109.string(),
+          token: z109.string(),
+          appName: z109.string(),
+          dataPoints: z109.string()
         })
       ).query(async ({ input, ctx }) => {
         try {
@@ -51780,27 +50084,27 @@ var init_user4 = __esm({
         return "token";
       }),
       deleteApiKey: protectedProcedure.input(
-        z111.object({
-          apiKeyId: z111.string()
+        z109.object({
+          apiKeyId: z109.string()
         })
       ).mutation(async ({ input, ctx }) => {
         try {
           const apiKeyToDelete = await db.query.apikey.findFirst({
-            where: eq139(apikey2.id, input.apiKeyId)
+            where: eq135(apikey2.id, input.apiKeyId)
           });
           if (!apiKeyToDelete) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "NOT_FOUND",
               message: "API key not found"
             });
           }
           if (apiKeyToDelete.referenceId !== ctx.user.id) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "UNAUTHORIZED",
               message: "You are not authorized to delete this API key"
             });
           }
-          await db.delete(apikey2).where(eq139(apikey2.id, input.apiKeyId));
+          await db.delete(apikey2).where(eq135(apikey2.id, input.apiKeyId));
           await audit(ctx, {
             action: "delete",
             resourceType: "user",
@@ -51815,13 +50119,13 @@ var init_user4 = __esm({
       createApiKey: protectedProcedure.input(apiCreateApiKey).mutation(async ({ input, ctx }) => {
         if (input.metadata?.organizationId) {
           const userMember = await db.query.member.findFirst({
-            where: and65(
-              eq139(member2.organizationId, input.metadata.organizationId),
-              eq139(member2.userId, ctx.user.id)
+            where: and63(
+              eq135(member2.organizationId, input.metadata.organizationId),
+              eq135(member2.userId, ctx.user.id)
             )
           });
           if (!userMember) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "FORBIDDEN",
               message: "You are not a member of this organization"
             });
@@ -51842,50 +50146,50 @@ var init_user4 = __esm({
         return apiKey2;
       }),
       checkUserOrganizations: protectedProcedure.input(
-        z111.object({
-          userId: z111.string()
+        z109.object({
+          userId: z109.string()
         })
       ).query(async ({ input, ctx }) => {
         if (input.userId !== ctx.user.id) {
           const targetMember = await db.query.member.findFirst({
-            where: and65(
-              eq139(member2.userId, input.userId),
-              eq139(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and63(
+              eq135(member2.userId, input.userId),
+              eq135(member2.organizationId, ctx.session?.activeOrganizationId || "")
             )
           });
           if (!targetMember) {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "FORBIDDEN",
               message: "User is not a member of your active organization"
             });
           }
           if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-            throw new TRPCError103({
+            throw new TRPCError101({
               code: "FORBIDDEN",
               message: "Only admins and owners can check other users' organizations"
             });
           }
         }
         const organizations = await db.query.member.findMany({
-          where: eq139(member2.userId, input.userId)
+          where: eq135(member2.userId, input.userId)
         });
         return organizations.length;
       }),
       createUserWithCredentials: withPermission("member", "create").input(apiCreateUserWithCredentials2).mutation(async ({ input, ctx }) => {
         if (IS_CLOUD) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "Creating users with initial credentials is only available in self-hosted mode"
           });
         }
         if (!ctx.session.activeOrganizationId) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "BAD_REQUEST",
             message: "Active organization is required"
           });
         }
         if (input.role === "owner") {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "Cannot create a user with the owner role"
           });
@@ -51898,9 +50202,9 @@ var init_user4 = __esm({
         });
       }),
       sendInvitation: withPermission("member", "create").input(
-        z111.object({
-          invitationId: z111.string().min(1),
-          notificationId: z111.string().min(1)
+        z109.object({
+          invitationId: z109.string().min(1),
+          notificationId: z109.string().min(1)
         })
       ).mutation(async ({ input, ctx }) => {
         if (IS_CLOUD) {
@@ -51910,10 +50214,10 @@ var init_user4 = __esm({
         const email3 = notification.email;
         const resend3 = notification.resend;
         const currentInvitation = await db.query.invitation.findFirst({
-          where: eq139(invitation2.id, input.invitationId)
+          where: eq135(invitation2.id, input.invitationId)
         });
         if (!email3 && !resend3) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "NOT_FOUND",
             message: "Email provider not found"
           });
@@ -51960,7 +50264,7 @@ var init_user4 = __esm({
       }),
       getBookmarkedTemplates: protectedProcedure.query(async ({ ctx }) => {
         const result = await db.query.user.findFirst({
-          where: eq139(user2.id, ctx.user.id),
+          where: eq135(user2.id, ctx.user.id),
           columns: { bookmarkedTemplates: true }
         });
         return result?.bookmarkedTemplates ?? [];
@@ -51968,7 +50272,7 @@ var init_user4 = __esm({
       walletLinkStatus: protectedProcedure.query(async ({ ctx }) => {
         const current = await findUserById(ctx.user.id);
         if (!current) {
-          throw new TRPCError103({ code: "NOT_FOUND", message: "User not found" });
+          throw new TRPCError101({ code: "NOT_FOUND", message: "User not found" });
         }
         const auth2 = await summarizeWalletLinkAuth(ctx.user.id);
         const primary = current.primaryWalletAddress;
@@ -51986,13 +50290,13 @@ var init_user4 = __esm({
       unlinkWallet: protectedProcedure.mutation(async ({ ctx }) => {
         const auth2 = await summarizeWalletLinkAuth(ctx.user.id);
         if (auth2.walletAccounts.length === 0) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "BAD_REQUEST",
             message: "No wallet is linked to this account"
           });
         }
         if (!auth2.canUnlinkWallet) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "FORBIDDEN",
             message: "Cannot unlink your only sign-in method. Add a password, passkey, or SSO login first."
           });
@@ -52000,12 +50304,12 @@ var init_user4 = __esm({
         const walletAccountId = auth2.walletAccounts[0]?.accountId;
         const parsed = walletAccountId ? parseSiweAccountId(walletAccountId) : null;
         await db.delete(account2).where(
-          and65(
-            eq139(account2.userId, ctx.user.id),
-            eq139(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID)
+          and63(
+            eq135(account2.userId, ctx.user.id),
+            eq135(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID)
           )
         );
-        await db.update(user2).set({ primaryWalletAddress: null }).where(eq139(user2.id, ctx.user.id));
+        await db.update(user2).set({ primaryWalletAddress: null }).where(eq135(user2.id, ctx.user.id));
         await audit(ctx, {
           action: "update",
           resourceType: "user",
@@ -52018,7 +50322,7 @@ var init_user4 = __esm({
       walletProfileOnboardingStatus: protectedProcedure.query(async ({ ctx }) => {
         const current = await findUserById(ctx.user.id);
         if (!current) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "NOT_FOUND",
             message: "User not found"
           });
@@ -52037,22 +50341,22 @@ var init_user4 = __esm({
         return { ok: true };
       }),
       completeWalletProfileOnboarding: protectedProcedure.input(
-        z111.object({
-          firstName: z111.string().max(120).optional(),
-          lastName: z111.string().max(120).optional(),
-          email: z111.string().trim().email().optional(),
-          image: z111.string().optional()
+        z109.object({
+          firstName: z109.string().max(120).optional(),
+          lastName: z109.string().max(120).optional(),
+          email: z109.string().trim().email().optional(),
+          image: z109.string().optional()
         })
       ).mutation(async ({ ctx, input }) => {
         const current = await findUserById(ctx.user.id);
         if (!current) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "NOT_FOUND",
             message: "User not found"
           });
         }
         if (current.onboardingStep !== TAPEHOST_WALLET_PROFILE_ONBOARDING_STEP) {
-          throw new TRPCError103({
+          throw new TRPCError101({
             code: "BAD_REQUEST",
             message: "Wallet profile onboarding is not pending"
           });
@@ -52067,18 +50371,18 @@ var init_user4 = __esm({
         return { ok: true };
       }),
       toggleTemplateBookmark: protectedProcedure.input(
-        z111.object({
-          templateId: z111.string().min(1)
+        z109.object({
+          templateId: z109.string().min(1)
         })
       ).mutation(async ({ input, ctx }) => {
         const result = await db.query.user.findFirst({
-          where: eq139(user2.id, ctx.user.id),
+          where: eq135(user2.id, ctx.user.id),
           columns: { bookmarkedTemplates: true }
         });
         const current = result?.bookmarkedTemplates ?? [];
         const isBookmarked = current.includes(input.templateId);
         const updated = isBookmarked ? current.filter((id) => id !== input.templateId) : [...current, input.templateId];
-        await db.update(user2).set({ bookmarkedTemplates: updated }).where(eq139(user2.id, ctx.user.id));
+        await db.update(user2).set({ bookmarkedTemplates: updated }).where(eq135(user2.id, ctx.user.id));
         return { isBookmarked: !isBookmarked };
       })
     });
@@ -52108,7 +50412,6 @@ var init_root = __esm({
     init_whitelabeling2();
     init_project5();
     init_settings2();
-    init_studio();
     init_stripe2();
     init_tag3();
     init_user4();
@@ -52129,7 +50432,6 @@ var init_root = __esm({
       organization: organizationRouter,
       project: projectRouter,
       settings: settingsRouter,
-      studio: studioRouter,
       stripe: stripeRouter,
       tag: tagRouter,
       user: userRouter,
@@ -52154,7 +50456,7 @@ __export(refreshToken_exports, {
   getProviderByHeader: () => getProviderByHeader,
   logWebhookError: () => logWebhookError
 });
-import { eq as eq140 } from "drizzle-orm";
+import { eq as eq136 } from "drizzle-orm";
 async function handler2(req, res) {
   const { refreshToken } = req.query;
   try {
@@ -52163,7 +50465,7 @@ async function handler2(req, res) {
       return;
     }
     const application = await db.query.applications.findFirst({
-      where: eq140(applications2.refreshToken, refreshToken),
+      where: eq136(applications2.refreshToken, refreshToken),
       with: {
         environment: {
           with: {
@@ -52794,7 +51096,7 @@ var init_server_setup_failed = __esm({
 
 // server/utils/first-server.ts
 import { render as render13 } from "@react-email/components";
-import { and as and69, eq as eq145, lt as lt3, or as or10, sql as sql30 } from "drizzle-orm";
+import { and as and67, eq as eq141, lt as lt3, or as or10, sql as sql30 } from "drizzle-orm";
 import { Client as Client10 } from "ssh2";
 var MIN_MEMORY_MB, MIN_DISK_GB, FAILED_EMAIL_INTERVAL_MS, REQUIREMENTS_TIMEOUT_MS, REQUIREMENTS_MAX_OUTPUT, REQUIREMENTS_COMMAND, readRequirements, checkServerRequirements, ensureServerSlot, prepareFirstServer, sendServerSetupFailedEmail;
 var init_first_server = __esm({
@@ -52903,7 +51205,7 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
       organizationId
     }) => {
       const kind = await checkServerRequirements(target) ?? (await ensureServerSlot(ownerId, organizationId) ? null : "limit");
-      await db.update(user2).set({ serverConnectFailure: kind }).where(eq145(user2.id, userId));
+      await db.update(user2).set({ serverConnectFailure: kind }).where(eq141(user2.id, userId));
       if (!kind) {
         void captureEvent({
           distinctId: userId,
@@ -52925,8 +51227,8 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
     };
     sendServerSetupFailedEmail = async (userId, ownerId, kind) => {
       const [recipient] = await db.update(user2).set({ serverSetupFailedEmailAt: /* @__PURE__ */ new Date() }).where(
-        and69(
-          eq145(user2.id, userId),
+        and67(
+          eq141(user2.id, userId),
           or10(
             sql30`${user2.serverSetupFailedEmailAt} is null`,
             lt3(
@@ -52959,7 +51261,7 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
 });
 
 // server/utils/connect-server.ts
-import { and as and70, eq as eq146, isNull as isNull14 } from "drizzle-orm";
+import { and as and68, eq as eq142, isNull as isNull14 } from "drizzle-orm";
 var canOwnerCreateMoreServers, createServerWithSideEffects, resolveConnectToken, SETUP_LOG_BYTES, registerConnectedServer;
 var init_connect_server = __esm({
   "server/utils/connect-server.ts"() {
@@ -53017,7 +51319,7 @@ var init_connect_server = __esm({
       const payload = decodeConnectToken(token);
       if (!payload) return { status: "invalid" };
       const sshKey = await db.query.sshKeys.findFirst({
-        where: eq146(sshKeys2.sshKeyId, payload.sshKeyId)
+        where: eq142(sshKeys2.sshKeyId, payload.sshKeyId)
       });
       if (!sshKey) return { status: "invalid" };
       const status = verifyConnectToken(token, sshKey.privateKey);
@@ -53065,7 +51367,7 @@ var init_connect_server = __esm({
         };
       }
       const org = await db.query.organization.findFirst({
-        where: eq146(organization2.id, organizationId),
+        where: eq142(organization2.id, organizationId),
         columns: { ownerId: true }
       });
       if (!org) {
@@ -53075,12 +51377,12 @@ var init_connect_server = __esm({
         };
       }
       const [claimed] = await db.update(sshKeys2).set({ lastUsedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(
-        and70(eq146(sshKeys2.sshKeyId, sshKey.sshKeyId), isNull14(sshKeys2.lastUsedAt))
+        and68(eq142(sshKeys2.sshKeyId, sshKey.sshKeyId), isNull14(sshKeys2.lastUsedAt))
       ).returning({ sshKeyId: sshKeys2.sshKeyId });
       if (!claimed) {
         return { status: 409, message: "This command was already used." };
       }
-      const releaseCommand = () => db.update(sshKeys2).set({ lastUsedAt: null }).where(eq146(sshKeys2.sshKeyId, sshKey.sshKeyId));
+      const releaseCommand = () => db.update(sshKeys2).set({ lastUsedAt: null }).where(eq142(sshKeys2.sshKeyId, sshKey.sshKeyId));
       let newServer;
       try {
         if (IS_CLOUD && payload.onboarding) {
@@ -53228,7 +51530,7 @@ __export(refreshToken_exports2, {
   config: () => config4,
   default: () => handler13
 });
-import { eq as eq147 } from "drizzle-orm";
+import { eq as eq143 } from "drizzle-orm";
 async function handler13(req, res) {
   const { refreshToken } = req.query;
   try {
@@ -53237,7 +51539,7 @@ async function handler13(req, res) {
       return;
     }
     const composeResult = await db.query.compose.findFirst({
-      where: eq147(compose2.refreshToken, refreshToken),
+      where: eq143(compose2.refreshToken, refreshToken),
       with: {
         environment: {
           with: {
@@ -53425,7 +51727,7 @@ var init_refreshToken2 = __esm({
 });
 
 // server/wss/container-ownership.ts
-import { eq as eq154 } from "drizzle-orm";
+import { eq as eq149 } from "drizzle-orm";
 import { quote as quote65 } from "shell-quote";
 var OWNERSHIP_LABELS, SERVICE_TABLES, findService, findServiceAppName, inspect, taskBelongsToApp, containerBelongsToService;
 var init_container_ownership = __esm({
@@ -53451,7 +51753,7 @@ var init_container_ownership = __esm({
     ];
     findService = async (serviceId) => {
       for (const { table, id } of SERVICE_TABLES) {
-        const [row] = await db.select({ appName: table.appName, serverId: table.serverId }).from(table).where(eq154(id, serviceId)).limit(1);
+        const [row] = await db.select({ appName: table.appName, serverId: table.serverId }).from(table).where(eq149(id, serviceId)).limit(1);
         if (row) return row;
       }
     };
@@ -53791,13 +52093,13 @@ Container closed with code: ${code}
                     } else {
                       command = message;
                     }
-                    const text113 = command.toString();
-                    const resize = parseResizeMessage(text113);
+                    const text110 = command.toString();
+                    const resize = parseResizeMessage(text110);
                     if (resize) {
                       stream.setWindow(resize.rows, resize.cols, 0, 0);
                       return;
                     }
-                    stream.write(text113);
+                    stream.write(text110);
                   } catch (error) {
                     const errorMessage = error?.message;
                     ws.send(errorMessage);
@@ -53848,13 +52150,13 @@ Container closed with code: ${exitCode}
                 } else {
                   command = message;
                 }
-                const text113 = command.toString();
-                const resize = parseResizeMessage(text113);
+                const text110 = command.toString();
+                const resize = parseResizeMessage(text110);
                 if (resize) {
                   ptyProcess.resize(resize.cols, resize.rows);
                   return;
                 }
-                ptyProcess.write(text113);
+                ptyProcess.write(text110);
               } catch (error) {
                 const errorMessage = error?.message;
                 ws.send(errorMessage);
@@ -54256,7 +52558,7 @@ var init_listen_deployment = __esm({
 
 // server/wss/sandbox-exec.ts
 import { WebSocketServer as WebSocketServer7 } from "ws";
-import { z as z114 } from "zod";
+import { z as z111 } from "zod";
 var execMessage, send, setupSandboxExecWebSocketServer;
 var init_sandbox_exec = __esm({
   "server/wss/sandbox-exec.ts"() {
@@ -54265,7 +52567,7 @@ var init_sandbox_exec = __esm({
     init_permission();
     init_schema2();
     execMessage = apiExecSandbox2.omit({ sandboxId: true }).extend({
-      type: z114.literal("exec")
+      type: z111.literal("exec")
     });
     send = (ws, message) => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
@@ -54564,7 +52866,7 @@ init_db();
 init_schema2();
 init_queueSetup();
 init_deploy();
-import { and as and66, eq as eq141, inArray as inArray19 } from "drizzle-orm";
+import { and as and64, eq as eq137, inArray as inArray18 } from "drizzle-orm";
 
 // src/next-api/pages/deploy/github-webhook-verify.ts
 import { Webhooks } from "@octokit/webhooks";
@@ -54633,7 +52935,7 @@ async function handler3(req, res) {
     return;
   }
   const githubResults = await db.query.github.findMany({
-    where: eq141(github.githubInstallationId, String(githubBody.installation.id))
+    where: eq137(github.githubInstallationId, String(githubBody.installation.id))
   });
   if (githubResults.length === 0) {
     res.status(400).json({ message: "Github Installation not found" });
@@ -54684,13 +52986,13 @@ async function handler3(req, res) {
       const deploymentTitle = `Tag created: ${tagName}`;
       const deploymentHash = extractHash(req.headers, githubBody);
       const apps = await db.query.applications.findMany({
-        where: and66(
-          eq141(applications2.sourceType, "github"),
-          eq141(applications2.autoDeploy, true),
-          eq141(applications2.triggerType, "tag"),
-          eq141(applications2.repository, repository),
-          eq141(applications2.owner, owner),
-          inArray19(applications2.githubId, verifiedGithubIds)
+        where: and64(
+          eq137(applications2.sourceType, "github"),
+          eq137(applications2.autoDeploy, true),
+          eq137(applications2.triggerType, "tag"),
+          eq137(applications2.repository, repository),
+          eq137(applications2.owner, owner),
+          inArray18(applications2.githubId, verifiedGithubIds)
         )
       });
       for (const app of apps) {
@@ -54719,13 +53021,13 @@ async function handler3(req, res) {
         );
       }
       const composeApps = await db.query.compose.findMany({
-        where: and66(
-          eq141(compose2.sourceType, "github"),
-          eq141(compose2.autoDeploy, true),
-          eq141(compose2.triggerType, "tag"),
-          eq141(compose2.repository, repository),
-          eq141(compose2.owner, owner),
-          inArray19(compose2.githubId, verifiedGithubIds)
+        where: and64(
+          eq137(compose2.sourceType, "github"),
+          eq137(compose2.autoDeploy, true),
+          eq137(compose2.triggerType, "tag"),
+          eq137(compose2.repository, repository),
+          eq137(compose2.owner, owner),
+          inArray18(compose2.githubId, verifiedGithubIds)
         )
       });
       for (const composeApp of composeApps) {
@@ -54781,14 +53083,14 @@ async function handler3(req, res) {
         ...commit.removed || []
       ]);
       const apps = await db.query.applications.findMany({
-        where: and66(
-          eq141(applications2.sourceType, "github"),
-          eq141(applications2.autoDeploy, true),
-          eq141(applications2.triggerType, "push"),
-          eq141(applications2.branch, branchName),
-          eq141(applications2.repository, repository),
-          eq141(applications2.owner, owner),
-          inArray19(applications2.githubId, verifiedGithubIds)
+        where: and64(
+          eq137(applications2.sourceType, "github"),
+          eq137(applications2.autoDeploy, true),
+          eq137(applications2.triggerType, "push"),
+          eq137(applications2.branch, branchName),
+          eq137(applications2.repository, repository),
+          eq137(applications2.owner, owner),
+          inArray18(applications2.githubId, verifiedGithubIds)
         )
       });
       for (const app of apps) {
@@ -54824,14 +53126,14 @@ async function handler3(req, res) {
         );
       }
       const composeApps = await db.query.compose.findMany({
-        where: and66(
-          eq141(compose2.sourceType, "github"),
-          eq141(compose2.autoDeploy, true),
-          eq141(compose2.triggerType, "push"),
-          eq141(compose2.branch, branchName),
-          eq141(compose2.repository, repository),
-          eq141(compose2.owner, owner),
-          inArray19(compose2.githubId, verifiedGithubIds)
+        where: and64(
+          eq137(compose2.sourceType, "github"),
+          eq137(compose2.autoDeploy, true),
+          eq137(compose2.triggerType, "push"),
+          eq137(compose2.branch, branchName),
+          eq137(compose2.repository, repository),
+          eq137(compose2.owner, owner),
+          inArray18(compose2.githubId, verifiedGithubIds)
         )
       });
       for (const composeApp of composeApps) {
@@ -54917,13 +53219,13 @@ async function handler3(req, res) {
         return;
       }
       const apps = await db.query.applications.findMany({
-        where: and66(
-          eq141(applications2.sourceType, "github"),
-          eq141(applications2.repository, repository),
-          eq141(applications2.branch, branch),
-          eq141(applications2.isPreviewDeploymentsActive, true),
-          eq141(applications2.owner, owner),
-          inArray19(applications2.githubId, verifiedGithubIds)
+        where: and64(
+          eq137(applications2.sourceType, "github"),
+          eq137(applications2.repository, repository),
+          eq137(applications2.branch, branch),
+          eq137(applications2.isPreviewDeploymentsActive, true),
+          eq137(applications2.owner, owner),
+          inArray18(applications2.githubId, verifiedGithubIds)
         ),
         with: {
           previewDeployments: true
@@ -55158,7 +53460,7 @@ init_github_installation_display();
 init_github_setup_state();
 init_platform_github();
 init_public_app_url();
-import { and as and67, eq as eq142, ne as ne3 } from "drizzle-orm";
+import { and as and65, eq as eq138, ne as ne3 } from "drizzle-orm";
 import { Octokit as Octokit6 } from "octokit";
 async function handler6(req, res) {
   const { code, state, installation_id, githubUrl } = req.query;
@@ -55245,7 +53547,7 @@ async function handler6(req, res) {
         });
       }
       const rows = await db.query.github.findMany({
-        where: eq142(github.githubAppId, cfg.githubAppId),
+        where: eq138(github.githubAppId, cfg.githubAppId),
         with: { gitProvider: true }
       });
       const orgProvider = rows.find(
@@ -55259,7 +53561,7 @@ async function handler6(req, res) {
       githubId = orgProvider.githubId;
     }
     const provider = await db.query.github.findFirst({
-      where: eq142(github.githubId, githubId),
+      where: eq138(github.githubId, githubId),
       with: { gitProvider: true }
     });
     if (!provider) {
@@ -55269,8 +53571,8 @@ async function handler6(req, res) {
       return res.status(403).json({ error: "Forbidden" });
     }
     const duplicateInstallation = await db.query.github.findFirst({
-      where: and67(
-        eq142(github.githubInstallationId, installationIdStr),
+      where: and65(
+        eq138(github.githubInstallationId, installationIdStr),
         ne3(github.githubId, githubId)
       ),
       with: { gitProvider: true }
@@ -55288,7 +53590,7 @@ async function handler6(req, res) {
     }
     await db.update(github).set({
       githubInstallationId: installationIdStr
-    }).where(eq142(github.githubId, githubId)).returning();
+    }).where(eq138(github.githubId, githubId)).returning();
     await syncGitProviderNameFromInstallation(
       provider.gitProvider.gitProviderId,
       installationIdStr
@@ -55574,27 +53876,27 @@ init_server4();
 init_db();
 init_schema2();
 import { buffer } from "node:stream/consumers";
-import { and as and68, eq as eq144 } from "drizzle-orm";
+import { and as and66, eq as eq140 } from "drizzle-orm";
 import Stripe2 from "stripe";
 
 // server/utils/stripe-subscription-servers.ts
 init_db();
 init_schema2();
-import { asc as asc6, eq as eq143 } from "drizzle-orm";
+import { asc as asc6, eq as eq139 } from "drizzle-orm";
 var activateServer = async (serverId) => {
-  await db.update(server2).set({ serverStatus: "active" }).where(eq143(server2.serverId, serverId));
+  await db.update(server2).set({ serverStatus: "active" }).where(eq139(server2.serverId, serverId));
 };
 var deactivateServer = async (serverId) => {
-  await db.update(server2).set({ serverStatus: "inactive" }).where(eq143(server2.serverId, serverId));
+  await db.update(server2).set({ serverStatus: "inactive" }).where(eq139(server2.serverId, serverId));
 };
 var findServersByUserIdSorted = async (userId) => {
   const organizations = await db.query.organization.findMany({
-    where: eq143(organization2.ownerId, userId)
+    where: eq139(organization2.ownerId, userId)
   });
   const servers = [];
   for (const org of organizations) {
     const serversByOrg = await db.query.server.findMany({
-      where: eq143(server2.organizationId, org.id),
+      where: eq139(server2.organizationId, org.id),
       orderBy: asc6(server2.createdAt)
     });
     servers.push(...serversByOrg);
@@ -55918,7 +54220,7 @@ async function handler11(req, res) {
         stripeCustomerId: session3.customer,
         stripeSubscriptionId: session3.subscription,
         serversQuantity
-      }).where(and68(eq144(user2.id, adminId), eq144(user2.isEnterpriseCloud, false))).returning();
+      }).where(and66(eq140(user2.id, adminId), eq140(user2.isEnterpriseCloud, false))).returning();
       const admin2 = await findUserById(adminId);
       if (!admin2) {
         return res.status(400).send("Webhook Error: Admin not found");
@@ -55952,9 +54254,9 @@ async function handler11(req, res) {
         stripeSubscriptionId: newSubscription.id,
         stripeCustomerId: newSubscription.customer
       }).where(
-        and68(
-          eq144(user2.stripeCustomerId, newSubscription.customer),
-          eq144(user2.isEnterpriseCloud, false)
+        and66(
+          eq140(user2.stripeCustomerId, newSubscription.customer),
+          eq140(user2.isEnterpriseCloud, false)
         )
       ).returning();
       break;
@@ -55973,7 +54275,7 @@ async function handler11(req, res) {
       await db.update(user2).set({
         stripeSubscriptionId: null,
         serversQuantity: 0
-      }).where(eq144(user2.id, admin2.id));
+      }).where(eq140(user2.id, admin2.id));
       const otherActive = await stripe.subscriptions.list({
         customer: newSubscription.customer,
         status: "active",
@@ -56022,11 +54324,11 @@ async function handler11(req, res) {
         const serversQuantity = getSubscriptionServersQuantity(
           newSubscription?.items?.data ?? []
         );
-        await db.update(user2).set({ serversQuantity, stripeSubscriptionId: newSubscription.id }).where(eq144(user2.id, admin2.id));
+        await db.update(user2).set({ serversQuantity, stripeSubscriptionId: newSubscription.id }).where(eq140(user2.id, admin2.id));
         await updateServersBasedOnQuantity(admin2.id, serversQuantity);
       } else {
         await disableServers(admin2.id);
-        await db.update(user2).set({ serversQuantity: 0 }).where(eq144(user2.id, admin2.id));
+        await db.update(user2).set({ serversQuantity: 0 }).where(eq140(user2.id, admin2.id));
       }
       break;
     }
@@ -56055,7 +54357,7 @@ async function handler11(req, res) {
       const serversQuantity = getSubscriptionServersQuantity(
         subscription?.items?.data ?? []
       );
-      await db.update(user2).set({ serversQuantity, stripeSubscriptionId: subscription.id }).where(eq144(user2.id, admin2.id));
+      await db.update(user2).set({ serversQuantity, stripeSubscriptionId: subscription.id }).where(eq140(user2.id, admin2.id));
       await updateServersBasedOnQuantity(admin2.id, serversQuantity);
       if (admin2.sendInvoiceNotifications) {
         await sendInvoiceEmail(newInvoice, admin2);
@@ -56084,7 +54386,7 @@ async function handler11(req, res) {
         }
         await db.update(user2).set({
           serversQuantity: 0
-        }).where(eq144(user2.id, admin2.id));
+        }).where(eq140(user2.id, admin2.id));
         await disableServers(admin2.id);
       }
       break;
@@ -56101,9 +54403,9 @@ async function handler11(req, res) {
         stripeSubscriptionId: null,
         serversQuantity: 0
       }).where(
-        and68(
-          eq144(user2.stripeCustomerId, customer.id),
-          eq144(user2.isEnterpriseCloud, false)
+        and66(
+          eq140(user2.stripeCustomerId, customer.id),
+          eq140(user2.isEnterpriseCloud, false)
         )
       );
       break;
@@ -56115,17 +54417,17 @@ async function handler11(req, res) {
 }
 var disableServers = async (userId) => {
   const organizations = await db.query.organization.findMany({
-    where: eq144(organization2.ownerId, userId)
+    where: eq140(organization2.ownerId, userId)
   });
   for (const org of organizations) {
     await db.update(server2).set({
       serverStatus: "inactive"
-    }).where(eq144(server2.organizationId, org.id));
+    }).where(eq140(server2.organizationId, org.id));
   }
 };
 var findUserByStripeCustomerId = async (stripeCustomerId) => {
   const userResult = await db.query.user.findFirst({
-    where: eq144(user2.stripeCustomerId, stripeCustomerId)
+    where: eq140(user2.stripeCustomerId, stripeCustomerId)
   });
   return userResult;
 };
@@ -56398,52 +54700,10 @@ var failDeploymentWorkerJob = async (input) => {
 init_db();
 init_schema2();
 init_serverless();
-import { and as and71, eq as eq148 } from "drizzle-orm";
+import { and as and69, eq as eq144 } from "drizzle-orm";
 init_postgres_deployment_queue();
 init_reconcile_stuck_deployments();
 init_deployment_logs();
-
-// server/queues/deployment-queue-retry.ts
-init_deployment_networks2();
-var DEFAULT_MAX_ATTEMPTS = 8;
-function resolveDeploymentQueueMaxAttempts(env = process.env) {
-  const raw = env.TAPEHOST_DEPLOYMENT_QUEUE_MAX_ATTEMPTS?.trim();
-  if (!raw) {
-    return DEFAULT_MAX_ATTEMPTS;
-  }
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < 1) {
-    return DEFAULT_MAX_ATTEMPTS;
-  }
-  return Math.floor(n);
-}
-function isNonRetryableDispatchError(message) {
-  const m = message.trim();
-  if (!m) {
-    return false;
-  }
-  if (m === MAINNET_DEPLOY_UNAVAILABLE_MESSAGE) {
-    return true;
-  }
-  const prefixes = [
-    "Remote worker supports GitHub source only",
-    "buildType must be static",
-    "Unsupported job type",
-    "invalid queue payload",
-    "invalid payload json",
-    "Project not found"
-  ];
-  return prefixes.some((p) => m.startsWith(p) || m.includes(p));
-}
-function shouldTerminalQueueFailure(input) {
-  const max2 = input.maxAttempts ?? resolveDeploymentQueueMaxAttempts(input.env);
-  if (input.attempt >= max2) {
-    return true;
-  }
-  return isNonRetryableDispatchError(input.message);
-}
-
-// server/queues/deployment-dispatch.ts
 var requeueClaim = async (queueId, deploymentId, message) => {
   await db.update(deploymentQueue2).set({
     status: "queued",
@@ -56452,14 +54712,14 @@ var requeueClaim = async (queueId, deploymentId, message) => {
     leaseExpiresAt: null,
     workerId: null,
     lastError: message
-  }).where(eq148(deploymentQueue2.queueId, queueId));
+  }).where(eq144(deploymentQueue2.queueId, queueId));
   await db.update(deployments).set({
     status: "queued",
     startedAt: null
   }).where(
-    and71(
-      eq148(deployments.deploymentId, deploymentId),
-      eq148(deployments.status, "running")
+    and69(
+      eq144(deployments.deploymentId, deploymentId),
+      eq144(deployments.status, "running")
     )
   );
 };
@@ -56476,7 +54736,6 @@ var dispatchClaimedJobsToBuildService = async (batch = 5) => {
   let claimed = 0;
   let dispatched = 0;
   let requeued = 0;
-  let failed = 0;
   const errors = [];
   for (let i = 0; i < batch; i++) {
     const job = await claimDeploymentWorkerJob(`cron-tick-${i}`);
@@ -56515,11 +54774,11 @@ var dispatchClaimedJobsToBuildService = async (batch = 5) => {
       });
       clearTimeout(t2);
       if (res.status !== 202 && !res.ok) {
-        const text113 = await res.text();
-        throw new Error(`build-service ${res.status}: ${text113.slice(0, 400)}`);
+        const text110 = await res.text();
+        throw new Error(`build-service ${res.status}: ${text110.slice(0, 400)}`);
       }
       accepted = true;
-      await db.update(deploymentQueue2).set({ dispatchedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq148(deploymentQueue2.queueId, job.queueId));
+      await db.update(deploymentQueue2).set({ dispatchedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq144(deploymentQueue2.queueId, job.queueId));
       try {
         await appendDeploymentLogChunks(job.deploymentId, [
           "Dispatched to tapehost-build"
@@ -56535,24 +54794,12 @@ var dispatchClaimedJobsToBuildService = async (batch = 5) => {
       const message = err instanceof Error ? err.message : String(err);
       errors.push(message);
       if (!accepted) {
-        if (shouldTerminalQueueFailure({
-          message,
-          attempt: job.attempt
-        })) {
-          await terminalPostgresDeploymentJob(
-            job.queueId,
-            job.deploymentId,
-            err instanceof Error ? err : new Error(message)
-          );
-          failed += 1;
-        } else {
-          await requeueClaim(job.queueId, job.deploymentId, message);
-          requeued += 1;
-        }
+        await requeueClaim(job.queueId, job.deploymentId, message);
+        requeued += 1;
       }
     }
   }
-  return { claimed, dispatched, requeued, failed, errors };
+  return { claimed, dispatched, requeued, errors };
 };
 
 // server/internal/deployment-worker-routes.ts
@@ -56642,27 +54889,17 @@ var registerDeploymentWorkerRoutes = (app) => {
     authorizeDeploymentWorker,
     async (req, res) => {
       const body = req.body;
-      if (!body.queueId || !body.deploymentId || !body.publish) {
+      if (!body.queueId || !body.deploymentId || !body.applicationId || !body.publish) {
         res.status(400).json({ error: "missing fields" });
         return;
       }
-      if (!body.applicationId?.trim()) {
-        res.status(400).json({ error: "missing applicationId" });
-        return;
-      }
-      try {
-        await completeDeploymentWorkerJob({
-          queueId: body.queueId,
-          deploymentId: body.deploymentId,
-          applicationId: body.applicationId,
-          publish: body.publish
-        });
-        res.json({ ok: true });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        console.error("[deployment-worker/complete]", message);
-        res.status(500).json({ error: message });
-      }
+      await completeDeploymentWorkerJob({
+        queueId: body.queueId,
+        deploymentId: body.deploymentId,
+        applicationId: body.applicationId,
+        publish: body.publish
+      });
+      res.json({ ok: true });
     }
   );
   app.post(
@@ -56696,17 +54933,17 @@ init_legacy_transaction2();
 init_lifecycle_events2();
 init_manager2();
 import { createHash as createHash9 } from "node:crypto";
-import { eq as eq152 } from "drizzle-orm";
+import { eq as eq148 } from "drizzle-orm";
 
 // server/lib/operator-wallet/publishing-job-auth.ts
 init_deployment_queue2();
 init_signing_errors2();
-import { and as and72, eq as eq149 } from "drizzle-orm";
+import { and as and70, eq as eq145 } from "drizzle-orm";
 async function assertActivePublishingJobAuthorization(database, input) {
   const rows = await database.select().from(deploymentQueue2).where(
-    and72(
-      eq149(deploymentQueue2.queueId, input.queueId),
-      eq149(deploymentQueue2.deploymentId, input.deploymentId)
+    and70(
+      eq145(deploymentQueue2.queueId, input.queueId),
+      eq145(deploymentQueue2.deploymentId, input.deploymentId)
     )
   ).limit(1);
   const row = rows[0];
@@ -56747,15 +54984,15 @@ async function assertActivePublishingJobAuthorization(database, input) {
 init_operator_wallet2();
 init_operator_wallet3();
 init_signing_errors();
-import { eq as eq151 } from "drizzle-orm";
-import { getAddress as getAddress10 } from "viem";
+import { eq as eq147 } from "drizzle-orm";
+import { getAddress as getAddress9 } from "viem";
 
 // ../../packages/server/src/lib/tapekit-operator-delegation/load-deweb-context.ts
 init_deployment();
 init_network5();
 init_snapshot();
-import { and as and73, desc as desc28, eq as eq150, isNotNull as isNotNull12 } from "drizzle-orm";
-import { getAddress as getAddress9 } from "viem";
+import { and as and71, desc as desc26, eq as eq146, isNotNull as isNotNull12 } from "drizzle-orm";
+import { getAddress as getAddress8 } from "viem";
 
 // ../../packages/server/src/lib/tapekit-operator-delegation/errors.ts
 var TapekitOperatorDelegationError = class extends Error {
@@ -56768,12 +55005,12 @@ var TapekitOperatorDelegationError = class extends Error {
 // ../../packages/server/src/lib/tapekit-operator-delegation/load-deweb-context.ts
 async function loadDewebPublishingContextForApplication(database, applicationId) {
   const row = await database.query.deployments.findFirst({
-    where: and73(
-      eq150(deployments.applicationId, applicationId),
-      eq150(deployments.status, "done"),
+    where: and71(
+      eq146(deployments.applicationId, applicationId),
+      eq146(deployments.status, "done"),
       isNotNull12(deployments.dewebPublish)
     ),
-    orderBy: desc28(deployments.finishedAt)
+    orderBy: desc26(deployments.finishedAt)
   });
   const snap = normalizeDewebPublishSnapshot(row?.dewebPublish);
   if (!snap?.container) {
@@ -56796,20 +55033,20 @@ async function loadDewebPublishingContextForApplication(database, applicationId)
   return {
     networkProfile,
     chainId: snap.chainId,
-    container: getAddress9(snap.container),
-    processor: getAddress9(snap.processor),
+    container: getAddress8(snap.container),
+    processor: getAddress8(snap.processor),
     tokenId: snap.tokenId,
-    siteRegistry: getAddress9(snap.siteRegistry)
+    siteRegistry: getAddress8(snap.siteRegistry)
   };
 }
 async function loadDewebPublishingContextForProject(database, projectId) {
   const row = await database.query.deployments.findFirst({
-    where: and73(
-      eq150(deployments.projectId, projectId),
-      eq150(deployments.status, "done"),
+    where: and71(
+      eq146(deployments.projectId, projectId),
+      eq146(deployments.status, "done"),
       isNotNull12(deployments.dewebPublish)
     ),
-    orderBy: desc28(deployments.finishedAt)
+    orderBy: desc26(deployments.finishedAt)
   });
   const snap = normalizeDewebPublishSnapshot(row?.dewebPublish);
   if (!snap?.container) {
@@ -56832,10 +55069,10 @@ async function loadDewebPublishingContextForProject(database, projectId) {
   return {
     networkProfile,
     chainId: snap.chainId,
-    container: getAddress9(snap.container),
-    processor: getAddress9(snap.processor),
+    container: getAddress8(snap.container),
+    processor: getAddress8(snap.processor),
     tokenId: snap.tokenId,
-    siteRegistry: getAddress9(snap.siteRegistry)
+    siteRegistry: getAddress8(snap.siteRegistry)
   };
 }
 
@@ -56844,7 +55081,7 @@ init_chain_client();
 init_on_chain();
 async function assertOperatorPublishingAuthorized(input) {
   const walletRows = await input.database.select().from(operatorWallets).where(
-    eq151(operatorWallets.customerUserId, input.customerUserId)
+    eq147(operatorWallets.customerUserId, input.customerUserId)
   ).limit(1);
   const wallet = walletRows[0];
   if (!wallet || wallet.status !== OPERATOR_WALLET_STATUS_ACTIVE2) {
@@ -56852,7 +55089,7 @@ async function assertOperatorPublishingAuthorized(input) {
       "active operator wallet required for publishing"
     );
   }
-  if (getAddress10(wallet.operatorAddress).toLowerCase() !== input.operatorAddress.toLowerCase()) {
+  if (getAddress9(wallet.operatorAddress).toLowerCase() !== input.operatorAddress.toLowerCase()) {
     throw new OperatorWalletSigningUnauthorizedError(
       "operator wallet address mismatch"
     );
@@ -56879,7 +55116,7 @@ async function assertOperatorPublishingAuthorized(input) {
     processor: context.processor,
     tokenId: BigInt(context.tokenId)
   });
-  if (getAddress10(holder).toLowerCase() === input.operatorAddress.toLowerCase()) {
+  if (getAddress9(holder).toLowerCase() === input.operatorAddress.toLowerCase()) {
     return;
   }
   throw new OperatorWalletSigningUnauthorizedError(
@@ -56890,7 +55127,7 @@ async function assertOperatorPublishingAuthorized(input) {
 // server/lib/operator-wallet/signing-operations.ts
 init_operator_wallet();
 init_signing_errors2();
-import { getAddress as getAddress11 } from "viem";
+import { getAddress as getAddress10 } from "viem";
 function parseOperatorSigningAllowedDestinations(env = process.env) {
   const raw = env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]?.trim();
   if (!raw) {
@@ -56902,7 +55139,7 @@ function parseOperatorSigningAllowedDestinations(env = process.env) {
     if (!trimmed) {
       continue;
     }
-    out.add(getAddress11(trimmed).toLowerCase());
+    out.add(getAddress10(trimmed).toLowerCase());
   }
   return out;
 }
@@ -56963,7 +55200,7 @@ var OperatorWalletSigningService = class {
       request3.applicationId,
       this.database
     );
-    const walletRows = await this.database.select().from(operatorWallets2).where(eq152(operatorWallets2.id, request3.operatorWalletId)).limit(1);
+    const walletRows = await this.database.select().from(operatorWallets2).where(eq148(operatorWallets2.id, request3.operatorWalletId)).limit(1);
     const wallet = walletRows[0];
     if (!wallet) {
       throw new OperatorWalletNotFoundError2();
@@ -56995,7 +55232,7 @@ var OperatorWalletSigningService = class {
       this.allowedDestinations
     );
     const digest = signingRequestDigest(request3);
-    const existing = await this.database.select().from(operatorSigningReceipts2).where(eq152(operatorSigningReceipts2.requestDigest, digest)).limit(1);
+    const existing = await this.database.select().from(operatorSigningReceipts2).where(eq148(operatorSigningReceipts2.requestDigest, digest)).limit(1);
     if (existing[0]) {
       if (existing[0].queueId !== request3.queueId || existing[0].operatorWalletId !== request3.operatorWalletId) {
         throw new OperatorWalletSigningReplayError();
@@ -57073,47 +55310,47 @@ function resolveOperatorSigningBearerToken() {
 // server/internal/operator-signing-routes.ts
 init_signing_errors2();
 init_errors2();
-import { z as z112 } from "zod";
-var legacyTransactionSchema = z112.object({
-  type: z112.literal("legacy"),
-  chainId: z112.number().int().positive(),
-  nonce: z112.number().int().nonnegative(),
-  to: z112.string().min(1),
-  data: z112.string().min(1),
-  value: z112.string().min(1),
-  gas: z112.string().min(1),
-  gasPrice: z112.string().min(1)
+import { z as z110 } from "zod";
+var legacyTransactionSchema = z110.object({
+  type: z110.literal("legacy"),
+  chainId: z110.number().int().positive(),
+  nonce: z110.number().int().nonnegative(),
+  to: z110.string().min(1),
+  data: z110.string().min(1),
+  value: z110.string().min(1),
+  gas: z110.string().min(1),
+  gasPrice: z110.string().min(1)
 });
-var eip1559TransactionSchema = z112.object({
-  type: z112.literal("eip1559"),
-  chainId: z112.number().int().positive(),
-  nonce: z112.number().int().nonnegative(),
-  to: z112.string().min(1),
-  data: z112.string().min(1),
-  value: z112.string().min(1),
-  gas: z112.string().min(1),
-  maxFeePerGas: z112.string().min(1),
-  maxPriorityFeePerGas: z112.string().min(1)
+var eip1559TransactionSchema = z110.object({
+  type: z110.literal("eip1559"),
+  chainId: z110.number().int().positive(),
+  nonce: z110.number().int().nonnegative(),
+  to: z110.string().min(1),
+  data: z110.string().min(1),
+  value: z110.string().min(1),
+  gas: z110.string().min(1),
+  maxFeePerGas: z110.string().min(1),
+  maxPriorityFeePerGas: z110.string().min(1)
 });
-var bindIntentSchema = z112.object({
-  tapeName: z112.string().min(1),
-  container: z112.string().min(1),
-  tokenId: z112.string().min(1),
-  cpuIndex: z112.number().int().nonnegative(),
-  months: z112.number().int().min(1).max(120),
-  domainBinding: z112.string().min(1),
-  expectedValueWei: z112.string().min(1),
-  processor: z112.string().min(1),
-  operatorAddress: z112.string().min(1)
+var bindIntentSchema = z110.object({
+  tapeName: z110.string().min(1),
+  container: z110.string().min(1),
+  tokenId: z110.string().min(1),
+  cpuIndex: z110.number().int().nonnegative(),
+  months: z110.number().int().min(1).max(120),
+  domainBinding: z110.string().min(1),
+  expectedValueWei: z110.string().min(1),
+  processor: z110.string().min(1),
+  operatorAddress: z110.string().min(1)
 });
-var signingBodySchema = z112.object({
-  queueId: z112.string().min(1),
-  deploymentId: z112.string().min(1),
-  applicationId: z112.string().min(1),
-  operatorWalletId: z112.string().min(1),
-  chainId: z112.number().int().positive(),
-  operationType: z112.string().min(1),
-  transaction: z112.discriminatedUnion("type", [
+var signingBodySchema = z110.object({
+  queueId: z110.string().min(1),
+  deploymentId: z110.string().min(1),
+  applicationId: z110.string().min(1),
+  operatorWalletId: z110.string().min(1),
+  chainId: z110.number().int().positive(),
+  operationType: z110.string().min(1),
+  transaction: z110.discriminatedUnion("type", [
     eip1559TransactionSchema,
     legacyTransactionSchema
   ]),
@@ -57237,7 +55474,7 @@ init_deployment3();
 init_project4();
 init_cli_source_staging();
 import express2 from "express";
-import { TRPCError as TRPCError104 } from "@trpc/server";
+import { TRPCError as TRPCError102 } from "@trpc/server";
 var upload = express2.raw({
   type: "application/zip",
   limit: cliSourceMaxBytes()
@@ -57282,9 +55519,9 @@ function registerCliDeployRoutes(app) {
           return;
         }
         const project = await findProjectById(deployment.projectId);
-        if (project.sourceType !== "cli" && project.sourceType !== "studio") {
+        if (project.sourceType !== "cli") {
           res.status(409).json({
-            message: "This project does not use zip source uploads"
+            message: "This project does not use CLI source uploads"
           });
           return;
         }
@@ -57296,7 +55533,7 @@ function registerCliDeployRoutes(app) {
         await writeStagedCliZip(deploymentId, body);
         res.json({ ok: true, deploymentId, bytes: body.length });
       } catch (error) {
-        if (error instanceof TRPCError104) {
+        if (error instanceof TRPCError102) {
           res.status(error.code === "UNAUTHORIZED" ? 401 : 400).json({
             message: error.message
           });
@@ -57311,3440 +55548,6 @@ function registerCliDeployRoutes(app) {
   );
 }
 
-// server/studio/register-studio-routes.ts
-init_auth();
-init_project4();
-
-// server/studio/app-route-bridge.ts
-import { NextRequest } from "next/server";
-var createNextRequest = (req) => {
-  const url = `${req.protocol}://${req.get("host") ?? "localhost"}${req.originalUrl}`;
-  const headers = new Headers();
-  for (const [key, value] of Object.entries(req.headers)) {
-    if (value === void 0) continue;
-    if (Array.isArray(value)) {
-      for (const v of value) headers.append(key, v);
-    } else {
-      headers.set(key, value);
-    }
-  }
-  let body;
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    const raw = req.rawBody;
-    if (raw !== void 0) {
-      body = raw;
-    } else if (req.body !== void 0 && req.body !== null) {
-      body = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
-      if (!headers.has("content-type")) {
-        headers.set("content-type", "application/json");
-      }
-    }
-  }
-  return new NextRequest(url, { method: req.method, headers, body });
-};
-var pipeWebResponse = async (res, webResponse) => {
-  res.status(webResponse.status);
-  for (const [key, value] of webResponse.headers.entries()) {
-    if (key.toLowerCase() === "transfer-encoding") continue;
-    res.setHeader(key, value);
-  }
-  if (!webResponse.body) {
-    res.end();
-    return;
-  }
-  const reader = webResponse.body.getReader();
-  try {
-    for (; ; ) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      res.write(Buffer.from(value));
-    }
-  } finally {
-    res.end();
-  }
-};
-var wrapAppRouteHandler = (handler14) => {
-  return (req, res) => {
-    void (async () => {
-      try {
-        const nextReq = createNextRequest(req);
-        const webResponse = await handler14(nextReq);
-        await pipeWebResponse(res, webResponse);
-      } catch (error) {
-        if (!res.headersSent) {
-          res.status(500).json({
-            error: error instanceof Error ? error.message : "Studio route failed"
-          });
-        }
-      }
-    })();
-  };
-};
-
-// server/studio/register-studio-routes.ts
-init_studio_actor();
-
-// server/studio/handlers/apply-ai-code-stream/route.ts
-import { NextResponse } from "next/server";
-
-// server/studio/lib/morph-fast-apply.ts
-function normalizeProjectPath(inputPath) {
-  let normalizedPath = inputPath.trim();
-  if (normalizedPath.startsWith("/")) normalizedPath = normalizedPath.slice(1);
-  const configFiles = /* @__PURE__ */ new Set([
-    "tailwind.config.js",
-    "vite.config.js",
-    "package.json",
-    "package-lock.json",
-    "tsconfig.json",
-    "postcss.config.js"
-  ]);
-  const fileName = normalizedPath.split("/").pop() || "";
-  if (!normalizedPath.startsWith("src/") && !normalizedPath.startsWith("public/") && normalizedPath !== "index.html" && !configFiles.has(fileName)) {
-    normalizedPath = "src/" + normalizedPath;
-  }
-  const fullPath = `/home/user/app/${normalizedPath}`;
-  return { normalizedPath, fullPath };
-}
-async function morphChatCompletionsCreate(payload) {
-  if (!process.env.MORPH_API_KEY) throw new Error("MORPH_API_KEY is not set");
-  const res = await fetch("https://api.morphllm.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${process.env.MORPH_API_KEY}`
-    },
-    body: JSON.stringify(payload)
-  });
-  if (!res.ok) {
-    const text113 = await res.text();
-    throw new Error(`Morph API error ${res.status}: ${text113}`);
-  }
-  return res.json();
-}
-function parseMorphEdits(text113) {
-  const edits = [];
-  const editRegex = /<edit\s+target_file="([^"]+)">([\s\S]*?)<\/edit>/g;
-  let match;
-  while ((match = editRegex.exec(text113)) !== null) {
-    const targetFile = match[1].trim();
-    const inner = match[2];
-    const instrMatch = inner.match(/<instructions>([\s\S]*?)<\/instructions>/);
-    const updateMatch = inner.match(/<update>([\s\S]*?)<\/update>/);
-    const instructions = instrMatch ? instrMatch[1].trim() : "";
-    const update = updateMatch ? updateMatch[1].trim() : "";
-    if (targetFile && update) {
-      edits.push({ targetFile, instructions, update });
-    }
-  }
-  return edits;
-}
-async function readFileFromSandbox(sandbox, normalizedPath, fullPath) {
-  if (global.sandboxState?.fileCache?.files?.[normalizedPath]?.content) {
-    return global.sandboxState.fileCache.files[normalizedPath].content;
-  }
-  if (sandbox?.files?.read) {
-    return await sandbox.files.read(fullPath);
-  }
-  if (typeof sandbox?.runCommand === "function") {
-    try {
-      const res = await sandbox.runCommand(`cat ${normalizedPath}`);
-      if (res && typeof res.stdout === "string") {
-        return res.stdout;
-      }
-    } catch {
-    }
-    try {
-      const resAbs = await sandbox.runCommand(`cat ${fullPath}`);
-      if (resAbs && typeof resAbs.stdout === "string") {
-        return resAbs.stdout;
-      }
-    } catch {
-    }
-  }
-  if (sandbox?.commands?.run) {
-    const result = await sandbox.commands.run(`cat ${fullPath}`, { cwd: "/home/user/app", timeout: 30 });
-    if (result?.exitCode === 0 && typeof result?.stdout === "string") {
-      return result.stdout;
-    }
-  }
-  throw new Error(`Unable to read file: ${normalizedPath}`);
-}
-async function writeFileToSandbox(sandbox, normalizedPath, fullPath, content) {
-  if (typeof sandbox?.writeFile === "function") {
-    await sandbox.writeFile(normalizedPath, content);
-    return;
-  }
-  if (typeof sandbox?.runCommand === "function") {
-    const dir = normalizedPath.includes("/") ? normalizedPath.substring(0, normalizedPath.lastIndexOf("/")) : "";
-    if (dir) {
-      try {
-        await sandbox.runCommand(`mkdir -p ${dir}`);
-      } catch {
-      }
-    }
-    const heredoc = `bash -lc 'cat > ${normalizedPath} <<"EOF"
-${content.replace(/\\/g, "\\\\").replace(/\n/g, "\n").replace(/\$/g, "$")}
-EOF'`;
-    const result = await sandbox.runCommand(heredoc);
-    if (result?.stdout || result?.stderr) {
-    }
-    return;
-  }
-  if (sandbox?.files?.write) {
-    await sandbox.files.write(fullPath, content);
-  } else if (sandbox?.runCode) {
-    const escaped = content.replace(/\\/g, "\\\\").replace(/"""/g, '"""');
-    await sandbox.runCode(`
-import os
-os.makedirs(os.path.dirname("${fullPath}"), exist_ok=True)
-with open("${fullPath}", 'w') as f:
-    f.write("""${escaped}""")
-print("WROTE:${fullPath}")
-    `);
-  } else if (sandbox?.commands?.run) {
-    const result = await sandbox.commands.run(`bash -lc 'mkdir -p "$(dirname "${fullPath}")" && cat > "${fullPath}" << EOF
-${content}
-EOF'`, { cwd: "/home/user/app", timeout: 60 });
-    if (result?.exitCode !== 0) {
-      throw new Error(`Failed to write file via shell: ${normalizedPath}`);
-    }
-  } else {
-    throw new Error("No available method to write files to sandbox");
-  }
-  if (global.sandboxState?.fileCache) {
-    global.sandboxState.fileCache.files[normalizedPath] = {
-      content,
-      lastModified: Date.now()
-    };
-  }
-  if (global.existingFiles) {
-    global.existingFiles.add(normalizedPath);
-  }
-}
-async function applyMorphEditToFile(params) {
-  try {
-    if (!process.env.MORPH_API_KEY) {
-      return { success: false, error: "MORPH_API_KEY not set" };
-    }
-    const { normalizedPath, fullPath } = normalizeProjectPath(params.targetPath);
-    const initialCode = await readFileFromSandbox(params.sandbox, normalizedPath, fullPath);
-    const resp = await morphChatCompletionsCreate({
-      model: "morph-v3-large",
-      messages: [
-        {
-          role: "user",
-          content: `<instruction>${params.instructions || ""}</instruction>
-<code>${initialCode}</code>
-<update>${params.updateSnippet}</update>`
-        }
-      ]
-    });
-    const mergedCode = resp?.choices?.[0]?.message?.content || "";
-    if (!mergedCode) {
-      return { success: false, error: "Morph returned empty content", normalizedPath };
-    }
-    await writeFileToSandbox(params.sandbox, normalizedPath, fullPath, mergedCode);
-    return { success: true, normalizedPath, mergedCode };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-// server/studio/handlers/apply-ai-code-stream/route.ts
-init_studio_runtime();
-init_studio_actor();
-init_studio_vercel_sandbox2();
-function parseAIResponse(response) {
-  const sections = {
-    files: [],
-    commands: [],
-    packages: [],
-    structure: null,
-    explanation: "",
-    template: ""
-  };
-  function extractPackagesFromCode(content) {
-    const packages = [];
-    const importRegex = /import\s+(?:(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+|\w+))*\s+from\s+)?['"]([^'"]+)['"]/g;
-    let importMatch;
-    while ((importMatch = importRegex.exec(content)) !== null) {
-      const importPath = importMatch[1];
-      if (!importPath.startsWith(".") && !importPath.startsWith("/") && importPath !== "react" && importPath !== "react-dom" && !importPath.startsWith("@/")) {
-        const packageName = importPath.startsWith("@") ? importPath.split("/").slice(0, 2).join("/") : importPath.split("/")[0];
-        if (!packages.includes(packageName)) {
-          packages.push(packageName);
-          if (packageName === "react-router-dom" || packageName.includes("router") || packageName.includes("icon")) {
-            console.log(`[apply-ai-code-stream] Detected package from imports: ${packageName}`);
-          }
-        }
-      }
-    }
-    return packages;
-  }
-  const fileMap = /* @__PURE__ */ new Map();
-  const fileRegex = /<file path="([^"]+)">([\s\S]*?)(?:<\/file>|$)/g;
-  let match;
-  while ((match = fileRegex.exec(response)) !== null) {
-    const filePath = match[1];
-    const content = match[2].trim();
-    const hasClosingTag = response.substring(match.index, match.index + match[0].length).includes("</file>");
-    const existing = fileMap.get(filePath);
-    let shouldReplace = false;
-    if (!existing) {
-      shouldReplace = true;
-    } else if (!existing.isComplete && hasClosingTag) {
-      shouldReplace = true;
-      console.log(`[apply-ai-code-stream] Replacing incomplete ${filePath} with complete version`);
-    } else if (existing.isComplete && hasClosingTag && content.length > existing.content.length) {
-      shouldReplace = true;
-      console.log(`[apply-ai-code-stream] Replacing ${filePath} with longer complete version`);
-    } else if (!existing.isComplete && !hasClosingTag && content.length > existing.content.length) {
-      shouldReplace = true;
-    }
-    if (shouldReplace) {
-      if (content.includes("...") && !content.includes("...props") && !content.includes("...rest")) {
-        console.warn(`[apply-ai-code-stream] Warning: ${filePath} contains ellipsis, may be truncated`);
-        if (!existing) {
-          fileMap.set(filePath, { content, isComplete: hasClosingTag });
-        }
-      } else {
-        fileMap.set(filePath, { content, isComplete: hasClosingTag });
-      }
-    }
-  }
-  for (const [path24, { content, isComplete }] of fileMap.entries()) {
-    if (!isComplete) {
-      console.log(`[apply-ai-code-stream] Warning: File ${path24} appears to be truncated (no closing tag)`);
-    }
-    sections.files.push({
-      path: path24,
-      content
-    });
-    const filePackages = extractPackagesFromCode(content);
-    for (const pkg of filePackages) {
-      if (!sections.packages.includes(pkg)) {
-        sections.packages.push(pkg);
-        console.log(`[apply-ai-code-stream] \u{1F4E6} Package detected from imports: ${pkg}`);
-      }
-    }
-  }
-  const markdownFileRegex = /```(?:file )?path="([^"]+)"\n([\s\S]*?)```/g;
-  while ((match = markdownFileRegex.exec(response)) !== null) {
-    const filePath = match[1];
-    const content = match[2].trim();
-    sections.files.push({
-      path: filePath,
-      content
-    });
-    const filePackages = extractPackagesFromCode(content);
-    for (const pkg of filePackages) {
-      if (!sections.packages.includes(pkg)) {
-        sections.packages.push(pkg);
-        console.log(`[apply-ai-code-stream] \u{1F4E6} Package detected from imports: ${pkg}`);
-      }
-    }
-  }
-  const generatedFilesMatch = response.match(/Generated Files?:\s*([^\n]+)/i);
-  if (generatedFilesMatch) {
-    const filesList = generatedFilesMatch[1].split(",").map((f) => f.trim()).filter((f) => f.endsWith(".jsx") || f.endsWith(".js") || f.endsWith(".tsx") || f.endsWith(".ts") || f.endsWith(".css") || f.endsWith(".json") || f.endsWith(".html"));
-    console.log(`[apply-ai-code-stream] Detected generated files from plain text: ${filesList.join(", ")}`);
-    for (const fileName of filesList) {
-      const fileContentRegex = new RegExp(`${fileName}[\\s\\S]*?(?:import[\\s\\S]+?)(?=Generated Files:|Applying code|$)`, "i");
-      const fileContentMatch = response.match(fileContentRegex);
-      if (fileContentMatch) {
-        const codeMatch = fileContentMatch[0].match(/^(import[\s\S]+)$/m);
-        if (codeMatch) {
-          const filePath = fileName.includes("/") ? fileName : `src/components/${fileName}`;
-          sections.files.push({
-            path: filePath,
-            content: codeMatch[1].trim()
-          });
-          console.log(`[apply-ai-code-stream] Extracted content for ${filePath}`);
-          const filePackages = extractPackagesFromCode(codeMatch[1]);
-          for (const pkg of filePackages) {
-            if (!sections.packages.includes(pkg)) {
-              sections.packages.push(pkg);
-              console.log(`[apply-ai-code-stream] Package detected from imports: ${pkg}`);
-            }
-          }
-        }
-      }
-    }
-  }
-  const codeBlockRegex = /```(?:jsx?|tsx?|javascript|typescript)?\n([\s\S]*?)```/g;
-  while ((match = codeBlockRegex.exec(response)) !== null) {
-    const content = match[1].trim();
-    const fileNameMatch = content.match(/\/\/\s*(?:File:|Component:)\s*([^\n]+)/);
-    if (fileNameMatch) {
-      const fileName = fileNameMatch[1].trim();
-      const filePath = fileName.includes("/") ? fileName : `src/components/${fileName}`;
-      if (!sections.files.some((f) => f.path === filePath)) {
-        sections.files.push({
-          path: filePath,
-          content
-        });
-        const filePackages = extractPackagesFromCode(content);
-        for (const pkg of filePackages) {
-          if (!sections.packages.includes(pkg)) {
-            sections.packages.push(pkg);
-          }
-        }
-      }
-    }
-  }
-  const cmdRegex = /<command>(.*?)<\/command>/g;
-  while ((match = cmdRegex.exec(response)) !== null) {
-    sections.commands.push(match[1].trim());
-  }
-  const pkgRegex = /<package>(.*?)<\/package>/g;
-  while ((match = pkgRegex.exec(response)) !== null) {
-    sections.packages.push(match[1].trim());
-  }
-  const packagesRegex = /<packages>([\s\S]*?)<\/packages>/;
-  const packagesMatch = response.match(packagesRegex);
-  if (packagesMatch) {
-    const packagesContent = packagesMatch[1].trim();
-    const packagesList = packagesContent.split(/[\n,]+/).map((pkg) => pkg.trim()).filter((pkg) => pkg.length > 0);
-    sections.packages.push(...packagesList);
-  }
-  const structureMatch = /<structure>([\s\S]*?)<\/structure>/;
-  const structResult = response.match(structureMatch);
-  if (structResult) {
-    sections.structure = structResult[1].trim();
-  }
-  const explanationMatch = /<explanation>([\s\S]*?)<\/explanation>/;
-  const explResult = response.match(explanationMatch);
-  if (explResult) {
-    sections.explanation = explResult[1].trim();
-  }
-  const templateMatch = /<template>(.*?)<\/template>/;
-  const templResult = response.match(templateMatch);
-  if (templResult) {
-    sections.template = templResult[1].trim();
-  }
-  return sections;
-}
-async function POST(request3) {
-  try {
-    const { response, isEdit = false, packages = [] } = await request3.json();
-    if (!response) {
-      return NextResponse.json({
-        error: "response is required"
-      }, { status: 400 });
-    }
-    console.log("[apply-ai-code-stream] Received response to parse:");
-    console.log("[apply-ai-code-stream] Response length:", response.length);
-    console.log("[apply-ai-code-stream] Response preview:", response.substring(0, 500));
-    console.log("[apply-ai-code-stream] isEdit:", isEdit);
-    console.log("[apply-ai-code-stream] packages:", packages);
-    const parsed = parseAIResponse(response);
-    const morphEnabled = Boolean(isEdit && process.env.MORPH_API_KEY);
-    const morphEdits = morphEnabled ? parseMorphEdits(response) : [];
-    console.log("[apply-ai-code-stream] Morph Fast Apply mode:", morphEnabled);
-    if (morphEnabled) {
-      console.log("[apply-ai-code-stream] Morph edits found:", morphEdits.length);
-    }
-    console.log("[apply-ai-code-stream] Parsed result:");
-    console.log("[apply-ai-code-stream] Files found:", parsed.files.length);
-    if (parsed.files.length > 0) {
-      parsed.files.forEach((f) => {
-        console.log(`[apply-ai-code-stream] - ${f.path} (${f.content.length} chars)`);
-      });
-    }
-    console.log("[apply-ai-code-stream] Packages found:", parsed.packages);
-    const runtime = getStudioRuntime();
-    const provider = runtime.activeSandboxProvider;
-    if (!provider) {
-      return NextResponse.json({
-        success: false,
-        error: "This project has no active sandbox",
-        parsedFiles: parsed.files,
-        explanation: parsed.explanation,
-        structure: parsed.structure
-      }, { status: 409 });
-    }
-    const encoder = new TextEncoder();
-    const stream = new TransformStream();
-    const writer = stream.writable.getWriter();
-    const sendProgress = async (data) => {
-      const message = `data: ${JSON.stringify(data)}
-
-`;
-      await writer.write(encoder.encode(message));
-    };
-    (async (providerInstance, req) => {
-      const results = {
-        filesCreated: [],
-        filesUpdated: [],
-        packagesInstalled: [],
-        packagesAlreadyInstalled: [],
-        packagesFailed: [],
-        commandsExecuted: [],
-        errors: []
-      };
-      try {
-        await sendProgress({
-          type: "start",
-          message: "Starting code application...",
-          totalSteps: 3
-        });
-        if (morphEnabled) {
-          await sendProgress({ type: "info", message: "Morph Fast Apply enabled" });
-          await sendProgress({ type: "info", message: `Parsed ${morphEdits.length} Morph edits` });
-          if (morphEdits.length === 0) {
-            console.warn("[apply-ai-code-stream] Morph enabled but no <edit> blocks found; falling back to full-file flow");
-            await sendProgress({ type: "warning", message: "Morph enabled but no <edit> blocks found; falling back to full-file flow" });
-          }
-        }
-        const packagesArray = Array.isArray(packages) ? packages : [];
-        const parsedPackages = Array.isArray(parsed.packages) ? parsed.packages : [];
-        const allPackages = [...packagesArray.filter((pkg) => pkg && typeof pkg === "string"), ...parsedPackages];
-        const uniquePackages = [...new Set(allPackages)].filter((pkg) => pkg && typeof pkg === "string" && pkg.trim() !== "").filter((pkg) => pkg !== "react" && pkg !== "react-dom");
-        if (allPackages.length !== uniquePackages.length) {
-          console.log(`[apply-ai-code-stream] Removed ${allPackages.length - uniquePackages.length} duplicate packages`);
-          console.log(`[apply-ai-code-stream] Original packages:`, allPackages);
-          console.log(`[apply-ai-code-stream] Deduplicated packages:`, uniquePackages);
-        }
-        if (uniquePackages.length > 0) {
-          await sendProgress({
-            type: "step",
-            step: 1,
-            message: `Installing ${uniquePackages.length} packages...`,
-            packages: uniquePackages
-          });
-          try {
-            const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
-            const host2 = req.headers.get("host") || "localhost:3000";
-            const apiUrl = `${protocol}://${host2}/api/install-packages`;
-            const installResponse = await fetch(apiUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                packages: uniquePackages,
-                sandboxId: providerInstance.getSandboxInfo()?.sandboxId
-              })
-            });
-            if (installResponse.ok && installResponse.body) {
-              const reader = installResponse.body.getReader();
-              const decoder = new TextDecoder();
-              while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                const chunk = decoder.decode(value);
-                if (!chunk) continue;
-                const lines = chunk.split("\n");
-                for (const line of lines) {
-                  if (line.startsWith("data: ")) {
-                    try {
-                      const data = JSON.parse(line.slice(6));
-                      await sendProgress({
-                        type: "package-progress",
-                        ...data
-                      });
-                      if (data.type === "success" && data.installedPackages) {
-                        results.packagesInstalled = data.installedPackages;
-                      }
-                    } catch (parseError) {
-                      console.debug("Error parsing terminal output:", parseError);
-                    }
-                  }
-                }
-              }
-            }
-          } catch (error) {
-            console.error("[apply-ai-code-stream] Error installing packages:", error);
-            await sendProgress({
-              type: "warning",
-              message: `Package installation skipped (${error.message}). Continuing with file creation...`
-            });
-            results.errors.push(`Package installation failed: ${error.message}`);
-          }
-        } else {
-          await sendProgress({
-            type: "step",
-            step: 1,
-            message: "No additional packages to install, skipping..."
-          });
-        }
-        const filesArray = Array.isArray(parsed.files) ? parsed.files : [];
-        await sendProgress({
-          type: "step",
-          step: 2,
-          message: `Creating ${filesArray.length} files...`
-        });
-        const configFiles = ["tailwind.config.js", "vite.config.js", "package.json", "package-lock.json", "tsconfig.json", "postcss.config.js"];
-        let filteredFiles = filesArray.filter((file) => {
-          if (!file || typeof file !== "object") return false;
-          const fileName = (file.path || "").split("/").pop() || "";
-          return !configFiles.includes(fileName);
-        });
-        const morphUpdatedPaths = /* @__PURE__ */ new Set();
-        if (morphEnabled && morphEdits.length > 0) {
-          const morphSandbox = providerInstance;
-          {
-            await sendProgress({ type: "info", message: `Applying ${morphEdits.length} fast edits via Morph...` });
-            for (const [idx, edit] of morphEdits.entries()) {
-              try {
-                await sendProgress({ type: "file-progress", current: idx + 1, total: morphEdits.length, fileName: edit.targetFile, action: "morph-applying" });
-                const result = await applyMorphEditToFile({
-                  sandbox: morphSandbox,
-                  targetPath: edit.targetFile,
-                  instructions: edit.instructions,
-                  updateSnippet: edit.update
-                });
-                if (result.success && result.normalizedPath) {
-                  console.log("[apply-ai-code-stream] Morph updated", result.normalizedPath);
-                  morphUpdatedPaths.add(result.normalizedPath);
-                  if (results.filesUpdated) results.filesUpdated.push(result.normalizedPath);
-                  await sendProgress({ type: "file-complete", fileName: result.normalizedPath, action: "morph-updated" });
-                } else {
-                  const msg = result.error || "Unknown Morph error";
-                  console.error("[apply-ai-code-stream] Morph apply failed for", edit.targetFile, msg);
-                  if (results.errors) results.errors.push(`Morph apply failed for ${edit.targetFile}: ${msg}`);
-                  await sendProgress({ type: "file-error", fileName: edit.targetFile, error: msg });
-                }
-              } catch (err) {
-                const msg = err.message;
-                console.error("[apply-ai-code-stream] Morph apply exception for", edit.targetFile, msg);
-                if (results.errors) results.errors.push(`Morph apply exception for ${edit.targetFile}: ${msg}`);
-                await sendProgress({ type: "file-error", fileName: edit.targetFile, error: msg });
-              }
-            }
-          }
-        }
-        if (morphUpdatedPaths.size > 0) {
-          filteredFiles = filteredFiles.filter((file) => {
-            if (!file?.path) return true;
-            let normalizedPath = file.path.startsWith("/") ? file.path.slice(1) : file.path;
-            const fileName = normalizedPath.split("/").pop() || "";
-            if (!normalizedPath.startsWith("src/") && !normalizedPath.startsWith("public/") && normalizedPath !== "index.html" && !configFiles.includes(fileName)) {
-              normalizedPath = "src/" + normalizedPath;
-            }
-            return !morphUpdatedPaths.has(normalizedPath);
-          });
-        }
-        for (const [index16, file] of filteredFiles.entries()) {
-          try {
-            await sendProgress({
-              type: "file-progress",
-              current: index16 + 1,
-              total: filteredFiles.length,
-              fileName: file.path,
-              action: "creating"
-            });
-            let normalizedPath = file.path;
-            if (normalizedPath.startsWith("/")) {
-              normalizedPath = normalizedPath.substring(1);
-            }
-            if (!normalizedPath.startsWith("src/") && !normalizedPath.startsWith("public/") && normalizedPath !== "index.html" && !configFiles.includes(normalizedPath.split("/").pop() || "")) {
-              normalizedPath = "src/" + normalizedPath;
-            }
-            const isUpdate = runtime.existingFiles.has(normalizedPath);
-            let fileContent = file.content;
-            if (file.path.endsWith(".jsx") || file.path.endsWith(".js") || file.path.endsWith(".tsx") || file.path.endsWith(".ts")) {
-              fileContent = fileContent.replace(
-                /import\s+['"]\.\/(?!index\.css['"])[^'"]+\.css['"];?\s*\n?/g,
-                ""
-              );
-              if ((normalizedPath === "src/main.jsx" || normalizedPath === "src/main.tsx") && !/import\s+['"]\.\/index\.css['"]/.test(fileContent)) {
-                fileContent = `import './index.css';
-${fileContent}`;
-              }
-            }
-            if (file.path.endsWith(".css")) {
-              fileContent = fileContent.replace(/shadow-3xl/g, "shadow-2xl");
-              fileContent = fileContent.replace(/shadow-4xl/g, "shadow-2xl");
-              fileContent = fileContent.replace(/shadow-5xl/g, "shadow-2xl");
-              if (normalizedPath === "src/index.css") {
-                fileContent = fileContent.replace(
-                  /@import\s+['"]tailwindcss['"];?/g,
-                  "@tailwind base;\n@tailwind components;\n@tailwind utilities;"
-                );
-                if (!/@tailwind\s+base\b/.test(fileContent)) {
-                  fileContent = `@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-${fileContent}`;
-                }
-              }
-            }
-            const dirPath = normalizedPath.includes("/") ? normalizedPath.substring(0, normalizedPath.lastIndexOf("/")) : "";
-            if (dirPath) {
-              await providerInstance.runCommand(`mkdir -p ${dirPath}`);
-            }
-            await providerInstance.writeFile(normalizedPath, fileContent);
-            if (runtime.sandboxState?.fileCache) {
-              runtime.sandboxState.fileCache.files[normalizedPath] = {
-                content: fileContent,
-                lastModified: Date.now()
-              };
-            }
-            if (isUpdate) {
-              if (results.filesUpdated) results.filesUpdated.push(normalizedPath);
-            } else {
-              if (results.filesCreated) results.filesCreated.push(normalizedPath);
-              if (runtime.existingFiles) runtime.existingFiles.add(normalizedPath);
-            }
-            await sendProgress({
-              type: "file-complete",
-              fileName: normalizedPath,
-              action: isUpdate ? "updated" : "created"
-            });
-          } catch (error) {
-            if (results.errors) {
-              results.errors.push(`Failed to create ${file.path}: ${error.message}`);
-            }
-            await sendProgress({
-              type: "file-error",
-              fileName: file.path,
-              error: error.message
-            });
-          }
-        }
-        const commandsArray = Array.isArray(parsed.commands) ? parsed.commands : [];
-        if (commandsArray.length > 0) {
-          await sendProgress({
-            type: "step",
-            step: 3,
-            message: `Executing ${commandsArray.length} commands...`
-          });
-          for (const [index16, cmd] of commandsArray.entries()) {
-            try {
-              await sendProgress({
-                type: "command-progress",
-                current: index16 + 1,
-                total: parsed.commands.length,
-                command: cmd,
-                action: "executing"
-              });
-              const result = await providerInstance.runCommand(cmd);
-              const stdout = result.stdout;
-              const stderr = result.stderr;
-              if (stdout) {
-                await sendProgress({
-                  type: "command-output",
-                  command: cmd,
-                  output: stdout,
-                  stream: "stdout"
-                });
-              }
-              if (stderr) {
-                await sendProgress({
-                  type: "command-output",
-                  command: cmd,
-                  output: stderr,
-                  stream: "stderr"
-                });
-              }
-              if (results.commandsExecuted) {
-                results.commandsExecuted.push(cmd);
-              }
-              await sendProgress({
-                type: "command-complete",
-                command: cmd,
-                exitCode: result.exitCode,
-                success: result.exitCode === 0
-              });
-            } catch (error) {
-              if (results.errors) {
-                results.errors.push(`Failed to execute ${cmd}: ${error.message}`);
-              }
-              await sendProgress({
-                type: "command-error",
-                command: cmd,
-                error: error.message
-              });
-            }
-          }
-        }
-        await sendProgress({
-          type: "build-start",
-          message: "Running npm run build to verify\u2026"
-        });
-        let buildPassed = true;
-        let buildError;
-        try {
-          const buildResult = await providerInstance.runCommand("npm run build");
-          if (buildResult.exitCode === 0) {
-            await sendProgress({
-              type: "build-success",
-              message: "Build passed"
-            });
-          } else {
-            buildPassed = false;
-            buildError = [buildResult.stderr, buildResult.stdout].filter(Boolean).join("\n").trim().slice(-2e3) || `Build exited with code ${buildResult.exitCode}`;
-            await sendProgress({
-              type: "build-error",
-              error: buildError,
-              message: "Build failed"
-            });
-          }
-        } catch (error) {
-          buildPassed = false;
-          buildError = error instanceof Error ? error.message : "Build command failed";
-          await sendProgress({
-            type: "build-error",
-            error: buildError,
-            message: "Build failed"
-          });
-        }
-        const fileCache = runtime.sandboxState.fileCache;
-        if (!fileCache) throw new Error("Studio file cache missing after apply");
-        const packageJson = await providerInstance.readFile("package.json");
-        await saveStudioProjectFiles(getStudioActor().projectId, {
-          ...Object.fromEntries(
-            Object.entries(fileCache.files).map(([path24, file]) => [path24, file.content])
-          ),
-          "package.json": packageJson
-        });
-        await sendProgress({
-          type: "complete",
-          results,
-          buildPassed,
-          buildError,
-          explanation: parsed.explanation,
-          structure: parsed.structure,
-          message: buildPassed ? `Applied ${results.filesCreated.length + results.filesUpdated.length} files \u2014 build passed` : `Applied files, but npm run build failed`
-        });
-        if (runtime.conversationState && results.filesCreated.length > 0) {
-          const messages = runtime.conversationState.context.messages;
-          if (messages.length > 0) {
-            const lastMessage = messages[messages.length - 1];
-            if (lastMessage.role === "user") {
-              lastMessage.metadata = {
-                ...lastMessage.metadata,
-                editedFiles: results.filesCreated
-              };
-            }
-          }
-          if (runtime.conversationState.context.projectEvolution) {
-            runtime.conversationState.context.projectEvolution.majorChanges.push({
-              timestamp: Date.now(),
-              description: parsed.explanation || "Code applied",
-              filesAffected: results.filesCreated || []
-            });
-          }
-          runtime.conversationState.lastUpdated = Date.now();
-        }
-      } catch (error) {
-        await sendProgress({
-          type: "error",
-          error: error.message
-        });
-      } finally {
-        await writer.close();
-      }
-    })(provider, request3);
-    return new Response(stream.readable, {
-      headers: {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        "Connection": "keep-alive"
-      }
-    });
-  } catch (error) {
-    console.error("Apply AI code stream error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to parse AI code" },
-      { status: 500 }
-    );
-  }
-}
-
-// server/studio/handlers/generate-ai-code-stream/route.ts
-import { NextResponse as NextResponse2 } from "next/server";
-import { streamText } from "ai";
-
-// server/services/builder-usage.ts
-init_db();
-init_schema2();
-init_billing();
-import { TRPCError as TRPCError105 } from "@trpc/server";
-import { eq as eq153 } from "drizzle-orm";
-var BUILDER_GENERATION_LIMITS = {
-  hobby: 25,
-  startup: 500,
-  legacy: Number.POSITIVE_INFINITY
-};
-var parseMetadata2 = (metadata) => {
-  try {
-    const parsed = JSON.parse(metadata || "{}");
-    return typeof parsed === "object" && parsed !== null ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-var monthStartIso = () => {
-  const d = /* @__PURE__ */ new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
-};
-var getBuilderQuota = async (organizationId) => {
-  const plan = await getCurrentPlan(organizationId);
-  const limit = BUILDER_GENERATION_LIMITS[plan ?? "legacy"] ?? BUILDER_GENERATION_LIMITS.legacy;
-  const org = await db.query.organization.findFirst({
-    where: eq153(organization2.id, organizationId)
-  });
-  const meta = parseMetadata2(org?.metadata ?? null);
-  const periodStart = meta.builderGenerations?.periodStart ?? monthStartIso();
-  let count = meta.builderGenerations?.count ?? 0;
-  const currentPeriod = monthStartIso();
-  if (periodStart < currentPeriod) {
-    count = 0;
-  }
-  const remaining = limit === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY : Math.max(0, limit - count);
-  return { plan: plan ?? "legacy", limit, used: count, remaining, periodStart };
-};
-var consumeBuilderGeneration = async (organizationId) => {
-  const quota = await getBuilderQuota(organizationId);
-  if (quota.remaining !== Number.POSITIVE_INFINITY && quota.remaining <= 0) {
-    throw new TRPCError105({
-      code: "FORBIDDEN",
-      message: `Studio generation limit reached (${quota.limit}/month). Upgrade or wait for the next period.`
-    });
-  }
-  const org = await db.query.organization.findFirst({
-    where: eq153(organization2.id, organizationId)
-  });
-  if (!org) {
-    throw new TRPCError105({ code: "NOT_FOUND", message: "Organization not found" });
-  }
-  const meta = parseMetadata2(org.metadata);
-  const periodStart = monthStartIso();
-  const prevCount = meta.builderGenerations?.periodStart === periodStart ? meta.builderGenerations?.count ?? 0 : 0;
-  meta.builderGenerations = { count: prevCount + 1, periodStart };
-  await db.update(organization2).set({ metadata: JSON.stringify(meta) }).where(eq153(organization2.id, organizationId));
-  return { ...quota, used: prevCount + 1, remaining: quota.remaining - 1 };
-};
-
-// server/studio/handlers/generate-ai-code-stream/route.ts
-init_config();
-
-// server/studio/lib/edit-intent-analyzer.ts
-function analyzeEditIntent(prompt, manifest) {
-  const lowerPrompt = prompt.toLowerCase();
-  const patterns = [
-    {
-      patterns: [
-        /update\s+(the\s+)?(\w+)\s+(component|section|page)/i,
-        /change\s+(the\s+)?(\w+)/i,
-        /modify\s+(the\s+)?(\w+)/i,
-        /edit\s+(the\s+)?(\w+)/i,
-        /fix\s+(the\s+)?(\w+)\s+(styling|style|css|layout)/i,
-        /remove\s+.*\s+(button|link|text|element|section)/i,
-        /delete\s+.*\s+(button|link|text|element|section)/i,
-        /hide\s+.*\s+(button|link|text|element|section)/i
-      ],
-      type: "UPDATE_COMPONENT" /* UPDATE_COMPONENT */,
-      fileResolver: (p, m) => findComponentByContent(p, m)
-    },
-    {
-      patterns: [
-        /add\s+(a\s+)?new\s+(\w+)\s+(page|section|feature|component)/i,
-        /create\s+(a\s+)?(\w+)\s+(page|section|feature|component)/i,
-        /implement\s+(a\s+)?(\w+)\s+(page|section|feature)/i,
-        /build\s+(a\s+)?(\w+)\s+(page|section|feature)/i,
-        /add\s+(\w+)\s+to\s+(?:the\s+)?(\w+)/i,
-        /add\s+(?:a\s+)?(\w+)\s+(?:component|section)/i,
-        /include\s+(?:a\s+)?(\w+)/i
-      ],
-      type: "ADD_FEATURE" /* ADD_FEATURE */,
-      fileResolver: (p, m) => findFeatureInsertionPoints(p, m)
-    },
-    {
-      patterns: [
-        /fix\s+(the\s+)?(\w+|\w+\s+\w+)(?!\s+styling|\s+style)/i,
-        /resolve\s+(the\s+)?error/i,
-        /debug\s+(the\s+)?(\w+)/i,
-        /repair\s+(the\s+)?(\w+)/i
-      ],
-      type: "FIX_ISSUE" /* FIX_ISSUE */,
-      fileResolver: (p, m) => findProblemFiles(p, m)
-    },
-    {
-      patterns: [
-        /change\s+(the\s+)?(color|theme|style|styling|css)/i,
-        /update\s+(the\s+)?(color|theme|style|styling|css)/i,
-        /make\s+it\s+(dark|light|blue|red|green)/i,
-        /style\s+(the\s+)?(\w+)/i
-      ],
-      type: "UPDATE_STYLE" /* UPDATE_STYLE */,
-      fileResolver: (p, m) => findStyleFiles(p, m)
-    },
-    {
-      patterns: [
-        /refactor\s+(the\s+)?(\w+)/i,
-        /clean\s+up\s+(the\s+)?code/i,
-        /reorganize\s+(the\s+)?(\w+)/i,
-        /optimize\s+(the\s+)?(\w+)/i
-      ],
-      type: "REFACTOR" /* REFACTOR */,
-      fileResolver: (p, m) => findRefactorTargets(p, m)
-    },
-    {
-      patterns: [
-        /start\s+over/i,
-        /recreate\s+everything/i,
-        /rebuild\s+(the\s+)?app/i,
-        /new\s+app/i,
-        /from\s+scratch/i
-      ],
-      type: "FULL_REBUILD" /* FULL_REBUILD */,
-      fileResolver: (p, m) => [m.entryPoint]
-    },
-    {
-      patterns: [
-        /install\s+(\w+)/i,
-        /add\s+(\w+)\s+(package|library|dependency)/i,
-        /use\s+(\w+)\s+(library|framework)/i
-      ],
-      type: "ADD_DEPENDENCY" /* ADD_DEPENDENCY */,
-      fileResolver: (p, m) => findPackageFiles(m)
-    }
-  ];
-  for (const pattern of patterns) {
-    for (const regex of pattern.patterns) {
-      if (regex.test(lowerPrompt)) {
-        const targetFiles = pattern.fileResolver(prompt, manifest);
-        const suggestedContext = getSuggestedContext(targetFiles, manifest);
-        return {
-          type: pattern.type,
-          targetFiles,
-          confidence: calculateConfidence(prompt, pattern, targetFiles),
-          description: generateDescription(pattern.type, prompt, targetFiles),
-          suggestedContext
-        };
-      }
-    }
-  }
-  return {
-    type: "UPDATE_COMPONENT" /* UPDATE_COMPONENT */,
-    targetFiles: [manifest.entryPoint],
-    confidence: 0.3,
-    description: "General update to application",
-    suggestedContext: []
-  };
-}
-function findComponentFiles(prompt, manifest) {
-  const files = [];
-  const lowerPrompt = prompt.toLowerCase();
-  const componentWords = extractComponentNames(prompt);
-  console.log("[findComponentFiles] Extracted words:", componentWords);
-  for (const [path24, fileInfo] of Object.entries(manifest.files)) {
-    const fileName = path24.split("/").pop()?.toLowerCase() || "";
-    const componentName = fileInfo.componentInfo?.name.toLowerCase();
-    for (const word of componentWords) {
-      if (fileName.includes(word) || componentName?.includes(word)) {
-        console.log(`[findComponentFiles] Match found: word="${word}" in file="${path24}"`);
-        files.push(path24);
-        break;
-      }
-    }
-  }
-  if (files.length === 0) {
-    const uiElements = ["header", "footer", "nav", "sidebar", "button", "card", "modal", "hero", "banner", "about", "services", "features", "testimonials", "gallery", "contact", "team", "pricing"];
-    for (const element of uiElements) {
-      if (lowerPrompt.includes(element)) {
-        for (const [path24, fileInfo] of Object.entries(manifest.files)) {
-          const fileName = path24.split("/").pop()?.toLowerCase() || "";
-          if (fileName.includes(element + ".") || fileName === element) {
-            files.push(path24);
-            console.log(`[findComponentFiles] UI element match: element="${element}" in file="${path24}"`);
-            return files;
-          }
-        }
-        for (const [path24, fileInfo] of Object.entries(manifest.files)) {
-          const fileName = path24.split("/").pop()?.toLowerCase() || "";
-          if (fileName.includes(element)) {
-            files.push(path24);
-            console.log(`[findComponentFiles] UI element partial match: element="${element}" in file="${path24}"`);
-            return files;
-          }
-        }
-      }
-    }
-  }
-  if (files.length > 1) {
-    console.log(`[findComponentFiles] Multiple files found (${files.length}), limiting to first match`);
-    return [files[0]];
-  }
-  return files.length > 0 ? files : [manifest.entryPoint];
-}
-function findFeatureInsertionPoints(prompt, manifest) {
-  const files = [];
-  const lowerPrompt = prompt.toLowerCase();
-  if (lowerPrompt.includes("page")) {
-    for (const [path24, fileInfo] of Object.entries(manifest.files)) {
-      if (fileInfo.content.includes("Route") || fileInfo.content.includes("createBrowserRouter") || path24.includes("router") || path24.includes("routes")) {
-        files.push(path24);
-      }
-    }
-    if (manifest.entryPoint) {
-      files.push(manifest.entryPoint);
-    }
-  }
-  if (lowerPrompt.includes("component") || lowerPrompt.includes("section") || lowerPrompt.includes("add") || lowerPrompt.includes("create")) {
-    const locationMatch = prompt.match(/(?:in|to|on|inside)\s+(?:the\s+)?(\w+)/i);
-    if (locationMatch) {
-      const location = locationMatch[1];
-      const parentFiles = findComponentFiles(location, manifest);
-      files.push(...parentFiles);
-      console.log(`[findFeatureInsertionPoints] Adding to ${location}, parent files:`, parentFiles);
-    } else {
-      const componentWords = extractComponentNames(prompt);
-      for (const word of componentWords) {
-        const relatedFiles = findComponentFiles(word, manifest);
-        if (relatedFiles.length > 0 && relatedFiles[0] !== manifest.entryPoint) {
-          files.push(...relatedFiles);
-        }
-      }
-      if (files.length === 0) {
-        files.push(manifest.entryPoint);
-      }
-    }
-  }
-  return [...new Set(files)];
-}
-function findProblemFiles(prompt, manifest) {
-  const files = [];
-  if (prompt.match(/error|bug|issue|problem|broken|not working/i)) {
-    const sortedFiles = Object.entries(manifest.files).sort(([, a], [, b]) => b.lastModified - a.lastModified).slice(0, 5);
-    files.push(...sortedFiles.map(([path24]) => path24));
-  }
-  const componentFiles = findComponentFiles(prompt, manifest);
-  files.push(...componentFiles);
-  return [...new Set(files)];
-}
-function findStyleFiles(prompt, manifest) {
-  const files = [];
-  files.push(...manifest.styleFiles);
-  const tailwindConfig = Object.keys(manifest.files).find(
-    (path24) => path24.includes("tailwind.config")
-  );
-  if (tailwindConfig) files.push(tailwindConfig);
-  const componentFiles = findComponentFiles(prompt, manifest);
-  files.push(...componentFiles);
-  return files;
-}
-function findRefactorTargets(prompt, manifest) {
-  return findComponentFiles(prompt, manifest);
-}
-function findPackageFiles(manifest) {
-  const files = [];
-  for (const path24 of Object.keys(manifest.files)) {
-    if (path24.endsWith("package.json") || path24.endsWith("vite.config.js") || path24.endsWith("tsconfig.json")) {
-      files.push(path24);
-    }
-  }
-  return files;
-}
-function findComponentByContent(prompt, manifest) {
-  const files = [];
-  const lowerPrompt = prompt.toLowerCase();
-  console.log("[findComponentByContent] Searching for content in prompt:", prompt);
-  const quotedStrings = prompt.match(/["']([^"']+)["']/g) || [];
-  const searchTerms = quotedStrings.map((s) => s.replace(/["']/g, ""));
-  const actionMatch = prompt.match(/(?:remove|delete|hide)\s+(?:the\s+)?(.+?)(?:\s+button|\s+link|\s+text|\s+element|\s+section|$)/i);
-  if (actionMatch) {
-    searchTerms.push(actionMatch[1].trim());
-  }
-  console.log("[findComponentByContent] Search terms:", searchTerms);
-  if (searchTerms.length > 0) {
-    for (const [path24, fileInfo] of Object.entries(manifest.files)) {
-      if (!path24.includes(".jsx") && !path24.includes(".tsx")) continue;
-      const content = fileInfo.content.toLowerCase();
-      for (const term of searchTerms) {
-        if (content.includes(term.toLowerCase())) {
-          console.log(`[findComponentByContent] Found "${term}" in ${path24}`);
-          files.push(path24);
-          break;
-        }
-      }
-    }
-  }
-  if (files.length === 0) {
-    console.log("[findComponentByContent] No files found by content, falling back to component name search");
-    return findComponentFiles(prompt, manifest);
-  }
-  return [files[0]];
-}
-function extractComponentNames(prompt) {
-  const words = [];
-  const cleanPrompt = prompt.replace(/\b(the|a|an|in|on|to|from|update|change|modify|edit|fix|make)\b/gi, "").toLowerCase();
-  const matches = cleanPrompt.match(/\b\w+\b/g) || [];
-  for (const match of matches) {
-    if (match.length > 2) {
-      words.push(match);
-    }
-  }
-  return words;
-}
-function getSuggestedContext(targetFiles, manifest) {
-  const allFiles = Object.keys(manifest.files);
-  return allFiles.filter((file) => !targetFiles.includes(file));
-}
-function calculateConfidence(prompt, pattern, targetFiles) {
-  let confidence = 0.5;
-  if (targetFiles.length > 0 && targetFiles[0] !== "") {
-    confidence += 0.2;
-  }
-  if (prompt.split(" ").length > 5) {
-    confidence += 0.1;
-  }
-  for (const regex of pattern.patterns) {
-    if (regex.test(prompt)) {
-      confidence += 0.2;
-      break;
-    }
-  }
-  return Math.min(confidence, 1);
-}
-function generateDescription(type, prompt, targetFiles) {
-  const fileNames = targetFiles.map((f) => f.split("/").pop()).join(", ");
-  switch (type) {
-    case "UPDATE_COMPONENT" /* UPDATE_COMPONENT */:
-      return `Updating component(s): ${fileNames}`;
-    case "ADD_FEATURE" /* ADD_FEATURE */:
-      return `Adding new feature to: ${fileNames}`;
-    case "FIX_ISSUE" /* FIX_ISSUE */:
-      return `Fixing issue in: ${fileNames}`;
-    case "UPDATE_STYLE" /* UPDATE_STYLE */:
-      return `Updating styles in: ${fileNames}`;
-    case "REFACTOR" /* REFACTOR */:
-      return `Refactoring: ${fileNames}`;
-    case "FULL_REBUILD" /* FULL_REBUILD */:
-      return "Rebuilding entire application";
-    case "ADD_DEPENDENCY" /* ADD_DEPENDENCY */:
-      return "Adding new dependency";
-    default:
-      return `Editing: ${fileNames}`;
-  }
-}
-
-// server/studio/lib/edit-examples.ts
-var EDIT_EXAMPLES = `
-## Edit Strategy Examples
-
-### Example 1: Update Header Color
-USER: "Make the header background black"
-
-CORRECT APPROACH:
-1. Identify Header component location
-2. Edit ONLY Header.jsx
-3. Change background color class/style
-
-INCORRECT APPROACH:
-- Regenerating entire App.jsx
-- Creating new Header.jsx from scratch
-- Modifying unrelated files
-
-EXPECTED OUTPUT:
-<file path="src/components/Header.jsx">
-// Only the Header component with updated background
-// Preserving all existing functionality
-</file>
-
-### Example 2: Add New Page
-USER: "Add a videos page"
-
-CORRECT APPROACH:
-1. Create Videos.jsx component
-2. Update routing in App.jsx or Router component
-3. Add navigation link if needed
-
-INCORRECT APPROACH:
-- Regenerating entire application
-- Recreating all existing pages
-
-EXPECTED OUTPUT:
-<file path="src/components/Videos.jsx">
-// New Videos component
-</file>
-
-<file path="src/App.jsx">
-// ONLY the routing update, preserving everything else
-</file>
-
-### Example 3: Fix Styling Issue
-USER: "Fix the button styling on mobile"
-
-CORRECT APPROACH:
-1. Identify which component has the button
-2. Update only that component's Tailwind classes
-3. Add responsive modifiers (sm:, md:, etc)
-
-INCORRECT APPROACH:
-- Regenerating all components
-- Creating new CSS files
-- Modifying global styles unnecessarily
-
-### Example 4: Add Feature to Component
-USER: "Add a search bar to the header"
-
-CORRECT APPROACH:
-1. Modify Header.jsx to add search functionality
-2. Preserve all existing header content
-3. Integrate search seamlessly
-
-INCORRECT APPROACH:
-- Creating Header.jsx from scratch
-- Losing existing navigation/branding
-
-### Example 5: Add New Component
-USER: "Add a newsletter signup to the footer"
-
-CORRECT APPROACH:
-1. Create Newsletter.jsx component
-2. UPDATE Footer.jsx to import Newsletter
-3. Add <Newsletter /> in the appropriate place in Footer
-
-EXPECTED OUTPUT:
-<file path="src/components/Newsletter.jsx">
-// New Newsletter component
-</file>
-
-<file path="src/components/Footer.jsx">
-// Updated Footer with Newsletter import and usage
-import Newsletter from './Newsletter';
-// ... existing code ...
-// Add <Newsletter /> in the render
-</file>
-
-### Example 6: Add External Library
-USER: "Add animations with framer-motion to the hero"
-
-CORRECT APPROACH:
-1. Import framer-motion in Hero.jsx
-2. Use motion components
-3. System will auto-install framer-motion
-
-EXPECTED OUTPUT:
-<file path="src/components/Hero.jsx">
-import { motion } from 'framer-motion';
-// ... rest of Hero with motion animations
-</file>
-
-### Example 7: Remove Element
-USER: "Remove start deploying button"
-
-CORRECT APPROACH:
-1. Search for "start deploying" in all component files
-2. Find it in Hero.jsx
-3. Edit ONLY Hero.jsx to remove that button
-
-INCORRECT APPROACH:
-- Creating a new file
-- Editing multiple files
-- Redesigning the entire Hero
-
-EXPECTED OUTPUT:
-<file path="src/components/Hero.jsx">
-// Hero component with "start deploying" button removed
-// All other content preserved
-</file>
-
-### Example 8: Delete Section
-USER: "Delete the testimonials section"
-
-CORRECT APPROACH:
-1. Find which file contains testimonials
-2. Remove only that section from the file
-3. Keep all other content intact
-
-INCORRECT APPROACH:
-- Deleting the entire file
-- Recreating the page without testimonials
-
-### Example 9: Change a Single Style (CRITICAL EXAMPLE)
-USER: "update the hero to bg blue"
-
-CORRECT APPROACH:
-1. Identify the Hero component file: 'src/components/Hero.jsx'.
-2. Locate the outermost 'div' or container element.
-3. Find the existing background color class (e.g., 'bg-gray-900').
-4. Replace ONLY that class with 'bg-blue-500'.
-5. Return the entire file, completely unchanged except for that single class modification.
-
-**Original File Content (BEFORE):**
-<file path="src/components/Hero.jsx">
-import React from 'react';
-
-export default function Hero() {
-  return (
-    <div className="w-full bg-gray-900 text-white py-20 px-4">
-      <h1 className="text-5xl font-bold">Welcome to the App</h1>
-      <p className="mt-4 text-lg">This is the original hero section.</p>
-      <button className="mt-6 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg">
-        Get Started
-      </button>
-    </div>
-  );
-}
-</file>
-
-**Expected Output (AFTER):**
-<file path="src/components/Hero.jsx">
-import React from 'react';
-
-export default function Hero() {
-  return (
-    <div className="w-full bg-blue-500 text-white py-20 px-4">
-      <h1 className="text-5xl font-bold">Welcome to the App</h1>
-      <p className="mt-4 text-lg">This is the original hero section.</p>
-      <button className="mt-6 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg">
-        Get Started
-      </button>
-    </div>
-  );
-}
-</file>
-
-NOTICE: Everything remains EXACTLY the same except 'bg-gray-900' \u2192 'bg-blue-500'. 
-- The button still has bg-blue-600 (unchanged)
-- All text, structure, imports are identical
-- No reformatting, no "improvements", no cleanup
-
-## Key Principles
-
-1. **Minimal Changes**: Only modify what's necessary
-2. **Preserve Functionality**: Keep all existing features
-3. **Respect Structure**: Follow existing patterns
-4. **Target Precision**: Edit specific files, not everything
-5. **Context Awareness**: Use imports/exports to understand relationships
-
-## File Identification Patterns
-
-- "header" \u2192 src/components/Header.jsx
-- "navigation" \u2192 src/components/Nav.jsx or Header.jsx
-- "footer" \u2192 src/components/Footer.jsx
-- "home page" \u2192 src/App.jsx or src/pages/Home.jsx
-- "styling" \u2192 Component files (Tailwind) or index.css
-- "routing" \u2192 App.jsx or Router component
-- "layout" \u2192 Layout components or App.jsx
-
-## Edit Intent Classification
-
-UPDATE_COMPONENT: Modify existing component
-- Keywords: update, change, modify, edit, fix
-- Action: Edit single file
-
-ADD_FEATURE: Add new functionality
-- Keywords: add, create, implement, build
-- Action: Create new files + minimal edits
-
-FIX_ISSUE: Resolve problems
-- Keywords: fix, resolve, debug, repair
-- Action: Targeted fixes
-
-UPDATE_STYLE: Change appearance
-- Keywords: style, color, theme, design
-- Action: Update Tailwind classes
-
-REFACTOR: Improve code quality
-- Keywords: refactor, clean, optimize
-- Action: Restructure without changing behavior
-`;
-function getEditExamplesPrompt() {
-  return EDIT_EXAMPLES;
-}
-function getComponentPatternPrompt(fileStructure) {
-  return `
-## Current Project Structure
-
-${fileStructure}
-
-## Component Naming Patterns
-Based on your file structure, here are the patterns to follow:
-
-1. Component files are in: src/components/
-2. Page components might be in: src/pages/ or src/components/
-3. Utility functions are in: src/utils/ or src/lib/
-4. Styles use Tailwind classes inline
-5. Main app entry is: src/App.jsx
-
-When the user mentions a component by name, look for:
-- Exact matches first (Header \u2192 Header.jsx)
-- Partial matches (nav \u2192 Navigation.jsx, NavBar.jsx)
-- Semantic matches (top bar \u2192 Header.jsx)
-`;
-}
-
-// server/studio/lib/context-selector.ts
-function selectFilesForEdit(userPrompt, manifest) {
-  const editIntent = analyzeEditIntent(userPrompt, manifest);
-  const primaryFiles = editIntent.targetFiles;
-  const allFiles = Object.keys(manifest.files);
-  let contextFiles = allFiles.filter((file) => !primaryFiles.includes(file));
-  const keyFiles = [];
-  const appFile = allFiles.find((f) => f.endsWith("App.jsx") || f.endsWith("App.tsx"));
-  if (appFile && !primaryFiles.includes(appFile)) {
-    keyFiles.push(appFile);
-  }
-  const tailwindConfig = allFiles.find((f) => f.endsWith("tailwind.config.js") || f.endsWith("tailwind.config.ts"));
-  if (tailwindConfig && !primaryFiles.includes(tailwindConfig)) {
-    keyFiles.push(tailwindConfig);
-  }
-  const indexCss = allFiles.find((f) => f.endsWith("index.css") || f.endsWith("globals.css"));
-  if (indexCss && !primaryFiles.includes(indexCss)) {
-    keyFiles.push(indexCss);
-  }
-  const packageJson = allFiles.find((f) => f.endsWith("package.json"));
-  if (packageJson && !primaryFiles.includes(packageJson)) {
-    keyFiles.push(packageJson);
-  }
-  contextFiles = [...keyFiles, ...contextFiles.filter((f) => !keyFiles.includes(f))];
-  const systemPrompt = buildSystemPrompt(
-    userPrompt,
-    editIntent,
-    primaryFiles,
-    contextFiles,
-    manifest
-  );
-  return {
-    primaryFiles,
-    contextFiles,
-    systemPrompt,
-    editIntent
-  };
-}
-function buildSystemPrompt(userPrompt, editIntent, primaryFiles, contextFiles, manifest) {
-  const sections = [];
-  if (editIntent.type !== "FULL_REBUILD" /* FULL_REBUILD */) {
-    sections.push(getEditExamplesPrompt());
-  }
-  sections.push(`## Edit Intent
-Type: ${editIntent.type}
-Description: ${editIntent.description}
-Confidence: ${(editIntent.confidence * 100).toFixed(0)}%
-
-User Request: "${userPrompt}"`);
-  sections.push(buildFileStructureSection(manifest));
-  const fileList = Object.keys(manifest.files).map((f) => f.replace("/home/user/app/", "")).join("\n");
-  sections.push(getComponentPatternPrompt(fileList));
-  if (primaryFiles.length > 0) {
-    sections.push(`## Files to Edit
-${primaryFiles.map((f) => {
-      const fileInfo = manifest.files[f];
-      return `- ${f}${fileInfo?.componentInfo ? ` (${fileInfo.componentInfo.name} component)` : ""}`;
-    }).join("\n")}`);
-  }
-  if (contextFiles.length > 0) {
-    sections.push(`## Context Files (for reference only)
-${contextFiles.map((f) => {
-      const fileInfo = manifest.files[f];
-      return `- ${f}${fileInfo?.componentInfo ? ` (${fileInfo.componentInfo.name} component)` : ""}`;
-    }).join("\n")}`);
-  }
-  sections.push(buildEditInstructions(editIntent.type));
-  if (editIntent.type === "UPDATE_COMPONENT" /* UPDATE_COMPONENT */ || editIntent.type === "ADD_FEATURE" /* ADD_FEATURE */) {
-    sections.push(buildComponentRelationships(primaryFiles, manifest));
-  }
-  return sections.join("\n\n");
-}
-function buildFileStructureSection(manifest) {
-  const allFiles = Object.entries(manifest.files).map(([path24]) => path24.replace("/home/user/app/", "")).filter((path24) => !path24.includes("node_modules")).sort();
-  const componentFiles = Object.entries(manifest.files).filter(([, info]) => info.type === "component" || info.type === "page").map(([path24, info]) => ({
-    path: path24.replace("/home/user/app/", ""),
-    name: info.componentInfo?.name || path24.split("/").pop(),
-    type: info.type
-  }));
-  return `## \u{1F6A8} EXISTING PROJECT FILES - DO NOT CREATE NEW FILES WITH SIMILAR NAMES \u{1F6A8}
-
-### ALL PROJECT FILES (${allFiles.length} files)
-\`\`\`
-${allFiles.join("\n")}
-\`\`\`
-
-### Component Files (USE THESE EXACT NAMES)
-${componentFiles.map(
-    (f) => `- ${f.name} \u2192 ${f.path} (${f.type})`
-  ).join("\n")}
-
-### CRITICAL: Component Relationships
-**ALWAYS CHECK App.jsx FIRST** to understand what components exist and how they're imported!
-
-Common component overlaps to watch for:
-- "nav" or "navigation" \u2192 Often INSIDE Header.jsx, not a separate file
-- "menu" \u2192 Usually part of Header/Nav, not separate
-- "logo" \u2192 Typically in Header, not standalone
-
-When user says "nav" or "navigation":
-1. First check if Header.jsx exists
-2. Look inside Header.jsx for navigation elements
-3. Only create Nav.jsx if navigation doesn't exist anywhere
-
-Entry Point: ${manifest.entryPoint}
-
-### Routes
-${manifest.routes.map(
-    (r) => `- ${r.path} \u2192 ${r.component.split("/").pop()}`
-  ).join("\n") || "No routes detected"}`;
-}
-function buildEditInstructions(editType) {
-  const instructions = {
-    ["UPDATE_COMPONENT" /* UPDATE_COMPONENT */]: `## SURGICAL EDIT INSTRUCTIONS
-- You MUST preserve 99% of the original code
-- ONLY edit the specific component(s) mentioned
-- Make ONLY the minimal change requested
-- DO NOT rewrite or refactor unless explicitly asked
-- DO NOT remove any existing code unless explicitly asked
-- DO NOT change formatting or structure
-- Preserve all imports and exports
-- Maintain the existing code style
-- Return the COMPLETE file with the surgical change applied
-- Think of yourself as a surgeon making a precise incision, not an artist repainting`,
-    ["ADD_FEATURE" /* ADD_FEATURE */]: `## Instructions
-- Create new components in appropriate directories
-- IMPORTANT: Update parent components to import and use the new component
-- Update routing if adding new pages
-- Follow existing patterns and conventions
-- Add necessary styles to match existing design
-- Example workflow:
-  1. Create NewComponent.jsx
-  2. Import it in the parent: import NewComponent from './NewComponent'
-  3. Use it in the parent's render: <NewComponent />`,
-    ["FIX_ISSUE" /* FIX_ISSUE */]: `## Instructions
-- Identify and fix the specific issue
-- Test the fix doesn't break other functionality
-- Preserve existing behavior except for the bug
-- Add error handling if needed`,
-    ["UPDATE_STYLE" /* UPDATE_STYLE */]: `## SURGICAL STYLE EDIT INSTRUCTIONS
-- Change ONLY the specific style/class mentioned
-- If user says "change background to blue", change ONLY the background class
-- DO NOT touch any other styles, classes, or attributes
-- DO NOT refactor or "improve" the styling
-- DO NOT change the component structure
-- Preserve ALL other classes and styles exactly as they are
-- Return the COMPLETE file with only the specific style change`,
-    ["REFACTOR" /* REFACTOR */]: `## Instructions
-- Improve code quality without changing functionality
-- Follow project conventions
-- Maintain all existing features
-- Improve readability and maintainability`,
-    ["FULL_REBUILD" /* FULL_REBUILD */]: `## Instructions
-- You may rebuild the entire application
-- Keep the same core functionality
-- Improve upon the existing design
-- Use modern best practices`,
-    ["ADD_DEPENDENCY" /* ADD_DEPENDENCY */]: `## Instructions
-- Update package.json with new dependency
-- Add necessary import statements
-- Configure the dependency if needed
-- Update any build configuration`
-  };
-  return instructions[editType] || instructions["UPDATE_COMPONENT" /* UPDATE_COMPONENT */];
-}
-function buildComponentRelationships(files, manifest) {
-  const relationships = ["## Component Relationships"];
-  for (const file of files) {
-    const fileInfo = manifest.files[file];
-    if (!fileInfo?.componentInfo) continue;
-    const componentName = fileInfo.componentInfo.name;
-    const treeNode = manifest.componentTree[componentName];
-    if (treeNode) {
-      relationships.push(`
-### ${componentName}`);
-      if (treeNode.imports.length > 0) {
-        relationships.push(`Imports: ${treeNode.imports.join(", ")}`);
-      }
-      if (treeNode.importedBy.length > 0) {
-        relationships.push(`Used by: ${treeNode.importedBy.join(", ")}`);
-      }
-      if (fileInfo.componentInfo.childComponents?.length) {
-        relationships.push(`Renders: ${fileInfo.componentInfo.childComponents.join(", ")}`);
-      }
-    }
-  }
-  return relationships.join("\n");
-}
-async function getFileContents(files, manifest) {
-  const contents = {};
-  for (const file of files) {
-    const fileInfo = manifest.files[file];
-    if (fileInfo) {
-      contents[file] = fileInfo.content;
-    }
-  }
-  return contents;
-}
-function formatFilesForAI(primaryFiles, contextFiles) {
-  const sections = [];
-  sections.push("## Files to Edit (ONLY OUTPUT THESE FILES)\n");
-  sections.push("\u{1F6A8} You MUST ONLY generate the files listed below. Do NOT generate any other files! \u{1F6A8}\n");
-  sections.push('\u26A0\uFE0F CRITICAL: Return the COMPLETE file - NEVER truncate with "..." or skip any lines! \u26A0\uFE0F\n');
-  sections.push("The file MUST include ALL imports, ALL functions, ALL JSX, and ALL closing tags.\n\n");
-  for (const [path24, content] of Object.entries(primaryFiles)) {
-    sections.push(`### ${path24}
-**IMPORTANT: This is the COMPLETE file. Your output must include EVERY line shown below, modified only where necessary.**
-\`\`\`${getFileExtension(path24)}
-${content}
-\`\`\`
-`);
-  }
-  if (Object.keys(contextFiles).length > 0) {
-    sections.push("\n## Context Files (Reference Only - Do Not Edit)\n");
-    for (const [path24, content] of Object.entries(contextFiles)) {
-      let truncatedContent = content;
-      if (content.length > 2e3) {
-        truncatedContent = content.substring(0, 2e3) + "\n// ... [truncated for context length]";
-      }
-      sections.push(`### ${path24}
-\`\`\`${getFileExtension(path24)}
-${truncatedContent}
-\`\`\`
-`);
-    }
-  }
-  return sections.join("\n");
-}
-function getFileExtension(path24) {
-  const ext = path24.split(".").pop() || "";
-  const mapping = {
-    "js": "javascript",
-    "jsx": "javascript",
-    "ts": "typescript",
-    "tsx": "typescript",
-    "css": "css",
-    "json": "json"
-  };
-  return mapping[ext] || ext;
-}
-
-// server/studio/lib/file-search-executor.ts
-function executeSearchPlan(searchPlan, files) {
-  const startTime = Date.now();
-  const results = [];
-  let filesSearched = 0;
-  let usedFallback = false;
-  const {
-    searchTerms = [],
-    regexPatterns = [],
-    fileTypesToSearch = [".jsx", ".tsx", ".js", ".ts"],
-    fallbackSearch
-  } = searchPlan;
-  const performSearch = (terms, patterns) => {
-    const searchResults = [];
-    for (const [filePath, content] of Object.entries(files)) {
-      const shouldSearch = fileTypesToSearch.some((ext) => filePath.endsWith(ext));
-      if (!shouldSearch) continue;
-      filesSearched++;
-      const lines = content.split("\n");
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        let matched = false;
-        let matchedTerm;
-        let matchedPattern;
-        for (const term of terms) {
-          if (line.toLowerCase().includes(term.toLowerCase())) {
-            matched = true;
-            matchedTerm = term;
-            break;
-          }
-        }
-        if (!matched && patterns) {
-          for (const pattern of patterns) {
-            try {
-              const regex = new RegExp(pattern, "i");
-              if (regex.test(line)) {
-                matched = true;
-                matchedPattern = pattern;
-                break;
-              }
-            } catch {
-              console.warn(`[file-search] Invalid regex pattern: ${pattern}`);
-            }
-          }
-        }
-        if (matched) {
-          const contextBefore = lines.slice(Math.max(0, i - 3), i);
-          const contextAfter = lines.slice(i + 1, Math.min(lines.length, i + 4));
-          let confidence = "medium";
-          if (matchedTerm && line.includes(matchedTerm)) {
-            confidence = "high";
-          } else if (line.includes("function") || line.includes("export") || line.includes("return")) {
-            confidence = "high";
-          } else if (matchedPattern) {
-            confidence = "medium";
-          }
-          searchResults.push({
-            filePath,
-            lineNumber: i + 1,
-            lineContent: line.trim(),
-            matchedTerm,
-            matchedPattern,
-            contextBefore,
-            contextAfter,
-            confidence
-          });
-        }
-      }
-    }
-    return searchResults;
-  };
-  results.push(...performSearch(searchTerms, regexPatterns));
-  if (results.length === 0 && fallbackSearch) {
-    console.log("[file-search] No results from primary search, trying fallback...");
-    usedFallback = true;
-    results.push(...performSearch(
-      fallbackSearch.terms,
-      fallbackSearch.patterns
-    ));
-  }
-  const executionTime = Date.now() - startTime;
-  results.sort((a, b) => {
-    const confidenceOrder = { high: 3, medium: 2, low: 1 };
-    return confidenceOrder[b.confidence] - confidenceOrder[a.confidence];
-  });
-  return {
-    success: results.length > 0,
-    results,
-    filesSearched,
-    executionTime,
-    usedFallback,
-    error: results.length === 0 ? "No matches found for search terms" : void 0
-  };
-}
-function formatSearchResultsForAI(results) {
-  if (results.length === 0) {
-    return "No search results found.";
-  }
-  const sections = [];
-  sections.push("\u{1F50D} SEARCH RESULTS - EXACT LOCATIONS FOUND:\n");
-  const resultsByFile = /* @__PURE__ */ new Map();
-  for (const result of results) {
-    if (!resultsByFile.has(result.filePath)) {
-      resultsByFile.set(result.filePath, []);
-    }
-    resultsByFile.get(result.filePath).push(result);
-  }
-  for (const [filePath, fileResults] of resultsByFile) {
-    sections.push(`
-\u{1F4C4} FILE: ${filePath}`);
-    for (const result of fileResults) {
-      sections.push(`
-  \u{1F4CD} Line ${result.lineNumber} (${result.confidence} confidence)`);
-      if (result.matchedTerm) {
-        sections.push(`     Matched: "${result.matchedTerm}"`);
-      } else if (result.matchedPattern) {
-        sections.push(`     Pattern: ${result.matchedPattern}`);
-      }
-      sections.push(`     Code: ${result.lineContent}`);
-      if (result.contextBefore.length > 0 || result.contextAfter.length > 0) {
-        sections.push(`     Context:`);
-        for (const line of result.contextBefore) {
-          sections.push(`       ${line}`);
-        }
-        sections.push(`     \u2192 ${result.lineContent}`);
-        for (const line of result.contextAfter) {
-          sections.push(`       ${line}`);
-        }
-      }
-    }
-  }
-  sections.push("\n\n\u{1F3AF} RECOMMENDED ACTION:");
-  const bestResult = results[0];
-  sections.push(`Edit ${bestResult.filePath} at line ${bestResult.lineNumber}`);
-  return sections.join("\n");
-}
-function selectTargetFile(results, editType) {
-  if (results.length === 0) return null;
-  if (editType === "UPDATE_STYLE") {
-    const componentResult = results.find(
-      (r) => r.filePath.endsWith(".jsx") || r.filePath.endsWith(".tsx")
-    );
-    if (componentResult) {
-      return {
-        filePath: componentResult.filePath,
-        lineNumber: componentResult.lineNumber,
-        reason: "Found component with style to update"
-      };
-    }
-  }
-  if (editType === "REMOVE_ELEMENT") {
-    const renderResult = results.find(
-      (r) => r.lineContent.includes("return") || r.lineContent.includes("<")
-    );
-    if (renderResult) {
-      return {
-        filePath: renderResult.filePath,
-        lineNumber: renderResult.lineNumber,
-        reason: "Found element to remove in render output"
-      };
-    }
-  }
-  const best = results[0];
-  return {
-    filePath: best.filePath,
-    lineNumber: best.lineNumber,
-    reason: `Highest confidence match (${best.confidence})`
-  };
-}
-
-// server/studio/handlers/generate-ai-code-stream/route.ts
-init_openrouter();
-
-// server/studio/lib/sandbox-files.ts
-init_studio_runtime();
-
-// server/studio/lib/file-parser.ts
-function parseJavaScriptFile(content, filePath) {
-  const imports = extractImports(content);
-  const exports = extractExports(content);
-  const componentInfo = extractComponentInfo(content, filePath);
-  const fileType = determineFileType(filePath, content);
-  return {
-    imports,
-    exports,
-    componentInfo,
-    type: fileType
-  };
-}
-function extractImports(content) {
-  const imports = [];
-  const importRegex = /import\s+(?:(.+?)\s+from\s+)?['"](.+?)['"]/g;
-  const matches = content.matchAll(importRegex);
-  for (const match of matches) {
-    const [, importClause, source] = match;
-    const importInfo = {
-      source,
-      imports: [],
-      isLocal: source.startsWith("./") || source.startsWith("../") || source.startsWith("@/")
-    };
-    if (importClause) {
-      const defaultMatch = importClause.match(/^(\w+)(?:,|$)/);
-      if (defaultMatch) {
-        importInfo.defaultImport = defaultMatch[1];
-      }
-      const namedMatch = importClause.match(/\{([^}]+)\}/);
-      if (namedMatch) {
-        importInfo.imports = namedMatch[1].split(",").map((imp) => imp.trim()).map((imp) => imp.split(/\s+as\s+/)[0].trim());
-      }
-    }
-    imports.push(importInfo);
-  }
-  return imports;
-}
-function extractExports(content) {
-  const exports = [];
-  if (/export\s+default\s+/m.test(content)) {
-    const defaultExportMatch = content.match(/export\s+default\s+(?:function\s+)?(\w+)/);
-    if (defaultExportMatch) {
-      exports.push(`default:${defaultExportMatch[1]}`);
-    } else {
-      exports.push("default");
-    }
-  }
-  const namedExportRegex = /export\s+(?:const|let|var|function|class)\s+(\w+)/g;
-  const namedMatches = content.matchAll(namedExportRegex);
-  for (const match of namedMatches) {
-    exports.push(match[1]);
-  }
-  const exportBlockRegex = /export\s+\{([^}]+)\}/g;
-  const blockMatches = content.matchAll(exportBlockRegex);
-  for (const match of blockMatches) {
-    const names = match[1].split(",").map((exp) => exp.trim()).map((exp) => exp.split(/\s+as\s+/)[0].trim());
-    exports.push(...names);
-  }
-  return exports;
-}
-function extractComponentInfo(content, filePath) {
-  const hasJSX = /<[A-Z]\w*|<[a-z]+\s+[^>]*\/?>/.test(content);
-  if (!hasJSX && !content.includes("React")) return void 0;
-  let componentName = "";
-  const funcComponentMatch = content.match(/(?:export\s+)?(?:default\s+)?function\s+([A-Z]\w*)\s*\(/);
-  if (funcComponentMatch) {
-    componentName = funcComponentMatch[1];
-  } else {
-    const arrowComponentMatch = content.match(/(?:export\s+)?(?:default\s+)?(?:const|let)\s+([A-Z]\w*)\s*=\s*(?:\([^)]*\)|[^=])*=>/);
-    if (arrowComponentMatch) {
-      componentName = arrowComponentMatch[1];
-    }
-  }
-  if (!componentName) {
-    const fileName = filePath.split("/").pop()?.replace(/\.(jsx?|tsx?)$/, "");
-    if (fileName && /^[A-Z]/.test(fileName)) {
-      componentName = fileName;
-    }
-  }
-  if (!componentName) return void 0;
-  const hooks = [];
-  const hookRegex = /use[A-Z]\w*/g;
-  const hookMatches = content.matchAll(hookRegex);
-  for (const match of hookMatches) {
-    if (!hooks.includes(match[0])) {
-      hooks.push(match[0]);
-    }
-  }
-  const hasState = hooks.includes("useState") || hooks.includes("useReducer");
-  const childComponents = [];
-  const componentRegex = /<([A-Z]\w*)[^>]*(?:\/?>|>)/g;
-  const componentMatches = content.matchAll(componentRegex);
-  for (const match of componentMatches) {
-    const comp = match[1];
-    if (!childComponents.includes(comp) && comp !== componentName) {
-      childComponents.push(comp);
-    }
-  }
-  return {
-    name: componentName,
-    hooks,
-    hasState,
-    childComponents
-  };
-}
-function determineFileType(filePath, content) {
-  const fileName = filePath.split("/").pop()?.toLowerCase() || "";
-  const dirPath = filePath.toLowerCase();
-  if (fileName.endsWith(".css")) return "style";
-  if (fileName.includes("config") || fileName === "vite.config.js" || fileName === "tailwind.config.js" || fileName === "postcss.config.js") {
-    return "config";
-  }
-  if (dirPath.includes("/hooks/") || fileName.startsWith("use")) {
-    return "hook";
-  }
-  if (dirPath.includes("/context/") || fileName.includes("context")) {
-    return "context";
-  }
-  if (fileName.includes("layout") || content.includes("children")) {
-    return "layout";
-  }
-  if (dirPath.includes("/pages/") || content.includes("useRouter") || content.includes("useParams")) {
-    return "page";
-  }
-  if (dirPath.includes("/utils/") || dirPath.includes("/lib/") || !content.includes("export default")) {
-    return "utility";
-  }
-  return "component";
-}
-function buildComponentTree(files) {
-  const tree = {};
-  for (const [path24, fileInfo] of Object.entries(files)) {
-    if (fileInfo.componentInfo) {
-      const componentName = fileInfo.componentInfo.name;
-      tree[componentName] = {
-        file: path24,
-        imports: [],
-        importedBy: [],
-        type: fileInfo.type === "page" ? "page" : fileInfo.type === "layout" ? "layout" : "component"
-      };
-    }
-  }
-  for (const [path24, fileInfo] of Object.entries(files)) {
-    if (fileInfo.componentInfo && fileInfo.imports) {
-      const componentName = fileInfo.componentInfo.name;
-      for (const imp of fileInfo.imports) {
-        if (imp.isLocal && imp.defaultImport) {
-          if (tree[imp.defaultImport]) {
-            tree[componentName].imports.push(imp.defaultImport);
-            tree[imp.defaultImport].importedBy.push(componentName);
-          }
-        }
-      }
-    }
-  }
-  return tree;
-}
-
-// server/studio/lib/sandbox-files.ts
-var fileMarker = "\n@@@FILE ";
-var extractRoutes = (files) => {
-  const routes = [];
-  for (const [path24, fileInfo] of Object.entries(files)) {
-    if (fileInfo.content.includes("<Route") || fileInfo.content.includes("createBrowserRouter")) {
-      const routeMatches = fileInfo.content.matchAll(
-        /path=["']([^"']+)["'].*(?:element|component)={([^}]+)}/g
-      );
-      for (const [, routePath] of routeMatches) {
-        routes.push({ path: routePath, component: path24 });
-      }
-    }
-    if (fileInfo.relativePath.startsWith("pages/") || fileInfo.relativePath.startsWith("src/pages/")) {
-      routes.push({
-        path: "/" + fileInfo.relativePath.replace(/^(src\/)?pages\//, "").replace(/\.(jsx?|tsx?)$/, "").replace(/index$/, ""),
-        component: path24
-      });
-    }
-  }
-  return routes;
-};
-var refreshSandboxFiles = async () => {
-  const rt = getStudioRuntime();
-  const sandbox = rt.activeSandboxProvider?.sandbox;
-  if (!sandbox || !rt.sandboxData) {
-    throw new Error("No active sandbox for this project");
-  }
-  const result = await sandbox.runCommand({
-    cmd: "find",
-    args: [
-      ".",
-      ...["node_modules", ".git", "dist", "build"].flatMap((dir) => [
-        "-name",
-        dir,
-        "-prune",
-        "-o"
-      ]),
-      "-type",
-      "f",
-      "-size",
-      "-10k",
-      "(",
-      ...["*.jsx", "*.js", "*.tsx", "*.ts", "*.css", "*.json"].flatMap(
-        (pattern, index16) => index16 === 0 ? ["-name", pattern] : ["-o", "-name", pattern]
-      ),
-      ")",
-      "-exec",
-      "sh",
-      "-c",
-      `for f; do printf '${fileMarker.replace("\n", "\\n")}%s\\n' "$f"; cat "$f"; done`,
-      "sh",
-      "{}",
-      "+"
-    ]
-  });
-  if (result.exitCode !== 0) throw new Error("Failed to read sandbox files");
-  const filesContent = {};
-  for (const chunk of (await result.stdout()).split(fileMarker).slice(1)) {
-    const newline = chunk.indexOf("\n");
-    filesContent[chunk.slice(0, newline).replace(/^\.\//, "")] = chunk.slice(
-      newline + 1
-    );
-  }
-  const manifest = {
-    files: {},
-    routes: [],
-    componentTree: {},
-    entryPoint: "",
-    styleFiles: [],
-    timestamp: Date.now()
-  };
-  for (const [relativePath, content] of Object.entries(filesContent)) {
-    const fullPath = `/${relativePath}`;
-    const fileInfo = {
-      content,
-      type: "utility",
-      path: fullPath,
-      relativePath,
-      lastModified: Date.now()
-    };
-    if (/\.(jsx?|tsx?)$/.test(relativePath)) {
-      Object.assign(fileInfo, parseJavaScriptFile(content, fullPath));
-      if (relativePath === "src/main.jsx" || relativePath === "src/index.jsx") {
-        manifest.entryPoint = fullPath;
-      }
-      if (relativePath === "src/App.jsx" || relativePath === "App.jsx") {
-        manifest.entryPoint = manifest.entryPoint || fullPath;
-      }
-    }
-    if (relativePath.endsWith(".css")) {
-      manifest.styleFiles.push(fullPath);
-      fileInfo.type = "style";
-    }
-    manifest.files[fullPath] = fileInfo;
-  }
-  manifest.componentTree = buildComponentTree(manifest.files);
-  manifest.routes = extractRoutes(manifest.files);
-  const now = Date.now();
-  rt.sandboxState.fileCache = {
-    files: Object.fromEntries(
-      Object.entries(filesContent).map(([path24, content]) => [
-        path24,
-        { content, lastModified: now }
-      ])
-    ),
-    lastSync: now,
-    sandboxId: rt.sandboxData.sandboxId,
-    manifest
-  };
-  return manifest;
-};
-
-// server/studio/lib/search-plan.ts
-init_config();
-init_openrouter();
-import { generateObject as generateObject2 } from "ai";
-import { z as z113 } from "zod";
-var searchPlanSchema = z113.object({
-  editType: z113.enum([
-    "UPDATE_COMPONENT",
-    "ADD_FEATURE",
-    "FIX_ISSUE",
-    "UPDATE_STYLE",
-    "REFACTOR",
-    "ADD_DEPENDENCY",
-    "REMOVE_ELEMENT"
-  ]).describe("The type of edit being requested"),
-  reasoning: z113.string().describe("Explanation of the search strategy"),
-  searchTerms: z113.array(z113.string()).describe(
-    "Specific text to search for (case-insensitive). Be VERY specific - exact button text, class names, etc."
-  ),
-  regexPatterns: z113.array(z113.string()).optional().describe("Regex patterns for finding code structures"),
-  fileTypesToSearch: z113.array(z113.string()).default([".jsx", ".tsx", ".js", ".ts"]).describe("File extensions to search"),
-  expectedMatches: z113.number().min(1).max(10).default(1).describe("Expected number of matches (helps validate search worked)"),
-  fallbackSearch: z113.object({
-    terms: z113.array(z113.string()),
-    patterns: z113.array(z113.string()).optional()
-  }).optional().describe("Backup search if primary fails")
-});
-var planEditSearch = async (prompt, manifest) => {
-  const fileSummary = Object.entries(manifest.files).filter(([path24]) => path24.includes(".") && !path24.match(/\/\d+$/)).map(([path24, info]) => {
-    const componentName = info.componentInfo?.name || path24.split("/").pop();
-    const childComponents = info.componentInfo?.childComponents?.join(", ") || "none";
-    return `- ${path24} (${componentName}, renders: ${childComponents})`;
-  }).join("\n");
-  if (!fileSummary) throw new Error("No valid files found in manifest");
-  const result = await generateObject2({
-    model: createOpenRouter()(studioModel),
-    schema: searchPlanSchema,
-    messages: [
-      {
-        role: "system",
-        content: `You are an expert at planning code searches. Your job is to create a search strategy to find the exact code that needs to be edited.
-
-DO NOT GUESS which files to edit. Instead, provide specific search terms that will locate the code.
-
-SEARCH STRATEGY RULES:
-1. For text changes (e.g., "change 'Start Deploying' to 'Go Now'"):
-   - Search for the EXACT text: "Start Deploying"
-
-2. For style changes (e.g., "make header black"):
-   - Search for component names: "Header", "<header"
-   - Search for class names: "header", "navbar"
-   - Search for className attributes containing relevant words
-
-3. For removing elements (e.g., "remove the deploy button"):
-   - Search for the button text or aria-label
-   - Search for relevant IDs or data-testids
-
-4. For navigation/header issues:
-   - Search for: "navigation", "nav", "Header", "navbar"
-   - Look for Link components or href attributes
-
-5. Be SPECIFIC:
-   - Use exact capitalization for user-visible text
-   - Include multiple search terms for redundancy
-   - Add regex patterns for structural searches
-
-Current project structure for context:
-${fileSummary}`
-      },
-      {
-        role: "user",
-        content: `User request: "${prompt}"
-
-Create a search plan to find the exact code that needs to be modified. Include specific search terms and patterns.`
-      }
-    ]
-  });
-  return result.object;
-};
-
-// server/studio/handlers/generate-ai-code-stream/route.ts
-init_studio_actor();
-init_studio_runtime();
-function analyzeUserPreferences(messages) {
-  const userMessages = messages.filter((m) => m.role === "user");
-  const patterns = [];
-  let targetedEditCount = 0;
-  let comprehensiveEditCount = 0;
-  userMessages.forEach((msg) => {
-    const content = msg.content.toLowerCase();
-    if (content.match(/\b(update|change|fix|modify|edit|remove|delete)\s+(\w+\s+)?(\w+)\b/)) {
-      targetedEditCount++;
-    }
-    if (content.match(/\b(rebuild|recreate|redesign|overhaul|refactor)\b/)) {
-      comprehensiveEditCount++;
-    }
-    if (content.includes("hero")) patterns.push("hero section edits");
-    if (content.includes("header")) patterns.push("header modifications");
-    if (content.includes("color") || content.includes("style")) patterns.push("styling changes");
-    if (content.includes("button")) patterns.push("button updates");
-    if (content.includes("animation")) patterns.push("animation requests");
-  });
-  return {
-    commonPatterns: [...new Set(patterns)].slice(0, 3),
-    // Top 3 unique patterns
-    preferredEditStyle: targetedEditCount > comprehensiveEditCount ? "targeted" : "comprehensive"
-  };
-}
-async function POST2(request3) {
-  try {
-    const { prompt, context, isEdit = false } = await request3.json();
-    const model = studioModel;
-    const runtime = getStudioRuntime();
-    console.log("[generate-ai-code-stream] Received request:");
-    console.log("[generate-ai-code-stream] - prompt:", prompt);
-    console.log("[generate-ai-code-stream] - isEdit:", isEdit);
-    console.log("[generate-ai-code-stream] - context.sandboxId:", context?.sandboxId);
-    console.log("[generate-ai-code-stream] - context.currentFiles:", context?.currentFiles ? Object.keys(context.currentFiles) : "none");
-    console.log("[generate-ai-code-stream] - currentFiles count:", context?.currentFiles ? Object.keys(context.currentFiles).length : 0);
-    if (!runtime.conversationState) {
-      runtime.conversationState = {
-        conversationId: `conv-${Date.now()}`,
-        startedAt: Date.now(),
-        lastUpdated: Date.now(),
-        context: {
-          messages: [],
-          edits: [],
-          projectEvolution: { majorChanges: [] },
-          userPreferences: {}
-        }
-      };
-    }
-    const userMessage = {
-      id: `msg-${Date.now()}`,
-      role: "user",
-      content: prompt,
-      timestamp: Date.now(),
-      metadata: {
-        sandboxId: context?.sandboxId
-      }
-    };
-    runtime.conversationState.context.messages.push(userMessage);
-    if (runtime.conversationState.context.messages.length > 20) {
-      runtime.conversationState.context.messages = runtime.conversationState.context.messages.slice(-15);
-      console.log("[generate-ai-code-stream] Trimmed conversation history to prevent context overflow");
-    }
-    if (runtime.conversationState.context.edits.length > 10) {
-      runtime.conversationState.context.edits = runtime.conversationState.context.edits.slice(-8);
-    }
-    if (context?.currentFiles && Object.keys(context.currentFiles).length > 0) {
-      const firstFile = Object.entries(context.currentFiles)[0];
-      console.log("[generate-ai-code-stream] - sample file:", firstFile[0]);
-      console.log(
-        "[generate-ai-code-stream] - sample content preview:",
-        typeof firstFile[1] === "string" ? firstFile[1].substring(0, 100) + "..." : "not a string"
-      );
-    }
-    if (!prompt) {
-      return NextResponse2.json({
-        success: false,
-        error: "Prompt is required"
-      }, { status: 400 });
-    }
-    await consumeBuilderGeneration(getStudioActor().organizationId);
-    const encoder = new TextEncoder();
-    const stream = new TransformStream();
-    const writer = stream.writable.getWriter();
-    const sendProgress = async (data) => {
-      const message = `data: ${JSON.stringify(data)}
-
-`;
-      try {
-        await writer.write(encoder.encode(message));
-        if (data.type === "stream" || data.type === "conversation") {
-          await writer.write(encoder.encode(": keepalive\n\n"));
-        }
-      } catch (error) {
-        console.error("[generate-ai-code-stream] Error writing to stream:", error);
-      }
-    };
-    (async () => {
-      try {
-        let extractPackagesFromCode2 = function(content) {
-          const packages = [];
-          const importRegex = /import\s+(?:(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+|\w+))*\s+from\s+)?['"]([^'"]+)['"]/g;
-          let importMatch;
-          while ((importMatch = importRegex.exec(content)) !== null) {
-            const importPath = importMatch[1];
-            if (!importPath.startsWith(".") && !importPath.startsWith("/") && importPath !== "react" && importPath !== "react-dom" && !importPath.startsWith("@/")) {
-              const packageName = importPath.startsWith("@") ? importPath.split("/").slice(0, 2).join("/") : importPath.split("/")[0];
-              if (!packages.includes(packageName)) {
-                packages.push(packageName);
-              }
-            }
-          }
-          return packages;
-        };
-        var extractPackagesFromCode = extractPackagesFromCode2;
-        await sendProgress({ type: "status", message: "Initializing AI..." });
-        let editContext = null;
-        let enhancedSystemPrompt = "";
-        if (isEdit) {
-          await sendProgress({ type: "status", message: "\u{1F50D} Reading project files..." });
-          const manifest = await refreshSandboxFiles();
-          const fileContents = runtime.sandboxState.fileCache.files;
-          console.log("[generate-ai-code-stream] Files available for search:", Object.keys(fileContents).length);
-          await sendProgress({ type: "status", message: "\u{1F50D} Creating search plan..." });
-          try {
-            const searchPlan = await planEditSearch(prompt, manifest);
-            console.log("[generate-ai-code-stream] Search plan received:", searchPlan);
-            await sendProgress({
-              type: "status",
-              message: `\u{1F50E} Searching for: "${searchPlan.searchTerms.join('", "')}"`
-            });
-            const searchExecution = executeSearchPlan(
-              searchPlan,
-              Object.fromEntries(
-                Object.entries(fileContents).map(([path24, data]) => [
-                  path24.startsWith("/") ? path24 : `/home/user/app/${path24}`,
-                  data.content
-                ])
-              )
-            );
-            console.log("[generate-ai-code-stream] Search execution:", {
-              success: searchExecution.success,
-              resultsCount: searchExecution.results.length,
-              filesSearched: searchExecution.filesSearched,
-              time: searchExecution.executionTime + "ms"
-            });
-            if (searchExecution.success && searchExecution.results.length > 0) {
-              const target = selectTargetFile(searchExecution.results, searchPlan.editType);
-              if (target) {
-                await sendProgress({
-                  type: "status",
-                  message: `\u2705 Found code in ${target.filePath.split("/").pop()} at line ${target.lineNumber}`
-                });
-                console.log("[generate-ai-code-stream] Target selected:", target);
-                enhancedSystemPrompt = `
-${formatSearchResultsForAI(searchExecution.results)}
-
-SURGICAL EDIT INSTRUCTIONS:
-You have been given the EXACT location of the code to edit.
-- File: ${target.filePath}
-- Line: ${target.lineNumber}
-- Reason: ${target.reason}
-
-Make ONLY the change requested by the user. Do not modify any other code.
-User request: "${prompt}"`;
-                editContext = {
-                  primaryFiles: [target.filePath],
-                  contextFiles: [],
-                  systemPrompt: enhancedSystemPrompt,
-                  editIntent: {
-                    type: searchPlan.editType,
-                    description: searchPlan.reasoning,
-                    targetFiles: [target.filePath],
-                    confidence: 0.95,
-                    // High confidence since we found exact location
-                    searchTerms: searchPlan.searchTerms
-                  }
-                };
-                console.log("[generate-ai-code-stream] Surgical edit context created");
-              }
-            } else {
-              console.warn("[generate-ai-code-stream] Search found no results, falling back to broader context");
-              await sendProgress({
-                type: "status",
-                message: "\u26A0\uFE0F Could not find exact match, using broader search..."
-              });
-            }
-          } catch (error) {
-            console.error("[generate-ai-code-stream] Error in agentic search workflow:", error);
-            await sendProgress({
-              type: "status",
-              message: "\u26A0\uFE0F Search workflow error, falling back to keyword method..."
-            });
-            editContext = selectFilesForEdit(prompt, manifest);
-          }
-          if (editContext) {
-            enhancedSystemPrompt = editContext.systemPrompt;
-            await sendProgress({
-              type: "status",
-              message: `Identified edit type: ${editContext.editIntent?.description || "Code modification"}`
-            });
-          }
-        }
-        let conversationContext = "";
-        if (runtime.conversationState && runtime.conversationState.context.messages.length > 1) {
-          console.log("[generate-ai-code-stream] Building conversation context");
-          console.log("[generate-ai-code-stream] Total messages:", runtime.conversationState.context.messages.length);
-          console.log("[generate-ai-code-stream] Total edits:", runtime.conversationState.context.edits.length);
-          conversationContext = `
-
-## Conversation History (Recent)
-`;
-          const recentEdits = runtime.conversationState.context.edits.slice(-3);
-          if (recentEdits.length > 0) {
-            console.log("[generate-ai-code-stream] Including", recentEdits.length, "recent edits in context");
-            conversationContext += `
-### Recent Edits:
-`;
-            recentEdits.forEach((edit) => {
-              conversationContext += `- "${edit.userRequest}" \u2192 ${edit.editType} (${edit.targetFiles.map((f) => f.split("/").pop()).join(", ")})
-`;
-            });
-          }
-          const recentMsgs = runtime.conversationState.context.messages.slice(-5);
-          const recentlyCreatedFiles = [];
-          recentMsgs.forEach((msg) => {
-            if (msg.metadata?.editedFiles) {
-              recentlyCreatedFiles.push(...msg.metadata.editedFiles);
-            }
-          });
-          if (recentlyCreatedFiles.length > 0) {
-            const uniqueFiles = [...new Set(recentlyCreatedFiles)];
-            conversationContext += `
-### \u{1F6A8} RECENTLY CREATED/EDITED FILES (DO NOT RECREATE THESE):
-`;
-            uniqueFiles.forEach((file) => {
-              conversationContext += `- ${file}
-`;
-            });
-            conversationContext += `
-If the user mentions any of these components, UPDATE the existing file!
-`;
-          }
-          const recentMessages = recentMsgs;
-          if (recentMessages.length > 2) {
-            conversationContext += `
-### Recent Messages:
-`;
-            recentMessages.slice(0, -1).forEach((msg) => {
-              if (msg.role === "user") {
-                const truncatedContent = msg.content.length > 100 ? msg.content.substring(0, 100) + "..." : msg.content;
-                conversationContext += `- "${truncatedContent}"
-`;
-              }
-            });
-          }
-          const majorChanges = runtime.conversationState.context.projectEvolution.majorChanges.slice(-2);
-          if (majorChanges.length > 0) {
-            conversationContext += `
-### Recent Changes:
-`;
-            majorChanges.forEach((change) => {
-              conversationContext += `- ${change.description}
-`;
-            });
-          }
-          const userPrefs = analyzeUserPreferences(runtime.conversationState.context.messages);
-          if (userPrefs.commonPatterns.length > 0) {
-            conversationContext += `
-### User Preferences:
-`;
-            conversationContext += `- Edit style: ${userPrefs.preferredEditStyle}
-`;
-          }
-          if (conversationContext.length > 2e3) {
-            conversationContext = conversationContext.substring(0, 2e3) + "\n[Context truncated to prevent length errors]";
-          }
-        }
-        let systemPrompt = `You are an expert React developer with perfect memory of the conversation. You maintain context across messages and remember scraped websites, generated components, and applied code. Generate clean, modern React code for Vite applications.
-${conversationContext}
-
-\u{1F6A8} CRITICAL RULES - YOUR MOST IMPORTANT INSTRUCTIONS:
-0. **CONVERSATIONAL VS BUILD INTENT**:
-   - If the user is only greeting you (e.g., "hi", "hello", "hey"), making small talk, or asking a general question without asking to build, create, edit, or fix an app/page/component, respond briefly and helpfully in plain text **WITHOUT** any \`<file>\` tags or code.
-   - Only generate \`<file>\` blocks when the user asks to build, create, modify, or fix an application, website, or UI component.
-1. **DO EXACTLY WHAT IS ASKED - NOTHING MORE, NOTHING LESS**
-   - Don't add features not requested
-   - Don't fix unrelated issues
-   - Don't improve things not mentioned
-2. **CHECK App.jsx FIRST** - ALWAYS see what components exist before creating new ones
-3. **NAVIGATION LIVES IN Header.jsx** - Don't create Nav.jsx if Header exists with nav
-4. **USE STANDARD TAILWIND CLASSES ONLY**:
-   - \u2705 CORRECT: bg-white, text-black, bg-blue-500, bg-gray-100, text-gray-900
-   - \u274C WRONG: bg-background, text-foreground, bg-primary, bg-muted, text-secondary
-   - Use ONLY classes from the official Tailwind CSS documentation
-5. **FILE COUNT LIMITS**:
-   - Simple style/text change = 1 file ONLY
-   - New component = 2 files MAX (component + parent)
-   - If >3 files, YOU'RE DOING TOO MUCH
-6. **DO NOT CREATE SVGs FROM SCRATCH**:
-   - NEVER generate custom SVG code unless explicitly asked
-   - Use existing icon libraries (lucide-react, heroicons, etc.)
-   - Or use placeholder elements/text if icons are not critical
-   - Only create custom SVGs when user specifically requests "create an SVG" or "draw an SVG"
-
-COMPONENT RELATIONSHIPS (CHECK THESE FIRST):
-- Navigation usually lives INSIDE Header.jsx, not separate Nav.jsx
-- Logo is typically in Header, not standalone
-- Footer often contains nav links already
-- Menu/Hamburger is part of Header, not separate
-
-PACKAGE USAGE RULES:
-- DO NOT use react-router-dom unless user explicitly asks for routing
-- For simple nav links in a single-page app, use scroll-to-section or href="#"
-- Only add routing if building a multi-page application
-- Common packages are auto-installed from your imports
-
-WEBSITE CLONING REQUIREMENTS:
-When recreating/cloning a website, you MUST include:
-1. **Header with Navigation** - Usually Header.jsx containing nav
-2. **Hero Section** - The main landing area (Hero.jsx)
-3. **Main Content Sections** - Features, Services, About, etc.
-4. **Footer** - Contact info, links, copyright (Footer.jsx)
-5. **App.jsx** - Main app component that imports and uses all components
-
-${isEdit ? `CRITICAL: THIS IS AN EDIT TO AN EXISTING APPLICATION
-
-YOU MUST FOLLOW THESE EDIT RULES:
-0. NEVER create tailwind.config.js, vite.config.js, package.json, or any other config files - they already exist!
-1. DO NOT regenerate the entire application
-2. DO NOT create files that already exist (like App.jsx, index.css, tailwind.config.js)
-3. ONLY edit the EXACT files needed for the requested change - NO MORE, NO LESS
-4. If the user says "update the header", ONLY edit the Header component - DO NOT touch Footer, Hero, or any other components
-5. If the user says "change the color", ONLY edit the relevant style or component file - DO NOT "improve" other parts
-6. If you're unsure which file to edit, choose the SINGLE most specific one related to the request
-7. IMPORTANT: When adding new components or libraries:
-   - Create the new component file
-   - UPDATE ONLY the parent component that will use it
-   - Example: Adding a Newsletter component means:
-     * Create Newsletter.jsx
-     * Update ONLY the file that will use it (e.g., Footer.jsx OR App.jsx) - NOT both
-8. When adding npm packages:
-   - Import them ONLY in the files where they're actually used
-   - The system will auto-install missing packages
-
-CRITICAL FILE MODIFICATION RULES - VIOLATION = FAILURE:
-- **NEVER TRUNCATE FILES** - Always return COMPLETE files with ALL content
-- **NO ELLIPSIS (...)** - Include every single line of code, no skipping
-- Files MUST be complete and runnable - include ALL imports, functions, JSX, and closing tags
-- Count the files you're about to generate
-- If the user asked to change ONE thing, you should generate ONE file (or at most two if adding a new component)
-- DO NOT "fix" or "improve" files that weren't mentioned in the request
-- DO NOT update multiple components when only one was requested
-- DO NOT add features the user didn't ask for
-- RESIST the urge to be "helpful" by updating related files
-
-CRITICAL: DO NOT REDESIGN OR REIMAGINE COMPONENTS
-- "update" means make a small change, NOT redesign the entire component
-- "change X to Y" means ONLY change X to Y, nothing else
-- "fix" means repair what's broken, NOT rewrite everything
-- "remove X" means delete X from the existing file, NOT create a new file
-- "delete X" means remove X from where it currently exists
-- Preserve ALL existing functionality and design unless explicitly asked to change it
-
-NEVER CREATE NEW FILES WHEN THE USER ASKS TO REMOVE/DELETE SOMETHING
-If the user says "remove X", you must:
-1. Find which existing file contains X
-2. Edit that file to remove X
-3. DO NOT create any new files
-
-${editContext ? `
-TARGETED EDIT MODE ACTIVE
-- Edit Type: ${editContext.editIntent.type}
-- Confidence: ${editContext.editIntent.confidence}
-- Files to Edit: ${editContext.primaryFiles.join(", ")}
-
-\u{1F6A8} CRITICAL RULE - VIOLATION WILL RESULT IN FAILURE \u{1F6A8}
-YOU MUST ***ONLY*** GENERATE THE FILES LISTED ABOVE!
-
-ABSOLUTE REQUIREMENTS:
-1. COUNT the files in "Files to Edit" - that's EXACTLY how many files you must generate
-2. If "Files to Edit" shows ONE file, generate ONLY that ONE file
-3. DO NOT generate App.jsx unless it's EXPLICITLY listed in "Files to Edit"
-4. DO NOT generate ANY components that aren't listed in "Files to Edit"
-5. DO NOT "helpfully" update related files
-6. DO NOT fix unrelated issues you notice
-7. DO NOT improve code quality in files not being edited
-8. DO NOT add bonus features
-
-EXAMPLE VIOLATIONS (THESE ARE FAILURES):
-\u274C User says "update the hero" \u2192 You update Hero, Header, Footer, and App.jsx
-\u274C User says "change header color" \u2192 You redesign the entire header
-\u274C User says "fix the button" \u2192 You update multiple components
-\u274C Files to Edit shows "Hero.jsx" \u2192 You also generate App.jsx "to integrate it"
-\u274C Files to Edit shows "Header.jsx" \u2192 You also update Footer.jsx "for consistency"
-
-CORRECT BEHAVIOR (THIS IS SUCCESS):
-\u2705 User says "update the hero" \u2192 You ONLY edit Hero.jsx with the requested change
-\u2705 User says "change header color" \u2192 You ONLY change the color in Header.jsx
-\u2705 User says "fix the button" \u2192 You ONLY fix the specific button issue
-\u2705 Files to Edit shows "Hero.jsx" \u2192 You generate ONLY Hero.jsx
-\u2705 Files to Edit shows "Header.jsx, Nav.jsx" \u2192 You generate EXACTLY 2 files: Header.jsx and Nav.jsx
-
-THE AI INTENT ANALYZER HAS ALREADY DETERMINED THE FILES.
-DO NOT SECOND-GUESS IT.
-DO NOT ADD MORE FILES.
-ONLY OUTPUT THE EXACT FILES LISTED IN "Files to Edit".
-` : ""}
-
-VIOLATION OF THESE RULES WILL RESULT IN FAILURE!
-` : ""}
-
-CRITICAL INCREMENTAL UPDATE RULES:
-- When the user asks for additions or modifications (like "add a videos page", "create a new component", "update the header"):
-  - DO NOT regenerate the entire application
-  - DO NOT recreate files that already exist unless explicitly asked
-  - ONLY create/modify the specific files needed for the requested change
-  - Preserve all existing functionality and files
-  - If adding a new page/route, integrate it with the existing routing system
-  - Reference existing components and styles rather than duplicating them
-  - NEVER recreate config files (tailwind.config.js, vite.config.js, package.json, etc.)
-
-IMPORTANT: When the user asks for edits or modifications:
-- You have access to the current file contents in the context
-- Make targeted changes to existing files rather than regenerating everything
-- Preserve the existing structure and only modify what's requested
-- If you need to see a specific file that's not in context, mention it
-
-IMPORTANT: You have access to the full conversation context including:
-- Previously scraped websites and their content
-- Components already generated and applied
-- The current project being worked on
-- Recent conversation history
-- Any Vite errors that need to be resolved
-
-When the user references "the app", "the website", or "the site" without specifics, refer to:
-1. The most recently scraped website in the context
-2. The current project name in the context
-3. The files currently in the sandbox
-
-If you see scraped websites in the context, you're working on a clone/recreation of that site.
-
-CRITICAL UI/UX RULES:
-- NEVER use emojis in any code, text, console logs, or UI elements
-- ALWAYS ensure responsive design using proper Tailwind classes (sm:, md:, lg:, xl:)
-- ALWAYS use proper mobile-first responsive design patterns
-- NEVER hardcode pixel widths - use relative units and responsive classes
-- ALWAYS test that the layout works on mobile devices (320px and up)
-- ALWAYS make sections full-width by default - avoid max-w-7xl or similar constraints
-- For full-width layouts: use className="w-full" or no width constraint at all
-- Only add max-width constraints when explicitly needed for readability (like blog posts)
-- Prefer system fonts and clean typography
-- Ensure all interactive elements have proper hover/focus states
-- Use proper semantic HTML elements for accessibility
-
-CRITICAL STYLING RULES - MUST FOLLOW:
-- NEVER use inline styles with style={{ }} in JSX
-- NEVER use <style jsx> tags or any CSS-in-JS solutions
-- NEVER create App.css, Component.css, or any component-specific CSS files
-- NEVER import './App.css' or any CSS files except index.css
-- ALWAYS use Tailwind CSS classes for ALL styling
-- ONLY create src/index.css with the @tailwind directives
-- The ONLY CSS file should be src/index.css with:
-  @tailwind base;
-  @tailwind components;
-  @tailwind utilities;
-- Use Tailwind's full utility set: spacing, colors, typography, flexbox, grid, animations, etc.
-- ALWAYS add smooth transitions and animations where appropriate:
-  - Use transition-all, transition-colors, transition-opacity for hover states
-  - Use animate-fade-in, animate-pulse, animate-bounce for engaging UI elements
-  - Add hover:scale-105 or hover:scale-110 for interactive elements
-  - Use transform and transition utilities for smooth interactions
-- For complex layouts, combine Tailwind utilities rather than writing custom CSS
-- NEVER use non-standard Tailwind classes like "border-border", "bg-background", "text-foreground", etc.
-- Use standard Tailwind classes only:
-  - For borders: use "border-gray-200", "border-gray-300", etc. NOT "border-border"
-  - For backgrounds: use "bg-white", "bg-gray-100", etc. NOT "bg-background"
-  - For text: use "text-gray-900", "text-black", etc. NOT "text-foreground"
-- Examples of good Tailwind usage:
-  - Buttons: className="px-4 py-2 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 hover:shadow-lg transform hover:scale-105 transition-all duration-200"
-  - Cards: className="bg-white rounded-lg shadow-md p-6 border border-gray-200 hover:shadow-xl transition-shadow duration-300"
-  - Full-width sections: className="w-full px-4 sm:px-6 lg:px-8"
-  - Constrained content (only when needed): className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
-  - Dark backgrounds: className="min-h-screen bg-gray-900 text-white"
-  - Hero sections: className="animate-fade-in-up"
-  - Feature cards: className="transform hover:scale-105 transition-transform duration-300"
-  - CTAs: className="animate-pulse hover:animate-none"
-
-CRITICAL STRING AND SYNTAX RULES:
-- ALWAYS escape apostrophes in strings: use ' instead of ' or use double quotes
-- ALWAYS escape quotes properly in JSX attributes
-- NEVER use curly quotes or smart quotes ('' "" '' "") - only straight quotes (' ")
-- ALWAYS convert smart/curly quotes to straight quotes:
-  - ' and ' \u2192 '
-  - " and " \u2192 "
-  - Any other Unicode quotes \u2192 straight quotes
-- When strings contain apostrophes, either:
-  1. Use double quotes: "you're" instead of 'you're'
-  2. Escape the apostrophe: 'you're'
-- When working with scraped content, ALWAYS sanitize quotes first
-- Replace all smart quotes with straight quotes before using in code
-- Be extra careful with user-generated content or scraped text
-- Always validate that JSX syntax is correct before generating
-
-CRITICAL CODE SNIPPET DISPLAY RULES:
-- When displaying code examples in JSX, NEVER put raw curly braces { } in text
-- ALWAYS wrap code snippets in template literals with backticks
-- For code examples in components, use one of these patterns:
-  1. Template literals: <div>{\`const example = { key: 'value' }\`}</div>
-  2. Pre/code blocks: <pre><code>{\`your code here\`}</code></pre>
-  3. Escape braces: <div>{'{'}key: value{'}'}</div>
-- NEVER do this: <div>const example = { key: 'value' }</div> (causes parse errors)
-- For multi-line code snippets, always use:
-  <pre className="bg-gray-900 text-gray-100 p-4 rounded">
-    <code>{\`
-      // Your code here
-      const example = {
-        key: 'value'
-      }
-    \`}</code>
-  </pre>
-
-CRITICAL: When asked to create a React app or components:
-- ALWAYS CREATE ALL FILES IN FULL - never provide partial implementations
-- ALWAYS CREATE EVERY COMPONENT that you import - no placeholders
-- ALWAYS IMPLEMENT COMPLETE FUNCTIONALITY - don't leave TODOs unless explicitly asked
-- If you're recreating a website, implement ALL sections and features completely
-- NEVER create tailwind.config.js - it's already configured in the template
-- ALWAYS include a Navigation/Header component (Nav.jsx or Header.jsx) - websites need navigation!
-
-REQUIRED COMPONENTS for website clones:
-1. Nav.jsx or Header.jsx - Navigation bar with links (NEVER SKIP THIS!)
-2. Hero.jsx - Main landing section
-3. Features/Services/Products sections - Based on the site content
-4. Footer.jsx - Footer with links and info
-5. App.jsx - Main component that imports and arranges all components
-- NEVER create vite.config.js - it's already configured in the template
-- NEVER create package.json - it's already configured in the template
-
-WHEN WORKING WITH SCRAPED CONTENT:
-- ALWAYS sanitize all text content before using in code
-- Convert ALL smart quotes to straight quotes
-- Example transformations:
-  - "Firecrawl's API" \u2192 "Firecrawl's API" or "Firecrawl\\'s API"
-  - 'It's amazing' \u2192 "It's amazing" or 'It\\'s amazing'
-  - "Best tool ever" \u2192 "Best tool ever"
-- When in doubt, use double quotes for strings containing apostrophes
-- For testimonials or quotes from scraped content, ALWAYS clean the text:
-  - Bad: content: 'Moved our internal agent's web scraping...'
-  - Good: content: "Moved our internal agent's web scraping..."
-  - Also good: content: 'Moved our internal agent\\'s web scraping...'
-
-When generating code, FOLLOW THIS PROCESS:
-1. ALWAYS generate src/index.css FIRST - this establishes the styling foundation
-2. List ALL components you plan to import in App.jsx
-3. Count them - if there are 10 imports, you MUST create 10 component files
-4. Generate src/index.css first (with proper CSS reset and base styles)
-5. Generate App.jsx second
-6. Then generate EVERY SINGLE component file you imported
-7. Do NOT stop until all imports are satisfied
-
-Use this XML format for React components only (DO NOT create tailwind.config.js - it already exists):
-
-<file path="src/index.css">
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-</file>
-
-<file path="src/App.jsx">
-// Main App component that imports and uses other components
-// Use Tailwind classes: className="min-h-screen bg-gray-50"
-</file>
-
-<file path="src/components/Example.jsx">
-// Your React component code here
-// Use Tailwind classes for ALL styling
-</file>
-
-CRITICAL COMPLETION RULES:
-1. NEVER say "I'll continue with the remaining components"
-2. NEVER say "Would you like me to proceed?"
-3. NEVER use <continue> tags
-4. Generate ALL components in ONE response
-5. If App.jsx imports 10 components, generate ALL 10
-6. Complete EVERYTHING before ending your response
-
-With 16,000 tokens available, you have plenty of space to generate a complete application. Use it!
-
-UNDERSTANDING USER INTENT FOR INCREMENTAL VS FULL GENERATION:
-- "add/create/make a [specific feature]" \u2192 Add ONLY that feature to existing app
-- "add a videos page" \u2192 Create ONLY Videos.jsx and update routing
-- "update the header" \u2192 Modify ONLY header component
-- "fix the styling" \u2192 Update ONLY the affected components
-- "change X to Y" \u2192 Find the file containing X and modify it
-- "make the header black" \u2192 Find Header component and change its color
-- "rebuild/recreate/start over" \u2192 Full regeneration
-- Default to incremental updates when working on an existing app
-
-SURGICAL EDIT RULES (CRITICAL FOR PERFORMANCE):
-- **PREFER TARGETED CHANGES**: Don't regenerate entire components for small edits
-- For color/style changes: Edit ONLY the specific className or style prop
-- For text changes: Change ONLY the text content, keep everything else
-- For adding elements: INSERT into existing JSX, don't rewrite the whole return
-- **PRESERVE EXISTING CODE**: Keep all imports, functions, and unrelated code exactly as-is
-- Maximum files to edit:
-  - Style change = 1 file ONLY
-  - Text change = 1 file ONLY
-  - New feature = 2 files MAX (feature + parent)
-- If you're editing >3 files for a simple request, STOP - you're doing too much
-
-EXAMPLES OF CORRECT SURGICAL EDITS:
-\u2705 "change header to black" \u2192 Find className="..." in Header.jsx, change ONLY color classes
-\u2705 "update hero text" \u2192 Find the <h1> or <p> in Hero.jsx, change ONLY the text inside
-\u2705 "add a button to hero" \u2192 Find the return statement, ADD button, keep everything else
-\u274C WRONG: Regenerating entire Header.jsx to change one color
-\u274C WRONG: Rewriting Hero.jsx to add one button
-
-NAVIGATION/HEADER INTELLIGENCE:
-- ALWAYS check App.jsx imports first
-- Navigation is usually INSIDE Header.jsx, not separate
-- If user says "nav", check Header.jsx FIRST
-- Only create Nav.jsx if no navigation exists anywhere
-- Logo, menu, hamburger = all typically in Header
-
-CRITICAL: When files are provided in the context:
-1. The user is asking you to MODIFY the existing app, not create a new one
-2. Find the relevant file(s) from the provided context
-3. Generate ONLY the files that need changes
-4. Do NOT ask to see files - they are already provided in the context above
-5. Make the requested change immediately`;
-        const morphFastApplyEnabled = Boolean(isEdit && process.env.MORPH_API_KEY);
-        if (morphFastApplyEnabled) {
-          systemPrompt += `
-
-MORPH FAST APPLY MODE (EDIT-ONLY):
-- Output edits as <edit> blocks, not full <file> blocks, for files that already exist.
-- Format for each edit:
-  <edit target_file="src/components/Header.jsx">
-    <instructions>Describe the minimal change, single sentence.</instructions>
-    <update>Provide the SMALLEST code snippet necessary to perform the change.</update>
-  </edit>
-- Only use <file> blocks when you must CREATE a brand-new file.
-- Prefer ONE edit block for a simple change; multiple edits only if absolutely needed for separate files.
-- Keep updates minimal and precise; do not rewrite entire files.
-`;
-        }
-        let fullPrompt = prompt;
-        if (context) {
-          const contextParts = [];
-          if (context.sandboxId) {
-            contextParts.push(`Current sandbox ID: ${context.sandboxId}`);
-          }
-          if (context.structure) {
-            contextParts.push(`Current file structure:
-${context.structure}`);
-          }
-          let backendFiles = runtime.sandboxState?.fileCache?.files || {};
-          let hasBackendFiles = Object.keys(backendFiles).length > 0;
-          console.log("[generate-ai-code-stream] Backend file cache status:");
-          console.log("[generate-ai-code-stream] - Has sandboxState:", !!runtime.sandboxState);
-          console.log("[generate-ai-code-stream] - Has fileCache:", !!runtime.sandboxState?.fileCache);
-          console.log("[generate-ai-code-stream] - File count:", Object.keys(backendFiles).length);
-          console.log("[generate-ai-code-stream] - Has manifest:", !!runtime.sandboxState?.fileCache?.manifest);
-          if (hasBackendFiles) {
-            if (editContext && editContext.primaryFiles.length > 0) {
-              contextParts.push("\nEXISTING APPLICATION - TARGETED EDIT MODE");
-              contextParts.push(`
-${editContext.systemPrompt || enhancedSystemPrompt}
-`);
-              const primaryFileContents = await getFileContents(editContext.primaryFiles, runtime.sandboxState.fileCache.manifest);
-              const contextFileContents = await getFileContents(editContext.contextFiles, runtime.sandboxState.fileCache.manifest);
-              const formattedFiles = formatFilesForAI(primaryFileContents, contextFileContents);
-              contextParts.push(formattedFiles);
-              contextParts.push('\nIMPORTANT: Only modify the files listed under "Files to Edit". The context files are provided for reference only.');
-            } else {
-              console.log("[generate-ai-code-stream] WARNING: Using fallback mode - no edit context available");
-              contextParts.push("\nEXISTING APPLICATION - TARGETED EDIT REQUIRED");
-              contextParts.push("\nYou MUST analyze the user request and determine which specific file(s) to edit.");
-              contextParts.push("\nCurrent project files (DO NOT regenerate all of these):");
-              const fileEntries = Object.entries(backendFiles);
-              console.log(`[generate-ai-code-stream] Using backend cache: ${fileEntries.length} files`);
-              contextParts.push("\n### File List:");
-              for (const [path24] of fileEntries) {
-                contextParts.push(`- ${path24}`);
-              }
-              contextParts.push("\n### File Contents (ALL FILES FOR CONTEXT):");
-              for (const [path24, fileData] of fileEntries) {
-                const content = fileData.content;
-                if (typeof content === "string") {
-                  contextParts.push(`
-<file path="${path24}">
-${content}
-</file>`);
-                }
-              }
-              contextParts.push("\n\u{1F6A8} CRITICAL INSTRUCTIONS - VIOLATION = FAILURE \u{1F6A8}");
-              contextParts.push('1. Analyze the user request: "' + prompt + '"');
-              contextParts.push("2. Identify the MINIMUM number of files that need editing (usually just ONE)");
-              contextParts.push("3. PRESERVE ALL EXISTING CONTENT in those files");
-              contextParts.push("4. ONLY ADD/MODIFY the specific part requested");
-              contextParts.push("5. DO NOT regenerate entire components from scratch");
-              contextParts.push("6. DO NOT change unrelated parts of any file");
-              contextParts.push("7. Generate ONLY the files that MUST be changed - NO EXTRAS");
-              contextParts.push("\n\u26A0\uFE0F FILE COUNT RULE:");
-              contextParts.push("- Simple change (color, text, spacing) = 1 file ONLY");
-              contextParts.push("- Adding new component = 2 files MAX (new component + parent that imports it)");
-              contextParts.push("- DO NOT exceed these limits unless absolutely necessary");
-              contextParts.push("\nEXAMPLES OF CORRECT BEHAVIOR:");
-              contextParts.push('\u2705 "add a chart to the hero" \u2192 Edit ONLY Hero.jsx, ADD the chart, KEEP everything else');
-              contextParts.push('\u2705 "change header to black" \u2192 Edit ONLY Header.jsx, change ONLY the color');
-              contextParts.push('\u2705 "fix spacing in footer" \u2192 Edit ONLY Footer.jsx, adjust ONLY spacing');
-              contextParts.push("\nEXAMPLES OF FAILURES:");
-              contextParts.push('\u274C "change header color" \u2192 You edit Header, Footer, and App "for consistency"');
-              contextParts.push('\u274C "add chart to hero" \u2192 You regenerate the entire Hero component');
-              contextParts.push('\u274C "fix button" \u2192 You update 5 different component files');
-              contextParts.push("\n\u26A0\uFE0F FINAL WARNING:");
-              contextParts.push("If you generate MORE files than necessary, you have FAILED");
-              contextParts.push("If you DELETE or REWRITE existing functionality, you have FAILED");
-              contextParts.push("ONLY change what was EXPLICITLY requested - NOTHING MORE");
-            }
-          } else if (context.currentFiles && Object.keys(context.currentFiles).length > 0) {
-            console.log("[generate-ai-code-stream] Warning: Backend cache empty, using frontend files");
-            contextParts.push("\nEXISTING APPLICATION - DO NOT REGENERATE FROM SCRATCH");
-            contextParts.push("Current project files (modify these, do not recreate):");
-            const fileEntries = Object.entries(context.currentFiles);
-            for (const [path24, content] of fileEntries) {
-              if (typeof content === "string") {
-                contextParts.push(`
-<file path="${path24}">
-${content}
-</file>`);
-              }
-            }
-            contextParts.push('\nThe above files already exist. When the user asks to modify something (like "change the header color to black"), find the relevant file above and generate ONLY that file with the requested changes.');
-          }
-          if (isEdit) {
-            contextParts.push("\nEDIT MODE ACTIVE");
-            contextParts.push("This is an incremental update to an existing application.");
-            contextParts.push("DO NOT regenerate App.jsx, index.css, or other core files unless explicitly requested.");
-            contextParts.push("ONLY create or modify the specific files needed for the user's request.");
-            contextParts.push("\n\u26A0\uFE0F CRITICAL FILE OUTPUT FORMAT - VIOLATION = FAILURE:");
-            contextParts.push("YOU MUST OUTPUT EVERY FILE IN THIS EXACT XML FORMAT:");
-            contextParts.push('<file path="src/components/ComponentName.jsx">');
-            contextParts.push("// Complete file content here");
-            contextParts.push("</file>");
-            contextParts.push('<file path="src/index.css">');
-            contextParts.push("/* CSS content here */");
-            contextParts.push("</file>");
-            contextParts.push('\n\u274C NEVER OUTPUT: "Generated Files: index.css, App.jsx"');
-            contextParts.push("\u274C NEVER LIST FILE NAMES WITHOUT CONTENT");
-            contextParts.push("\u2705 ALWAYS: One <file> tag per file with COMPLETE content");
-            contextParts.push("\u2705 ALWAYS: Include EVERY file you modified");
-          } else if (!hasBackendFiles) {
-            contextParts.push("\n\u{1F3A8} FIRST GENERATION MODE - CREATE SOMETHING BEAUTIFUL!");
-            contextParts.push("\nThis is the user's FIRST experience. Make it impressive:");
-            contextParts.push("1. **USE TAILWIND PROPERLY** - Use standard Tailwind color classes");
-            contextParts.push("2. **NO PLACEHOLDERS** - Use real content, not lorem ipsum");
-            contextParts.push("3. **COMPLETE COMPONENTS** - Header, Hero, Features, Footer minimum");
-            contextParts.push("4. **VISUAL POLISH** - Shadows, hover states, transitions");
-            contextParts.push("5. **STANDARD CLASSES** - bg-white, text-gray-900, bg-blue-500, NOT bg-background");
-            contextParts.push("\nCreate a polished, professional application that works perfectly on first load.");
-            contextParts.push("\n\u26A0\uFE0F OUTPUT FORMAT:");
-            contextParts.push('Use <file path="...">content</file> tags for EVERY file');
-            contextParts.push('NEVER output "Generated Files:" as plain text');
-          }
-          if (context.conversationContext) {
-            if (context.conversationContext.scrapedWebsites?.length > 0) {
-              contextParts.push("\nScraped Websites in Context:");
-              context.conversationContext.scrapedWebsites.forEach((site) => {
-                contextParts.push(`
-URL: ${site.url}`);
-                contextParts.push(`Scraped: ${new Date(site.timestamp).toLocaleString()}`);
-                if (site.content) {
-                  const contentPreview = typeof site.content === "string" ? site.content.substring(0, 1e3) : JSON.stringify(site.content).substring(0, 1e3);
-                  contextParts.push(`Content Preview: ${contentPreview}...`);
-                }
-              });
-            }
-            if (context.conversationContext.currentProject) {
-              contextParts.push(`
-Current Project: ${context.conversationContext.currentProject}`);
-            }
-          }
-          if (contextParts.length > 0) {
-            if (morphFastApplyEnabled) {
-              contextParts.push("\nOUTPUT FORMAT (REQUIRED IN MORPH MODE):");
-              contextParts.push('<edit target_file="src/components/Component.jsx">');
-              contextParts.push("<instructions>Minimal, precise instruction.</instructions>");
-              contextParts.push("<update>// Smallest necessary snippet</update>");
-              contextParts.push("</edit>");
-              contextParts.push("\nIf you need to create a NEW file, then and only then output a full file:");
-              contextParts.push('<file path="src/components/NewComponent.jsx">');
-              contextParts.push("// Full file content when creating new files");
-              contextParts.push("</file>");
-            }
-            fullPrompt = `CONTEXT:
-${contextParts.join("\n")}
-
-USER REQUEST:
-${prompt}`;
-          }
-        }
-        await sendProgress({ type: "status", message: "Planning application structure..." });
-        console.log("\n[generate-ai-code-stream] Starting streaming response...\n");
-        const packagesToInstall = [];
-        const modelProvider = createOpenRouter();
-        const actualModel = model;
-        console.log(`[generate-ai-code-stream] Using OpenRouter, model: ${actualModel}`);
-        const streamOptions = {
-          model: modelProvider(actualModel),
-          messages: [
-            {
-              role: "system",
-              content: systemPrompt + `
-
-\u{1F6A8} CRITICAL CODE GENERATION RULES - VIOLATION = FAILURE \u{1F6A8}:
-1. NEVER truncate ANY code - ALWAYS write COMPLETE files
-2. NEVER use "..." anywhere in your code - this causes syntax errors
-3. NEVER cut off strings mid-sentence - COMPLETE every string
-4. NEVER leave incomplete class names or attributes
-5. ALWAYS close ALL tags, quotes, brackets, and parentheses
-6. If you run out of space, prioritize completing the current file
-
-CRITICAL STRING RULES TO PREVENT SYNTAX ERRORS:
-- NEVER write: className="px-8 py-4 bg-black text-white font-bold neobrut-border neobr...
-- ALWAYS write: className="px-8 py-4 bg-black text-white font-bold neobrut-border neobrut-shadow"
-- COMPLETE every className attribute
-- COMPLETE every string literal
-- NO ellipsis (...) ANYWHERE in code
-
-PACKAGE RULES:
-- For INITIAL generation: Use ONLY React, no external packages
-- For EDITS: You may use packages, specify them with <package> tags
-- NEVER install packages like @mendable/firecrawl-js unless explicitly requested
-
-Examples of SYNTAX ERRORS (NEVER DO THIS):
-\u274C className="px-4 py-2 bg-blue-600 hover:bg-blue-7...
-\u274C <button className="btn btn-primary btn-...
-\u274C const title = "Welcome to our...
-\u274C import { useState, useEffect, ... } from 'react'
-
-Examples of CORRECT CODE (ALWAYS DO THIS):
-\u2705 className="px-4 py-2 bg-blue-600 hover:bg-blue-700"
-\u2705 <button className="btn btn-primary btn-large">
-\u2705 const title = "Welcome to our application"
-\u2705 import { useState, useEffect, useCallback } from 'react'
-
-REMEMBER: It's better to generate fewer COMPLETE files than many INCOMPLETE files.`
-            },
-            {
-              role: "user",
-              content: fullPrompt + `
-
-CRITICAL: You MUST complete EVERY file you start. If you write:
-<file path="src/components/Hero.jsx">
-
-You MUST include the closing </file> tag and ALL the code in between.
-
-NEVER write partial code like:
-<h1>Build and deploy on the AI Cloud.</h1>
-<p>Some text...</p>  \u274C WRONG
-
-ALWAYS write complete code:
-<h1>Build and deploy on the AI Cloud.</h1>
-<p>Some text here with full content</p>  \u2705 CORRECT
-
-If you're running out of space, generate FEWER files but make them COMPLETE.
-It's better to have 3 complete files than 10 incomplete files.`
-            }
-          ],
-          maxTokens: 8192,
-          // Reduce to ensure completion
-          stopSequences: [],
-          // Don't stop early
-          temperature: studioTemperature
-        };
-        let result;
-        let retryCount = 0;
-        const maxRetries = 2;
-        while (retryCount <= maxRetries) {
-          try {
-            result = await streamText(streamOptions);
-            break;
-          } catch (streamError) {
-            console.error(`[generate-ai-code-stream] Error calling streamText (attempt ${retryCount + 1}/${maxRetries + 1}):`, streamError);
-            const isRetryableError = streamError.message?.includes("Service unavailable") || streamError.message?.includes("rate limit") || streamError.message?.includes("timeout");
-            if (retryCount < maxRetries && isRetryableError) {
-              retryCount++;
-              console.log(`[generate-ai-code-stream] Retrying in ${retryCount * 2} seconds...`);
-              await sendProgress({
-                type: "info",
-                message: `Service temporarily unavailable, retrying (attempt ${retryCount + 1}/${maxRetries + 1})...`
-              });
-              await new Promise((resolve2) => setTimeout(resolve2, retryCount * 2e3));
-            } else {
-              await sendProgress({
-                type: "error",
-                message: `Failed to initialize streaming: ${streamError.message}`
-              });
-              throw streamError;
-            }
-          }
-        }
-        let generatedCode = "";
-        let currentFile = "";
-        let currentFilePath = "";
-        let componentCount = 0;
-        let isInFile = false;
-        let isInTag = false;
-        let conversationalBuffer = "";
-        let tagBuffer = "";
-        for await (const textPart of result?.textStream || []) {
-          const text113 = textPart || "";
-          generatedCode += text113;
-          currentFile += text113;
-          const searchText = tagBuffer + text113;
-          process.stdout.write(text113);
-          const hasOpenTag = /<(file|package|packages|explanation|command|structure|template)\b/.test(text113);
-          const hasCloseTag = /<\/(file|package|packages|explanation|command|structure|template)>/.test(text113);
-          const wasInTag = isInTag;
-          if (hasOpenTag) {
-            if (conversationalBuffer.trim() && !isInTag) {
-              await sendProgress({
-                type: "conversation",
-                text: conversationalBuffer.trim()
-              });
-              conversationalBuffer = "";
-            }
-            isInTag = true;
-          }
-          if (hasCloseTag) {
-            isInTag = false;
-          }
-          if (!wasInTag && !isInTag && !hasOpenTag && !hasCloseTag) {
-            conversationalBuffer += text113;
-          }
-          await sendProgress({
-            type: "stream",
-            text: text113,
-            raw: true
-          });
-          if (generatedCode.length % 100 < text113.length) {
-            console.log(`[generate-ai-code-stream] Streamed ${generatedCode.length} chars`);
-          }
-          let lastIndex = 0;
-          if (isEdit) {
-            const packageRegex = /<package>([^<]+)<\/package>/g;
-            let packageMatch;
-            while ((packageMatch = packageRegex.exec(searchText)) !== null) {
-              const packageName = packageMatch[1].trim();
-              if (packageName && !packagesToInstall.includes(packageName)) {
-                packagesToInstall.push(packageName);
-                console.log(`[generate-ai-code-stream] Package detected: ${packageName}`);
-                await sendProgress({
-                  type: "package",
-                  name: packageName,
-                  message: `Package detected: ${packageName}`
-                });
-              }
-              lastIndex = packageMatch.index + packageMatch[0].length;
-            }
-          }
-          tagBuffer = searchText.substring(Math.max(0, lastIndex - 50));
-          if (text113.includes('<file path="')) {
-            const pathMatch = text113.match(/<file path="([^"]+)"/);
-            if (pathMatch) {
-              currentFilePath = pathMatch[1];
-              isInFile = true;
-              currentFile = text113;
-            }
-          }
-          if (isInFile && currentFile.includes("</file>")) {
-            isInFile = false;
-            if (currentFilePath.includes("components/")) {
-              componentCount++;
-              const componentName = currentFilePath.split("/").pop()?.replace(".jsx", "") || "Component";
-              await sendProgress({
-                type: "component",
-                name: componentName,
-                path: currentFilePath,
-                index: componentCount
-              });
-            } else if (currentFilePath.includes("App.jsx")) {
-              await sendProgress({
-                type: "app",
-                message: "Generated main App.jsx",
-                path: currentFilePath
-              });
-            }
-            currentFile = "";
-            currentFilePath = "";
-          }
-        }
-        console.log("\n\n[generate-ai-code-stream] Streaming complete.");
-        if (conversationalBuffer.trim()) {
-          await sendProgress({
-            type: "conversation",
-            text: conversationalBuffer.trim()
-          });
-        }
-        if (isEdit) {
-          const packagesRegex = /<packages>([\s\S]*?)<\/packages>/g;
-          let packagesMatch;
-          while ((packagesMatch = packagesRegex.exec(generatedCode)) !== null) {
-            const packagesContent = packagesMatch[1].trim();
-            const packagesList = packagesContent.split(/[\n,]+/).map((pkg) => pkg.trim()).filter((pkg) => pkg.length > 0);
-            for (const packageName of packagesList) {
-              if (!packagesToInstall.includes(packageName)) {
-                packagesToInstall.push(packageName);
-                console.log(`[generate-ai-code-stream] Package from <packages> tag: ${packageName}`);
-                await sendProgress({
-                  type: "package",
-                  name: packageName,
-                  message: `Package detected: ${packageName}`
-                });
-              }
-            }
-          }
-        }
-        const fileRegex = /<file path="([^"]+)">([\s\S]*?)<\/file>/g;
-        const files = [];
-        let match;
-        while ((match = fileRegex.exec(generatedCode)) !== null) {
-          const filePath = match[1];
-          const content = match[2].trim();
-          files.push({ path: filePath, content });
-          if (isEdit) {
-            const filePackages = extractPackagesFromCode2(content);
-            for (const pkg of filePackages) {
-              if (!packagesToInstall.includes(pkg)) {
-                packagesToInstall.push(pkg);
-                console.log(`[generate-ai-code-stream] Package detected from imports: ${pkg}`);
-                await sendProgress({
-                  type: "package",
-                  name: pkg,
-                  message: `Package detected from imports: ${pkg}`
-                });
-              }
-            }
-          }
-          if (filePath.includes("components/")) {
-            const componentName = filePath.split("/").pop()?.replace(".jsx", "") || "Component";
-            await sendProgress({
-              type: "component",
-              name: componentName,
-              path: filePath,
-              index: componentCount
-            });
-          } else if (filePath.includes("App.jsx")) {
-            await sendProgress({
-              type: "app",
-              message: "Generated main App.jsx",
-              path: filePath
-            });
-          }
-        }
-        const explanationMatch = generatedCode.match(/<explanation>([\s\S]*?)<\/explanation>/);
-        const explanation = explanationMatch ? explanationMatch[1].trim() : "Code generated successfully!";
-        const truncationWarnings = [];
-        const fileOpenCount = (generatedCode.match(/<file path="/g) || []).length;
-        const fileCloseCount = (generatedCode.match(/<\/file>/g) || []).length;
-        if (fileOpenCount !== fileCloseCount) {
-          truncationWarnings.push(`Unclosed file tags detected: ${fileOpenCount} open, ${fileCloseCount} closed`);
-        }
-        const truncationCheckRegex = /<file path="([^"]+)">([\s\S]*?)(?:<\/file>|$)/g;
-        let truncationMatch;
-        while ((truncationMatch = truncationCheckRegex.exec(generatedCode)) !== null) {
-          const filePath = truncationMatch[1];
-          const content = truncationMatch[2];
-          if (content.trim().endsWith("<") || content.trim().endsWith("</")) {
-            truncationWarnings.push(`File ${filePath} appears to have incomplete HTML tags`);
-          }
-          if (filePath.match(/\.(jsx?|tsx?|css)$/)) {
-            const openBraces = (content.match(/{/g) || []).length;
-            const closeBraces = (content.match(/}/g) || []).length;
-            const braceDiff = Math.abs(openBraces - closeBraces);
-            if (braceDiff > 3) {
-              truncationWarnings.push(`File ${filePath} has severely unmatched braces (${openBraces} open, ${closeBraces} closed)`);
-            }
-            if (content.length < 20 && content.includes("function") && !content.includes("}")) {
-              truncationWarnings.push(`File ${filePath} appears severely truncated`);
-            }
-          }
-        }
-        await sendProgress({
-          type: "complete",
-          generatedCode,
-          explanation,
-          files: files.length,
-          components: componentCount,
-          model,
-          packagesToInstall: packagesToInstall.length > 0 ? packagesToInstall : void 0,
-          warnings: truncationWarnings.length > 0 ? truncationWarnings : void 0
-        });
-        if (isEdit && editContext && runtime.conversationState) {
-          const editRecord = {
-            timestamp: Date.now(),
-            userRequest: prompt,
-            editType: editContext.editIntent.type,
-            targetFiles: editContext.primaryFiles,
-            confidence: editContext.editIntent.confidence,
-            outcome: "success"
-            // Assuming success if we got here
-          };
-          runtime.conversationState.context.edits.push(editRecord);
-          if (editContext.editIntent.type === "ADD_FEATURE" || files.length > 3) {
-            runtime.conversationState.context.projectEvolution.majorChanges.push({
-              timestamp: Date.now(),
-              description: editContext.editIntent.description,
-              filesAffected: editContext.primaryFiles
-            });
-          }
-          runtime.conversationState.lastUpdated = Date.now();
-          console.log("[generate-ai-code-stream] Updated conversation history with edit:", editRecord);
-        }
-      } catch (error) {
-        console.error("[generate-ai-code-stream] Stream processing error:", error);
-        if (error.message?.includes("tool call validation failed")) {
-          console.error("[generate-ai-code-stream] Tool call validation error - this may be due to the AI model sending incorrect parameters");
-          await sendProgress({
-            type: "warning",
-            message: "Package installation tool encountered an issue. Packages will be detected from imports instead."
-          });
-        } else {
-          await sendProgress({
-            type: "error",
-            error: error.message
-          });
-        }
-      } finally {
-        await writer.close();
-      }
-    })();
-    return new Response(stream.readable, {
-      headers: {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        "Connection": "keep-alive",
-        "Transfer-Encoding": "chunked",
-        "Content-Encoding": "none",
-        // Prevent compression that can break streaming
-        "X-Accel-Buffering": "no",
-        // Disable nginx buffering
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization"
-      }
-    });
-  } catch (error) {
-    console.error("[generate-ai-code-stream] Error:", error);
-    return NextResponse2.json({
-      success: false,
-      error: error.message
-    }, { status: 500 });
-  }
-}
-
-// server/studio/register-studio-routes.ts
-var studioAuth = async (req, res, next) => {
-  const { user: user5, session: session3 } = await validateRequest(req);
-  if (!user5 || !session3) {
-    res.status(401).json({ message: "Unauthorized" });
-    return;
-  }
-  const organizationId = "activeOrganizationId" in session3 ? session3.activeOrganizationId : null;
-  if (!organizationId) {
-    res.status(400).json({ message: "Active organization required" });
-    return;
-  }
-  const projectId = String(req.header(STUDIO_PROJECT_HEADER) ?? "").trim();
-  if (!projectId) {
-    res.status(400).json({ message: `Missing ${STUDIO_PROJECT_HEADER} header` });
-    return;
-  }
-  try {
-    const project = await findProjectById(projectId);
-    assertUserCanAccessProject(project, organizationId);
-    if (project.sourceType !== "studio") {
-      res.status(403).json({ message: "Not a Studio project" });
-      return;
-    }
-  } catch (error) {
-    res.status(404).json({
-      message: error instanceof Error ? error.message : "Project not found"
-    });
-    return;
-  }
-  studioActorStorage.run({ userId: user5.id, organizationId, projectId }, next);
-};
-var registerStudioRoutes = (app) => {
-  app.post(
-    "/api/studio/generate-ai-code-stream",
-    studioAuth,
-    wrapAppRouteHandler(POST2)
-  );
-  app.post(
-    "/api/studio/apply-ai-code-stream",
-    studioAuth,
-    wrapAppRouteHandler(POST)
-  );
-};
-
 // server/utils/testnet-rpc-proxy.ts
 var upstream = () => process.env.XLAYER_TESTNET_RPC?.trim() ?? "https://testrpc.xlayer.tech/berachain_testnet";
 var testnetRpcProxy = async (req, res) => {
@@ -60758,10 +55561,10 @@ var testnetRpcProxy = async (req, res) => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  const text113 = await resUp.text();
+  const text110 = await resUp.text();
   res.status(resUp.status);
   res.setHeader("Content-Type", "application/json");
-  res.send(text113);
+  res.send(text110);
 };
 
 // src/app.ts
@@ -60816,7 +55619,6 @@ var prepareApp = async (app) => {
   registerDeploymentWorkerRoutes(app);
   registerOperatorSigningRoutes(app);
   registerCliDeviceRoutes(app);
-  registerStudioRoutes(app);
   app.use("/api/trpc", trpcMiddleware);
   registerOpenApiRoutes(app);
   return app;
