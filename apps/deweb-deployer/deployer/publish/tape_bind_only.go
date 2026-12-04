@@ -46,8 +46,9 @@ func publishOperatorTapeBindOnly(
 			bin = cfg.FoundryBin
 		}
 		if rpc == "" {
-			if req.Profile == ProfileOperatorMainnetFork {
-				rpc = env.LocalAnvilRPC()
+			req.Profile = normalizePublishProfile(req.Profile)
+			if req.Profile == ProfileOperatorMainnet196 {
+				rpc = cfg.XLayerMainnetRPC
 			} else {
 				rpc = cfg.XLayerTestnetRPC
 			}

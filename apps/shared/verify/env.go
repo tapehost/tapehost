@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -27,43 +26,32 @@ func Env(args []string) error {
 	}
 
 	target := os.Getenv("VERIFY_TARGET")
-	rpc := *rpcFlag
 	if target == "" {
-		if rpc != "" {
-			target = "local-fork"
-		} else {
-			target = "public"
-		}
+		target = "public"
 	}
+	rpc := *rpcFlag
+	allowEmpty := os.Getenv("ALLOW_EMPTY_PROTOCOL") == "1"
+
+	var expectChainID uint64
 	switch target {
 	case "public":
 		if rpc == "" {
 			rpc = cfg.XLayerTestnetRPC
 		}
-	case "local-fork":
+		expectChainID = 1952
+	case "mainnet":
 		if rpc == "" {
-			rpc = cfg.LocalRPC
+			rpc = cfg.XLayerMainnetRPC
 		}
+		expectChainID = 196
 	default:
-		return fmt.Errorf("VERIFY_TARGET must be 'public' or 'local-fork', got %q", target)
-	}
-
-	allowEmpty := os.Getenv("ALLOW_EMPTY_PROTOCOL") == "1"
-
-	expectChainID := cfg.ChainID
-	if target == "local-fork" {
-		if s := strings.TrimSpace(os.Getenv("TAPEHOST_MAINNET_FORK_CHAIN_ID")); s != "" {
-			if n, err := strconv.ParseUint(s, 10, 64); err == nil && n > 0 {
-				expectChainID = n
-			}
-		}
+		return fmt.Errorf("VERIFY_TARGET must be 'public' or 'mainnet', got %q", target)
 	}
 
 	fmt.Println("== verify-env ==")
 	fmt.Printf("target: %s\n", target)
 	fmt.Printf("rpc:    %s\n", rpc)
 	fmt.Printf("expect chainId: %d\n", expectChainID)
-	fmt.Printf("fork source (for local): %s (mainnet chain 196)\n", cfg.AnvilForkURL)
 	fmt.Println()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -114,12 +102,12 @@ func Env(args []string) error {
 			pass(fmt.Sprintf("%s has code at %s", label, addr))
 			return
 		}
-		if target == "local-fork" {
-			failf(fmt.Sprintf("%s has no code at %s (start local Anvil with fork — see README)", label, addr))
+		if target == "mainnet" {
+			failf(fmt.Sprintf("%s has no code at %s (TapeKit pins missing on live 196?)", label, addr))
 		} else if allowEmpty {
-			warnf(fmt.Sprintf("%s has no code at %s (expected on bare public 1952 until protocol deploy)", label, addr))
+			warnf(fmt.Sprintf("%s has no code at %s (expected on bare public 1952 until harness deploy)", label, addr))
 		} else {
-			failf(fmt.Sprintf("%s has no code at %s (bare public 1952; set ALLOW_EMPTY_PROTOCOL=1 to warn-only)", label, addr))
+			failf(fmt.Sprintf("%s has no code at %s (public 1952; set ALLOW_EMPTY_PROTOCOL=1 to warn-only)", label, addr))
 		}
 	}
 

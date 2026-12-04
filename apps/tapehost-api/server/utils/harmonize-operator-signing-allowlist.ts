@@ -4,6 +4,7 @@ import { TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV } from "@tapehost/server/const
 
 type HarnessContractAddrs = {
 	processor?: string;
+	transistors?: string;
 	opener?: string;
 	siteRegistry?: string;
 	factory?: string;
@@ -26,6 +27,7 @@ function harnessDestinationsFromJson(
 	}
 	return [
 		parsed.processor,
+		parsed.transistors,
 		parsed.opener,
 		parsed.siteRegistry,
 		parsed.factory,
@@ -33,7 +35,10 @@ function harnessDestinationsFromJson(
 	].filter((addr): addr is string => Boolean(addr?.trim()));
 }
 
-/** Local dev: allow custodied operator to call DeWEB harness contracts only. */
+/**
+ * When unset, merge testnet harness + mainnet TapeKit pins (local dev only).
+ * Production must set TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO explicitly.
+ */
 export function harmonizeOperatorSigningAllowlist(
 	env: NodeJS.ProcessEnv,
 	repoRoot: string,
@@ -45,18 +50,12 @@ export function harmonizeOperatorSigningAllowlist(
 		return;
 	}
 	const destinations = new Set<string>();
-	for (const addr of harnessDestinationsFromJson(
-		repoRoot,
+	for (const rel of [
 		"apps/testnet-contracts/config/addresses.testnet.json",
-	)) {
-		destinations.add(addr);
-	}
-	if (env.TAPEHOST_ENABLE_MAINNET_FORK?.trim() === "1") {
-		for (const addr of harnessDestinationsFromJson(
-			repoRoot,
-			"config/addresses.mainnet-fork.json",
-		)) {
-			destinations.add(addr);
+		"config/addresses.mainnet-fork.json",
+	] as const) {
+		for (const addr of harnessDestinationsFromJson(repoRoot, rel)) {
+			destinations.add(addr.toLowerCase());
 		}
 	}
 	if (!destinations.size) {

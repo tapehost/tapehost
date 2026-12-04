@@ -174,8 +174,8 @@ function normalizeProjectLinkDefaultNetwork(
   value: string | undefined,
 ): typeof PROJECT_LINK_DEFAULT_NETWORK | undefined {
   const raw = value?.trim();
-  if (!raw || raw === "operator-mainnet-fork") {
-    return raw === "operator-mainnet-fork"
+  if (!raw || raw === "operator-mainnet-196" || raw === "operator-mainnet-fork") {
+    return raw === "operator-mainnet-196" || raw === "operator-mainnet-fork"
       ? PROJECT_LINK_DEFAULT_NETWORK
       : undefined;
   }

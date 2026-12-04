@@ -68,15 +68,13 @@ export async function assertDeploymentGasBeforePublish(input: {
 		);
 	}
 
-	if (input.gasPreflightAck?.proceedDespiteLowBalance) {
-		if (
-			input.gasPreflightAck.estimateDigest !==
-			preflight.estimate.estimateDigest
-		) {
-			throw new Error(
-				"gas estimate changed since you confirmed; review the funding warning again",
-			);
-		}
+	if (
+		input.gasPreflightAck?.proceedDespiteLowBalance &&
+		input.gasPreflightAck.estimateDigest !== preflight.estimate.estimateDigest
+	) {
+		throw new Error(
+			"gas estimate changed since you confirmed; review the funding warning again",
+		);
 	}
 
 	await recordDeploymentGasOutcome({

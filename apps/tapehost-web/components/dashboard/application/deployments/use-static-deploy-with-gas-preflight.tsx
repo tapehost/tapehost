@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/utils/api";
 import {
 	gasPreflightAckFromResult,
-	shouldBlockDeployWithoutAck,
 	type GasPreflightAck,
 } from "@/lib/operator-wallet/static-deploy-gas-preflight";
 import {
@@ -31,6 +30,8 @@ type Options = {
 	enabled: boolean;
 	runDeploy: DeployFn;
 	onSuccess?: () => void | Promise<void>;
+	/** User closed the network or cost modal without starting deploy */
+	onDeployFlowCancelled?: () => void;
 	/** When redeploying, default the network picker to this profile */
 	defaultNetworkProfile?: DeployableNetworkProfile | null;
 };
@@ -41,6 +42,7 @@ export function useStaticDeployWithGasPreflight({
 	enabled,
 	runDeploy,
 	onSuccess,
+	onDeployFlowCancelled,
 	defaultNetworkProfile,
 }: Options) {
 	const deployUnitId = projectId ?? applicationId;
@@ -63,6 +65,9 @@ export function useStaticDeployWithGasPreflight({
 	>();
 	const [selectedNetwork, setSelectedNetwork] =
 		useState<DeployableNetworkProfile>("operator-testnet-1952");
+	const [isDeploying, setIsDeploying] = useState(false);
+	const closingAfterDeployRef = useRef(false);
+	const networkConfirmedRef = useRef(false);
 
 	useEffect(() => {
 		const allowed = new Set(
@@ -95,16 +100,7 @@ export function useStaticDeployWithGasPreflight({
 					toast.error(
 						"Gas estimate unavailable. Try again before deploying.",
 					);
-					return;
-				}
-
-				if (!shouldBlockDeployWithoutAck(result)) {
-					await runDeploy(
-						projectId
-							? { projectId, networkProfile, ...opts }
-							: { applicationId: applicationId!, networkProfile, ...opts },
-					);
-					await onSuccess?.();
+					onDeployFlowCancelled?.();
 					return;
 				}
 
@@ -116,9 +112,10 @@ export function useStaticDeployWithGasPreflight({
 						? error.message
 						: "Deployment gas preflight failed",
 				);
+				onDeployFlowCancelled?.();
 			}
 		},
-		[applicationId, onSuccess, preflightMutation, projectId, runDeploy],
+		[applicationId, onDeployFlowCancelled, preflightMutation, projectId],
 	);
 
 	const runPreflightAndMaybeDeploy = useCallback(
@@ -157,6 +154,7 @@ export function useStaticDeployWithGasPreflight({
 	);
 
 	const confirmNetwork = useCallback(async () => {
+		networkConfirmedRef.current = true;
 		writeStoredDeployNetwork(deployUnitId, selectedNetwork);
 		setNetworkModalOpen(false);
 		await runPreflightForNetwork(selectedNetwork, {
@@ -171,12 +169,15 @@ export function useStaticDeployWithGasPreflight({
 		selectedNetwork,
 	]);
 
-	const proceedDespiteWarning = useCallback(async () => {
-		if (!preflight || preflight.estimate.status !== "ok") {
+	const confirmDeploy = useCallback(async () => {
+		if (isDeploying || !preflight || preflight.estimate.status !== "ok") {
 			return;
 		}
+		setIsDeploying(true);
 		try {
-			const ack = gasPreflightAckFromResult(preflight);
+			const ack = gasPreflightAckFromResult(preflight, {
+				proceedDespiteLowBalance: false,
+			});
 			await runDeploy(
 				projectId
 					? {
@@ -194,6 +195,7 @@ export function useStaticDeployWithGasPreflight({
 							networkProfile: selectedNetwork,
 						},
 			);
+			closingAfterDeployRef.current = true;
 			setGasModalOpen(false);
 			setPreflight(null);
 			await onSuccess?.();
@@ -201,9 +203,61 @@ export function useStaticDeployWithGasPreflight({
 			toast.error(
 				error instanceof Error ? error.message : "Failed to start deployment",
 			);
+		} finally {
+			setIsDeploying(false);
 		}
 	}, [
 		applicationId,
+		isDeploying,
+		onSuccess,
+		pendingDescription,
+		pendingTitle,
+		preflight,
+		projectId,
+		runDeploy,
+		selectedNetwork,
+	]);
+
+	const proceedDespiteWarning = useCallback(async () => {
+		if (isDeploying || !preflight || preflight.estimate.status !== "ok") {
+			return;
+		}
+		setIsDeploying(true);
+		try {
+			const ack = gasPreflightAckFromResult(preflight, {
+				proceedDespiteLowBalance: true,
+			});
+			await runDeploy(
+				projectId
+					? {
+							projectId,
+							title: pendingTitle,
+							description: pendingDescription,
+							gasPreflightAck: ack,
+							networkProfile: selectedNetwork,
+						}
+					: {
+							applicationId: applicationId!,
+							title: pendingTitle,
+							description: pendingDescription,
+							gasPreflightAck: ack,
+							networkProfile: selectedNetwork,
+						},
+			);
+			closingAfterDeployRef.current = true;
+			setGasModalOpen(false);
+			setPreflight(null);
+			await onSuccess?.();
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : "Failed to start deployment",
+			);
+		} finally {
+			setIsDeploying(false);
+		}
+	}, [
+		applicationId,
+		isDeploying,
 		onSuccess,
 		pendingDescription,
 		projectId,
@@ -213,24 +267,59 @@ export function useStaticDeployWithGasPreflight({
 		selectedNetwork,
 	]);
 
+	const modalBusy = preflightMutation.isPending || isDeploying;
+
+	const handleNetworkModalOpenChange = useCallback(
+		(open: boolean) => {
+			setNetworkModalOpen(open);
+			if (!open) {
+				if (networkConfirmedRef.current) {
+					networkConfirmedRef.current = false;
+					return;
+				}
+				if (!gasModalOpen && !closingAfterDeployRef.current && !isDeploying) {
+					onDeployFlowCancelled?.();
+				}
+			}
+		},
+		[gasModalOpen, isDeploying, onDeployFlowCancelled],
+	);
+
+	const handleGasModalOpenChange = useCallback(
+		(open: boolean) => {
+			setGasModalOpen(open);
+			if (!open) {
+				if (closingAfterDeployRef.current) {
+					closingAfterDeployRef.current = false;
+					return;
+				}
+				if (!isDeploying) {
+					onDeployFlowCancelled?.();
+				}
+			}
+		},
+		[isDeploying, onDeployFlowCancelled],
+	);
+
 	const modal = (
 		<>
 			<DeploymentNetworkModal
 				open={networkModalOpen}
-				onOpenChange={setNetworkModalOpen}
+				onOpenChange={handleNetworkModalOpenChange}
 				options={networkOptions ?? []}
 				selected={selectedNetwork}
 				onSelect={setSelectedNetwork}
 				onConfirm={() => void confirmNetwork()}
-				loading={preflightMutation.isPending}
+				loading={modalBusy}
 			/>
 			<DeploymentGasPreflightModal
 				open={gasModalOpen}
-				onOpenChange={setGasModalOpen}
+				onOpenChange={handleGasModalOpenChange}
 				preflight={preflight}
-				loading={preflightMutation.isPending}
+				loading={modalBusy}
+				onConfirm={() => void confirmDeploy()}
 				onProceedAnyway={() => void proceedDespiteWarning()}
-				onTopUp={() => setGasModalOpen(false)}
+				onTopUp={() => handleGasModalOpenChange(false)}
 			/>
 		</>
 	);
@@ -239,5 +328,6 @@ export function useStaticDeployWithGasPreflight({
 		runPreflightAndMaybeDeploy,
 		modal,
 		isPreflighting: preflightMutation.isPending,
+		isDeploying,
 	};
 }

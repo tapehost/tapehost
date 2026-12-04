@@ -53,7 +53,6 @@ export function buildDeploymentGasPlan(input: {
 	tapeBindOnly?: boolean;
 	protocolFeeWei?: bigint;
 	artifactSource?: DeploymentGasPlan["artifactSource"];
-	/** Local mainnet fork mints via impersonated tapeout; operator pays uploads + bind only. */
 	networkProfile?: DeployableDeWebNetworkProfile | null;
 }): DeploymentGasPlan {
 	const tapeBindOnly = input.tapeBindOnly === true;
@@ -87,13 +86,15 @@ export function buildDeploymentGasPlan(input: {
 	let totalGasUnits = 0n;
 	let transactionCount = 0;
 
-	const skipHarnessMintOpen =
-		input.networkProfile === "operator-mainnet-fork" &&
-		input.containerPolicy === "new-per-deployment";
-	if (input.containerPolicy === "new-per-deployment" && !skipHarnessMintOpen) {
+	const isMainnet196 =
+		input.networkProfile === "operator-mainnet-196" ||
+		input.networkProfile === "operator-mainnet-fork";
+	const mintGas = isMainnet196 ? 3_500_000n : DEPLOYMENT_GAS_PROFILE.mint;
+	const openGas = isMainnet196 ? 600_000n : DEPLOYMENT_GAS_PROFILE.open;
+	if (input.containerPolicy === "new-per-deployment") {
 		for (const step of [
-			{ operation: "mint" as const, gas: DEPLOYMENT_GAS_PROFILE.mint },
-			{ operation: "open" as const, gas: DEPLOYMENT_GAS_PROFILE.open },
+			{ operation: "mint" as const, gas: mintGas },
+			{ operation: "open" as const, gas: openGas },
 		]) {
 			lines.push({
 				operation: step.operation,

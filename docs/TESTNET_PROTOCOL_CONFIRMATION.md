@@ -43,9 +43,9 @@ Re-run: `VERIFY_TARGET=public ALLOW_EMPTY_PROTOCOL=1 ./bin/tapeout verify-env`
 
 | Goal | Status |
 |------|--------|
-| Practice DeWEB without real OKB | Use **local Anvil fork** (`./bin/tapeout start-local`) — borrows **mainnet** protocol state |
-| Publish on **public 1952** today | **Blocked** until protocol exists on 1952 (official or custom deploy) |
-| Cost to you for public testnet work | **Testnet OKB only** (faucet), **not** mainnet OKB — once protocol exists |
+| Practice DeWEB without real OKB | **Tapehost L2 parity stack** on 1952 (`deploy-testnet`) — **same wei fees as mainnet** on faucet OKB |
+| Publish on **public 1952** today | **Tapehost-deployed parity stack** (`tapekit-l2-parity-1952`); not official TapeOut pins |
+| Official TapeOut mirror on 1952 | **Still not documented** by TapeOut; parity stack is simulation until then |
 
 ## Next step when protocol appears
 

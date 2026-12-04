@@ -93,29 +93,9 @@ describe("dewebPublishSnapshotFromWorker", () => {
 });
 
 describe("buildDeploymentTapeAccess", () => {
-	it("does not mark local fork as tape-url-ready", () => {
-		const access = buildDeploymentTapeAccess("dep-1", {
-			profile: "local-fork",
-			chainId: 1952,
-			container: "0xcc",
-			tokenId: "1",
-			processor: "0xaa",
-			siteRegistry: "0xbb",
-			tapeUrlReady: true,
-			tapeBinding: {
-				bindingStatus: "bound",
-				tapeName: "1.2.0.tape",
-			},
-			websitePublished: true,
-		});
-		expect(access?.tapeUrlReady).toBe(false);
-		expect(access?.tapeUrl).toBeNull();
-		expect(access?.containerViewerUrl).toContain("0xcc");
-	});
-
-	it("exposes mainnet fork tape URL when bound", () => {
+	it("exposes mainnet tape URL when bound", () => {
 		const access = buildDeploymentTapeAccess("dep-fork", {
-			profile: "operator-mainnet-fork",
+			profile: "operator-mainnet-196",
 			chainId: 196,
 			container: "0xcc",
 			tokenId: "11",

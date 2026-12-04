@@ -2,7 +2,7 @@ import { formatDistanceToNow, parseISO } from "date-fns";
 
 const NETWORK_PROFILE_LABELS: Record<string, string> = {
 	"operator-testnet-1952": "X Layer testnet",
-	"operator-mainnet-fork": "X Layer mainnet",
+	"operator-mainnet-196": "X Layer mainnet",
 };
 
 const DEPLOYMENT_STATUS_LABELS: Record<string, string> = {

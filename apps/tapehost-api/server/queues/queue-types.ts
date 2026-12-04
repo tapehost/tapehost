@@ -8,5 +8,5 @@ export type DeploymentJob = {
 		estimateDigest: string;
 		proceedDespiteLowBalance: boolean;
 	};
-	networkProfile?: "operator-testnet-1952" | "operator-mainnet-fork";
+	networkProfile?: "operator-testnet-1952" | "operator-mainnet-196";
 };

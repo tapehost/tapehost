@@ -15,8 +15,6 @@
 		"db:apply-serverless-queue": "pnpm --filter tapehost-api run db:apply-serverless-queue",
 		"db:apply-deweb-publish": "pnpm --filter tapehost-api exec tsx scripts/apply-0207.ts",
 		"db:apply-deployment-publish-gas": "pnpm --filter tapehost-api run db:apply-deployment-publish-gas",
-		"chain": "node scripts/chain.mjs",
-		"chain:mainnet-fork": "CHAIN_ID=196 node scripts/chain.mjs",
 		"stack:dev": "node scripts/free-dev-ports.mjs && pnpm --filter @tapehost/trpc-openapi run build && node scripts/stack-dev.mjs",
 		"stack:wait-api": "node scripts/wait-for-api.mjs",
 		"stack:smoke": "node scripts/dev-smoke.mjs",

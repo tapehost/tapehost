@@ -6,9 +6,8 @@ import (
 	"time"
 )
 
-// publishMainnetForkOperatorNew mints an OrderGuard on a local mainnet fork, delegates upload
-// to the customer operator EOA, then binds tape metadata.
-func publishMainnetForkOperatorNew(
+// publishOperatorTapekitNew provisions a container (tapeout + open) then uploads via operator.
+func publishOperatorTapekitNew(
 	ctx context.Context,
 	req PublishRequest,
 	arts []Artifact,
@@ -16,38 +15,35 @@ func publishMainnetForkOperatorNew(
 	read *FoundryClient,
 	txSigner *operatorTxSigner,
 	addrs harnessAddrs,
+	wantChainID uint64,
 ) (PublishResult, error) {
 	chainID, err := read.ChainID(ctx)
 	if err != nil {
 		return PublishResult{}, err
 	}
-	wantChain := resolveMainnetForkExpectedChainID()
-	if chainID != wantChain {
+	if chainID != wantChainID {
 		return PublishResult{}, fmt.Errorf(
-			"%w: got %d want %d (%s)",
+			"%w: got %d want %d",
 			ErrChainIDMismatch,
 			chainID,
-			wantChain,
-			mainnetForkChainIDHint(),
+			wantChainID,
 		)
 	}
 
 	if addrs.Processor == "" {
-		return PublishResult{}, fmt.Errorf("mainnet fork: processor address missing in %s", "config/addresses.mainnet-fork.json")
+		return PublishResult{}, fmt.Errorf("tapekit: processor address missing in deploy config")
 	}
 	before, err := highestContiguousProcessorTokenID(ctx, read, addrs.Processor)
 	if err != nil {
 		before = 0
 	}
-	_, txMint, tokenID, err := mintMainnetProcessorOnFork(ctx, read, addrs.Processor, req.OperatorAddress)
+	txMint, err := mintProcessorByTapeout(ctx, chain, read, addrs.Processor, wantChainID)
 	if err != nil {
 		return PublishResult{}, err
 	}
-	if tokenID == "" {
-		tokenID, err = waitNewProcessorTokenAfterMint(ctx, read, addrs.Processor, txMint, before)
-		if err != nil {
-			return PublishResult{}, err
-		}
+	tokenID, err := waitNewProcessorTokenAfterMint(ctx, read, addrs.Processor, txMint, before)
+	if err != nil {
+		return PublishResult{}, err
 	}
 
 	res := PublishResult{
@@ -63,7 +59,7 @@ func publishMainnetForkOperatorNew(
 		TransactionHashes: appendUnique(nil, txMint),
 	}
 
-	txOpen, openErr := openMainnetProcessorIfNeeded(ctx, read, addrs, tokenID)
+	txOpen, openErr := openTapekitProcessorIfNeeded(ctx, chain, read, addrs, tokenID, req.OperatorAddress)
 	if txOpen != "" {
 		res.TransactionHashes = appendUnique(res.TransactionHashes, txOpen)
 	}
@@ -76,6 +72,9 @@ func publishMainnetForkOperatorNew(
 		pk:     "0x",
 	}
 	if openErr != nil {
+		if isOpenHardFailure(openErr) {
+			return res, fmt.Errorf("open: %w", openErr)
+		}
 		publishLog("open broadcast issue: %v", openErr)
 	}
 	if err := wait.waitTokenOpened(ctx, tokenID); err != nil {
@@ -91,27 +90,11 @@ func publishMainnetForkOperatorNew(
 	}
 	res.Container = container
 
-	holderRaw, err := read.Call(ctx, addrs.Processor, "ownerOf(uint256)(address)", tokenID)
-	if err != nil {
-		return res, err
-	}
-	txOp, err := ensureOperatorOnContainerFork(ctx, read, addrs, holderRaw, container, req.OperatorAddress)
-	if err != nil {
-		return res, err
-	}
-	if txOp != "" {
-		res.TransactionHashes = appendUnique(res.TransactionHashes, txOp)
-	}
-
 	req.Container = container
 	req.Processor = addrs.Processor
 	req.TokenID = tokenID
 	req.SiteRegistry = addrs.SiteRegistry
 	req.Opener = addrs.Opener
-
-	if err := ensureMainnetForkOperatorBalance(ctx, read, req.OperatorAddress); err != nil {
-		return res, err
-	}
 
 	delegated, err := (&operatorDelegatedPublisher{
 		client:   chain,
@@ -127,6 +110,30 @@ func publishMainnetForkOperatorNew(
 	}
 	res = mergePublishProgress(res, delegated)
 	return res, nil
+}
+
+func publishMainnet196OperatorNew(
+	ctx context.Context,
+	req PublishRequest,
+	arts []Artifact,
+	chain ChainClient,
+	read *FoundryClient,
+	txSigner *operatorTxSigner,
+	addrs harnessAddrs,
+) (PublishResult, error) {
+	return publishOperatorTapekitNew(ctx, req, arts, chain, read, txSigner, addrs, resolveMainnet196ChainIDFromEnv())
+}
+
+func publishOperatorTestnetTapekitNew(
+	ctx context.Context,
+	req PublishRequest,
+	arts []Artifact,
+	chain ChainClient,
+	read *FoundryClient,
+	txSigner *operatorTxSigner,
+	addrs harnessAddrs,
+) (PublishResult, error) {
+	return publishOperatorTapekitNew(ctx, req, arts, chain, read, txSigner, addrs, testnet1952ExpectedChainID)
 }
 
 func mergePublishProgress(base, extra PublishResult) PublishResult {

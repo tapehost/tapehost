@@ -95,14 +95,19 @@ func DeployTestnet() error {
 	if addrs["processor"] == "" {
 		return fmt.Errorf("broadcast missing processor")
 	}
+	mode := "tapekit-testnet-1952"
+	if addrs["transistors"] != "" {
+		mode = "tapekit-l2-parity-1952"
+	}
 	tapeAddrs := env.TestnetAddresses{
-		DeploymentMode: "tapekit-testnet-1952",
+		DeploymentMode: mode,
 		ChainID:        cfg.ChainID,
 		Factory:        addrs["factory"],
 		Opener:         addrs["opener"],
 		SiteRegistry:   addrs["siteRegistry"],
 		DomainBinding:  addrs["domainBinding"],
 		Processor:      addrs["processor"],
+		Transistors:    addrs["transistors"],
 		Deployer:       from,
 		DeployedAt:     outPath,
 	}
@@ -115,7 +120,7 @@ func DeployTestnet() error {
 	}
 	doc := addrFile{
 		TestnetAddresses: tapeAddrs,
-		Description:      "TapeKit-compatible DeWEB stack on X Layer testnet 1952 (Tapehost testnet contracts).",
+		Description:      "TapeKit L2 fee-parity DeWEB stack on X Layer testnet 1952 (operator publish matches mainnet steps).",
 	}
 	data, _ := json.MarshalIndent(doc, "", "  ")
 	out := paths.TestnetAddressesJSON(cfg.RepoRoot)

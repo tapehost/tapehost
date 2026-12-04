@@ -24,18 +24,23 @@ vi.mock("../operator-wallet/customer-service", () => ({
 describe("validateDeploymentGasEnqueue", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		delete process.env.TAPEHOST_ENABLE_MAINNET_FORK;
 	});
 
-	it("rejects mainnet profile when fork deploys are disabled", async () => {
+	it("runs gas preflight for live mainnet profile", async () => {
+		mockPreflight.mockResolvedValue({
+			warnRecommended: false,
+			estimate: { status: "ok", estimateDigest: "mainnet" },
+		});
 		await expect(
 			validateDeploymentGasEnqueue({
 				applicationId: "app-1",
 				customerUserId: "user-1",
-				networkProfile: "operator-mainnet-fork",
+				networkProfile: "operator-mainnet-196",
 			}),
-		).rejects.toThrow(/temporarily unavailable/);
-		expect(mockPreflight).not.toHaveBeenCalled();
+		).resolves.toBeUndefined();
+		expect(mockPreflight).toHaveBeenCalledWith(
+			expect.objectContaining({ networkProfile: "operator-mainnet-196" }),
+		);
 	});
 
 	it("allows deploy when balance is above recommendation", async () => {

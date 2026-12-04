@@ -10,20 +10,11 @@ import (
 var castAddressRE = regexp.MustCompile(`0x[a-fA-F0-9]{40}`)
 
 func validateRequest(req *PublishRequest) error {
+	req.Profile = normalizePublishProfile(req.Profile)
 	switch req.Profile {
-	case ProfileLocalFork:
-		if req.ContainerPolicy != "" && req.ContainerPolicy != ContainerReuseFixedCircuit {
-			return fmt.Errorf("%w: local fork requires %s", ErrPolicyMismatch, ContainerReuseFixedCircuit)
-		}
-		if req.ContainerPolicy == "" {
-			req.ContainerPolicy = ContainerReuseFixedCircuit
-		}
+	case ProfileOperatorMainnet196:
 		if req.PrivateKey != "" {
-			return fmt.Errorf("%w: private key not used on local fork profile", ErrProfileMismatch)
-		}
-	case ProfileOperatorMainnetFork:
-		if req.PrivateKey != "" {
-			return fmt.Errorf("%w: private key forbidden on operator mainnet fork profile", ErrSharedKeyForbidden)
+			return fmt.Errorf("%w: private key forbidden on operator mainnet profile", ErrSharedKeyForbidden)
 		}
 		if req.OperatorWalletID == "" || req.OperatorAddress == "" || req.ApplicationID == "" || req.QueueID == "" {
 			return ErrOperatorPublishMeta
@@ -80,22 +71,6 @@ func validateRequest(req *PublishRequest) error {
 			if req.Processor != "" || req.TokenID != "" || req.Container != "" {
 				return fmt.Errorf("%w: processor/token/container must not be preset for new operator mint", ErrProfileMismatch)
 			}
-		}
-	case ProfileOperatorDelegatedFork:
-		if req.ContainerPolicy != "" && req.ContainerPolicy != ContainerReuseExisting {
-			return fmt.Errorf("%w: operator delegated requires %s", ErrPolicyMismatch, ContainerReuseExisting)
-		}
-		if req.ContainerPolicy == "" {
-			req.ContainerPolicy = ContainerReuseExisting
-		}
-		if req.PrivateKey != "" {
-			return fmt.Errorf("%w: private key forbidden on operator delegated profile", ErrSharedKeyForbidden)
-		}
-		if req.Container == "" || req.Processor == "" || req.TokenID == "" {
-			return ErrOperatorReuseRequired
-		}
-		if req.OperatorWalletID == "" || req.OperatorAddress == "" || req.ApplicationID == "" || req.QueueID == "" {
-			return ErrOperatorPublishMeta
 		}
 	case ProfilePublicTestnet1952:
 		if req.ContainerPolicy != "" && req.ContainerPolicy != ContainerNewPerDeployment {

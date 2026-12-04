@@ -102,25 +102,69 @@ func CastPublishRaw(bin, rpcURL, signedHex string) (string, error) {
 	if signedHex == "" {
 		return "", fmt.Errorf("empty signed transaction")
 	}
-	out, err := CastOutput(bin, rpcURL, "publish", signedHex)
+	expectedHash := txHashFromSignedRaw(bin, signedHex)
+
+	raw, err := CastOutput(bin, rpcURL, append([]string{"rpc", "eth_sendRawTransaction"}, signedHex)...)
+	hash := strings.Trim(strings.TrimSpace(raw), `"`)
+	if !IsLikelyTxHash(hash) {
+		hash = expectedHash
+	}
 	if err != nil {
-		return ExtractCastTxHash(out), err
-	}
-	hash := ExtractCastTxHash(out)
-	if hash == "" {
-		raw, rpcErr := CastOutput(bin, rpcURL, append([]string{"rpc", "eth_sendRawTransaction"}, signedHex)...)
-		if rpcErr != nil {
-			return "", rpcErr
+		msg := strings.ToLower(err.Error() + " " + raw)
+		if strings.Contains(msg, "already known") && hash != "" && TxKnownOnChain(bin, rpcURL, hash) {
+			return hash, nil
 		}
-		hash = ExtractCastTxHash(raw)
-		if hash == "" {
-			hash = strings.Trim(strings.Trim(raw, `"`), "\n")
+		if hash != "" && TxKnownOnChain(bin, rpcURL, hash) {
+			return hash, nil
 		}
+		return hash, fmt.Errorf("eth_sendRawTransaction: %w", err)
 	}
 	if hash == "" {
-		return "", fmt.Errorf("no tx hash from publish: %q", out)
+		return "", fmt.Errorf("no tx hash from eth_sendRawTransaction: %q", raw)
+	}
+	if visErr := waitTxVisibleOnRPC(bin, rpcURL, hash, 25*time.Second); visErr != nil {
+		return hash, visErr
 	}
 	return hash, nil
+}
+
+func txHashFromSignedRaw(bin, signedHex string) string {
+	out, err := CastOutput(bin, "", "decode-transaction", signedHex)
+	if err != nil {
+		return ""
+	}
+	if h := ExtractCastTxHash(out); IsLikelyTxHash(h) {
+		return h
+	}
+	for _, line := range strings.Split(out, "\n") {
+		lower := strings.ToLower(line)
+		if !strings.Contains(lower, "hash") {
+			continue
+		}
+		for _, field := range strings.Fields(line) {
+			if IsLikelyTxHash(field) {
+				return field
+			}
+		}
+	}
+	return ""
+}
+
+func waitTxVisibleOnRPC(bin, rpc, hash string, maxWait time.Duration) error {
+	hash = strings.TrimSpace(hash)
+	if hash == "" {
+		return fmt.Errorf("empty tx hash")
+	}
+	deadline := time.Now().Add(maxWait)
+	for {
+		if TxKnownOnChain(bin, rpc, hash) {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("transaction %s not found on rpc after broadcast", hash)
+		}
+		time.Sleep(2 * time.Second)
+	}
 }
 
 func CastSend(bin, rpcURL, from, contract, sig, valueWei string, callArgs ...string) error {
@@ -394,6 +438,20 @@ func lookupTxReceiptOnce(bin, rpc, txHash string) error {
 // TryTxReceiptSuccessful returns nil when the tx is mined successfully.
 func TryTxReceiptSuccessful(bin, rpc, txHash string) error {
 	return lookupTxReceiptOnce(bin, rpc, txHash)
+}
+
+// TxKnownOnChain is true when eth_getTransactionByHash returns a non-null payload.
+func TxKnownOnChain(bin, rpc, txHash string) bool {
+	txHash = strings.TrimSpace(txHash)
+	if txHash == "" {
+		return false
+	}
+	out, err := CastOutput(bin, rpc, "rpc", "eth_getTransactionByHash", txHash)
+	if err != nil {
+		return false
+	}
+	trim := strings.TrimSpace(out)
+	return trim != "" && !strings.EqualFold(trim, "null")
 }
 
 func isLocalForkRPC(rpc string) bool {

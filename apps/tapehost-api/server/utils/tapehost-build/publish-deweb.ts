@@ -187,7 +187,7 @@ export const invokeDewebPublish = async (
 		}
 		if (tail.includes("publish: invalid network profile")) {
 			throw new Error(
-				"DeWEB publish failed: bin/deweb-deployer is outdated (rebuild with pnpm build:go). Operator publishing needs profile operator-testnet-1952 or operator-mainnet-fork.\n" +
+				"DeWEB publish failed: bin/deweb-deployer is outdated (rebuild with pnpm build:go). Operator publishing needs profile operator-testnet-1952 or operator-mainnet-196.\n" +
 					logTail,
 			);
 		}

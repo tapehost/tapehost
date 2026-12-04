@@ -18,6 +18,7 @@ type TestnetAddresses struct {
 	SiteRegistry   string   `json:"siteRegistry"`
 	DomainBinding  string   `json:"domainBinding"`
 	Processor      string   `json:"processor"`
+	Transistors    string   `json:"transistors,omitempty"`
 	Deployer       string   `json:"deployer,omitempty"`
 	DeployedAt     string   `json:"deployedAt,omitempty"`
 	DeployTxHashes []string `json:"deployTxHashes,omitempty"`
@@ -48,6 +49,12 @@ func ValidateTestnetAddresses(a TestnetAddresses) error {
 			return fmt.Errorf("%s address missing or zero", label)
 		}
 		return nil
+	}
+	if mode := strings.ToLower(strings.TrimSpace(a.DeploymentMode)); strings.Contains(mode, "tapekit-l2") ||
+		strings.Contains(mode, "parity") {
+		if err := check("transistors", a.Transistors); err != nil {
+			return err
+		}
 	}
 	for label, addr := range map[string]string{
 		"factory":       a.Factory,

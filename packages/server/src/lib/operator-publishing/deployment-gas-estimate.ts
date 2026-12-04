@@ -21,6 +21,13 @@ export type DeploymentGasEstimate = {
 	estimatedGasCostWei: string | null;
 	/** Native OKB paid to DomainBinding (not gas). */
 	protocolFeeWei: string | null;
+	/** Transistor + tapeout + open (new container only). */
+	nativeProvisionFeeWei: string | null;
+	nativeFeeBreakdown: {
+		transistorMintWei: string;
+		tapeoutFeeWei: string;
+		openFeeWei: string;
+	} | null;
 	recommendedBalanceWei: string | null;
 	transactionCount: number;
 	plan: DeploymentGasPlan;
@@ -38,6 +45,7 @@ export function deploymentGasEstimateDigest(
 	gasPriceWei: bigint | null,
 	chainId: number,
 	networkProfile: DeployableDeWebNetworkProfile,
+	nativeProvisionFeeWei: bigint = 0n,
 ): string {
 	const payload = {
 		chainId,
@@ -47,6 +55,7 @@ export function deploymentGasEstimateDigest(
 		transactionCount: plan.transactionCount,
 		totalGasUnits: plan.totalGasUnits.toString(),
 		protocolFeeWei: plan.protocolFeeWei.toString(),
+		nativeProvisionFeeWei: nativeProvisionFeeWei.toString(),
 		tapeBindOnly: plan.tapeBindOnly ?? false,
 		lines: plan.lines.map((line) => ({
 			operation: line.operation,
@@ -63,6 +72,8 @@ export async function estimateDeploymentGasCost(
 	plan: DeploymentGasPlan,
 	chainId: number = resolveDefaultOperatorWalletChainId(),
 	networkProfile?: DeployableDeWebNetworkProfile | string | null,
+	nativeProvisionFeeWei: bigint = 0n,
+	nativeFeeBreakdown: DeploymentGasEstimate["nativeFeeBreakdown"] = null,
 ): Promise<DeploymentGasEstimate> {
 	const profile = normalizeDeploymentNetworkProfile(networkProfile);
 	const feesCheckedAt = new Date().toISOString();
@@ -83,6 +94,8 @@ export async function estimateDeploymentGasCost(
 			estimatedMinCostWei: null,
 			estimatedGasCostWei: null,
 			protocolFeeWei: plan.protocolFeeWei.toString(),
+			nativeProvisionFeeWei: nativeProvisionFeeWei.toString(),
+			nativeFeeBreakdown,
 			recommendedBalanceWei: null,
 			transactionCount: plan.transactionCount,
 			plan,
@@ -91,6 +104,7 @@ export async function estimateDeploymentGasCost(
 				null,
 				chainId,
 				profile,
+				nativeProvisionFeeWei,
 			),
 			feesCheckedAt,
 			confidence: "unavailable",
@@ -98,7 +112,8 @@ export async function estimateDeploymentGasCost(
 	}
 
 	const estimatedGasCostWei = plan.totalGasUnits * gasPriceWei;
-	const estimatedMinCostWei = estimatedGasCostWei + plan.protocolFeeWei;
+	const estimatedMinCostWei =
+		estimatedGasCostWei + plan.protocolFeeWei + nativeProvisionFeeWei;
 	const multiplier = resolveDeploymentGasRecommendMultiplierBps();
 	const recommendedBalanceWei = multiplyBps(estimatedMinCostWei, multiplier);
 
@@ -112,6 +127,8 @@ export async function estimateDeploymentGasCost(
 		estimatedMinCostWei: estimatedMinCostWei.toString(),
 		estimatedGasCostWei: estimatedGasCostWei.toString(),
 		protocolFeeWei: plan.protocolFeeWei.toString(),
+		nativeProvisionFeeWei: nativeProvisionFeeWei.toString(),
+		nativeFeeBreakdown,
 		recommendedBalanceWei: recommendedBalanceWei.toString(),
 		transactionCount: plan.transactionCount,
 		plan,
@@ -120,6 +137,7 @@ export async function estimateDeploymentGasCost(
 			gasPriceWei,
 			chainId,
 			profile,
+			nativeProvisionFeeWei,
 		),
 		feesCheckedAt,
 		confidence: "profile",
