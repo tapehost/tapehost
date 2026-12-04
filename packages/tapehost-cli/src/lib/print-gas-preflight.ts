@@ -3,71 +3,83 @@ import type { DeploymentGasPreflightResult } from "./gas-preflight";
 import { weiLabel } from "./format-okb-wei";
 
 function row(label: string, value: string) {
-	p.log.message(`  ${label.padEnd(32)} ${value}`);
+	p.log.message(`  ${label.padEnd(36)} ${value}`);
 }
 
-function printGasSummary(preflight: DeploymentGasPreflightResult) {
-	const estimate = preflight.estimate;
-	const balance = preflight.balance;
-	const symbol = estimate.nativeSymbol ?? "OKB";
-	if (estimate.status === "unavailable") {
-		p.log.warn("Gas cost estimate is unavailable. Try again before deploying.");
-		return;
-	}
-	p.log.step("Deploy cost estimate");
-	row("Network", estimate.networkName ?? "—");
-	row(
-		"Operator balance",
-		balance?.status === "ok" && balance.balanceWei != null
-			? weiLabel(balance.balanceWei, symbol)
-			: "Unavailable",
-	);
-	row(
-		"Estimated minimum total",
-		weiLabel(estimate.estimatedMinCostWei, symbol),
-	);
-}
-
+/** Full cost breakdown (aligned with the dashboard deployment gas modal). */
 export function printDeploymentGasPreflight(preflight: DeploymentGasPreflightResult) {
 	const estimate = preflight.estimate;
 	const balance = preflight.balance;
 	const symbol = estimate.nativeSymbol ?? "OKB";
 	const belowMinimum = preflight.warnBelowMinimum === true;
-	const showFull = preflight.warnRecommended || belowMinimum;
+	const belowRecommended = preflight.warnRecommended === true;
+	const fundedEnough = !belowMinimum && !belowRecommended;
 
-	if (!showFull) {
-		printGasSummary(preflight);
-		return;
-	}
+	p.log.step(
+		fundedEnough
+			? "Confirm deployment cost"
+			: belowMinimum
+				? "Insufficient operator balance"
+				: "Balance below recommended",
+	);
 
-	p.log.step("Deploy cost estimate");
 	if (estimate.status === "unavailable") {
 		p.log.warn("Gas cost estimate is unavailable. Try again before deploying.");
 		return;
 	}
 
-	row("Network", estimate.networkName ?? "—");
+	if (fundedEnough) {
+		p.log.message(
+			"Review the estimated cost and your operator balance, then confirm to deploy.",
+		);
+	} else if (belowMinimum) {
+		p.log.warn(
+			"Balance is below the estimated minimum — publishing may fail after some steps succeed.",
+		);
+	} else {
+		p.log.warn(
+			"Balance is below recommended — the wallet could run dry before all steps finish.",
+		);
+	}
+
+	const breakdown = estimate.nativeFeeBreakdown;
+	const provisionWei = estimate.nativeProvisionFeeWei;
+
+	row(
+		"Network",
+		`${estimate.networkName ?? "—"}${estimate.chainId != null ? ` (${estimate.chainId})` : ""}`,
+	);
 	row(
 		"Current operator balance",
 		balance?.status === "ok" && balance.balanceWei != null
 			? weiLabel(balance.balanceWei, symbol)
 			: "Unavailable",
 	);
-	if (preflight.warnRecommended) {
+	if (belowMinimum || belowRecommended) {
 		row(
-			"Recommended operator balance",
+			"Recommended balance",
 			weiLabel(estimate.recommendedBalanceWei, symbol),
 		);
 	}
-	row("Estimated gas cost", weiLabel(estimate.estimatedGasCostWei, symbol));
-	if (
-		estimate.protocolFeeWei &&
-		BigInt(estimate.protocolFeeWei) > 0n
-	) {
-		row("Protocol fee", weiLabel(estimate.protocolFeeWei, symbol));
+
+	if (provisionWei && BigInt(provisionWei) > 0n && breakdown) {
+		row("Transistor mint", weiLabel(breakdown.transistorMintWei, symbol));
+		row("Tapeout fee", weiLabel(breakdown.tapeoutFeeWei, symbol));
+		row("Container open fee", weiLabel(breakdown.openFeeWei, symbol));
 	}
+
+	row("Estimated gas cost", weiLabel(estimate.estimatedGasCostWei, symbol));
+
+	if (estimate.protocolFeeWei && BigInt(estimate.protocolFeeWei) > 0n) {
+		row(
+			"DomainBinding protocol fee",
+			weiLabel(estimate.protocolFeeWei, symbol),
+		);
+	}
+
 	row("Estimated minimum total", weiLabel(estimate.estimatedMinCostWei, symbol));
-	if (preflight.warnRecommended) {
+
+	if (!fundedEnough) {
 		const shortfall = belowMinimum
 			? preflight.shortfallMinWei
 			: preflight.shortfallWei;
@@ -75,17 +87,16 @@ export function printDeploymentGasPreflight(preflight: DeploymentGasPreflightRes
 			row("Estimated shortfall", weiLabel(shortfall, symbol));
 		}
 	}
-	if (belowMinimum) {
-		p.log.warn(
-			"Balance is below the estimated minimum — publishing may fail partway through.",
-		);
-	} else if (preflight.warnRecommended) {
-		p.log.warn(
-			"Balance is below recommended — publish may stop after some transactions succeed.",
-		);
+
+	if (estimate.transactionCount != null) {
+		row("Expected transactions", String(estimate.transactionCount));
 	}
 }
 
 export function lowBalanceConfirmMessage(operatorFundUrl: string): string {
-	return `Top up: ${operatorFundUrl}\nOr run \`tapehost operator\` for address and balances.\n\nContinue anyway?`;
+	return `Top up: ${operatorFundUrl}\nOr run \`tapehost operator\` for address and balances.\n\nProceed anyway?`;
+}
+
+export function fundedDeployConfirmMessage(): string {
+	return "Continue deploy?";
 }

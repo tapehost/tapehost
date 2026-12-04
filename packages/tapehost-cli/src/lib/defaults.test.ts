@@ -4,6 +4,7 @@ import {
   DEV_WEB_URL,
   defaultApiUrl,
   defaultWebUrl,
+  isWorkspaceCliEntry,
 } from "./defaults";
 
 const TESTNET_API = "https://api.testnet.tapehost.com";
@@ -25,6 +26,17 @@ describe("defaults", () => {
     delete process.env.TAPEHOST_CLI_DEV;
     expect(defaultApiUrl()).toBe(TESTNET_API);
     expect(defaultWebUrl(TESTNET_API)).toBe(TESTNET_WEB);
+  });
+
+  it("detects monorepo workspace CLI from entry path", () => {
+    expect(
+      isWorkspaceCliEntry(
+        "/repo/packages/tapehost-cli/dist/index.js",
+      ),
+    ).toBe(true);
+    expect(
+      isWorkspaceCliEntry("/usr/lib/node_modules/@tapehost/cli/dist/index.js"),
+    ).toBe(false);
   });
 
   it("maps local apiUrl to local webUrl even in prod mode", () => {

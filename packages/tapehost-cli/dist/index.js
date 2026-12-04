@@ -47,9 +47,10 @@ import { TRPCClientError } from "@trpc/client";
 // src/lib/config.ts
 import fs from "fs";
 import os from "os";
-import path from "path";
+import path2 from "path";
 
 // src/lib/defaults.ts
+import path from "path";
 var FALLBACK_API_URL = "https://api.testnet.tapehost.com";
 var FALLBACK_WEB_URL = "https://testnet.tapehost.com";
 var DEV_API_URL = "http://localhost:4000";
@@ -66,8 +67,22 @@ function bakedWebUrl() {
   }
   return FALLBACK_WEB_URL;
 }
+var WORKSPACE_CLI_ENTRY = /[/\\]packages[/\\]tapehost-cli[/\\]/;
+function isWorkspaceCliEntry(entryPath = process.argv[1]) {
+  if (!entryPath?.trim()) {
+    return false;
+  }
+  return WORKSPACE_CLI_ENTRY.test(path.resolve(entryPath));
+}
 function isMonorepoDevCli() {
-  return process.env.TAPEHOST_CLI_DEV === "1";
+  const explicit = process.env.TAPEHOST_CLI_DEV?.trim();
+  if (explicit === "1") {
+    return true;
+  }
+  if (explicit === "0") {
+    return false;
+  }
+  return isWorkspaceCliEntry();
 }
 function isLocalApiUrl(apiUrl) {
   return apiUrl.includes("127.0.0.1") || apiUrl.includes("localhost");
@@ -87,9 +102,9 @@ function defaultWebUrl(apiUrl) {
 
 // src/lib/config.ts
 var PROJECT_LINK_DEFAULT_NETWORK = "operator-testnet-1952";
-var globalConfigDir = () => path.join(os.homedir(), ".config", "tapehost");
-var globalCredentialsPath = () => path.join(globalConfigDir(), "credentials.json");
-var projectLinkPath = (cwd = process.cwd()) => path.join(cwd, ".tapehost", "project.json");
+var globalConfigDir = () => path2.join(os.homedir(), ".config", "tapehost");
+var globalCredentialsPath = () => path2.join(globalConfigDir(), "credentials.json");
+var projectLinkPath = (cwd = process.cwd()) => path2.join(cwd, ".tapehost", "project.json");
 function normalizeSession(raw) {
   return {
     apiUrl: raw.apiUrl.replace(/\/$/, ""),
@@ -190,8 +205,8 @@ function readProjectLinkFile(cwd = process.cwd()) {
 }
 function normalizeProjectLinkDefaultNetwork(value) {
   const raw = value?.trim();
-  if (!raw || raw === "operator-mainnet-fork") {
-    return raw === "operator-mainnet-fork" ? PROJECT_LINK_DEFAULT_NETWORK : void 0;
+  if (!raw || raw === "operator-mainnet-196" || raw === "operator-mainnet-fork") {
+    return raw === "operator-mainnet-196" || raw === "operator-mainnet-fork" ? PROJECT_LINK_DEFAULT_NETWORK : void 0;
   }
   if (raw === PROJECT_LINK_DEFAULT_NETWORK) {
     return PROJECT_LINK_DEFAULT_NETWORK;
@@ -211,7 +226,7 @@ function loadProjectLink(cwd = process.cwd()) {
   };
 }
 function saveProjectLink(link, cwd = process.cwd()) {
-  const dir = path.dirname(projectLinkPath(cwd));
+  const dir = path2.dirname(projectLinkPath(cwd));
   fs.mkdirSync(dir, { recursive: true });
   const defaultNetwork = normalizeProjectLinkDefaultNetwork(link.defaultNetwork);
   const payload = {
@@ -238,37 +253,44 @@ function resolveCredentialsFromEnv() {
   return { apiKey };
 }
 function resolveApiUrlFromEnvOrFile(fallback) {
-  return process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "") || fallback?.apiUrl || defaultApiUrl();
+  const fromEnv = process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "");
+  if (fromEnv) {
+    return fromEnv;
+  }
+  if (isMonorepoDevCli()) {
+    return defaultApiUrl();
+  }
+  const fromSession = fallback?.apiUrl?.trim()?.replace(/\/$/, "");
+  if (fromSession) {
+    return fromSession;
+  }
+  return defaultApiUrl();
 }
 function resolveApiUrl() {
   return resolveApiUrlFromEnvOrFile(loadCliSession());
 }
 function resolveLoginApiUrl() {
-  const fromEnv = process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "");
-  if (fromEnv) {
-    return fromEnv;
-  }
-  const session = loadCliSession();
-  const sessionApi = session?.apiUrl?.trim().replace(/\/$/, "") ?? "";
-  if (sessionApi && isLocalApiUrl(sessionApi) && !isMonorepoDevCli()) {
-    return defaultApiUrl();
-  }
-  return resolveApiUrlFromEnvOrFile(session);
+  return resolveApiUrlFromEnvOrFile(loadCliSession());
 }
 function resolveLoginWebUrl(apiUrl) {
+  const session = loadCliSession();
+  return resolveWebUrlFromEnvOrFile(
+    session ? { ...session, apiUrl } : void 0
+  );
+}
+function resolveWebUrlFromEnvOrFile(fallback) {
   const fromEnv = process.env.TAPEHOST_WEB_URL?.trim()?.replace(/\/$/, "");
   if (fromEnv) {
     return fromEnv;
   }
-  const session = loadCliSession();
-  const sessionApi = session?.apiUrl?.trim() ?? "";
-  if (session?.webUrl?.trim() && !(isLocalApiUrl(sessionApi) && !isMonorepoDevCli())) {
-    return session.webUrl.trim().replace(/\/$/, "");
+  if (isMonorepoDevCli()) {
+    return defaultWebUrl(defaultApiUrl());
   }
-  return defaultWebUrl(apiUrl);
-}
-function resolveWebUrlFromEnvOrFile(fallback) {
-  return process.env.TAPEHOST_WEB_URL?.trim()?.replace(/\/$/, "") || fallback?.webUrl || defaultWebUrl(resolveApiUrlFromEnvOrFile(fallback));
+  const fromSession = fallback?.webUrl?.trim()?.replace(/\/$/, "");
+  if (fromSession) {
+    return fromSession;
+  }
+  return defaultWebUrl(resolveApiUrlFromEnvOrFile(fallback));
 }
 function resolveWebUrl() {
   return resolveWebUrlFromEnvOrFile(loadCliSession());
@@ -405,12 +427,6 @@ function gasPreflightAckFromResult(result, proceedDespiteLowBalance) {
     proceedDespiteLowBalance
   };
 }
-function shouldBlockDeployWithoutAck(result) {
-  if (result.estimate.status === "unavailable") {
-    return true;
-  }
-  return result.requiresAcknowledgement === true;
-}
 
 // src/lib/print-gas-preflight.ts
 import * as p3 from "@clack/prompts";
@@ -436,79 +452,82 @@ function weiLabel(wei, symbol) {
 
 // src/lib/print-gas-preflight.ts
 function row(label, value) {
-  p3.log.message(`  ${label.padEnd(32)} ${value}`);
-}
-function printGasSummary(preflight) {
-  const estimate = preflight.estimate;
-  const balance = preflight.balance;
-  const symbol = estimate.nativeSymbol ?? "OKB";
-  if (estimate.status === "unavailable") {
-    p3.log.warn("Gas cost estimate is unavailable. Try again before deploying.");
-    return;
-  }
-  p3.log.step("Deploy cost estimate");
-  row("Network", estimate.networkName ?? "\u2014");
-  row(
-    "Operator balance",
-    balance?.status === "ok" && balance.balanceWei != null ? weiLabel(balance.balanceWei, symbol) : "Unavailable"
-  );
-  row(
-    "Estimated minimum total",
-    weiLabel(estimate.estimatedMinCostWei, symbol)
-  );
+  p3.log.message(`  ${label.padEnd(36)} ${value}`);
 }
 function printDeploymentGasPreflight(preflight) {
   const estimate = preflight.estimate;
   const balance = preflight.balance;
   const symbol = estimate.nativeSymbol ?? "OKB";
   const belowMinimum = preflight.warnBelowMinimum === true;
-  const showFull = preflight.warnRecommended || belowMinimum;
-  if (!showFull) {
-    printGasSummary(preflight);
-    return;
-  }
-  p3.log.step("Deploy cost estimate");
+  const belowRecommended = preflight.warnRecommended === true;
+  const fundedEnough = !belowMinimum && !belowRecommended;
+  p3.log.step(
+    fundedEnough ? "Confirm deployment cost" : belowMinimum ? "Insufficient operator balance" : "Balance below recommended"
+  );
   if (estimate.status === "unavailable") {
     p3.log.warn("Gas cost estimate is unavailable. Try again before deploying.");
     return;
   }
-  row("Network", estimate.networkName ?? "\u2014");
+  if (fundedEnough) {
+    p3.log.message(
+      "Review the estimated cost and your operator balance, then confirm to deploy."
+    );
+  } else if (belowMinimum) {
+    p3.log.warn(
+      "Balance is below the estimated minimum \u2014 publishing may fail after some steps succeed."
+    );
+  } else {
+    p3.log.warn(
+      "Balance is below recommended \u2014 the wallet could run dry before all steps finish."
+    );
+  }
+  const breakdown = estimate.nativeFeeBreakdown;
+  const provisionWei = estimate.nativeProvisionFeeWei;
+  row(
+    "Network",
+    `${estimate.networkName ?? "\u2014"}${estimate.chainId != null ? ` (${estimate.chainId})` : ""}`
+  );
   row(
     "Current operator balance",
     balance?.status === "ok" && balance.balanceWei != null ? weiLabel(balance.balanceWei, symbol) : "Unavailable"
   );
-  if (preflight.warnRecommended) {
+  if (belowMinimum || belowRecommended) {
     row(
-      "Recommended operator balance",
+      "Recommended balance",
       weiLabel(estimate.recommendedBalanceWei, symbol)
     );
   }
+  if (provisionWei && BigInt(provisionWei) > 0n && breakdown) {
+    row("Transistor mint", weiLabel(breakdown.transistorMintWei, symbol));
+    row("Tapeout fee", weiLabel(breakdown.tapeoutFeeWei, symbol));
+    row("Container open fee", weiLabel(breakdown.openFeeWei, symbol));
+  }
   row("Estimated gas cost", weiLabel(estimate.estimatedGasCostWei, symbol));
   if (estimate.protocolFeeWei && BigInt(estimate.protocolFeeWei) > 0n) {
-    row("Protocol fee", weiLabel(estimate.protocolFeeWei, symbol));
+    row(
+      "DomainBinding protocol fee",
+      weiLabel(estimate.protocolFeeWei, symbol)
+    );
   }
   row("Estimated minimum total", weiLabel(estimate.estimatedMinCostWei, symbol));
-  if (preflight.warnRecommended) {
+  if (!fundedEnough) {
     const shortfall = belowMinimum ? preflight.shortfallMinWei : preflight.shortfallWei;
     if (shortfall != null) {
       row("Estimated shortfall", weiLabel(shortfall, symbol));
     }
   }
-  if (belowMinimum) {
-    p3.log.warn(
-      "Balance is below the estimated minimum \u2014 publishing may fail partway through."
-    );
-  } else if (preflight.warnRecommended) {
-    p3.log.warn(
-      "Balance is below recommended \u2014 publish may stop after some transactions succeed."
-    );
+  if (estimate.transactionCount != null) {
+    row("Expected transactions", String(estimate.transactionCount));
   }
 }
 function lowBalanceConfirmMessage(operatorFundUrl) {
   return `Top up: ${operatorFundUrl}
 Or run \`tapehost operator\` for address and balances.
 
-Continue anyway?`;
+Proceed anyway?`;
+}
+function fundedDeployConfirmMessage() {
+  return "Continue deploy?";
 }
 
 // src/lib/deploy-gas-preflight.ts
@@ -531,16 +550,15 @@ async function runDeployGasPreflight(client, input) {
     p4.cancel("Gas estimate unavailable. Try again later.");
     process.exit(1);
   }
-  let acknowledgedLowBalance = false;
-  if (shouldBlockDeployWithoutAck(preflight)) {
-    const ok = await p4.confirm({
-      message: lowBalanceConfirmMessage(operatorFundUrl)
-    });
-    if (p4.isCancel(ok) || !ok) {
-      p4.cancel("Cancelled");
-      process.exit(0);
-    }
-    acknowledgedLowBalance = true;
+  const needsLowBalanceAck = preflight.warnBelowMinimum === true || preflight.warnRecommended === true;
+  const confirmMessage = needsLowBalanceAck ? lowBalanceConfirmMessage(operatorFundUrl) : fundedDeployConfirmMessage();
+  const ok = await p4.confirm({ message: confirmMessage });
+  if (p4.isCancel(ok) || !ok) {
+    p4.cancel("Cancelled");
+    process.exit(0);
+  }
+  const acknowledgedLowBalance = needsLowBalanceAck;
+  if (acknowledgedLowBalance) {
     preflight = await client.deploymentGas.preflight.mutate({
       projectId: input.projectId,
       networkProfile: input.networkProfile,
@@ -578,15 +596,15 @@ function absoluteTapeHref(href, webUrl) {
   if (!href?.trim()) {
     return null;
   }
-  const path4 = href.trim();
-  if (/^https?:\/\//i.test(path4)) {
-    return path4;
+  const path5 = href.trim();
+  if (/^https?:\/\//i.test(path5)) {
+    return path5;
   }
   const base = webUrl?.replace(/\/$/, "") || resolveTapeLinkBase();
-  if (path4.startsWith("/")) {
-    return `${base}${path4}`;
+  if (path5.startsWith("/")) {
+    return `${base}${path5}`;
   }
-  return `${base}/${path4}`;
+  return `${base}/${path5}`;
 }
 
 // src/lib/deployment-links.ts
@@ -717,7 +735,7 @@ async function waitForDeploymentById(client, deploymentId, projectId, opts) {
 import fs4 from "fs";
 
 // src/lib/ensure-project-link.ts
-import path2 from "path";
+import path3 from "path";
 function isStaleProjectLinkError(error) {
   if (!(error instanceof Error)) {
     return false;
@@ -744,7 +762,7 @@ async function ensureProjectLink(client, options) {
       clearProjectLink(cwd);
     }
   }
-  const folderName = path2.basename(cwd);
+  const folderName = path3.basename(cwd);
   const name = folderName || "app";
   const created = await client.project.ensureCliProject.mutate({
     name,
@@ -781,7 +799,7 @@ function hasAuthCredentials() {
   return Boolean(loadCliSession()?.apiKey?.trim());
 }
 function createTapehostClient(options) {
-  const apiUrl = (options?.apiUrl || process.env.TAPEHOST_API_URL?.trim()?.replace(/\/$/, "") || loadCliSession()?.apiUrl || defaultApiUrl()).replace(/\/$/, "");
+  const apiUrl = (options?.apiUrl || resolveApiUrl()).replace(/\/$/, "");
   const apiKey = options?.apiKey || resolveCredentialsFromEnv()?.apiKey || loadCliSession()?.apiKey;
   if (!apiKey?.trim()) {
     throw new NotSignedInError();
@@ -871,7 +889,11 @@ function resolveSession() {
   if (!session) {
     throw new NotSignedInError();
   }
-  return session;
+  return {
+    ...session,
+    apiUrl: resolveApiUrlFromEnvOrFile(session),
+    webUrl: resolveWebUrlFromEnvOrFile(session)
+  };
 }
 async function resolveTapehostContext(input) {
   const session = resolveSession();
@@ -928,7 +950,7 @@ async function assertLinkedProjectInOrg(client, projectId, expectedOrgSlug) {
 import { execFile } from "child_process";
 import fs2 from "fs";
 import os2 from "os";
-import path3 from "path";
+import path4 from "path";
 import { promisify } from "util";
 var execFileAsync = promisify(execFile);
 var DEFAULT_IGNORE = /* @__PURE__ */ new Set([
@@ -941,7 +963,7 @@ var DEFAULT_IGNORE = /* @__PURE__ */ new Set([
   ".cursor"
 ]);
 function loadIgnoreExtra(cwd) {
-  const file = path3.join(cwd, ".tapehostignore");
+  const file = path4.join(cwd, ".tapehostignore");
   if (!fs2.existsSync(file)) {
     return /* @__PURE__ */ new Set();
   }
@@ -958,7 +980,7 @@ function loadIgnoreExtra(cwd) {
 }
 async function zipProjectDirectory(cwd = process.cwd()) {
   const ignore = /* @__PURE__ */ new Set([...DEFAULT_IGNORE, ...loadIgnoreExtra(cwd)]);
-  const tmpZip = path3.join(
+  const tmpZip = path4.join(
     os2.tmpdir(),
     `tapehost-deploy-${Date.now()}.zip`
   );
@@ -1088,7 +1110,7 @@ async function withSpinner(label, fn, options) {
 import { formatDistanceToNow, parseISO } from "date-fns";
 var NETWORK_PROFILE_LABELS = {
   "operator-testnet-1952": "X Layer testnet",
-  "operator-mainnet-fork": "X Layer mainnet"
+  "operator-mainnet-196": "X Layer mainnet"
 };
 var DEPLOYMENT_STATUS_LABELS = {
   done: "Complete",
@@ -1968,10 +1990,13 @@ var loginCommand = defineCommand6({
       p13.cancel("Authorization failed.");
       process.exit(1);
     }
-    const completedApiUrl = result.apiUrl.replace(/\/$/, "");
-    const completedWebUrl = browserLocalUrl(
-      result.webUrl || webUrl
-    ).replace(/\/$/, "");
+    const sessionBase = {
+      apiUrl: result.apiUrl,
+      webUrl: browserLocalUrl(result.webUrl || webUrl),
+      apiKey: result.apiKey
+    };
+    const completedApiUrl = resolveApiUrlFromEnvOrFile(sessionBase);
+    const completedWebUrl = resolveWebUrlFromEnvOrFile(sessionBase);
     saveCliSession({
       apiUrl: completedApiUrl,
       webUrl: completedWebUrl,
@@ -2309,6 +2334,7 @@ var whoamiCommand = defineCommand11({
     }
     const session = loadCliSession();
     const apiUrl = resolveApiUrlFromEnvOrFile(session);
+    p17.log.message(`API: ${apiUrl}`);
     try {
       const apiKey = process.env.TAPEHOST_API_KEY?.trim() || session?.apiKey;
       if (!apiKey?.trim()) {

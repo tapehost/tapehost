@@ -116,7 +116,11 @@ function resolveSession(): CliSession {
   if (!session) {
     throw new NotSignedInError();
   }
-  return session;
+  return {
+    ...session,
+    apiUrl: resolveApiUrlFromEnvOrFile(session),
+    webUrl: resolveWebUrlFromEnvOrFile(session),
+  };
 }
 
 export async function resolveDefaultTapehostContext(): Promise<TapehostContext> {

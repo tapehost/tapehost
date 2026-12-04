@@ -91,6 +91,14 @@ export const DeploymentGasPreflightModal = ({
 									: "Unavailable"}
 							</dd>
 						</div>
+						{belowMinimum || belowRecommended ? (
+							<div className="flex justify-between gap-4">
+								<dt className="text-muted-foreground">Recommended balance</dt>
+								<dd className="font-medium tabular-nums text-right">
+									{weiLabel(estimate?.recommendedBalanceWei, symbol)}
+								</dd>
+							</div>
+						) : null}
 						{provisionWei && BigInt(provisionWei) > 0n && breakdown ? (
 							<>
 								<div className="flex justify-between gap-4">
@@ -136,12 +144,6 @@ export const DeploymentGasPreflightModal = ({
 							</dt>
 							<dd className="font-semibold tabular-nums text-right">
 								{weiLabel(estimate?.estimatedMinCostWei, symbol)}
-							</dd>
-						</div>
-						<div className="flex justify-between gap-4">
-							<dt className="text-muted-foreground">Recommended balance</dt>
-							<dd className="font-medium tabular-nums text-right">
-								{weiLabel(estimate?.recommendedBalanceWei, symbol)}
 							</dd>
 						</div>
 						{!fundedEnough ? (

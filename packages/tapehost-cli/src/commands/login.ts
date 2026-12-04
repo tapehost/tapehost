@@ -3,8 +3,10 @@ import open from "open";
 import { defineCommand } from "citty";
 import {
 	browserLocalUrl,
+	resolveApiUrlFromEnvOrFile,
 	resolveLoginApiUrl,
 	resolveLoginWebUrl,
+	resolveWebUrlFromEnvOrFile,
 	saveCliSession,
 } from "../lib/config";
 import { createDeviceSession, pollUntilDeviceComplete } from "../lib/device-auth";
@@ -50,10 +52,13 @@ export const loginCommand = defineCommand({
 			process.exit(1);
 		}
 
-		const completedApiUrl = result.apiUrl.replace(/\/$/, "");
-		const completedWebUrl = browserLocalUrl(
-			result.webUrl || webUrl,
-		).replace(/\/$/, "");
+		const sessionBase = {
+			apiUrl: result.apiUrl,
+			webUrl: browserLocalUrl(result.webUrl || webUrl),
+			apiKey: result.apiKey,
+		};
+		const completedApiUrl = resolveApiUrlFromEnvOrFile(sessionBase);
+		const completedWebUrl = resolveWebUrlFromEnvOrFile(sessionBase);
 		saveCliSession({
 			apiUrl: completedApiUrl,
 			webUrl: completedWebUrl,

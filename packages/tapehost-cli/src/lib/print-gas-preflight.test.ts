@@ -4,7 +4,7 @@ import type { DeploymentGasPreflightResult } from "./gas-preflight";
 import { printDeploymentGasPreflight } from "./print-gas-preflight";
 
 describe("printDeploymentGasPreflight", () => {
-	it("logs cost rows for ok estimate", () => {
+	it("logs full cost breakdown including provision line items", () => {
 		const step = vi.spyOn(p.log, "step").mockImplementation(() => {});
 		const message = vi.spyOn(p.log, "message").mockImplementation(() => {});
 
@@ -14,15 +14,67 @@ describe("printDeploymentGasPreflight", () => {
 				nativeSymbol: "OKB",
 				networkName: "X Layer testnet",
 				chainId: 1952,
-				estimatedGasCostWei: "1000000000000000000",
-				estimatedMinCostWei: "1000000000000000000",
-				recommendedBalanceWei: "2000000000000000000",
+				estimatedGasCostWei: "37600001880",
+				estimatedMinCostWei: "82397600001880",
+				recommendedBalanceWei: "164795200003760",
+				protocolFeeWei: "100000000000000",
+				nativeProvisionFeeWei: "82000000000000000",
+				nativeFeeBreakdown: {
+					transistorMintWei: "960000000000000",
+					tapeoutFeeWei: "1300000000000000",
+					openFeeWei: "80000000000000000",
+				},
+				transactionCount: 5,
+				estimateDigest: "digest",
+			},
+			balance: {
+				status: "ok" as const,
+				balanceWei: "152051985018026506000",
+			},
+			shortfallWei: "12743214985733494000",
+			shortfallMinWei: null,
+			warnRecommended: true,
+			warnBelowMinimum: false,
+			recordId: "rec",
+			requiresAcknowledgement: true,
+		} satisfies DeploymentGasPreflightResult;
+
+		printDeploymentGasPreflight(preflight);
+
+		expect(step).toHaveBeenCalledWith("Balance below recommended");
+		const lines = message.mock.calls.map((c) => String(c[0]));
+		expect(lines.some((l) => l.includes("Container open fee"))).toBe(true);
+		expect(lines.some((l) => l.includes("Expected transactions"))).toBe(true);
+		expect(lines.some((l) => l.includes("Estimated minimum total"))).toBe(
+			true,
+		);
+		expect(lines.some((l) => l.includes("Recommended balance"))).toBe(true);
+		step.mockRestore();
+		message.mockRestore();
+	});
+
+	it("omits recommended balance when current balance is sufficient", () => {
+		const step = vi.spyOn(p.log, "step").mockImplementation(() => {});
+		const message = vi.spyOn(p.log, "message").mockImplementation(() => {});
+
+		const preflight = {
+			estimate: {
+				status: "ok" as const,
+				nativeSymbol: "OKB",
+				networkName: "X Layer testnet",
+				chainId: 1952,
+				estimatedGasCostWei: "37600001880",
+				estimatedMinCostWei: "82397600001880",
+				recommendedBalanceWei: "164795200003760",
+				protocolFeeWei: null,
+				nativeProvisionFeeWei: null,
+				nativeFeeBreakdown: null,
 				transactionCount: 3,
 				estimateDigest: "digest",
 			},
 			balance: {
 				status: "ok" as const,
-				balanceWei: "1500000000000000000",
+				balanceWei: "200000000000000000000",
 			},
 			shortfallWei: null,
 			shortfallMinWei: null,
@@ -34,12 +86,8 @@ describe("printDeploymentGasPreflight", () => {
 
 		printDeploymentGasPreflight(preflight);
 
-		expect(step).toHaveBeenCalledWith("Deploy cost estimate");
-		expect(
-			message.mock.calls.some((c) =>
-				String(c[0]).includes("Estimated minimum total"),
-			),
-		).toBe(true);
+		const lines = message.mock.calls.map((c) => String(c[0]));
+		expect(lines.some((l) => l.includes("Recommended balance"))).toBe(false);
 		step.mockRestore();
 		message.mockRestore();
 	});

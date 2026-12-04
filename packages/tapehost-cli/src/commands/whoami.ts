@@ -19,6 +19,7 @@ export const whoamiCommand = defineCommand({
 
 		const session = loadCliSession();
 		const apiUrl = resolveApiUrlFromEnvOrFile(session);
+		p.log.message(`API: ${apiUrl}`);
 		try {
 			const apiKey =
 				process.env.TAPEHOST_API_KEY?.trim() || session?.apiKey;

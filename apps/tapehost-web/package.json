@@ -11,7 +11,8 @@
 		"test:wallet-profile": "vitest run lib/user-identity.test.ts",
 		"routes:generate": "node scripts/generate-next-routes.mjs",
 		"pages:strip-ssr": "node scripts/strip-next-data-fetching.mjs",
-		"sync:tapehost": "node scripts/sync-from-tapehost.mjs"
+		"sync:tapehost": "node scripts/sync-from-tapehost.mjs",
+		"tapehost": "node ../../scripts/tapehost-dev.mjs"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "^3.0.44",

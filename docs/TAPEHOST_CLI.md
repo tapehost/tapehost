@@ -31,7 +31,11 @@ pnpm cli:build   # once, or after CLI changes
 pnpm tapehost --help
 ```
 
-From the repo root, use **`pnpm tapehost <command>`** (e.g. `pnpm tapehost login`, `pnpm tapehost deploy`). Root `pnpm tapehost` sets **`TAPEHOST_CLI_DEV=1`** so the CLI targets local API/web (`http://localhost:4000` / `http://localhost:5173`) instead of testnet defaults baked into the published package. Running `node packages/tapehost-cli/dist/index.js` directly without that env uses testnet URLs unless you set `TAPEHOST_API_URL` / `TAPEHOST_WEB_URL`.
+From the **repo root**, use **`pnpm tapehost <command>`**. From **`apps/tapehost-web`** or **`apps/tapehost-api`**, use **`pnpm run tapehost <command>`** (same dev wrapper). All of these target local API/web (`http://localhost:4000` / `http://localhost:5173`) via **`scripts/tapehost-dev.mjs`**.
+
+If you also have **`npm install -g @tapehost/cli`**, plain **`pnpm tapehost`** from an app subdirectory (without `run`) may invoke that global binary and hit **testnet** — use **`pnpm run tapehost`** or **`pnpm -w tapehost`** instead. Run **`pnpm tapehost whoami`** and confirm **`API: http://localhost:4000`**.
+
+The workspace package auto-detects monorepo dev when executed as `packages/tapehost-cli/dist/index.js`. To force testnet with that binary, set **`TAPEHOST_CLI_DEV=0`**. The published npm bundle uses testnet unless you set `TAPEHOST_API_URL` / `TAPEHOST_WEB_URL`.
 
 ### Publish CLI (maintainers)
 
