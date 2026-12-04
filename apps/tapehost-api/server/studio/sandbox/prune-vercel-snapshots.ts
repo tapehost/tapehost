@@ -1,0 +1,104 @@
+import { Snapshot } from "@vercel/sandbox";
+
+const GIB = 1024 ** 3;
+
+export const studioVercelSnapshotMaxBytes = (): number => {
+	const gbRaw = process.env.STUDIO_VERCEL_SNAPSHOT_MAX_GB?.trim();
+	if (gbRaw) {
+		const gb = Number(gbRaw);
+		if (Number.isFinite(gb) && gb > 0) {
+			return Math.floor(gb * GIB);
+		}
+	}
+	const bytesRaw = process.env.STUDIO_VERCEL_SNAPSHOT_MAX_BYTES?.trim();
+	if (bytesRaw) {
+		const n = Number(bytesRaw);
+		if (Number.isFinite(n) && n > 0) {
+			return Math.floor(n);
+		}
+	}
+	return 13 * GIB;
+};
+
+type SnapshotRow = { id: string; sizeBytes: number; createdAt: number };
+
+/** Oldest-first IDs to delete until total active snapshot bytes is at most `maxBytes`. */
+export const pickSnapshotIdsToPrune = (
+	items: SnapshotRow[],
+	maxBytes: number,
+): string[] => {
+	const active = [...items]
+		.filter((i) => i.sizeBytes > 0)
+		.sort((a, b) => a.createdAt - b.createdAt);
+	let total = active.reduce((sum, i) => sum + i.sizeBytes, 0);
+	const ids: string[] = [];
+	for (const item of active) {
+		if (total <= maxBytes) {
+			break;
+		}
+		ids.push(item.id);
+		total -= item.sizeBytes;
+	}
+	return ids;
+};
+
+const resolveCredentials = () => {
+	const token = process.env.VERCEL_TOKEN?.trim();
+	const teamId = process.env.VERCEL_TEAM_ID?.trim();
+	const projectId = process.env.VERCEL_PROJECT_ID?.trim();
+	if (!token || !teamId || !projectId) {
+		return null;
+	}
+	return { token, teamId, projectId };
+};
+
+/**
+ * Deletes oldest Vercel Sandbox snapshots until total stored size is under the cap.
+ * No-op when Vercel sandbox credentials are unset (local OIDC-only dev).
+ */
+export async function pruneVercelSandboxSnapshots(): Promise<{
+	deleted: number;
+	freedBytes: number;
+}> {
+	const creds = resolveCredentials();
+	if (!creds) {
+		return { deleted: 0, freedBytes: 0 };
+	}
+
+	const maxBytes = studioVercelSnapshotMaxBytes();
+	const rows: SnapshotRow[] = [];
+	const listed = await Snapshot.list(creds);
+	for await (const snap of listed) {
+		if (snap.status !== "created") {
+			continue;
+		}
+		const sizeBytes = snap.sizeBytes ?? 0;
+		rows.push({
+			id: snap.snapshotId,
+			sizeBytes,
+			createdAt: snap.createdAt.getTime(),
+		});
+	}
+
+	const ids = pickSnapshotIdsToPrune(rows, maxBytes);
+	let deleted = 0;
+	let freedBytes = 0;
+	const byId = new Map(rows.map((r) => [r.id, r]));
+	for (const id of ids) {
+		const row = byId.get(id);
+		try {
+			const snap = await Snapshot.get({ ...creds, snapshotId: id });
+			await snap.delete();
+			deleted += 1;
+			freedBytes += row?.sizeBytes ?? 0;
+		} catch (error) {
+			console.warn("[studio] failed to delete snapshot", id, error);
+		}
+	}
+	if (deleted > 0) {
+		console.info(
+			`[studio] pruned ${deleted} Vercel snapshot(s), ~${Math.round(freedBytes / GIB)} GiB freed (cap ${Math.round(maxBytes / GIB)} GiB)`,
+		);
+	}
+	return { deleted, freedBytes };
+}

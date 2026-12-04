@@ -48,6 +48,9 @@ const ensureInContext = async (actor: StudioActor) => {
 		(await isSandboxAlive(rt.activeSandboxProvider))
 	) {
 		await markStudioSandboxActivity(actor.projectId);
+		void import("@/server/studio/sandbox/prune-vercel-snapshots.js").then((m) =>
+			m.pruneVercelSandboxSnapshots(),
+		);
 		return {
 			sandboxId: existing.vercelSandboxId,
 			url: existing.previewUrl,
@@ -91,12 +94,16 @@ const ensureInContext = async (actor: StudioActor) => {
 		});
 	}
 
-	return {
+	const result = {
 		sandboxId: sandboxInfo.sandboxId,
 		url: sandboxInfo.url,
 		created: true,
 		restored: !sandboxInfo.created,
 	};
+	void import("@/server/studio/sandbox/prune-vercel-snapshots.js").then((m) =>
+		m.pruneVercelSandboxSnapshots(),
+	);
+	return result;
 };
 
 export const ensureProjectVercelSandbox = (actor: StudioActor) =>
@@ -110,4 +117,7 @@ export const killProjectVercelSandbox = (actor: StudioActor) =>
 			.update(studioVercelSandbox)
 			.set({ status: "killed", lastActivityAt: new Date() })
 			.where(eq(studioVercelSandbox.projectId, actor.projectId));
+		void import("@/server/studio/sandbox/prune-vercel-snapshots.js").then((m) =>
+			m.pruneVercelSandboxSnapshots(),
+		);
 	});
