@@ -12,10 +12,8 @@ import {
 } from "../queues/deployment-worker-http";
 import { dispatchClaimedJobsToBuildService } from "../queues/deployment-dispatch";
 import { appendDeploymentLogChunks } from "../queues/deployment-logs";
-import {
-	stagedCliZipExists,
-	stagedCliZipPath,
-} from "../services/cli-source-staging";
+import { stagedCliZipPath } from "../services/cli-source-staging";
+import { ensureStagedDeploymentZip } from "../services/deployment-source-staging";
 
 const authorizeDeploymentWorker = (
 	req: express.Request,
@@ -98,7 +96,9 @@ export const registerDeploymentWorkerRoutes = (app: express.Express) => {
 				res.status(400).json({ error: "invalid deploymentId" });
 				return;
 			}
-			if (!(await stagedCliZipExists(deploymentId))) {
+			try {
+				await ensureStagedDeploymentZip(deploymentId);
+			} catch {
 				res.status(404).json({ error: "staged source not found" });
 				return;
 			}

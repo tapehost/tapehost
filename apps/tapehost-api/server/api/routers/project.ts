@@ -1048,6 +1048,13 @@ export const projectRouter = createTRPCRouter({
 			} catch (error) {
 				throwDeploymentGasValidationError(error);
 			}
+			if (unit.sourceType === "cli") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						"CLI projects are redeployed from the CLI (tapehost deploy); their source is not stored on the server",
+				});
+			}
 			const jobData: DeploymentJob = {
 				projectId: input.projectId,
 				titleLog: input.title || "Rebuild deployment",
@@ -1057,10 +1064,23 @@ export const projectRouter = createTRPCRouter({
 				gasPreflightAck: input.gasPreflightAck,
 				networkProfile: input.networkProfile,
 			};
-			await myQueue.add("deployments", jobData, {
-				removeOnComplete: true,
-				removeOnFail: true,
-			});
+			if (unit.sourceType === "studio") {
+				const deployment = await createQueuedDeployment({
+					projectId: input.projectId,
+					title: input.title || "Rebuild deployment",
+					description: input.description || "",
+					targetNetworkProfile: input.networkProfile,
+					source: "studio",
+				});
+				await enqueuePostgresDeploymentJob(jobData, {
+					deploymentId: deployment.deploymentId,
+				});
+			} else {
+				await myQueue.add("deployments", jobData, {
+					removeOnComplete: true,
+					removeOnFail: true,
+				});
+			}
 			await audit(ctx, {
 				action: "rebuild",
 				resourceType: "project",

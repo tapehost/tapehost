@@ -21,10 +21,8 @@ import {
 } from "./postgres-deployment-queue";
 import { reconcileStuckRunningDeployments } from "./reconcile-stuck-deployments";
 import { buildServerlessStaticSpec } from "../utils/tapehost-build/deploy-static";
-import {
-	removeStagedCliZip,
-	stagedCliZipExists,
-} from "../services/cli-source-staging";
+import { removeStagedCliZip, stagedCliZipExists } from "../services/cli-source-staging";
+import { ensureStagedDeploymentZip } from "../services/deployment-source-staging";
 import type { DeploymentJob } from "./queue-types";
 
 const appendDeploymentLog = async (deploymentId: string, msg: string) => {
@@ -106,7 +104,11 @@ export const buildPlanForRemoteWorker = async (
 	}
 	if (unit.sourceType === "cli" || unit.sourceType === "studio") {
 		if (!(await stagedCliZipExists(deploymentId))) {
-			throw new Error("CLI source upload missing for this deployment");
+			if (unit.sourceType === "studio") {
+				await ensureStagedDeploymentZip(deploymentId);
+			} else {
+				throw new Error("CLI source upload missing for this deployment");
+			}
 		}
 		return {
 			spec: {
