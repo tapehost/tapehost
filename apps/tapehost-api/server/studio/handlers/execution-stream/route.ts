@@ -5,7 +5,6 @@ import {
 } from "@/server/services/studio-execution-store";
 import { resumeStudioExecution } from "@/server/services/studio-execution";
 import { getStudioActor } from "../../studio-actor.js";
-import { kickStudioExecution } from "../../lib/studio-execution-runner.js";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +35,7 @@ export async function GET(request: NextRequest) {
 				controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
 			};
 
+			try {
 			const pushEvents = async () => {
 				const events = await listExecutionEventsSince(executionId, afterSeq);
 				for (const event of events) {
@@ -60,7 +60,6 @@ export async function GET(request: NextRequest) {
 				return false;
 			};
 
-			kickStudioExecution(executionId);
 			send({ type: "attached", executionId, afterSeq });
 
 			let done = await pushEvents();
@@ -69,6 +68,17 @@ export async function GET(request: NextRequest) {
 				done = await pushEvents();
 			}
 			controller.close();
+			} catch (error) {
+				const message =
+					error instanceof Error ? error.message : "Execution stream failed";
+				send({ type: "error", error: message });
+				send({
+					type: "execution-done",
+					status: "failed",
+					error: message,
+				});
+				controller.close();
+			}
 		},
 		cancel() {
 			closed = true;

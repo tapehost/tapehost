@@ -1,6 +1,6 @@
 export async function readSseJsonLines(
 	body: ReadableStream<Uint8Array> | null,
-	onData: (data: Record<string, unknown>) => void,
+	onData: (data: Record<string, unknown>) => void | Promise<void>,
 ) {
 	if (!body) throw new Error("No response body");
 	const reader = body.getReader();
@@ -14,11 +14,9 @@ export async function readSseJsonLines(
 		buffer = lines.pop() ?? "";
 		for (const line of lines) {
 			if (!line.startsWith("data: ")) continue;
-			try {
-				onData(JSON.parse(line.slice(6)) as Record<string, unknown>);
-			} catch {
-				/* partial */
-			}
+			const data = JSON.parse(line.slice(6)) as Record<string, unknown>;
+			// Awaited so the stream is only reported finished after every event is handled, and handler errors propagate.
+			await onData(data);
 		}
 	}
 }

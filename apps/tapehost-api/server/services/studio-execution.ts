@@ -23,6 +23,7 @@ const triggerRemoteRunner = async (executionId: string) => {
 		executionId,
 	);
 	if (!token) {
+		console.log(`[studio-execution] ${executionId} no DEPLOYMENT_WORKER_TOKEN, running in-process`);
 		kickStudioExecution(executionId);
 		return;
 	}
@@ -45,9 +46,11 @@ export const startStudioExecution = async (input: {
 	await assertStudioProject(input.projectId, input.organizationId);
 	const active = await getActiveStudioExecutionForChat(input.chatId);
 	if (active) {
+		console.log(`[studio-execution] resuming active ${active.id} (status=${active.status})`);
 		return { executionId: active.id, resumed: true };
 	}
 	const row = await createStudioExecution(input);
+	console.log(`[studio-execution] queued ${row.id} chat=${input.chatId}`);
 	triggerRemoteRunner(row.id);
 	return { executionId: row.id, resumed: false };
 };

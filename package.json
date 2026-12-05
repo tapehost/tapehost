@@ -18,6 +18,7 @@
 		"stack:dev": "node scripts/free-dev-ports.mjs && pnpm --filter @tapehost/trpc-openapi run build && node scripts/stack-dev.mjs",
 		"stack:wait-api": "node scripts/wait-for-api.mjs",
 		"stack:smoke": "node scripts/dev-smoke.mjs",
+		"studio:e2e-headless": "pnpm --filter tapehost-api exec node ../../scripts/studio-execution-headless-e2e.mjs",
 		"cli:build": "pnpm --filter @tapehost/cli run build",
 		"cli:dev": "pnpm --filter @tapehost/cli run dev",
 		"cli:pack": "pnpm run cli:build && pnpm --filter @tapehost/cli exec npm pack",

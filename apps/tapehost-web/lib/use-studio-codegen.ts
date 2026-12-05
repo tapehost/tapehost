@@ -80,6 +80,7 @@ export function useStudioCodegen(
 	startExecution: (
 		input: StartExecutionInput,
 	) => Promise<{ executionId: string; resumed?: boolean }>,
+	onExecutionComplete?: () => Promise<void> | void,
 ) {
 	const [phase, setPhase] = useState<StudioCodegenPhase>("idle");
 	const [statusLine, setStatusLine] = useState<string>("");
@@ -197,7 +198,15 @@ export function useStudioCodegen(
 				if (type === "status" && typeof data.message === "string") {
 					setStatusLine(data.message);
 				}
-				if (type === "error") {
+				if (type === "execution-complete") {
+				const msg = data.assistantMessage as StudioChatLine | undefined;
+				if (msg && msg.id && msg.content) {
+					setMessages((prev) =>
+						prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+					);
+				}
+			}
+			if (type === "error") {
 					failure =
 						typeof data.error === "string"
 							? data.error
@@ -427,6 +436,14 @@ export function useStudioCodegen(
 						: [...prev, data.fileName as string],
 				);
 			}
+			if (type === "execution-complete") {
+				const msg = data.assistantMessage as StudioChatLine | undefined;
+				if (msg && msg.id && msg.content) {
+					setMessages((prev) =>
+						prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+					);
+				}
+			}
 			if (type === "error") {
 				throw new Error(
 					typeof data.error === "string"
@@ -479,9 +496,10 @@ export function useStudioCodegen(
 			setStreaming(false);
 			appliedOnce.current = true;
 			await onComplete?.();
+			await onExecutionComplete?.();
 			return verified;
 		},
-		[applyExecutionPayload],
+		[applyExecutionPayload, onExecutionComplete],
 	);
 
 	const runPrompt = useCallback(
@@ -501,7 +519,8 @@ export function useStudioCodegen(
 				}
 				setPhase("creating");
 				setStatusLine("Queuing server execution…");
-				await onPersist?.([userMsg]);
+				// startExecution persists userMessage on the server, so skip a separate appendMessages roundtrip
+				// (which also avoids tRPC batching it behind autoName).
 				const { executionId } = await startExecution({
 					projectId: pid,
 					chatId,
@@ -510,9 +529,7 @@ export function useStudioCodegen(
 					assistantMessageId,
 					userMessage: userMsg,
 				});
-				await attachToExecution(executionId, pid, 0, async () => {
-					// Server writes the assistant message; refresh chat from DB via parent polling.
-				});
+				await attachToExecution(executionId, pid, 0);
 			} catch (error) {
 				setPhase("error");
 				setStreaming(false);

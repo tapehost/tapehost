@@ -21,6 +21,11 @@ function resolveTapehostApiUrl(env = process.env) {
 function resolveOperatorSigningToken(env = process.env) {
   return env.TAPEHOST_OPERATOR_SIGNING_TOKEN?.trim() || env.DEPLOYMENT_WORKER_TOKEN?.trim() || void 0;
 }
+function harmonizeXLayerMainnetRpc(env = process.env) {
+  if (!env.X_LAYER_MAINNET_RPC?.trim()) {
+    env.X_LAYER_MAINNET_RPC = X_LAYER_MAINNET_RPC_DEFAULT;
+  }
+}
 function harmonizeXLayerTestnetRpc(env = process.env) {
   const raw = env.X_LAYER_TESTNET_RPC?.trim();
   if (!raw) {
@@ -33,6 +38,7 @@ function harmonizeXLayerTestnetRpc(env = process.env) {
 }
 function harmonizeOperatorPublishEnv(env = process.env) {
   harmonizeXLayerTestnetRpc(env);
+  harmonizeXLayerMainnetRpc(env);
   if (!env.TAPEHOST_API_URL?.trim()) {
     env.TAPEHOST_API_URL = resolveTapehostApiUrl(env);
   }
@@ -66,12 +72,13 @@ function assertOperatorPublishEnvForProfile(profile, env = process.env) {
     );
   }
 }
-var LOCAL_DEV_DEPLOYMENT_WORKER_TOKEN, X_LAYER_TESTNET_RPC_DEFAULT;
+var LOCAL_DEV_DEPLOYMENT_WORKER_TOKEN, X_LAYER_TESTNET_RPC_DEFAULT, X_LAYER_MAINNET_RPC_DEFAULT;
 var init_operator_publish_env = __esm({
   "server/utils/tapehost-build/operator-publish-env.ts"() {
     "use strict";
     LOCAL_DEV_DEPLOYMENT_WORKER_TOKEN = "local-dev-deployment-worker";
     X_LAYER_TESTNET_RPC_DEFAULT = "https://xlayertestrpc.okx.com/terigon";
+    X_LAYER_MAINNET_RPC_DEFAULT = "https://xlayerrpc.okx.com";
   }
 });
 
@@ -453,9 +460,9 @@ var init_platform_github = __esm({
       if (inline) {
         return inline.replace(/\\n/g, "\n");
       }
-      const path24 = process.env.TAPEHOST_GITHUB_PRIVATE_KEY_PATH?.trim();
-      if (path24) {
-        return readFileSync2(path24, "utf8");
+      const path25 = process.env.TAPEHOST_GITHUB_PRIVATE_KEY_PATH?.trim();
+      if (path25) {
+        return readFileSync2(path25, "utf8");
       }
       return null;
     };
@@ -572,8 +579,8 @@ var init_password_validation = __esm({
       ["/change-password", "newPassword"],
       ["/admin/set-user-password", "newPassword"]
     ]);
-    isWeakNewPassword = (path24, body) => {
-      const field = NEW_PASSWORD_FIELD_BY_PATH.get(path24);
+    isWeakNewPassword = (path25, body) => {
+      const field = NEW_PASSWORD_FIELD_BY_PATH.get(path25);
       if (!field) {
         return false;
       }
@@ -594,11 +601,11 @@ var init_random_password = __esm({
 
 // server/db/constants.ts
 import fs2 from "node:fs";
-function readSecret(path24) {
+function readSecret(path25) {
   try {
-    return fs2.readFileSync(path24, "utf8").trim();
+    return fs2.readFileSync(path25, "utf8").trim();
   } catch {
-    throw new Error(`Cannot read secret at ${path24}`);
+    throw new Error(`Cannot read secret at ${path25}`);
   }
 }
 var DATABASE_URL, POSTGRES_PASSWORD_FILE, POSTGRES_USER, POSTGRES_DB, POSTGRES_HOST, POSTGRES_PORT, dbUrl;
@@ -1306,11 +1313,11 @@ var init_constants3 = __esm({
 
 // ../../packages/server/src/db/constants.ts
 import fs4 from "node:fs";
-function readSecret2(path24) {
+function readSecret2(path25) {
   try {
-    return fs4.readFileSync(path24, "utf8").trim();
+    return fs4.readFileSync(path25, "utf8").trim();
   } catch {
-    throw new Error(`Cannot read secret at ${path24}`);
+    throw new Error(`Cannot read secret at ${path25}`);
   }
 }
 var DATABASE_URL2, POSTGRES_PASSWORD_FILE2, POSTGRES_USER2, POSTGRES_DB2, POSTGRES_HOST2, POSTGRES_PORT2, dbUrl2;
@@ -1887,7 +1894,8 @@ var init_shared = __esm({
       "bitbucket",
       "gitea",
       "drop",
-      "cli"
+      "cli",
+      "studio"
     ]);
     buildType = pgEnum("buildType", [
       "dockerfile",
@@ -2031,7 +2039,7 @@ var init_project = __esm({
       env: true
     }).extend({
       tapeoutServiceKind: z10.enum(["deweb_frontend", "tapeout_circuits"]).optional(),
-      sourceType: z10.enum(["github", "cli"]).optional(),
+      sourceType: z10.enum(["github", "cli", "studio"]).optional(),
       buildType: z10.enum(["static"]).optional()
     });
     apiFindOneProject = z10.object({
@@ -2430,15 +2438,15 @@ var init_user = __esm({
     });
     apiReadTraefikConfig = z13.object({
       path: z13.string().min(1).refine(
-        (path24) => {
-          if (path24.includes("../") || path24.includes("..\\")) {
+        (path25) => {
+          if (path25.includes("../") || path25.includes("..\\")) {
             return false;
           }
-          const mainTraefikPath = process.env.NODE_ENV === "production" ? "/etc/tapehost/traefik" : path24.join(process.cwd(), ".docker/traefik");
-          if (path24.startsWith("/") && !path24.startsWith(mainTraefikPath)) {
+          const mainTraefikPath = process.env.NODE_ENV === "production" ? "/etc/tapehost/traefik" : path25.join(process.cwd(), ".docker/traefik");
+          if (path25.startsWith("/") && !path25.startsWith(mainTraefikPath)) {
             return false;
           }
-          if (path24.includes("\0") || path24.includes("\0")) {
+          if (path25.includes("\0") || path25.includes("\0")) {
             return false;
           }
           return true;
@@ -6301,7 +6309,7 @@ var init_vault_provider = __esm({
       accessKeyId: z43.string().min(1),
       secretAccessKey: z43.string().min(1),
       endpoint: z43.string().url().optional(),
-      parameterPath: z43.string().trim().refine((path24) => path24 === "" || path24.startsWith("/"), {
+      parameterPath: z43.string().trim().refine((path25) => path25 === "" || path25.startsWith("/"), {
         message: "Parameter discovery path must start with /"
       }).optional()
     });
@@ -8774,7 +8782,7 @@ var init_application = __esm({
       dropBuildPath: buildPath2.nullable().optional(),
       dockerBuildStage: buildToken.nullable().optional(),
       environmentId: z52.string(),
-      sourceType: z52.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli"]).optional(),
+      sourceType: z52.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli", "studio"]).optional(),
       triggerType: z52.enum(["push", "tag"]).optional(),
       applicationStatus: z52.enum(["idle", "running", "done", "error"]),
       buildType: z52.enum([
@@ -9031,7 +9039,8 @@ var init_deployment = __esm({
       dewebPublish: jsonb12("dewebPublish").$type(),
       targetNetworkProfile: text59("targetNetworkProfile"),
       sourceCommitSha: text59("sourceCommitSha"),
-      sourceCommitMessage: text59("sourceCommitMessage")
+      sourceCommitMessage: text59("sourceCommitMessage"),
+      source: text59("source")
     });
     deploymentsRelations = relations52(deployments, ({ one }) => ({
       project: one(projects, {
@@ -12077,15 +12086,15 @@ var init_user2 = __esm({
     });
     apiReadTraefikConfig2 = z72.object({
       path: z72.string().min(1).refine(
-        (path24) => {
-          if (path24.includes("../") || path24.includes("..\\")) {
+        (path25) => {
+          if (path25.includes("../") || path25.includes("..\\")) {
             return false;
           }
           const { MAIN_TRAEFIK_PATH } = paths();
-          if (path24.startsWith("/") && !path24.startsWith(MAIN_TRAEFIK_PATH)) {
+          if (path25.startsWith("/") && !path25.startsWith(MAIN_TRAEFIK_PATH)) {
             return false;
           }
-          if (path24.includes("\0") || path24.includes("\0")) {
+          if (path25.includes("\0") || path25.includes("\0")) {
             return false;
           }
           return true;
@@ -12567,7 +12576,8 @@ var init_application2 = __esm({
       "bitbucket",
       "gitea",
       "drop",
-      "cli"
+      "cli",
+      "studio"
     ]);
     buildType2 = pgEnum33("buildType", [
       "dockerfile",
@@ -12827,7 +12837,7 @@ var init_application2 = __esm({
       dropBuildPath: buildPath3.nullable().optional(),
       dockerBuildStage: buildToken2.nullable().optional(),
       environmentId: z79.string(),
-      sourceType: z79.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli"]).optional(),
+      sourceType: z79.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop", "cli", "studio"]).optional(),
       triggerType: z79.enum(["push", "tag"]).optional(),
       applicationStatus: z79.enum(["idle", "running", "done", "error"]),
       buildType: z79.enum([
@@ -14990,11 +15000,180 @@ var init_session2 = __esm({
   }
 });
 
-// server/db/schema/tag.ts
+// server/db/schema/studio-session.ts
 import { relations as relations94 } from "drizzle-orm";
-import { pgTable as pgTable104, text as text104, unique as unique6 } from "drizzle-orm/pg-core";
-import { createInsertSchema as createInsertSchema68 } from "drizzle-zod";
+import { jsonb as jsonb20, pgTable as pgTable104, text as text104, timestamp as timestamp26 } from "drizzle-orm/pg-core";
+var studioSession, studioSessionRelations;
+var init_studio_session = __esm({
+  "server/db/schema/studio-session.ts"() {
+    "use strict";
+    init_account2();
+    init_project2();
+    init_user2();
+    studioSession = pgTable104("studio_session", {
+      projectId: text104("project_id").primaryKey().references(() => projects.projectId, { onDelete: "cascade" }),
+      organizationId: text104("organization_id").notNull().references(() => organization2.id, { onDelete: "cascade" }),
+      createdByUserId: text104("created_by_user_id").notNull().references(() => user2.id, { onDelete: "cascade" }),
+      /** Source of truth for the project's files; the sandbox is only a cache of these. */
+      files: jsonb20("files").$type().notNull().default({}),
+      createdAt: timestamp26("created_at", { withTimezone: true }).notNull().defaultNow(),
+      updatedAt: timestamp26("updated_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    studioSessionRelations = relations94(studioSession, ({ one }) => ({
+      project: one(projects, {
+        fields: [studioSession.projectId],
+        references: [projects.projectId]
+      }),
+      organization: one(organization2, {
+        fields: [studioSession.organizationId],
+        references: [organization2.id]
+      }),
+      createdBy: one(user2, {
+        fields: [studioSession.createdByUserId],
+        references: [user2.id]
+      })
+    }));
+  }
+});
+
+// server/db/schema/studio-chat.ts
+import { relations as relations95 } from "drizzle-orm";
+import { jsonb as jsonb21, pgTable as pgTable105, text as text105, timestamp as timestamp27 } from "drizzle-orm/pg-core";
 import { nanoid as nanoid97 } from "nanoid";
+var studioChat, studioChatRelations;
+var init_studio_chat = __esm({
+  "server/db/schema/studio-chat.ts"() {
+    "use strict";
+    init_studio_session();
+    studioChat = pgTable105("studio_chat", {
+      id: text105("id").primaryKey().$defaultFn(() => nanoid97()),
+      projectId: text105("project_id").notNull().references(() => studioSession.projectId, { onDelete: "cascade" }),
+      title: text105("title").notNull().default("New chat"),
+      messages: jsonb21("messages").$type().notNull().default([]),
+      createdAt: timestamp27("created_at", { withTimezone: true }).notNull().defaultNow(),
+      updatedAt: timestamp27("updated_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    studioChatRelations = relations95(studioChat, ({ one }) => ({
+      session: one(studioSession, {
+        fields: [studioChat.projectId],
+        references: [studioSession.projectId]
+      })
+    }));
+  }
+});
+
+// server/db/schema/studio-execution.ts
+import { relations as relations96 } from "drizzle-orm";
+import { boolean as boolean54, integer as integer50, jsonb as jsonb22, pgTable as pgTable106, text as text106, timestamp as timestamp28 } from "drizzle-orm/pg-core";
+import { nanoid as nanoid98 } from "nanoid";
+var studioExecution, studioExecutionEvent, studioExecutionRelations, studioExecutionEventRelations;
+var init_studio_execution = __esm({
+  "server/db/schema/studio-execution.ts"() {
+    "use strict";
+    init_studio_chat();
+    init_studio_session();
+    studioExecution = pgTable106("studio_execution", {
+      id: text106("id").primaryKey().$defaultFn(() => nanoid98()),
+      projectId: text106("project_id").notNull().references(() => studioSession.projectId, { onDelete: "cascade" }),
+      chatId: text106("chat_id").notNull().references(() => studioChat.id, { onDelete: "cascade" }),
+      organizationId: text106("organization_id").notNull(),
+      userId: text106("user_id").notNull(),
+      status: text106("status").notNull().default("queued"),
+      phase: text106("phase").notNull().default("queued"),
+      prompt: text106("prompt").notNull(),
+      isEdit: boolean54("is_edit").notNull().default(false),
+      assistantMessageId: text106("assistant_message_id").notNull(),
+      checkpoint: jsonb22("checkpoint").$type().notNull().default({ step: "sandbox" }),
+      result: jsonb22("result").$type().notNull().default({}),
+      error: text106("error"),
+      createdAt: timestamp28("created_at", { withTimezone: true }).notNull().defaultNow(),
+      updatedAt: timestamp28("updated_at", { withTimezone: true }).notNull().defaultNow(),
+      startedAt: timestamp28("started_at", { withTimezone: true }),
+      completedAt: timestamp28("completed_at", { withTimezone: true })
+    });
+    studioExecutionEvent = pgTable106("studio_execution_event", {
+      id: text106("id").primaryKey().$defaultFn(() => nanoid98()),
+      executionId: text106("execution_id").notNull().references(() => studioExecution.id, { onDelete: "cascade" }),
+      seq: integer50("seq").notNull(),
+      type: text106("type").notNull(),
+      payload: jsonb22("payload").notNull().default({}),
+      createdAt: timestamp28("created_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    studioExecutionRelations = relations96(studioExecution, ({ one, many }) => ({
+      chat: one(studioChat, {
+        fields: [studioExecution.chatId],
+        references: [studioChat.id]
+      }),
+      events: many(studioExecutionEvent)
+    }));
+    studioExecutionEventRelations = relations96(
+      studioExecutionEvent,
+      ({ one }) => ({
+        execution: one(studioExecution, {
+          fields: [studioExecutionEvent.executionId],
+          references: [studioExecution.id]
+        })
+      })
+    );
+  }
+});
+
+// server/db/schema/studio-vercel-sandbox.ts
+import { relations as relations97 } from "drizzle-orm";
+import { pgTable as pgTable107, text as text107, timestamp as timestamp29, uniqueIndex as uniqueIndex10 } from "drizzle-orm/pg-core";
+import { nanoid as nanoid99 } from "nanoid";
+var studioVercelSandbox, studioVercelSandboxRelations;
+var init_studio_vercel_sandbox = __esm({
+  "server/db/schema/studio-vercel-sandbox.ts"() {
+    "use strict";
+    init_account2();
+    init_project2();
+    init_user2();
+    studioVercelSandbox = pgTable107(
+      "studio_vercel_sandbox",
+      {
+        id: text107("id").primaryKey().$defaultFn(() => nanoid99()),
+        projectId: text107("project_id").references(() => projects.projectId, {
+          onDelete: "cascade"
+        }),
+        userId: text107("user_id").notNull().references(() => user2.id, { onDelete: "cascade" }),
+        organizationId: text107("organization_id").notNull().references(() => organization2.id, { onDelete: "cascade" }),
+        vercelSandboxId: text107("vercel_sandbox_id").notNull(),
+        previewUrl: text107("preview_url").notNull(),
+        provider: text107("provider").notNull().default("vercel"),
+        status: text107("status").notNull().default("running"),
+        lastActivityAt: timestamp29("last_activity_at", { withTimezone: true }),
+        createdAt: timestamp29("created_at", { withTimezone: true }).notNull().defaultNow()
+      },
+      (table) => [
+        uniqueIndex10("studio_vercel_sandbox_project_idx").on(table.projectId)
+      ]
+    );
+    studioVercelSandboxRelations = relations97(
+      studioVercelSandbox,
+      ({ one }) => ({
+        project: one(projects, {
+          fields: [studioVercelSandbox.projectId],
+          references: [projects.projectId]
+        }),
+        user: one(user2, {
+          fields: [studioVercelSandbox.userId],
+          references: [user2.id]
+        }),
+        organization: one(organization2, {
+          fields: [studioVercelSandbox.organizationId],
+          references: [organization2.id]
+        })
+      })
+    );
+  }
+});
+
+// server/db/schema/tag.ts
+import { relations as relations98 } from "drizzle-orm";
+import { pgTable as pgTable108, text as text108, unique as unique6 } from "drizzle-orm/pg-core";
+import { createInsertSchema as createInsertSchema68 } from "drizzle-zod";
+import { nanoid as nanoid100 } from "nanoid";
 import { z as z89 } from "zod";
 var tags2, projectTags2, tagRelations2, projectTagRelations2, createSchema58, apiCreateTag2, apiFindOneTag2, apiRemoveTag2, apiUpdateTag2;
 var init_tag2 = __esm({
@@ -15002,14 +15181,14 @@ var init_tag2 = __esm({
     "use strict";
     init_account2();
     init_project2();
-    tags2 = pgTable104(
+    tags2 = pgTable108(
       "tag",
       {
-        tagId: text104("tagId").notNull().primaryKey().$defaultFn(() => nanoid97()),
-        name: text104("name").notNull(),
-        color: text104("color"),
-        createdAt: text104("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
-        organizationId: text104("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" })
+        tagId: text108("tagId").notNull().primaryKey().$defaultFn(() => nanoid100()),
+        name: text108("name").notNull(),
+        color: text108("color"),
+        createdAt: text108("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
+        organizationId: text108("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" })
       },
       (table) => ({
         // Unique index on (organizationId, name) to prevent duplicate tag names per organization
@@ -15019,12 +15198,12 @@ var init_tag2 = __esm({
         )
       })
     );
-    projectTags2 = pgTable104(
+    projectTags2 = pgTable108(
       "project_tag",
       {
-        id: text104("id").primaryKey().$defaultFn(() => nanoid97()),
-        projectId: text104("projectId").notNull().references(() => projects.projectId, { onDelete: "cascade" }),
-        tagId: text104("tagId").notNull().references(() => tags2.tagId, { onDelete: "cascade" })
+        id: text108("id").primaryKey().$defaultFn(() => nanoid100()),
+        projectId: text108("projectId").notNull().references(() => projects.projectId, { onDelete: "cascade" }),
+        tagId: text108("tagId").notNull().references(() => tags2.tagId, { onDelete: "cascade" })
       },
       (table) => ({
         // Unique constraint to prevent duplicate project-tag associations
@@ -15034,14 +15213,14 @@ var init_tag2 = __esm({
         )
       })
     );
-    tagRelations2 = relations94(tags2, ({ one, many }) => ({
+    tagRelations2 = relations98(tags2, ({ one, many }) => ({
       organization: one(organization2, {
         fields: [tags2.organizationId],
         references: [organization2.id]
       }),
       projectTags: many(projectTags2)
     }));
-    projectTagRelations2 = relations94(projectTags2, ({ one }) => ({
+    projectTagRelations2 = relations98(projectTags2, ({ one }) => ({
       project: one(projects, {
         fields: [projectTags2.projectId],
         references: [projects.projectId]
@@ -15073,9 +15252,9 @@ var init_tag2 = __esm({
 });
 
 // server/db/schema/telemetry-provider.ts
-import { boolean as boolean54, jsonb as jsonb20, pgEnum as pgEnum41, pgTable as pgTable105, text as text105 } from "drizzle-orm/pg-core";
+import { boolean as boolean55, jsonb as jsonb23, pgEnum as pgEnum41, pgTable as pgTable109, text as text109 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema69 } from "drizzle-zod";
-import { nanoid as nanoid98 } from "nanoid";
+import { nanoid as nanoid101 } from "nanoid";
 import { z as z90 } from "zod";
 var telemetryProviderType2, telemetryProvider2, createSchema59, apiCreateTelemetryProvider2, apiUpdateTelemetryProvider2, apiRemoveTelemetryProvider2, apiFindOneTelemetryProvider2, apiTestTelemetryProvider2;
 var init_telemetry_provider2 = __esm({
@@ -15094,18 +15273,18 @@ var init_telemetry_provider2 = __esm({
       "new_relic",
       "influxdb"
     ]);
-    telemetryProvider2 = pgTable105("telemetryProvider", {
-      telemetryProviderId: text105("telemetryProviderId").notNull().primaryKey().$defaultFn(() => nanoid98()),
-      name: text105("name").notNull(),
+    telemetryProvider2 = pgTable109("telemetryProvider", {
+      telemetryProviderId: text109("telemetryProviderId").notNull().primaryKey().$defaultFn(() => nanoid101()),
+      name: text109("name").notNull(),
       providerType: telemetryProviderType2("providerType").notNull(),
-      signals: text105("signals").array().notNull(),
+      signals: text109("signals").array().notNull(),
       endpoint: encryptedText2("endpoint"),
       apiKey: encryptedText2("apiKey"),
       apiSecret: encryptedText2("apiSecret"),
-      extraConfig: jsonb20("extraConfig").$type(),
-      enabled: boolean54("enabled").notNull().default(true),
-      createdAt: text105("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
-      organizationId: text105("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" })
+      extraConfig: jsonb23("extraConfig").$type(),
+      enabled: boolean55("enabled").notNull().default(true),
+      createdAt: text109("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
+      organizationId: text109("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" })
     });
     createSchema59 = createInsertSchema69(telemetryProvider2, {
       telemetryProviderId: z90.string().min(1),
@@ -15163,9 +15342,9 @@ var init_transfer2 = __esm({
 });
 
 // server/db/schema/vault-provider.ts
-import { jsonb as jsonb21, pgEnum as pgEnum42, pgTable as pgTable106, text as text106, uniqueIndex as uniqueIndex10 } from "drizzle-orm/pg-core";
+import { jsonb as jsonb24, pgEnum as pgEnum42, pgTable as pgTable110, text as text110, uniqueIndex as uniqueIndex11 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema70 } from "drizzle-zod";
-import { nanoid as nanoid99 } from "nanoid";
+import { nanoid as nanoid102 } from "nanoid";
 import { z as z92 } from "zod";
 var vaultProviderType2, hashicorpVaultConfigSchema2, infisicalVaultConfigSchema2, awsVaultConfigSchema2, awsParameterStoreVaultConfigSchema2, dopplerVaultConfigSchema2, azureVaultConfigSchema2, scalewayVaultConfigSchema2, phaseVaultConfigSchema2, vaultProviderConfigSchema2, vaultProviderAssignmentSchema2, vaultProvider2, vaultProviderNameSchema2, createSchema60, apiCreateVaultProvider2, apiUpdateVaultProvider2, apiFindOneVaultProvider2, apiRemoveVaultProvider2, apiTestVaultProvider2, apiListVaultSecretNames2;
 var init_vault_provider2 = __esm({
@@ -15211,7 +15390,7 @@ var init_vault_provider2 = __esm({
       accessKeyId: z92.string().min(1),
       secretAccessKey: z92.string().min(1),
       endpoint: z92.string().url().optional(),
-      parameterPath: z92.string().trim().refine((path24) => path24 === "" || path24.startsWith("/"), {
+      parameterPath: z92.string().trim().refine((path25) => path25 === "" || path25.startsWith("/"), {
         message: "Parameter discovery path must start with /"
       }).optional()
     });
@@ -15257,19 +15436,19 @@ var init_vault_provider2 = __esm({
       projectId: z92.string().min(1),
       environmentIds: z92.array(z92.string().min(1)).default([])
     });
-    vaultProvider2 = pgTable106(
+    vaultProvider2 = pgTable110(
       "vault_provider",
       {
-        vaultProviderId: text106("vaultProviderId").notNull().primaryKey().$defaultFn(() => nanoid99()),
-        name: text106("name").notNull(),
+        vaultProviderId: text110("vaultProviderId").notNull().primaryKey().$defaultFn(() => nanoid102()),
+        name: text110("name").notNull(),
         providerType: vaultProviderType2("providerType").notNull(),
-        config: jsonb21("config").$type().notNull(),
-        assignments: jsonb21("assignments").$type().notNull().default([]),
-        organizationId: text106("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" }),
-        createdAt: text106("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString())
+        config: jsonb24("config").$type().notNull(),
+        assignments: jsonb24("assignments").$type().notNull().default([]),
+        organizationId: text110("organizationId").notNull().references(() => organization2.id, { onDelete: "cascade" }),
+        createdAt: text110("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString())
       },
       (table) => [
-        uniqueIndex10("vault_provider_org_name_idx").on(
+        uniqueIndex11("vault_provider_org_name_idx").on(
           table.organizationId,
           table.name
         )
@@ -15310,10 +15489,10 @@ var init_vault_provider2 = __esm({
 });
 
 // server/db/schema/volume-backups.ts
-import { relations as relations95 } from "drizzle-orm";
-import { boolean as boolean55, integer as integer50, pgTable as pgTable107, text as text107 } from "drizzle-orm/pg-core";
+import { relations as relations99 } from "drizzle-orm";
+import { boolean as boolean56, integer as integer51, pgTable as pgTable111, text as text111 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema71 } from "drizzle-zod";
-import { nanoid as nanoid100 } from "nanoid";
+import { nanoid as nanoid103 } from "nanoid";
 import { z as z93 } from "zod";
 var volumeBackups2, volumeBackupsRelations2, createVolumeBackupSchema2, updateVolumeBackupSchema2, apiFindOneVolumeBackup2;
 var init_volume_backups2 = __esm({
@@ -15331,49 +15510,49 @@ var init_volume_backups2 = __esm({
     init_postgres2();
     init_redis2();
     init_utils2();
-    volumeBackups2 = pgTable107("volume_backup", {
-      volumeBackupId: text107("volumeBackupId").notNull().primaryKey().$defaultFn(() => nanoid100()),
-      name: text107("name").notNull(),
-      volumeName: text107("volumeName").notNull(),
-      prefix: text107("prefix").notNull(),
+    volumeBackups2 = pgTable111("volume_backup", {
+      volumeBackupId: text111("volumeBackupId").notNull().primaryKey().$defaultFn(() => nanoid103()),
+      name: text111("name").notNull(),
+      volumeName: text111("volumeName").notNull(),
+      prefix: text111("prefix").notNull(),
       serviceType: serviceType2("serviceType").notNull().default("application"),
-      appName: text107("appName").notNull().$defaultFn(() => generateAppName2("volumeBackup")),
-      serviceName: text107("serviceName"),
-      turnOff: boolean55("turnOff").notNull().default(false),
-      cronExpression: text107("cronExpression").notNull(),
-      keepLatestCount: integer50("keepLatestCount"),
-      enabled: boolean55("enabled"),
-      applicationId: text107("applicationId").references(
+      appName: text111("appName").notNull().$defaultFn(() => generateAppName2("volumeBackup")),
+      serviceName: text111("serviceName"),
+      turnOff: boolean56("turnOff").notNull().default(false),
+      cronExpression: text111("cronExpression").notNull(),
+      keepLatestCount: integer51("keepLatestCount"),
+      enabled: boolean56("enabled"),
+      applicationId: text111("applicationId").references(
         () => applications2.applicationId,
         {
           onDelete: "cascade"
         }
       ),
-      postgresId: text107("postgresId").references(() => postgres2.postgresId, {
+      postgresId: text111("postgresId").references(() => postgres2.postgresId, {
         onDelete: "cascade"
       }),
-      mariadbId: text107("mariadbId").references(() => mariadb2.mariadbId, {
+      mariadbId: text111("mariadbId").references(() => mariadb2.mariadbId, {
         onDelete: "cascade"
       }),
-      mongoId: text107("mongoId").references(() => mongo2.mongoId, {
+      mongoId: text111("mongoId").references(() => mongo2.mongoId, {
         onDelete: "cascade"
       }),
-      mysqlId: text107("mysqlId").references(() => mysql2.mysqlId, {
+      mysqlId: text111("mysqlId").references(() => mysql2.mysqlId, {
         onDelete: "cascade"
       }),
-      redisId: text107("redisId").references(() => redis2.redisId, {
+      redisId: text111("redisId").references(() => redis2.redisId, {
         onDelete: "cascade"
       }),
-      libsqlId: text107("libsqlId").references(() => libsql2.libsqlId, {
+      libsqlId: text111("libsqlId").references(() => libsql2.libsqlId, {
         onDelete: "cascade"
       }),
-      composeId: text107("composeId").references(() => compose2.composeId, {
+      composeId: text111("composeId").references(() => compose2.composeId, {
         onDelete: "cascade"
       }),
-      createdAt: text107("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
-      destinationId: text107("destinationId").notNull().references(() => destinations2.destinationId, { onDelete: "cascade" })
+      createdAt: text111("createdAt").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
+      destinationId: text111("destinationId").notNull().references(() => destinations2.destinationId, { onDelete: "cascade" })
     });
-    volumeBackupsRelations2 = relations95(
+    volumeBackupsRelations2 = relations99(
       volumeBackups2,
       ({ one, many }) => ({
         application: one(applications2, {
@@ -15432,28 +15611,28 @@ var init_volume_backups2 = __esm({
 });
 
 // server/db/schema/wallet-auth-challenge.ts
-import { index as index15, integer as integer51, pgTable as pgTable108, text as text108, timestamp as timestamp26 } from "drizzle-orm/pg-core";
-import { nanoid as nanoid101 } from "nanoid";
+import { index as index15, integer as integer52, pgTable as pgTable112, text as text112, timestamp as timestamp30 } from "drizzle-orm/pg-core";
+import { nanoid as nanoid104 } from "nanoid";
 var walletAuthChallenge2;
 var init_wallet_auth_challenge2 = __esm({
   "server/db/schema/wallet-auth-challenge.ts"() {
     "use strict";
     init_user2();
-    walletAuthChallenge2 = pgTable108(
+    walletAuthChallenge2 = pgTable112(
       "wallet_auth_challenge",
       {
-        id: text108("id").primaryKey().$defaultFn(() => nanoid101()),
-        nonce: text108("nonce").notNull(),
-        walletAddress: text108("wallet_address").notNull(),
-        chainId: integer51("chain_id").notNull(),
-        domain: text108("domain").notNull(),
-        uri: text108("uri").notNull(),
-        expiresAt: timestamp26("expires_at", { mode: "date" }).notNull(),
-        consumedAt: timestamp26("consumed_at", { mode: "date" }),
-        createdAt: timestamp26("created_at", { mode: "date" }).notNull().defaultNow(),
-        requestIp: text108("request_ip"),
-        purpose: text108("purpose").notNull().default("login"),
-        linkUserId: text108("link_user_id").references(() => user2.id, {
+        id: text112("id").primaryKey().$defaultFn(() => nanoid104()),
+        nonce: text112("nonce").notNull(),
+        walletAddress: text112("wallet_address").notNull(),
+        chainId: integer52("chain_id").notNull(),
+        domain: text112("domain").notNull(),
+        uri: text112("uri").notNull(),
+        expiresAt: timestamp30("expires_at", { mode: "date" }).notNull(),
+        consumedAt: timestamp30("consumed_at", { mode: "date" }),
+        createdAt: timestamp30("created_at", { mode: "date" }).notNull().defaultNow(),
+        requestIp: text112("request_ip"),
+        purpose: text112("purpose").notNull().default("login"),
+        linkUserId: text112("link_user_id").references(() => user2.id, {
           onDelete: "cascade"
         })
       },
@@ -15468,17 +15647,17 @@ var init_wallet_auth_challenge2 = __esm({
 });
 
 // server/db/schema/web-server-settings.ts
-import { relations as relations96, sql as sql13 } from "drizzle-orm";
+import { relations as relations100, sql as sql13 } from "drizzle-orm";
 import {
-  boolean as boolean56,
-  integer as integer52,
-  jsonb as jsonb22,
-  pgTable as pgTable109,
-  text as text109,
-  timestamp as timestamp27
+  boolean as boolean57,
+  integer as integer53,
+  jsonb as jsonb25,
+  pgTable as pgTable113,
+  text as text113,
+  timestamp as timestamp31
 } from "drizzle-orm/pg-core";
 import { createInsertSchema as createInsertSchema72 } from "drizzle-zod";
-import { nanoid as nanoid102 } from "nanoid";
+import { nanoid as nanoid105 } from "nanoid";
 import { z as z94 } from "zod";
 var webServerSettings2, webServerSettingsRelations2, createSchema61, apiUpdateWebServerSettings2, apiUpdateWebServerBuildsConcurrency2, apiAssignDomain2, apiSaveSSHKey2, apiUpdateDockerCleanup2, safeUrl2, whitelabelingConfigSchema2, apiUpdateWhitelabeling2, apiUpdateWebServerMonitoring2;
 var init_web_server_settings2 = __esm({
@@ -15486,24 +15665,24 @@ var init_web_server_settings2 = __esm({
     "use strict";
     init_account2();
     init_shared2();
-    webServerSettings2 = pgTable109("webServerSettings", {
-      id: text109("id").notNull().primaryKey().$defaultFn(() => nanoid102()),
+    webServerSettings2 = pgTable113("webServerSettings", {
+      id: text113("id").notNull().primaryKey().$defaultFn(() => nanoid105()),
       // Web Server Configuration
-      serverIp: text109("serverIp"),
+      serverIp: text113("serverIp"),
       certificateType: certificateType2("certificateType").notNull().default("none"),
-      https: boolean56("https").notNull().default(false),
-      host: text109("host"),
-      letsEncryptEmail: text109("letsEncryptEmail"),
-      sshPrivateKey: text109("sshPrivateKey"),
-      enableDockerCleanup: boolean56("enableDockerCleanup").notNull().default(true),
-      logCleanupCron: text109("logCleanupCron").default("0 0 * * *"),
-      telemetryProviderIds: text109("telemetryProviderIds").array().notNull().default(sql13`ARRAY[]::text[]`),
-      vectorAgentOrganizationId: text109("vectorAgentOrganizationId").references(
+      https: boolean57("https").notNull().default(false),
+      host: text113("host"),
+      letsEncryptEmail: text113("letsEncryptEmail"),
+      sshPrivateKey: text113("sshPrivateKey"),
+      enableDockerCleanup: boolean57("enableDockerCleanup").notNull().default(true),
+      logCleanupCron: text113("logCleanupCron").default("0 0 * * *"),
+      telemetryProviderIds: text113("telemetryProviderIds").array().notNull().default(sql13`ARRAY[]::text[]`),
+      vectorAgentOrganizationId: text113("vectorAgentOrganizationId").references(
         () => organization2.id,
         { onDelete: "set null" }
       ),
       // Metrics Configuration
-      metricsConfig: jsonb22("metricsConfig").$type().notNull().default({
+      metricsConfig: jsonb25("metricsConfig").$type().notNull().default({
         server: {
           type: "Tapehost",
           refreshRate: 60,
@@ -15526,7 +15705,7 @@ var init_web_server_settings2 = __esm({
         }
       }),
       // Whitelabeling Configuration (Enterprise / Proprietary)
-      whitelabelingConfig: jsonb22("whitelabelingConfig").$type().default({
+      whitelabelingConfig: jsonb25("whitelabelingConfig").$type().default({
         appName: null,
         appDescription: null,
         logoUrl: null,
@@ -15547,19 +15726,19 @@ var init_web_server_settings2 = __esm({
         dualModeBranding: false
       }),
       // Deployment Configuration (self-hosted only)
-      remoteServersOnly: boolean56("remoteServersOnly").notNull().default(false),
+      remoteServersOnly: boolean57("remoteServersOnly").notNull().default(false),
       // Concurrent builds on the local web server
-      buildsConcurrency: integer52("buildsConcurrency").notNull().default(1),
+      buildsConcurrency: integer53("buildsConcurrency").notNull().default(1),
       // Auth Configuration (self-hosted only)
-      enforceSSO: boolean56("enforceSSO").notNull().default(false),
+      enforceSSO: boolean57("enforceSSO").notNull().default(false),
       // Cache Cleanup Configuration
-      cleanupCacheApplications: boolean56("cleanupCacheApplications").notNull().default(false),
-      cleanupCacheOnPreviews: boolean56("cleanupCacheOnPreviews").notNull().default(false),
-      cleanupCacheOnCompose: boolean56("cleanupCacheOnCompose").notNull().default(false),
-      createdAt: timestamp27("created_at").defaultNow(),
-      updatedAt: timestamp27("updated_at").notNull().defaultNow()
+      cleanupCacheApplications: boolean57("cleanupCacheApplications").notNull().default(false),
+      cleanupCacheOnPreviews: boolean57("cleanupCacheOnPreviews").notNull().default(false),
+      cleanupCacheOnCompose: boolean57("cleanupCacheOnCompose").notNull().default(false),
+      createdAt: timestamp31("created_at").defaultNow(),
+      updatedAt: timestamp31("updated_at").notNull().defaultNow()
     });
-    webServerSettingsRelations2 = relations96(
+    webServerSettingsRelations2 = relations100(
       webServerSettings2,
       () => ({})
     );
@@ -16173,6 +16352,16 @@ __export(schema_exports2, {
   ssoProvider: () => ssoProvider2,
   ssoProviderBodySchema: () => ssoProviderBodySchema2,
   ssoProviderRelations: () => ssoProviderRelations2,
+  studioChat: () => studioChat,
+  studioChatRelations: () => studioChatRelations,
+  studioExecution: () => studioExecution,
+  studioExecutionEvent: () => studioExecutionEvent,
+  studioExecutionEventRelations: () => studioExecutionEventRelations,
+  studioExecutionRelations: () => studioExecutionRelations,
+  studioSession: () => studioSession,
+  studioSessionRelations: () => studioSessionRelations,
+  studioVercelSandbox: () => studioVercelSandbox,
+  studioVercelSandboxRelations: () => studioVercelSandboxRelations,
   tagRelations: () => tagRelations2,
   tags: () => tags2,
   teams: () => teams2,
@@ -16250,6 +16439,10 @@ var init_schema2 = __esm({
     init_server2();
     init_session2();
     init_shared2();
+    init_studio_chat();
+    init_studio_execution();
+    init_studio_session();
+    init_studio_vercel_sandbox();
     init_ssh_key2();
     init_sso2();
     init_tag2();
@@ -16303,7 +16496,7 @@ var init_web_server_settings3 = __esm({
     init_schema2();
     getWebServerSettings = async () => {
       const settings = await db.query.webServerSettings.findFirst({
-        orderBy: (settings2, { asc: asc8 }) => [asc8(settings2.createdAt)]
+        orderBy: (settings2, { asc: asc9 }) => [asc9(settings2.createdAt)]
       });
       if (!settings) {
         const [newSettings] = await db.insert(webServerSettings2).values({}).returning();
@@ -16836,7 +17029,7 @@ var init_posthog = __esm({
       organizationId,
       sessionId,
       uuid,
-      timestamp: timestamp28 = /* @__PURE__ */ new Date(),
+      timestamp: timestamp32 = /* @__PURE__ */ new Date(),
       properties = {}
     }) => {
       const apiKey2 = getPostHogKey();
@@ -16849,7 +17042,7 @@ var init_posthog = __esm({
             api_key: apiKey2,
             event,
             distinct_id: distinctId,
-            timestamp: timestamp28.toISOString(),
+            timestamp: timestamp32.toISOString(),
             ...uuid ? { uuid } : {},
             properties: {
               ...properties,
@@ -17387,7 +17580,7 @@ var init_utils3 = __esm({
 // server/verification/send-verification-email.tsx
 import { render } from "@react-email/components";
 import { Resend as Resend2 } from "resend";
-var sendEmail, sendVerificationEmail, renderInvitationEmail, membersPageUrl, sendMemberJoinedNotificationEmail, sendInvitationDeclinedOwnerEmail, sendMemberLeftOwnerEmail, sendInvitationEmail, sendAuthOtpEmail, sendAccountDeletionCodeEmail;
+var sendEmail, sendVerificationEmail, renderInvitationEmail, membersPageUrl, sendMemberJoinedNotificationEmail, sendInvitationDeclinedOwnerEmail, sendOrganizationOwnershipTransferredEmail, sendMemberLeftOwnerEmail, sendInvitationEmail, sendAuthOtpEmail, sendAccountDeletionCodeEmail;
 var init_send_verification_email = __esm({
   "server/verification/send-verification-email.tsx"() {
     "use strict";
@@ -17398,7 +17591,7 @@ var init_send_verification_email = __esm({
     sendEmail = async ({
       email: email3,
       subject,
-      text: text110,
+      text: text114,
       attachments
     }) => {
       const resendApiKey = process.env.RESEND_API_KEY?.trim();
@@ -17414,7 +17607,7 @@ var init_send_verification_email = __esm({
           from: fromAddress,
           to: [email3],
           subject,
-          html: text110,
+          html: text114,
           attachments: attachments?.map((file) => ({
             filename: file.filename,
             content: file.content
@@ -17439,7 +17632,7 @@ var init_send_verification_email = __esm({
           password: process.env.SMTP_PASSWORD || ""
         },
         subject,
-        text110,
+        text114,
         attachments
       );
       return true;
@@ -17485,12 +17678,12 @@ var init_send_verification_email = __esm({
       memberRole: memberRole3
     }) => {
       const subject = `${memberName} joined ${organizationName}`;
-      const text110 = `
+      const text114 = `
 		<p><strong>${memberName}</strong> accepted your invitation and joined <strong>${organizationName}</strong> as <strong>${memberRole3}</strong>.</p>
 		<p>Account: ${memberEmail}</p>
 		<p><a href="${membersPageUrl()}">View members</a></p>
 	`;
-      await sendEmail({ email: ownerEmail, subject, text: text110 });
+      await sendEmail({ email: ownerEmail, subject, text: text114 });
     };
     sendInvitationDeclinedOwnerEmail = async ({
       ownerEmail,
@@ -17499,12 +17692,24 @@ var init_send_verification_email = __esm({
       invitationEmail
     }) => {
       const subject = `${inviteeName} declined your invitation to ${organizationName}`;
-      const text110 = `
+      const text114 = `
 		<p><strong>${inviteeName}</strong> declined the invitation to join <strong>${organizationName}</strong>.</p>
 		<p>Invite was sent to: ${invitationEmail}</p>
 		<p><a href="${membersPageUrl()}">View invitations</a></p>
 	`;
-      await sendEmail({ email: ownerEmail, subject, text: text110 });
+      await sendEmail({ email: ownerEmail, subject, text: text114 });
+    };
+    sendOrganizationOwnershipTransferredEmail = async ({
+      newOwnerEmail,
+      organizationName,
+      previousOwnerName
+    }) => {
+      const subject = `You are now the owner of ${organizationName}`;
+      const text114 = `
+		<p><strong>${previousOwnerName}</strong> transferred ownership of <strong>${organizationName}</strong> to you.</p>
+		<p><a href="${membersPageUrl()}">Open organization settings</a></p>
+	`;
+      await sendEmail({ email: newOwnerEmail, subject, text: text114 });
     };
     sendMemberLeftOwnerEmail = async ({
       ownerEmail,
@@ -17514,12 +17719,12 @@ var init_send_verification_email = __esm({
       memberRole: memberRole3
     }) => {
       const subject = `${memberName} left ${organizationName}`;
-      const text110 = `
+      const text114 = `
 		<p><strong>${memberName}</strong> left <strong>${organizationName}</strong> (role: <strong>${memberRole3}</strong>).</p>
 		<p>Account: ${memberEmail}</p>
 		<p><a href="${membersPageUrl()}">View members</a></p>
 	`;
-      await sendEmail({ email: ownerEmail, subject, text: text110 });
+      await sendEmail({ email: ownerEmail, subject, text: text114 });
     };
     sendInvitationEmail = async ({
       email: email3,
@@ -17544,11 +17749,11 @@ var init_send_verification_email = __esm({
       expiresInMinutes = 5
     }) => {
       const subject = purpose === "sign-in" ? "Your Tapehost sign-in code" : purpose === "email-verification" ? "Verify your Tapehost email" : "Reset your Tapehost password";
-      const text110 = `
+      const text114 = `
 		<p>Your verification code is <strong>${otp}</strong>.</p>
 		<p>It expires in ${expiresInMinutes} minutes. If you did not request this email, you can ignore it.</p>
 	`;
-      await sendEmail({ email: email3, subject, text: text110 });
+      await sendEmail({ email: email3, subject, text: text114 });
     };
     sendAccountDeletionCodeEmail = async ({
       email: email3,
@@ -17577,8 +17782,8 @@ var isBetterAuthPasswordEmailPath, isBetterAuthEmailOtpPath;
 var init_auth_password_paths = __esm({
   "server/lib/auth-password-paths.ts"() {
     "use strict";
-    isBetterAuthPasswordEmailPath = (path24) => path24 === "/sign-in/email" || path24.startsWith("/sign-up/email") || path24.startsWith("/forget-password") || path24.startsWith("/reset-password");
-    isBetterAuthEmailOtpPath = (path24) => path24.startsWith("/sign-in/email-otp") || path24.startsWith("/email-otp/");
+    isBetterAuthPasswordEmailPath = (path25) => path25 === "/sign-in/email" || path25.startsWith("/sign-up/email") || path25.startsWith("/forget-password") || path25.startsWith("/reset-password");
+    isBetterAuthEmailOtpPath = (path25) => path25.startsWith("/sign-in/email-otp") || path25.startsWith("/email-otp/");
   }
 });
 
@@ -18436,13 +18641,13 @@ Container closed with code: ${code}
                 } else {
                   command = message;
                 }
-                const text110 = command.toString();
-                const resize = parseResizeMessage(text110);
+                const text114 = command.toString();
+                const resize = parseResizeMessage(text114);
                 if (resize) {
                   stream.setWindow(resize.rows, resize.cols, 0, 0);
                   return;
                 }
-                stream.write(text110);
+                stream.write(text114);
               } catch (error) {
                 const errorMessage = error?.message;
                 ws.send(errorMessage);
@@ -18572,7 +18777,7 @@ var init_utils4 = __esm({
 });
 
 // server/lib/wallet-auth/addresses.ts
-import { getAddress, isAddress } from "viem";
+import { getAddress as getAddress2, isAddress } from "viem";
 var normalizeWalletAddress, normalizeWalletAddressLower;
 var init_addresses = __esm({
   "server/lib/wallet-auth/addresses.ts"() {
@@ -18581,7 +18786,7 @@ var init_addresses = __esm({
       if (!isAddress(value)) {
         throw new Error("Invalid EVM address");
       }
-      return getAddress(value);
+      return getAddress2(value);
     };
     normalizeWalletAddressLower = (value) => normalizeWalletAddress(value).toLowerCase();
   }
@@ -19885,6 +20090,7 @@ var init_plugin = __esm({
 var organization_owner_notify_exports = {};
 __export(organization_owner_notify_exports, {
   listTeamNotificationsForOrgOwner: () => listTeamNotificationsForOrgOwner,
+  notifyNewOrganizationOwner: () => notifyNewOrganizationOwner,
   notifyOwnerInvitationAccepted: () => notifyOwnerInvitationAccepted,
   notifyOwnerInvitationDeclined: () => notifyOwnerInvitationDeclined,
   notifyOwnerMemberLeft: () => notifyOwnerMemberLeft,
@@ -20036,6 +20242,37 @@ async function notifyOwnerMemberLeft(input) {
     });
   });
 }
+async function notifyNewOrganizationOwner(input) {
+  const org = await db.query.organization.findFirst({
+    where: eq13(organization2.id, input.organizationId)
+  });
+  if (!org || org.ownerId !== input.newOwnerUserId) return;
+  const [previousOwner, newOwner] = await Promise.all([
+    db.query.user.findFirst({
+      where: eq13(user2.id, input.previousOwnerUserId)
+    }),
+    db.query.user.findFirst({
+      where: eq13(user2.id, input.newOwnerUserId)
+    })
+  ]);
+  if (!newOwner) return;
+  const actorLabel = previousOwner ? displayNameFromUser(previousOwner) : "The previous owner";
+  await recordOrganizationTeamEvent({
+    organizationId: org.id,
+    organizationName: org.name,
+    event: "ownershipTransferred",
+    actorUserId: input.previousOwnerUserId,
+    actorLabel
+  });
+  if (!isDeliverableUserEmail(newOwner.email)) return;
+  await sendOrganizationOwnershipTransferredEmail({
+    newOwnerEmail: newOwner.email,
+    organizationName: org.name,
+    previousOwnerName: actorLabel
+  }).catch((error) => {
+    console.error("Failed to notify new organization owner:", error);
+  });
+}
 var displayNameFromUser, teamEventMessage, notifyOwner;
 var init_organization_owner_notify = __esm({
   "server/lib/organization-owner-notify.ts"() {
@@ -20057,6 +20294,8 @@ var init_organization_owner_notify = __esm({
           return `${actorLabel} declined an invitation to ${organizationName}${invitationEmail ? ` (${invitationEmail})` : ""}`;
         case "memberLeft":
           return `${actorLabel} left ${organizationName}`;
+        case "ownershipTransferred":
+          return `${actorLabel} transferred ownership of ${organizationName} to you`;
       }
     };
     notifyOwner = async (organizationId, send2) => {
@@ -21056,8 +21295,8 @@ var init_utils5 = __esm({
     init_units();
     recordAdvancedStats = async (stats, appName) => {
       const { MONITORING_PATH } = paths();
-      const path24 = `${MONITORING_PATH}/${appName}`;
-      await promises.mkdir(path24, { recursive: true });
+      const path25 = `${MONITORING_PATH}/${appName}`;
+      await promises.mkdir(path25, { recursive: true });
       await updateStatsFile(appName, "cpu", stats.CPUPerc);
       await updateStatsFile(appName, "memory", {
         used: stats.MemUsage.split(" ")[0],
@@ -22751,7 +22990,7 @@ fi
 });
 
 // server/setup/vector-setup.ts
-import { nanoid as nanoid103 } from "nanoid";
+import { nanoid as nanoid106 } from "nanoid";
 import { quote as quote2 } from "shell-quote";
 import { stringify } from "yaml";
 var VECTOR_SERVICE_NAME, VECTOR_CONFIG_CONTAINER_DIR, VECTOR_CONFIG_CONTAINER_PATH, CADVISOR_SERVICE_NAME, runOnTarget, removeSwarmService, vectorTargetLocks, withVectorTargetLock, removeVectorAgent;
@@ -22877,7 +23116,7 @@ var init_organization = __esm({
 import { createHash as createHash2, randomInt, timingSafeEqual } from "node:crypto";
 import { TRPCError as TRPCError9 } from "@trpc/server";
 import { eq as eq19, inArray as inArray2 } from "drizzle-orm";
-import { nanoid as nanoid104 } from "nanoid";
+import { nanoid as nanoid107 } from "nanoid";
 var ANONYMIZED_EMAIL, ACCOUNT_DELETION_CODE_TTL_MINUTES, ACCOUNT_DELETION_CODE_RESEND_SECONDS, ACCOUNT_DELETION_CODE_MAX_ATTEMPTS, codeIdentifier, hashCode, generateDeletionCode, serializeDeletionCode, checkDeletionCode, createAccountDeletionCode, consumeAccountDeletionCode, deleteUserAccountData;
 var init_account_deletion2 = __esm({
   "server/services/account-deletion.ts"() {
@@ -22922,7 +23161,7 @@ var init_account_deletion2 = __esm({
       const code = generateDeletionCode();
       const now = /* @__PURE__ */ new Date();
       await db.insert(verification2).values({
-        id: nanoid104(),
+        id: nanoid107(),
         identifier,
         value: serializeDeletionCode(code),
         expiresAt: new Date(
@@ -23108,9 +23347,9 @@ var init_directory = __esm({
         console.error(`Error recreating directory '${pathFolder}':`, error);
       }
     };
-    removeDirectoryIfExistsContent = async (path24) => {
-      if (fs6.existsSync(path24) && fs6.readdirSync(path24).length !== 0) {
-        await fsPromises.rm(path24, { recursive: true, force: true });
+    removeDirectoryIfExistsContent = async (path25) => {
+      if (fs6.existsSync(path25) && fs6.readdirSync(path25).length !== 0) {
+        await fsPromises.rm(path25, { recursive: true, force: true });
       }
     };
     removeDirectoryCode = async (appName, serverId) => {
@@ -24269,9 +24508,9 @@ var init_middleware = __esm({
     };
     createPathMiddlewares = async (app, domain3) => {
       const { appName } = app;
-      const { uniqueConfigKey, internalPath, stripPath, path: path24 } = domain3;
-      const needsInternalPathMiddleware = internalPath && internalPath !== "/" && internalPath !== path24;
-      const needsStripPathMiddleware = stripPath && path24 && path24 !== "/";
+      const { uniqueConfigKey, internalPath, stripPath, path: path25 } = domain3;
+      const needsInternalPathMiddleware = internalPath && internalPath !== "/" && internalPath !== path25;
+      const needsStripPathMiddleware = stripPath && path25 && path25 !== "/";
       if (!needsInternalPathMiddleware && !needsStripPathMiddleware) {
         return;
       }
@@ -24297,7 +24536,7 @@ var init_middleware = __esm({
       if (!config5.http?.middlewares) {
         config5.http.middlewares = {};
       }
-      if (internalPath && internalPath !== "/" && internalPath !== path24) {
+      if (internalPath && internalPath !== "/" && internalPath !== path25) {
         const middlewareName = `addprefix-${appName}-${uniqueConfigKey}`;
         config5.http.middlewares[middlewareName] = {
           addPrefix: {
@@ -24305,11 +24544,11 @@ var init_middleware = __esm({
           }
         };
       }
-      if (stripPath && path24 && path24 !== "/") {
+      if (stripPath && path25 && path25 !== "/") {
         const middlewareName = `stripprefix-${appName}-${uniqueConfigKey}`;
         config5.http.middlewares[middlewareName] = {
           stripPrefix: {
-            prefixes: [path24]
+            prefixes: [path25]
           }
         };
       }
@@ -24578,7 +24817,7 @@ var init_domain5 = __esm({
       const { certificateType: certificateType3 } = domain3;
       const {
         host: host2,
-        path: path24,
+        path: path25,
         https,
         uniqueConfigKey,
         internalPath,
@@ -24587,7 +24826,7 @@ var init_domain5 = __esm({
       } = domain3;
       const punycodeHost = toPunycode(host2);
       const routerConfig = {
-        rule: `Host(\`${punycodeHost}\`)${path24 !== null && path24 !== "/" ? ` && PathPrefix(\`${path24}\`)` : ""}`,
+        rule: `Host(\`${punycodeHost}\`)${path25 !== null && path25 !== "/" ? ` && PathPrefix(\`${path25}\`)` : ""}`,
         service: `${appName}-service-${uniqueConfigKey}`,
         middlewares: [],
         entryPoints: [entryPoint]
@@ -24596,11 +24835,11 @@ var init_domain5 = __esm({
       if (isRedirectRouter) {
         routerConfig.middlewares?.push("redirect-to-https");
       } else {
-        if (stripPath && path24 && path24 !== "/") {
+        if (stripPath && path25 && path25 !== "/") {
           const stripMiddleware = `stripprefix-${appName}-${uniqueConfigKey}`;
           routerConfig.middlewares?.push(stripMiddleware);
         }
-        if (internalPath && internalPath !== "/" && internalPath !== path24) {
+        if (internalPath && internalPath !== "/" && internalPath !== path25) {
           const pathMiddleware = `addprefix-${appName}-${uniqueConfigKey}`;
           routerConfig.middlewares?.push(pathMiddleware);
         }
@@ -26234,23 +26473,23 @@ var init_domain7 = __esm({
     getComposePath = (compose3) => {
       const { COMPOSE_PATH } = paths(!!compose3.serverId);
       const { appName, sourceType: sourceType3, composePath } = compose3;
-      let path24 = "";
+      let path25 = "";
       if (sourceType3 === "raw") {
-        path24 = "docker-compose.yml";
+        path25 = "docker-compose.yml";
       } else {
-        path24 = composePath;
+        path25 = composePath;
       }
       const codePath = join10(COMPOSE_PATH, appName, "code");
-      const composePathResolved = join10(codePath, path24);
+      const composePathResolved = join10(codePath, path25);
       if (!composePathResolved.startsWith(`${codePath}/`)) {
         throw new Error("Invalid compose path");
       }
       return composePathResolved;
     };
     loadDockerCompose = async (compose3) => {
-      const path24 = getComposePath(compose3);
-      if (existsSync4(path24)) {
-        const yamlStr = readFileSync6(path24, "utf8");
+      const path25 = getComposePath(compose3);
+      if (existsSync4(path25)) {
+        const yamlStr = readFileSync6(path25, "utf8");
         const parsedConfig = parse7(yamlStr, {
           maxAliasCount: 1e4,
           merge: true
@@ -26260,14 +26499,14 @@ var init_domain7 = __esm({
       return null;
     };
     loadDockerComposeRemote = async (compose3) => {
-      const path24 = getComposePath(compose3);
+      const path25 = getComposePath(compose3);
       try {
         if (!compose3.serverId) {
           return null;
         }
         const { stdout, stderr } = await execAsyncRemote(
           compose3.serverId,
-          `cat ${quote9([path24])}`
+          `cat ${quote9([path25])}`
         );
         if (stderr) {
           return null;
@@ -26285,7 +26524,7 @@ var init_domain7 = __esm({
     writeDomainsToCompose = async (compose3, domains3) => {
       try {
         const composeConverted = await addDomainToCompose(compose3, domains3);
-        const path24 = getComposePath(compose3);
+        const path25 = getComposePath(compose3);
         if (!composeConverted) {
           return `
 echo "\u274C Error: Compose file not found";
@@ -26294,7 +26533,7 @@ exit 1;
         }
         const composeString = stringify6(composeConverted, { lineWidth: 1e3 });
         const encodedContent = encodeBase64(composeString);
-        return `echo "${encodedContent}" | base64 -d > ${quote9([path24])};`;
+        return `echo "${encodedContent}" | base64 -d > ${quote9([path25])};`;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error ?? "");
         return `echo ${quote9([`\u274C Has occurred an error: ${message}`])};
@@ -26562,14 +26801,14 @@ exit 1;
         https,
         uniqueConfigKey,
         certificateType: certificateType3,
-        path: path24,
+        path: path25,
         customCertResolver,
         stripPath,
         internalPath
       } = domain3;
       const routerName = `${appName}-${uniqueConfigKey}-${entrypoint}`;
       const labels = [
-        `traefik.http.routers.${routerName}.rule=Host(\`${host2}\`)${path24 && path24 !== "/" ? ` && PathPrefix(\`${path24}\`)` : ""}`,
+        `traefik.http.routers.${routerName}.rule=Host(\`${host2}\`)${path25 && path25 !== "/" ? ` && PathPrefix(\`${path25}\`)` : ""}`,
         `traefik.http.routers.${routerName}.entrypoints=${entrypoint}`,
         `traefik.http.services.${routerName}.loadbalancer.server.port=${port2}`,
         `traefik.http.routers.${routerName}.service=${routerName}`
@@ -26579,11 +26818,11 @@ exit 1;
       if (isRedirectRouter) {
         middlewares.push("redirect-to-https@file");
       }
-      if (stripPath && path24 && path24 !== "/") {
+      if (stripPath && path25 && path25 !== "/") {
         const middlewareName = `stripprefix-${appName}-${uniqueConfigKey}`;
         if (entrypoint === "web" || customEntrypoint) {
           labels.push(
-            `traefik.http.middlewares.${middlewareName}.stripprefix.prefixes=${path24}`
+            `traefik.http.middlewares.${middlewareName}.stripprefix.prefixes=${path25}`
           );
         }
         if (!isRedirectRouter) {
@@ -26799,8 +27038,8 @@ var init_aws_parameter_store = __esm({
   "server/utils/vault/aws-parameter-store.ts"() {
     "use strict";
     MAX_PARAMETERS_PER_REQUEST = 10;
-    normalizeParameterPath = (path24) => {
-      const trimmed = path24?.trim();
+    normalizeParameterPath = (path25) => {
+      const trimmed = path25?.trim();
       if (!trimmed) {
         return void 0;
       }
@@ -27125,13 +27364,13 @@ var init_hashicorp = __esm({
       return headers;
     };
     baseUrl2 = (config5) => config5.url.replace(/\/+$/, "");
-    encodePath = (path24) => path24.split("/").map(encodeURIComponent).join("/");
-    readSecret4 = async (config5, path24) => {
-      const url = `${baseUrl2(config5)}/v1/${encodeURIComponent(config5.mount)}/data/${encodePath(path24)}`;
+    encodePath = (path25) => path25.split("/").map(encodeURIComponent).join("/");
+    readSecret4 = async (config5, path25) => {
+      const url = `${baseUrl2(config5)}/v1/${encodeURIComponent(config5.mount)}/data/${encodePath(path25)}`;
       const response = await vaultFetch(url, { headers: buildHeaders(config5) });
       if (!response.ok) {
         throw new Error(
-          `HashiCorp Vault: failed to read secret at "${path24}" (status ${response.status})`
+          `HashiCorp Vault: failed to read secret at "${path25}" (status ${response.status})`
         );
       }
       const body = await response.json();
@@ -27141,19 +27380,19 @@ var init_hashicorp = __esm({
       async getSecrets(config5, refs) {
         const byPath = /* @__PURE__ */ new Map();
         for (const ref of refs) {
-          const { path: path24 } = parseRef2(ref);
-          byPath.set(path24, [...byPath.get(path24) ?? [], ref]);
+          const { path: path25 } = parseRef2(ref);
+          byPath.set(path25, [...byPath.get(path25) ?? [], ref]);
         }
         const result = {};
         await Promise.all(
-          [...byPath.entries()].map(async ([path24, pathRefs]) => {
-            const data = await readSecret4(config5, path24);
+          [...byPath.entries()].map(async ([path25, pathRefs]) => {
+            const data = await readSecret4(config5, path25);
             for (const ref of pathRefs) {
               const { field } = parseRef2(ref);
               const value = data[field];
               if (value === void 0 || value === null) {
                 throw new Error(
-                  `HashiCorp Vault: field "${field}" not found in secret "${path24}"`
+                  `HashiCorp Vault: field "${field}" not found in secret "${path25}"`
                 );
               }
               result[ref] = typeof value === "string" ? value : JSON.stringify(value);
@@ -27177,8 +27416,8 @@ var init_hashicorp = __esm({
         const MAX_DEPTH = 4;
         const MAX_ENTRIES = 200;
         const names = [];
-        const listKeys = async (path24) => {
-          const cleanPath = path24.replace(/\/+$/, "");
+        const listKeys = async (path25) => {
+          const cleanPath = path25.replace(/\/+$/, "");
           const suffix = cleanPath ? `/${encodePath(cleanPath)}` : "";
           const response = await vaultFetch(
             `${baseUrl2(config5)}/v1/${encodeURIComponent(config5.mount)}/metadata${suffix}?list=true`,
@@ -27190,15 +27429,15 @@ var init_hashicorp = __esm({
           const body = await response.json();
           return body.data?.keys ?? [];
         };
-        const walk = async (path24, depth) => {
+        const walk = async (path25, depth) => {
           if (depth > MAX_DEPTH || names.length >= MAX_ENTRIES) {
             return;
           }
-          for (const key of await listKeys(path24)) {
+          for (const key of await listKeys(path25)) {
             if (names.length >= MAX_ENTRIES) {
               return;
             }
-            const fullPath = `${path24}${key}`;
+            const fullPath = `${path25}${key}`;
             if (key.endsWith("/")) {
               await walk(fullPath, depth + 1);
               continue;
@@ -27258,14 +27497,14 @@ var init_infisical = __esm({
       if (separatorIndex === -1) {
         return { path: null, key: ref };
       }
-      const path24 = ref.slice(0, separatorIndex);
+      const path25 = ref.slice(0, separatorIndex);
       const key = ref.slice(separatorIndex + 1);
-      if (!path24 || !key) {
+      if (!path25 || !key) {
         throw new Error(
           `Invalid Infisical reference "${ref}": expected format <path>:<KEY> (e.g. external/sentry:SENTRY_DSN)`
         );
       }
-      return { path: path24, key };
+      return { path: path25, key };
     };
     resolveSecretPath = (config5, refPath) => {
       if (!refPath) {
@@ -27321,8 +27560,8 @@ var init_infisical = __esm({
       async getSecrets(config5, refs) {
         const byPath = /* @__PURE__ */ new Map();
         for (const ref of refs) {
-          const { path: path24 } = parseRef3(ref);
-          const secretPath = resolveSecretPath(config5, path24);
+          const { path: path25 } = parseRef3(ref);
+          const secretPath = resolveSecretPath(config5, path25);
           byPath.set(secretPath, [...byPath.get(secretPath) ?? [], ref]);
         }
         const accessToken = await login(config5);
@@ -27331,10 +27570,10 @@ var init_infisical = __esm({
           [...byPath.entries()].map(async ([secretPath, pathRefs]) => {
             const secrets = await readPath(config5, accessToken, secretPath);
             for (const ref of pathRefs) {
-              const { path: path24, key } = parseRef3(ref);
+              const { path: path25, key } = parseRef3(ref);
               if (secrets[key] === void 0) {
                 throw new Error(
-                  path24 ? `Infisical: secret "${key}" not found at "${secretPath}" in environment "${config5.environmentSlug}"` : `Infisical: secret "${key}" not found in environment "${config5.environmentSlug}"`
+                  path25 ? `Infisical: secret "${key}" not found at "${secretPath}" in environment "${config5.environmentSlug}"` : `Infisical: secret "${key}" not found in environment "${config5.environmentSlug}"`
                 );
               }
               result[ref] = secrets[key];
@@ -27374,8 +27613,8 @@ var init_phase = __esm({
         return "";
       }
     };
-    request = async (config5, path24, params) => {
-      const url = new URL(`${baseUrl4(config5)}${path24}`);
+    request = async (config5, path25, params) => {
+      const url = new URL(`${baseUrl4(config5)}${path25}`);
       if (params) {
         for (const [key, value] of Object.entries(params)) {
           url.searchParams.set(key, value);
@@ -27459,11 +27698,11 @@ var init_scaleway = __esm({
           `Invalid Scaleway Secret Manager reference "${ref}": expected format <name> or <folder>/<name>[:field]`
         );
       }
-      const path24 = slashIndex === -1 ? "/" : `/${fullName.slice(0, slashIndex)}`;
-      return { path: path24.replace(/\/+$/, "") || "/", name, field };
+      const path25 = slashIndex === -1 ? "/" : `/${fullName.slice(0, slashIndex)}`;
+      return { path: path25.replace(/\/+$/, "") || "/", name, field };
     };
-    request2 = async (config5, path24, params, notFoundMessage) => {
-      const url = `${baseUrl5(config5)}${path24}?${new URLSearchParams(params).toString()}`;
+    request2 = async (config5, path25, params, notFoundMessage) => {
+      const url = `${baseUrl5(config5)}${path25}?${new URLSearchParams(params).toString()}`;
       const response = await vaultFetch(url, {
         headers: { "X-Auth-Token": config5.secretKey, Accept: "application/json" }
       });
@@ -27791,15 +28030,15 @@ Compose Type: ${composeType3} \u2705`;
       if (compose3.command?.trim()) {
         return `${sanitizeCommand(compose3.command)}`;
       }
-      const path24 = sourceType3 === "raw" ? "docker-compose.yml" : compose3.composePath;
+      const path25 = sourceType3 === "raw" ? "docker-compose.yml" : compose3.composePath;
       let command = "";
       if (composeType3 === "docker-compose") {
         const projectDirectoryFlag = projectPath ? `--project-directory ${quote10([projectPath])} ` : "";
         const envFileFlag = compose3.createEnvFile ? `--env-file ${quote10([join11(dirname(compose3.composePath || "docker-compose.yml"), ".env")])} ` : "";
         const buildFlags = build ? ` --build --remove-orphans${compose3.pullImages ? " --pull always" : ""}` : "";
-        command = `compose -p ${quote10([appName])} ${projectDirectoryFlag}${envFileFlag}-f ${quote10([path24])} up -d${buildFlags}`;
+        command = `compose -p ${quote10([appName])} ${projectDirectoryFlag}${envFileFlag}-f ${quote10([path25])} up -d${buildFlags}`;
       } else if (composeType3 === "stack") {
-        command = `stack deploy -c ${quote10([path24])} ${quote10([appName])} --prune --with-registry-auth`;
+        command = `stack deploy -c ${quote10([path25])} ${quote10([appName])} --prune --with-registry-auth`;
       }
       return command;
     };
@@ -27984,7 +28223,7 @@ var init_build_error = __esm({
             }
           }
           if (discord3) {
-            const decorate = (decoration, text110) => `${discord3.decoration ? decoration : ""} ${text110}`.trim();
+            const decorate = (decoration, text114) => `${discord3.decoration ? decoration : ""} ${text114}`.trim();
             const limitCharacter = 800;
             const truncatedErrorMessage = errorMessage.substring(0, limitCharacter);
             await sendDiscordNotification(discord3, {
@@ -28037,7 +28276,7 @@ var init_build_error = __esm({
             });
           }
           if (gotify3) {
-            const decorate = (decoration, text110) => `${gotify3.decoration ? decoration : ""} ${text110}
+            const decorate = (decoration, text114) => `${gotify3.decoration ? decoration : ""} ${text114}
 `;
             await sendGotifyNotification(
               gotify3,
@@ -28486,7 +28725,7 @@ var init_build_success2 = __esm({
             }
           }
           if (discord3) {
-            const decorate = (decoration, text110) => `${discord3.decoration ? decoration : ""} ${text110}`.trim();
+            const decorate = (decoration, text114) => `${discord3.decoration ? decoration : ""} ${text114}`.trim();
             await sendDiscordNotification(discord3, {
               title: decorate(">", "`\u2705` Build Successes"),
               color: 5763719,
@@ -28538,7 +28777,7 @@ var init_build_success2 = __esm({
             });
           }
           if (gotify3) {
-            const decorate = (decoration, text110) => `${gotify3.decoration ? decoration : ""} ${text110}
+            const decorate = (decoration, text114) => `${gotify3.decoration ? decoration : ""} ${text114}
 `;
             await sendGotifyNotification(
               gotify3,
@@ -28841,7 +29080,7 @@ var init_patch3 = __esm({
           type === "application" ? patch2.applicationId : patch2.composeId,
           id
         ),
-        orderBy: (patch3, { asc: asc8 }) => [asc8(patch3.filePath)]
+        orderBy: (patch3, { asc: asc9 }) => [asc9(patch3.filePath)]
       });
     };
     generateApplyPatchesCommand = async ({
@@ -30239,7 +30478,7 @@ __export(deployment_exports, {
   writeDeploymentErrorLog: () => writeDeploymentErrorLog
 });
 import { existsSync as existsSync5, promises as fsPromises2 } from "node:fs";
-import { nanoid as nanoid105 } from "nanoid";
+import { nanoid as nanoid108 } from "nanoid";
 import path11 from "node:path";
 import { TRPCError as TRPCError29 } from "@trpc/server";
 import { format as format3 } from "date-fns";
@@ -30448,7 +30687,7 @@ var init_deployment3 = __esm({
       const project = await findProjectById(input.projectId);
       const appName = project.appName;
       await removeLastTenDeployments(input.projectId, "project");
-      const deploymentId = nanoid105();
+      const deploymentId = nanoid108();
       const useDbLogs = IS_SERVERLESS;
       let logFilePath = `db://${deploymentId}`;
       if (!useDbLogs) {
@@ -30471,7 +30710,8 @@ var init_deployment3 = __esm({
         status: "queued",
         logPath: logFilePath,
         description: input.description ?? "",
-        targetNetworkProfile: input.targetNetworkProfile ?? null
+        targetNetworkProfile: input.targetNetworkProfile ?? null,
+        source: input.source ?? project.sourceType ?? null
       }).returning();
       if (!created[0]) {
         throw new TRPCError29({
@@ -31176,13 +31416,13 @@ echo "Initializing backup
     };
     findDeploymentByLogPath = async (logPath) => {
       return db.query.deployments.findFirst({
-        where: (fields, { eq: eq151 }) => eq151(fields.logPath, logPath),
+        where: (fields, { eq: eq158 }) => eq158(fields.logPath, logPath),
         ...deploymentOwnerQuery
       });
     };
     findDeploymentOwnerById = async (deploymentId) => {
       return db.query.deployments.findFirst({
-        where: (fields, { eq: eq151 }) => eq151(fields.deploymentId, deploymentId),
+        where: (fields, { eq: eq158 }) => eq158(fields.deploymentId, deploymentId),
         ...deploymentOwnerQuery
       });
     };
@@ -31519,7 +31759,7 @@ http {
 
 // server/utils/builders/nixpacks.ts
 import path12 from "node:path";
-import { nanoid as nanoid106 } from "nanoid";
+import { nanoid as nanoid109 } from "nanoid";
 import { quote as quote17 } from "shell-quote";
 var getNixpacksCommand;
 var init_nixpacks = __esm({
@@ -31531,7 +31771,7 @@ var init_nixpacks = __esm({
     getNixpacksCommand = (application) => {
       const { env, appName, publishDirectory, cleanCache } = application;
       const buildAppDirectory = getBuildAppDirectory(application);
-      const buildContainerId = `${appName}-${nanoid106(10)}`;
+      const buildContainerId = `${appName}-${nanoid109(10)}`;
       const envVariables = prepareEnvironmentVariablesForShell(
         env,
         application.environment.project.env,
@@ -31621,7 +31861,7 @@ echo "\u2705 Paketo build completed." ;
 
 // server/utils/builders/railpack.ts
 import { createHash as createHash3 } from "node:crypto";
-import { nanoid as nanoid107 } from "nanoid";
+import { nanoid as nanoid110 } from "nanoid";
 import { quote as quote18 } from "shell-quote";
 var calculateSecretsHash, getRailpackCommand;
 var init_railpack = __esm({
@@ -31656,8 +31896,8 @@ var init_railpack = __esm({
         prepareArgs.push("--env", env2);
       }
       const secretsHash = calculateSecretsHash(envVariables);
-      const cacheKey = cleanCache ? nanoid107(10) : void 0;
-      const builderName = `railpack-${appName}-${nanoid107(6)}`;
+      const cacheKey = cleanCache ? nanoid110(10) : void 0;
+      const builderName = `railpack-${appName}-${nanoid110(6)}`;
       const buildArgs = [
         "buildx",
         "build",
@@ -32437,10 +32677,10 @@ var init_publish_deweb = __esm({
       return parsed;
     };
     defaultDewebProfile = () => process.env.TAPEHOST_DEWEB_NETWORK_PROFILE?.trim() || process.env.TAPEHOST_BUILD_NETWORK_PROFILE?.trim() || "operator-testnet-1952";
-    uniqueLines = (text110) => {
+    uniqueLines = (text114) => {
       const seen = /* @__PURE__ */ new Set();
       const out = [];
-      for (const line of text110.split("\n")) {
+      for (const line of text114.split("\n")) {
         const trimmed = line.trim();
         if (!trimmed || seen.has(trimmed)) continue;
         seen.add(trimmed);
@@ -32708,10 +32948,10 @@ var init_generate = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/lifecycle-events.ts
-import { nanoid as nanoid108 } from "nanoid";
+import { nanoid as nanoid111 } from "nanoid";
 async function recordOperatorWalletLifecycleEvent(database, input) {
   await database.insert(operatorWalletLifecycleEvents).values({
-    id: nanoid108(),
+    id: nanoid111(),
     operatorWalletId: input.operatorWalletId,
     customerUserId: input.customerUserId,
     eventType: input.eventType,
@@ -32936,7 +33176,7 @@ __export(legacy_transaction_exports, {
   verifySignedLegacyTransaction: () => verifySignedLegacyTransaction,
   verifySignedPublishingTransaction: () => verifySignedPublishingTransaction
 });
-import { getAddress as getAddress2, isAddress as isAddress2, recoverTransactionAddress } from "viem";
+import { getAddress as getAddress3, isAddress as isAddress2, recoverTransactionAddress } from "viem";
 function parsePositiveBigInt(name, raw) {
   try {
     const value = BigInt(raw);
@@ -32971,7 +33211,7 @@ function parseOperatorLegacyTransaction(input, expectedChainId) {
     type: "legacy",
     chainId: input.chainId,
     nonce: input.nonce,
-    to: getAddress2(input.to),
+    to: getAddress3(input.to),
     data: input.data,
     value: parsePositiveBigInt("transaction value", input.value),
     gas: parsePositiveBigInt("transaction gas", input.gas),
@@ -32998,7 +33238,7 @@ function parseOperatorEip1559Transaction(input, expectedChainId) {
     type: "eip1559",
     chainId: input.chainId,
     nonce: input.nonce,
-    to: getAddress2(input.to),
+    to: getAddress3(input.to),
     data: input.data,
     value: parsePositiveBigInt("transaction value", input.value),
     gas: parsePositiveBigInt("transaction gas", input.gas),
@@ -33055,7 +33295,7 @@ var init_legacy_transaction = __esm({
 
 // ../../packages/server/src/lib/operator-wallet/manager.ts
 import { and as and24, desc as desc10, eq as eq45, sql as sql19 } from "drizzle-orm";
-import { nanoid as nanoid109 } from "nanoid";
+import { nanoid as nanoid112 } from "nanoid";
 import { privateKeyToAccount as privateKeyToAccount2 } from "viem/accounts";
 function assertEncryptionAvailable(encryption) {
   try {
@@ -33157,7 +33397,7 @@ var init_manager = __esm({
           if (disabledRows[0]) {
             throw new OperatorWalletDisabledRecoveryError();
           }
-          const walletId = nanoid109();
+          const walletId = nanoid112();
           const generated = generateOperatorWalletKey();
           const privateKeyHex = generated.privateKeyHex;
           try {
@@ -33573,13 +33813,13 @@ var init_chain_client = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/on-chain-balance.ts
-import { getAddress as getAddress3 } from "viem";
+import { getAddress as getAddress4 } from "viem";
 async function fetchOperatorWalletBalanceWei(operatorAddress, chainId, networkProfile) {
   const client = createTapekitPublicClientForProfile(
     networkProfile,
     chainId
   );
-  return client.getBalance({ address: getAddress3(operatorAddress) });
+  return client.getBalance({ address: getAddress4(operatorAddress) });
 }
 var init_on_chain_balance = __esm({
   "../../packages/server/src/lib/operator-wallet/on-chain-balance.ts"() {
@@ -33589,7 +33829,7 @@ var init_on_chain_balance = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/balance-snapshot.ts
-import { getAddress as getAddress4 } from "viem";
+import { getAddress as getAddress5 } from "viem";
 async function fetchOperatorWalletBalanceSnapshot(wallet, opts) {
   const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
   const threshold = resolveOperatorLowBalanceWarningThresholdWei();
@@ -33599,7 +33839,7 @@ async function fetchOperatorWalletBalanceSnapshot(wallet, opts) {
   const chainId = (networkProfile && NETWORK_PROFILE_CHAIN_ID[networkProfile]) ?? wallet.chainId;
   const base = {
     networkProfile,
-    operatorAddress: getAddress4(wallet.operatorAddress),
+    operatorAddress: getAddress5(wallet.operatorAddress),
     chainId,
     networkName: networkDisplayName(networkProfile),
     nativeSymbol: OPERATOR_NATIVE_SYMBOL,
@@ -33961,7 +34201,7 @@ import { createHash as createHash5 } from "node:crypto";
 function multiplyBps(value, bps) {
   return value * bps / 10000n;
 }
-function deploymentGasEstimateDigest(plan, gasPriceWei, chainId, networkProfile) {
+function deploymentGasEstimateDigest(plan, gasPriceWei, chainId, networkProfile, nativeProvisionFeeWei = 0n) {
   const payload = {
     chainId,
     networkProfile,
@@ -33970,6 +34210,7 @@ function deploymentGasEstimateDigest(plan, gasPriceWei, chainId, networkProfile)
     transactionCount: plan.transactionCount,
     totalGasUnits: plan.totalGasUnits.toString(),
     protocolFeeWei: plan.protocolFeeWei.toString(),
+    nativeProvisionFeeWei: nativeProvisionFeeWei.toString(),
     tapeBindOnly: plan.tapeBindOnly ?? false,
     lines: plan.lines.map((line) => ({
       operation: line.operation,
@@ -33979,7 +34220,7 @@ function deploymentGasEstimateDigest(plan, gasPriceWei, chainId, networkProfile)
   };
   return createHash5("sha256").update(JSON.stringify(payload)).digest("hex");
 }
-async function estimateDeploymentGasCost(plan, chainId = resolveDefaultOperatorWalletChainId2(), networkProfile) {
+async function estimateDeploymentGasCost(plan, chainId = resolveDefaultOperatorWalletChainId2(), networkProfile, nativeProvisionFeeWei = 0n, nativeFeeBreakdown = null) {
   const profile = normalizeDeploymentNetworkProfile(networkProfile);
   const feesCheckedAt = (/* @__PURE__ */ new Date()).toISOString();
   const networkName = networkDisplayName(profile);
@@ -33998,6 +34239,8 @@ async function estimateDeploymentGasCost(plan, chainId = resolveDefaultOperatorW
       estimatedMinCostWei: null,
       estimatedGasCostWei: null,
       protocolFeeWei: plan.protocolFeeWei.toString(),
+      nativeProvisionFeeWei: nativeProvisionFeeWei.toString(),
+      nativeFeeBreakdown,
       recommendedBalanceWei: null,
       transactionCount: plan.transactionCount,
       plan,
@@ -34005,14 +34248,15 @@ async function estimateDeploymentGasCost(plan, chainId = resolveDefaultOperatorW
         plan,
         null,
         chainId,
-        profile
+        profile,
+        nativeProvisionFeeWei
       ),
       feesCheckedAt,
       confidence: "unavailable"
     };
   }
   const estimatedGasCostWei = plan.totalGasUnits * gasPriceWei;
-  const estimatedMinCostWei = estimatedGasCostWei + plan.protocolFeeWei;
+  const estimatedMinCostWei = estimatedGasCostWei + plan.protocolFeeWei + nativeProvisionFeeWei;
   const multiplier = resolveDeploymentGasRecommendMultiplierBps();
   const recommendedBalanceWei = multiplyBps(estimatedMinCostWei, multiplier);
   return {
@@ -34025,6 +34269,8 @@ async function estimateDeploymentGasCost(plan, chainId = resolveDefaultOperatorW
     estimatedMinCostWei: estimatedMinCostWei.toString(),
     estimatedGasCostWei: estimatedGasCostWei.toString(),
     protocolFeeWei: plan.protocolFeeWei.toString(),
+    nativeProvisionFeeWei: nativeProvisionFeeWei.toString(),
+    nativeFeeBreakdown,
     recommendedBalanceWei: recommendedBalanceWei.toString(),
     transactionCount: plan.transactionCount,
     plan,
@@ -34032,7 +34278,8 @@ async function estimateDeploymentGasCost(plan, chainId = resolveDefaultOperatorW
       plan,
       gasPriceWei,
       chainId,
-      profile
+      profile,
+      nativeProvisionFeeWei
     ),
     feesCheckedAt,
     confidence: "profile"
@@ -34091,30 +34338,195 @@ var init_load_build_manifest = __esm({
   }
 });
 
+// ../../packages/server/src/lib/operator-publishing/tapekit-addresses.ts
+import { readFileSync as readFileSync7, existsSync as existsSync6 } from "node:fs";
+import path18 from "node:path";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
+function defaultRepoRoot2() {
+  const configured = process.env.TAPEHOST_REPO_ROOT?.trim();
+  if (configured) {
+    return path18.resolve(configured);
+  }
+  return path18.resolve(
+    path18.dirname(fileURLToPath3(import.meta.url)),
+    "../../../../../"
+  );
+}
+function loadJson(repoRoot2, rel) {
+  const file = path18.join(repoRoot2, rel);
+  if (!existsSync6(file)) {
+    return null;
+  }
+  const raw = JSON.parse(readFileSync7(file, "utf8"));
+  if (!raw.factory || !raw.opener || !raw.siteRegistry || !raw.domainBinding || !raw.processor) {
+    return null;
+  }
+  return {
+    factory: raw.factory,
+    opener: raw.opener,
+    siteRegistry: raw.siteRegistry,
+    domainBinding: raw.domainBinding,
+    processor: raw.processor,
+    transistors: raw.transistors
+  };
+}
+function resolveTapekitAddressesForProfile(profile, repoRoot2 = defaultRepoRoot2()) {
+  if (profile === "operator-mainnet-196" || profile === "operator-mainnet-fork") {
+    return loadJson(repoRoot2, MAINNET_PINS);
+  }
+  if (profile === "operator-testnet-1952") {
+    return loadJson(repoRoot2, TESTNET_PINS);
+  }
+  return null;
+}
+var MAINNET_PINS, TESTNET_PINS;
+var init_tapekit_addresses = __esm({
+  "../../packages/server/src/lib/operator-publishing/tapekit-addresses.ts"() {
+    "use strict";
+    MAINNET_PINS = "config/addresses.mainnet-fork.json";
+    TESTNET_PINS = "apps/testnet-contracts/config/addresses.testnet.json";
+  }
+});
+
 // ../../packages/server/src/lib/operator-publishing/resolve-protocol-fee-wei.ts
 import { createPublicClient as createPublicClient2, http as http2, parseAbi } from "viem";
 async function resolveProtocolFeeWeiForProfile(profile, chainId) {
-  if (!isOperatorMainnet196Profile(profile) || chainId !== 196) {
+  const addrs = resolveTapekitAddressesForProfile(profile);
+  if (!addrs?.domainBinding) {
     return domainBindingProtocolFeeWei();
   }
-  const rpc = process.env.X_LAYER_MAINNET_RPC?.trim() ?? "https://rpc.xlayer.tech";
-  const client = createPublicClient2({
-    transport: http2(rpc)
-  });
-  return client.readContract({
-    address: XLAYER_MAINNET_DOMAIN_BINDING,
-    abi: DOMAIN_BINDING_ABI,
-    functionName: "monthlyFee"
-  });
+  if (isOperatorMainnet196Profile(profile) && chainId === 196) {
+    const rpc = process.env.X_LAYER_MAINNET_RPC?.trim() ?? "https://rpc.xlayer.tech";
+    const client = createPublicClient2({ transport: http2(rpc) });
+    return client.readContract({
+      address: addrs.domainBinding,
+      abi: DOMAIN_BINDING_ABI,
+      functionName: "monthlyFee"
+    });
+  }
+  if (profile === "operator-testnet-1952" && chainId === 1952) {
+    const rpc = process.env.X_LAYER_TESTNET_RPC?.trim() ?? "https://xlayertestrpc.okx.com/terigon";
+    const client = createPublicClient2({ transport: http2(rpc) });
+    return client.readContract({
+      address: addrs.domainBinding,
+      abi: DOMAIN_BINDING_ABI,
+      functionName: "monthlyFee"
+    });
+  }
+  return domainBindingProtocolFeeWei();
 }
-var XLAYER_MAINNET_DOMAIN_BINDING, DOMAIN_BINDING_ABI;
+var DOMAIN_BINDING_ABI;
 var init_resolve_protocol_fee_wei = __esm({
   "../../packages/server/src/lib/operator-publishing/resolve-protocol-fee-wei.ts"() {
     "use strict";
     init_deployment_gas();
     init_network5();
-    XLAYER_MAINNET_DOMAIN_BINDING = "0x68809fd2fb343aa57d0aeb7f33defe477c9666f9";
+    init_tapekit_addresses();
     DOMAIN_BINDING_ABI = parseAbi(["function monthlyFee() view returns (uint256)"]);
+  }
+});
+
+// ../../packages/server/src/lib/operator-publishing/resolve-publish-native-fees.ts
+import { createPublicClient as createPublicClient3, http as http3, parseAbi as parseAbi2 } from "viem";
+function rpcForProfile(profile) {
+  if (isOperatorMainnet196Profile(profile)) {
+    return process.env.X_LAYER_MAINNET_RPC?.trim() ?? "https://rpc.xlayer.tech";
+  }
+  if (profile === "operator-testnet-1952") {
+    return process.env.X_LAYER_TESTNET_RPC?.trim() ?? "https://xlayertestrpc.okx.com/terigon";
+  }
+  throw new Error(`unsupported profile for native fee reads: ${profile}`);
+}
+async function readOpenFeeWei(client, opener) {
+  try {
+    return await client.readContract({
+      address: opener,
+      abi: OPENER_ABI,
+      functionName: "FEE"
+    });
+  } catch {
+    return client.readContract({
+      address: opener,
+      abi: OPENER_ABI,
+      functionName: "OPEN_FEE"
+    });
+  }
+}
+async function resolveNewContainerNativeFeesWei(input) {
+  const isTestnetOp = input.profile === "operator-testnet-1952";
+  if (!isOperatorMainnet196Profile(input.profile) && !isTestnetOp) {
+    return null;
+  }
+  const addrs = resolveTapekitAddressesForProfile(
+    input.profile,
+    input.repoRoot
+  );
+  if (!addrs?.processor || !addrs.opener) {
+    return null;
+  }
+  const client = createPublicClient3({
+    transport: http3(rpcForProfile(input.profile))
+  });
+  const processor = addrs.processor;
+  const opener = addrs.opener;
+  let transistorsAddr;
+  if (addrs.transistors?.trim()) {
+    transistorsAddr = addrs.transistors;
+  } else if (isOperatorMainnet196Profile(input.profile)) {
+    transistorsAddr = await client.readContract({
+      address: processor,
+      abi: parseAbi2(["function transistors() view returns (address)"]),
+      functionName: "transistors"
+    });
+  }
+  let transistorMintWei = 0n;
+  if (transistorsAddr) {
+    const [mintPrice, protocolFee] = await Promise.all([
+      client.readContract({
+        address: transistorsAddr,
+        abi: TRANSISTOR_ABI,
+        functionName: "mintPrice"
+      }),
+      client.readContract({
+        address: transistorsAddr,
+        abi: TRANSISTOR_ABI,
+        functionName: "protocolFee"
+      })
+    ]);
+    transistorMintWei = mintPrice * TAPEOUT_MIN_NAND + protocolFee;
+  }
+  const [tapeoutFeeWei, openFeeWei] = await Promise.all([
+    client.readContract({
+      address: processor,
+      abi: PROCESSOR_ABI,
+      functionName: "TAPEOUT_FEE"
+    }),
+    readOpenFeeWei(client, opener)
+  ]);
+  const totalProvisionWei = transistorMintWei + tapeoutFeeWei + openFeeWei;
+  return {
+    transistorMintWei,
+    tapeoutFeeWei,
+    openFeeWei,
+    totalProvisionWei
+  };
+}
+var TAPEOUT_MIN_NAND, TRANSISTOR_ABI, PROCESSOR_ABI, OPENER_ABI;
+var init_resolve_publish_native_fees = __esm({
+  "../../packages/server/src/lib/operator-publishing/resolve-publish-native-fees.ts"() {
+    "use strict";
+    init_network5();
+    init_tapekit_addresses();
+    TAPEOUT_MIN_NAND = 3n;
+    TRANSISTOR_ABI = parseAbi2([
+      "function mintPrice() view returns (uint256)",
+      "function protocolFee() view returns (uint256)"
+    ]);
+    PROCESSOR_ABI = parseAbi2(["function TAPEOUT_FEE() view returns (uint256)"]);
+    OPENER_ABI = parseAbi2([
+      "function FEE() view returns (uint256)",
+      "function OPEN_FEE() view returns (uint256)"
+    ]);
   }
 });
 
@@ -34178,10 +34590,28 @@ async function runDeploymentGasPreflight(input) {
     networkProfile: publishPlan.profile,
     protocolFeeWei
   });
+  let nativeProvisionFeeWei = 0n;
+  let nativeFeeBreakdown = null;
+  if (publishPlan.containerPolicy === "new-per-deployment" && !publishPlan.tapeBindOnly) {
+    const native = await resolveNewContainerNativeFeesWei({
+      profile: publishPlan.profile,
+      chainId: publishPlan.chainId
+    });
+    if (native) {
+      nativeProvisionFeeWei = native.totalProvisionWei;
+      nativeFeeBreakdown = {
+        transistorMintWei: native.transistorMintWei.toString(),
+        tapeoutFeeWei: native.tapeoutFeeWei.toString(),
+        openFeeWei: native.openFeeWei.toString()
+      };
+    }
+  }
   const estimate = await estimateDeploymentGasCost(
     plan,
     publishPlan.chainId,
-    publishPlan.profile
+    publishPlan.profile,
+    nativeProvisionFeeWei,
+    nativeFeeBreakdown
   );
   const balance = await resolveAuthenticatedOperatorBalanceSnapshot(
     input.customerUserId,
@@ -34230,14 +34660,15 @@ var init_deployment_gas_preflight = __esm({
     init_deployment_gas_estimate();
     init_load_build_manifest();
     init_resolve_protocol_fee_wei();
+    init_resolve_publish_native_fees();
   }
 });
 
 // ../../packages/server/src/lib/operator-publishing/assert-deployment-gas-before-publish.ts
 import fs15 from "node:fs/promises";
-import path18 from "node:path";
+import path19 from "node:path";
 async function loadFilesFromBundleDir(bundleDir) {
-  const manifestPath = path18.join(path18.dirname(bundleDir), "manifest.json");
+  const manifestPath = path19.join(path19.dirname(bundleDir), "manifest.json");
   try {
     const raw = await fs15.readFile(manifestPath, "utf8");
     const parsed = JSON.parse(raw);
@@ -34274,12 +34705,10 @@ async function assertDeploymentGasBeforePublish(input) {
       "operator OKB balance is below the recommended amount for this deployment; acknowledge the funding warning in the dashboard"
     );
   }
-  if (input.gasPreflightAck?.proceedDespiteLowBalance) {
-    if (input.gasPreflightAck.estimateDigest !== preflight.estimate.estimateDigest) {
-      throw new Error(
-        "gas estimate changed since you confirmed; review the funding warning again"
-      );
-    }
+  if (input.gasPreflightAck?.proceedDespiteLowBalance && input.gasPreflightAck.estimateDigest !== preflight.estimate.estimateDigest) {
+    throw new Error(
+      "gas estimate changed since you confirmed; review the funding warning again"
+    );
   }
   await recordDeploymentGasOutcome({
     applicationId: input.applicationId,
@@ -34327,7 +34756,7 @@ var init_resolve_publish_plan2 = __esm({
 // server/utils/tapehost-build/deploy-static.ts
 import fs16 from "node:fs/promises";
 import os6 from "node:os";
-import path19 from "node:path";
+import path20 from "node:path";
 var buildDataBase, dataRoots, usesRemoteTapehostBuildWorker, toStaticSource, prepareServerlessStaticSource, buildServerlessStaticSpec, runServerlessStaticBuild, publishStaticBundleToDeweb;
 var init_deploy_static = __esm({
   "server/utils/tapehost-build/deploy-static.ts"() {
@@ -34343,12 +34772,12 @@ var init_deploy_static = __esm({
       if (process.env.TAPEHOST_BUILD_DATA_DIR?.trim()) {
         return process.env.TAPEHOST_BUILD_DATA_DIR.trim();
       }
-      return path19.join(os6.tmpdir(), "tapehost-build");
+      return path20.join(os6.tmpdir(), "tapehost-build");
     };
     dataRoots = () => {
       const base = buildDataBase();
       return {
-        workspaceRoot: path19.join(base, "workspaces"),
+        workspaceRoot: path20.join(base, "workspaces"),
         // tapehost-build FSStore writes under {artifactRoot}/artifacts/{deploymentId}/bundle
         artifactRoot: base
       };
@@ -34382,7 +34811,7 @@ var init_deploy_static = __esm({
     };
     prepareServerlessStaticSource = async (target, deploymentId, log) => {
       const application = toStaticSource(target);
-      if (application.sourceType === "cli") {
+      if (application.sourceType === "cli" || application.sourceType === "studio") {
         const zipPath = stagedCliZipPath(deploymentId);
         if (!await stagedCliZipExists(deploymentId)) {
           throw new Error("CLI source upload missing for this deployment");
@@ -34390,12 +34819,12 @@ var init_deploy_static = __esm({
         await log(`Using CLI upload ${zipPath}`);
         return zipPath;
       }
-      const outputPath = IS_SERVERLESS ? path19.join(
+      const outputPath = IS_SERVERLESS ? path20.join(
         os6.tmpdir(),
         "tapehost-source",
         application.appName,
         "code"
-      ) : path19.join(paths(false).APPLICATIONS_PATH, application.appName, "code");
+      ) : path20.join(paths(false).APPLICATIONS_PATH, application.appName, "code");
       if (application.sourceType === "github") {
         const script = await cloneGithubRepository({
           appName: application.appName,
@@ -34418,14 +34847,14 @@ var init_deploy_static = __esm({
         return outputPath;
       }
       throw new Error(
-        `Serverless static builds support GitHub source only (got ${application.sourceType}).`
+        `Serverless static builds support GitHub, CLI, or Studio source (got ${application.sourceType}).`
       );
     };
     buildServerlessStaticSpec = (target, deploymentId, sourcePath, networkProfile) => {
       const application = toStaticSource(target);
       const { workspaceRoot, artifactRoot } = dataRoots();
       const rootDir = application.buildPath && application.buildPath !== "/" ? application.buildPath.replace(/^\//, "") : "";
-      const isCliZip = application.sourceType === "cli";
+      const isCliZip = application.sourceType === "cli" || application.sourceType === "studio";
       return {
         deploymentId,
         projectId: application.projectIdForSpec,
@@ -34738,10 +35167,10 @@ var init_generate2 = __esm({
 });
 
 // server/lib/operator-wallet/lifecycle-events.ts
-import { nanoid as nanoid110 } from "nanoid";
+import { nanoid as nanoid113 } from "nanoid";
 async function recordOperatorWalletLifecycleEvent2(database, input) {
   await database.insert(operatorWalletLifecycleEvents2).values({
-    id: nanoid110(),
+    id: nanoid113(),
     operatorWalletId: input.operatorWalletId,
     customerUserId: input.customerUserId,
     eventType: input.eventType,
@@ -34972,7 +35401,7 @@ __export(legacy_transaction_exports2, {
   verifySignedLegacyTransaction: () => verifySignedLegacyTransaction2,
   verifySignedPublishingTransaction: () => verifySignedPublishingTransaction2
 });
-import { getAddress as getAddress5, isAddress as isAddress3, recoverTransactionAddress as recoverTransactionAddress2 } from "viem";
+import { getAddress as getAddress6, isAddress as isAddress3, recoverTransactionAddress as recoverTransactionAddress2 } from "viem";
 function parsePositiveBigInt2(name, raw) {
   try {
     const value = BigInt(raw);
@@ -35007,7 +35436,7 @@ function parseOperatorLegacyTransaction2(input, expectedChainId) {
     type: "legacy",
     chainId: input.chainId,
     nonce: input.nonce,
-    to: getAddress5(input.to),
+    to: getAddress6(input.to),
     data: input.data,
     value: parsePositiveBigInt2("transaction value", input.value),
     gas: parsePositiveBigInt2("transaction gas", input.gas),
@@ -35034,7 +35463,7 @@ function parseOperatorEip1559Transaction2(input, expectedChainId) {
     type: "eip1559",
     chainId: input.chainId,
     nonce: input.nonce,
-    to: getAddress5(input.to),
+    to: getAddress6(input.to),
     data: input.data,
     value: parsePositiveBigInt2("transaction value", input.value),
     gas: parsePositiveBigInt2("transaction gas", input.gas),
@@ -35091,7 +35520,7 @@ var init_legacy_transaction2 = __esm({
 
 // server/lib/operator-wallet/manager.ts
 import { and as and28, desc as desc12, eq as eq49, sql as sql20 } from "drizzle-orm";
-import { nanoid as nanoid111 } from "nanoid";
+import { nanoid as nanoid114 } from "nanoid";
 import { privateKeyToAccount as privateKeyToAccount4 } from "viem/accounts";
 function assertEncryptionAvailable2(encryption) {
   try {
@@ -35193,7 +35622,7 @@ var init_manager2 = __esm({
           if (disabledRows[0]) {
             throw new OperatorWalletDisabledRecoveryError2();
           }
-          const walletId = nanoid111();
+          const walletId = nanoid114();
           const generated = generateOperatorWalletKey2();
           const privateKeyHex = generated.privateKeyHex;
           try {
@@ -35696,9 +36125,14 @@ var init_application4 = __esm({
             title: "tapehost deploy",
             description: "Deployed via tapehost CLI"
           });
+        } else if (unit.sourceType === "studio") {
+          await updateDeployment(deploymentId, {
+            title: "Studio publish",
+            description: "Published from Studio"
+          });
         }
         const buildResult = await runServerlessStaticBuild(spec, appendLog);
-        if (unit.sourceType === "cli") {
+        if (unit.sourceType === "cli" || unit.sourceType === "studio") {
           const { removeStagedCliZip: removeStagedCliZip2 } = await Promise.resolve().then(() => (init_cli_source_staging(), cli_source_staging_exports));
           await removeStagedCliZip2(deploymentId);
         }
@@ -36952,7 +37386,7 @@ var init_whitelabeling = __esm({
     hasAnyValidLicense = async () => {
       const org = await db.query.organization.findFirst({
         columns: { id: true },
-        orderBy: (organization5, { asc: asc8 }) => [asc8(organization5.createdAt)]
+        orderBy: (organization5, { asc: asc9 }) => [asc9(organization5.createdAt)]
       });
       return org ? await hasValidLicense(org.id) : false;
     };
@@ -37017,7 +37451,7 @@ var init_container = __esm({
 // server/utils/sandbox/exec.ts
 import { Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { nanoid as nanoid112 } from "nanoid";
+import { nanoid as nanoid115 } from "nanoid";
 var SANDBOX_EXEC_TIMEOUT_EXIT_CODE, SANDBOX_EXEC_MARKER_ENV, SANDBOX_EXEC_MAX_OUTPUT_BYTES, SANDBOX_EXEC_KILL_GRACE_MS, toSandboxEnvArray, getSandboxKillMarker, buildSandboxKillCommand, sleep2, createSandboxOutputSink, killByMarker, runSandboxExec;
 var init_exec = __esm({
   "server/utils/sandbox/exec.ts"() {
@@ -37072,7 +37506,7 @@ var init_exec = __esm({
     };
     runSandboxExec = async (docker3, containerId, options) => {
       const container = docker3.getContainer(containerId);
-      const marker = nanoid112();
+      const marker = nanoid115();
       const exec3 = await container.exec({
         Cmd: ["sh", "-c", options.cmd],
         AttachStdout: true,
@@ -37154,7 +37588,7 @@ var init_files = __esm({
 });
 
 // server/utils/sandbox/remote-exec.ts
-import { nanoid as nanoid113 } from "nanoid";
+import { nanoid as nanoid116 } from "nanoid";
 import { quote as quote33 } from "shell-quote";
 import { Client as Client3 } from "ssh2";
 var SSH_READY_TIMEOUT_MS, canUseSandboxRemoteExec, buildSandboxRemoteExecScript, connect, openChannel, runAndWait, sleep3, containerGoneError, runSandboxExecRemote;
@@ -37167,7 +37601,7 @@ var init_remote_exec = __esm({
     SSH_READY_TIMEOUT_MS = 2e4;
     canUseSandboxRemoteExec = (env) => toSandboxEnvArray(env).every((entry) => !/[\r\n\0]/.test(entry));
     buildSandboxRemoteExecScript = (containerId, options, marker, goneToken) => {
-      const delimiter = `TAPEHOST_ENV_${nanoid113().replace(/[^a-zA-Z0-9]/g, "")}`;
+      const delimiter = `TAPEHOST_ENV_${nanoid116().replace(/[^a-zA-Z0-9]/g, "")}`;
       const container = quote33([containerId]);
       const args = [
         "docker exec --env-file /dev/fd/3",
@@ -37227,8 +37661,8 @@ var init_remote_exec = __esm({
       statusCode: 404
     });
     runSandboxExecRemote = async (serverId, containerId, options) => {
-      const marker = nanoid113();
-      const goneToken = `tapehost-gone-${nanoid113()}`;
+      const marker = nanoid116();
+      const goneToken = `tapehost-gone-${nanoid116()}`;
       const script = buildSandboxRemoteExecScript(
         containerId,
         options,
@@ -38005,13 +38439,13 @@ var init_traefik_setup = __esm({
     };
     ANSI_COLOR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
     lastLogLine = (logs) => {
-      let text110 = "";
+      let text114 = "";
       for (let offset = 0; offset + 8 <= logs.length; ) {
         const size = logs.readUInt32BE(offset + 4);
-        text110 += logs.subarray(offset + 8, offset + 8 + size).toString();
+        text114 += logs.subarray(offset + 8, offset + 8 + size).toString();
         offset += 8 + size;
       }
-      const lines = text110.replace(ANSI_COLOR, "").trim().split("\n");
+      const lines = text114.replace(ANSI_COLOR, "").trim().split("\n");
       return (lines.at(-1) ?? "").trim().slice(0, 300);
     };
     initializeTraefikService = async ({
@@ -39147,7 +39581,7 @@ var init_server_audit = __esm({
 
 // server/setup/server-setup.ts
 import { createWriteStream } from "node:fs";
-import path20 from "node:path";
+import path21 from "node:path";
 import slug2 from "slugify";
 import { Client as Client6 } from "ssh2";
 var generateToken, slugify, serverSetup, reportDockerVersion, defaultCommand, installRequirements, setupDirectories, setupMainDirectory, setupSwarm, isSwarmWorker, setupNetwork, validatePorts, installUtilities, installDocker, removeSwarmProviderAwk, createServerTraefikConfig, createDefaultMiddlewares, installRClone, createTraefikInstance, installNixpacks, installRailpack, setupPermissions, installBuildpacks;
@@ -39168,11 +39602,11 @@ var init_server_setup = __esm({
         ""
       );
     };
-    slugify = (text110) => {
-      if (!text110) {
+    slugify = (text114) => {
+      if (!text114) {
         return "";
       }
-      const cleanedText = text110.trim().replace(/[^a-zA-Z0-9\s]/g, "");
+      const cleanedText = text114.trim().replace(/[^a-zA-Z0-9\s]/g, "");
       return slug2(cleanedText, {
         lower: true,
         trim: true,
@@ -39183,7 +39617,7 @@ var init_server_setup = __esm({
       const server3 = await findServerById(serverId);
       const { LOGS_PATH } = paths();
       const slugifyName = slugify(`server ${server3.name}`);
-      const fullPath = path20.join(LOGS_PATH, slugifyName);
+      const fullPath = path21.join(LOGS_PATH, slugifyName);
       await recreateDirectory(fullPath);
       const deployment = await createServerDeployment({
         serverId: server3.serverId,
@@ -39942,7 +40376,7 @@ var init_processors = __esm({
 
 // server/utils/access-log/handler.ts
 import fs17 from "node:fs";
-import path21 from "node:path";
+import path22 from "node:path";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 var LOG_CLEANUP_JOB_NAME, startLogCleanup, stopLogCleanup, getLogCleanupStatus;
 var init_handler = __esm({
@@ -39961,7 +40395,7 @@ var init_handler = __esm({
         scheduleJob(LOG_CLEANUP_JOB_NAME, cronExpression, async () => {
           try {
             const { DYNAMIC_TRAEFIK_PATH } = paths();
-            const accessLogPath = path21.join(DYNAMIC_TRAEFIK_PATH, "access.log");
+            const accessLogPath = path22.join(DYNAMIC_TRAEFIK_PATH, "access.log");
             if (!fs17.existsSync(accessLogPath)) {
               console.error("Access log file does not exist");
               return;
@@ -40279,7 +40713,7 @@ var init_docker_cleanup2 = __esm({
             }
           }
           if (discord3) {
-            const decorate = (decoration, text110) => `${discord3.decoration ? decoration : ""} ${text110}`.trim();
+            const decorate = (decoration, text114) => `${discord3.decoration ? decoration : ""} ${text114}`.trim();
             await sendDiscordNotification(discord3, {
               title: decorate(">", "`\u2705` Docker Cleanup"),
               color: 5763719,
@@ -40311,7 +40745,7 @@ var init_docker_cleanup2 = __esm({
             });
           }
           if (gotify3) {
-            const decorate = (decoration, text110) => `${gotify3.decoration ? decoration : ""} ${text110}
+            const decorate = (decoration, text114) => `${gotify3.decoration ? decoration : ""} ${text114}
 `;
             await sendGotifyNotification(
               gotify3,
@@ -40859,8 +41293,8 @@ var init_gpu_setup = __esm({
           const { stdout: runtimeInfo } = serverId ? await execAsyncRemote(serverId, runtimeCommand) : await execAsync(runtimeCommand);
           const defaultCommand2 = 'docker info --format "{{.DefaultRuntime}}"';
           const { stdout: defaultRuntime } = serverId ? await execAsyncRemote(serverId, defaultCommand2) : await execAsync(defaultCommand2);
-          const runtimes = JSON.parse(runtimeInfo);
-          const hasNvidiaRuntime = "nvidia" in runtimes;
+          const runtimes2 = JSON.parse(runtimeInfo);
+          const hasNvidiaRuntime = "nvidia" in runtimes2;
           const isDefaultRuntime = defaultRuntime.trim() === "nvidia";
           runtimeConfigured = hasNvidiaRuntime && isDefaultRuntime;
         } catch (error) {
@@ -41130,7 +41564,7 @@ var init_types7 = __esm({
 });
 
 // server/utils/traefik/web-server.ts
-import { existsSync as existsSync6, readFileSync as readFileSync7, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync7, readFileSync as readFileSync8, writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join15 } from "node:path";
 import { parse as parse9, stringify as stringify9 } from "yaml";
 var updateServerTraefik, updateLetsEncryptEmail, readMainConfig, writeMainConfig;
@@ -41199,7 +41633,7 @@ var init_web_server2 = __esm({
         if (!newEmail) return;
         const { MAIN_TRAEFIK_PATH } = paths();
         const configPath = join15(MAIN_TRAEFIK_PATH, "traefik.yml");
-        const configContent = readFileSync7(configPath, "utf8");
+        const configContent = readFileSync8(configPath, "utf8");
         const config5 = parse9(configContent);
         if (config5?.certificatesResolvers?.letsencrypt?.acme) {
           config5.certificatesResolvers.letsencrypt.acme.email = newEmail;
@@ -41215,8 +41649,8 @@ var init_web_server2 = __esm({
     readMainConfig = () => {
       const { MAIN_TRAEFIK_PATH } = paths();
       const configPath = join15(MAIN_TRAEFIK_PATH, "traefik.yml");
-      if (existsSync6(configPath)) {
-        const yamlStr = readFileSync7(configPath, "utf8");
+      if (existsSync7(configPath)) {
+        const yamlStr = readFileSync8(configPath, "utf8");
         return yamlStr;
       }
       return null;
@@ -41338,6 +41772,7 @@ var init_should_deploy = __esm({
 // server/index.ts
 var init_server4 = __esm({
   "server/index.ts"() {
+    "use strict";
     init_random_password();
     init_constants();
     init_serverless();
@@ -41865,8 +42300,8 @@ async function pollCliDevice(code) {
   if (row.status !== "completed" || !row.apiKey) {
     return { status: "pending" };
   }
-  const apiUrl = process.env.TAPEHOST_API_URL?.trim() || process.env.TAPEHOST_PUBLIC_URL?.trim() || await getTapehostUrl() || "";
-  const webUrl = process.env.TAPEHOST_PUBLIC_WEB_URL?.trim() || "http://localhost:5173";
+  const apiUrl = resolveTapehostApiUrl();
+  const webUrl = process.env.TAPEHOST_PUBLIC_WEB_URL?.trim() || process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || "http://localhost:5173";
   if (!row.consumedAt) {
     await db.update(cliDeviceAuth).set({
       consumedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -41925,8 +42360,8 @@ var init_cli_device_auth2 = __esm({
     "use strict";
     init_db();
     init_cli_device_auth();
+    init_operator_publish_env();
     init_user3();
-    init_admin();
     DEVICE_TTL_MS = 10 * 60 * 1e3;
   }
 });
@@ -42332,7 +42767,7 @@ var init_static2 = __esm({
 });
 
 // ../../packages/server/src/utils/builders/nixpacks.ts
-import { nanoid as nanoid114 } from "nanoid";
+import { nanoid as nanoid117 } from "nanoid";
 import { quote as quote50 } from "shell-quote";
 var init_nixpacks2 = __esm({
   "../../packages/server/src/utils/builders/nixpacks.ts"() {
@@ -42353,7 +42788,7 @@ var init_paketo2 = __esm({
 });
 
 // ../../packages/server/src/utils/builders/railpack.ts
-import { nanoid as nanoid115 } from "nanoid";
+import { nanoid as nanoid118 } from "nanoid";
 import { quote as quote51 } from "shell-quote";
 var init_railpack2 = __esm({
   "../../packages/server/src/utils/builders/railpack.ts"() {
@@ -43629,7 +44064,81 @@ var init_reconcile_queue_partitions = __esm({
 // server/queues/reconcile-stuck-deployments.ts
 import fs19 from "node:fs/promises";
 import { desc as desc20, eq as eq120 } from "drizzle-orm";
-var successMarkers, reconcileStuckRunningDeployments;
+async function lastLogLine2(deploymentId) {
+  const row = await db.select({ chunk: deploymentLog.chunk }).from(deploymentLog).where(eq120(deploymentLog.deploymentId, deploymentId)).orderBy(desc20(deploymentLog.seq)).limit(1);
+  return row[0]?.chunk?.trim() ?? null;
+}
+async function reconcileGhostWorkerComplete(limit) {
+  const rows = await db.select({
+    deploymentId: deployments.deploymentId,
+    projectId: deployments.projectId,
+    startedAt: deployments.startedAt,
+    queueId: deploymentQueue2.queueId,
+    queueStatus: deploymentQueue2.status,
+    dispatchedAt: deploymentQueue2.dispatchedAt
+  }).from(deployments).innerJoin(
+    deploymentQueue2,
+    eq120(deploymentQueue2.deploymentId, deployments.deploymentId)
+  ).where(eq120(deployments.status, "running")).orderBy(desc20(deployments.startedAt)).limit(limit);
+  for (const row of rows) {
+    if (row.queueStatus !== "claimed" || !row.dispatchedAt) {
+      continue;
+    }
+    const startedMs = row.startedAt ? Date.parse(row.startedAt) : 0;
+    if (startedMs && Date.now() - startedMs < GHOST_COMPLETE_GRACE_MS) {
+      continue;
+    }
+    const last = await lastLogLine2(row.deploymentId);
+    if (last !== "complete") {
+      continue;
+    }
+    const chunks = await db.select({ chunk: deploymentLog.chunk }).from(deploymentLog).where(eq120(deploymentLog.deploymentId, row.deploymentId)).orderBy(desc20(deploymentLog.seq)).limit(30);
+    const text114 = chunks.map((c) => c.chunk).join("\n");
+    if (successMarkers.some((m) => text114.includes(m))) {
+      continue;
+    }
+    const msg = "Build worker finished but the control plane did not accept the complete callback (check API logs and TAPEHOST_API_URL on the build worker).";
+    await terminalPostgresDeploymentJob(row.queueId, row.deploymentId, new Error(msg));
+    if (row.projectId) {
+      await updateProjectStatus(row.projectId, "error");
+    }
+    console.log(
+      `reconciled ghost-complete deployment ${row.deploymentId} \u2192 error`
+    );
+  }
+}
+async function reconcileFileLogSuccess(limit) {
+  const rows = await db.select({
+    deploymentId: deployments.deploymentId,
+    applicationId: deployments.applicationId,
+    projectId: deployments.projectId,
+    logPath: deployments.logPath
+  }).from(deployments).where(eq120(deployments.status, "running")).orderBy(desc20(deployments.startedAt)).limit(limit);
+  for (const row of rows) {
+    if (!row.logPath?.trim()) {
+      continue;
+    }
+    let log = "";
+    try {
+      log = await fs19.readFile(row.logPath, "utf8");
+    } catch {
+      continue;
+    }
+    if (!successMarkers.some((m) => log.includes(m))) {
+      continue;
+    }
+    await updateDeploymentStatus(row.deploymentId, "done");
+    if (row.projectId) {
+      await updateProjectStatus(row.projectId, "done");
+    } else if (row.applicationId) {
+      await updateApplicationStatus(row.applicationId, "done");
+    }
+    console.log(
+      `reconciled stuck deployment ${row.deploymentId} \u2192 done (log success marker)`
+    );
+  }
+}
+var successMarkers, GHOST_COMPLETE_GRACE_MS, reconcileStuckRunningDeployments;
 var init_reconcile_stuck_deployments = __esm({
   "server/queues/reconcile-stuck-deployments.ts"() {
     "use strict";
@@ -43637,33 +44146,20 @@ var init_reconcile_stuck_deployments = __esm({
     init_schema2();
     init_application4();
     init_deployment3();
+    init_project4();
+    init_serverless();
+    init_postgres_deployment_queue();
     successMarkers = [
       "Deployment complete \u2014 on-chain container",
       "publish ok"
     ];
+    GHOST_COMPLETE_GRACE_MS = 3 * 60 * 1e3;
     reconcileStuckRunningDeployments = async (limit = 10) => {
-      const rows = await db.select({
-        deploymentId: deployments.deploymentId,
-        applicationId: deployments.applicationId,
-        logPath: deployments.logPath
-      }).from(deployments).where(eq120(deployments.status, "running")).orderBy(desc20(deployments.startedAt)).limit(limit);
-      for (const row of rows) {
-        if (!row.logPath || !row.applicationId) continue;
-        let log = "";
-        try {
-          log = await fs19.readFile(row.logPath, "utf8");
-        } catch {
-          continue;
-        }
-        if (!successMarkers.some((m) => log.includes(m))) {
-          continue;
-        }
-        await updateDeploymentStatus(row.deploymentId, "done");
-        await updateApplicationStatus(row.applicationId, "done");
-        console.log(
-          `reconciled stuck deployment ${row.deploymentId} \u2192 done (log success marker)`
-        );
+      if (IS_SERVERLESS) {
+        await reconcileGhostWorkerComplete(limit);
+        return;
       }
+      await reconcileFileLogSuccess(limit);
     };
   }
 });
@@ -43778,10 +44274,11 @@ __export(postgres_deployment_queue_exports, {
   enqueuePostgresDeploymentJob: () => enqueuePostgresDeploymentJob,
   failPostgresDeploymentJob: () => failPostgresDeploymentJob,
   queuePartitionKey: () => queuePartitionKey,
-  releaseExpiredDeploymentLeases: () => releaseExpiredDeploymentLeases
+  releaseExpiredDeploymentLeases: () => releaseExpiredDeploymentLeases,
+  terminalPostgresDeploymentJob: () => terminalPostgresDeploymentJob
 });
 import { and as and56, asc as asc4, eq as eq121, inArray as inArray13, sql as sql27 } from "drizzle-orm";
-var LEASE_MS, queuePartitionKey, enqueuePostgresDeploymentJob, claimNextPostgresDeploymentJob, completePostgresDeploymentJob, failPostgresDeploymentJob, releaseExpiredDeploymentLeases;
+var LEASE_MS, queuePartitionKey, enqueuePostgresDeploymentJob, claimNextPostgresDeploymentJob, terminalPostgresDeploymentJob, completePostgresDeploymentJob, failPostgresDeploymentJob, releaseExpiredDeploymentLeases;
 var init_postgres_deployment_queue = __esm({
   "server/queues/postgres-deployment-queue.ts"() {
     "use strict";
@@ -43862,9 +44359,36 @@ var init_postgres_deployment_queue = __esm({
         return {
           queueId: row.queueId,
           deploymentId: row.deploymentId,
-          job
+          job,
+          attempt: row.attempt + 1
         };
       });
+    };
+    terminalPostgresDeploymentJob = async (queueId, deploymentId, error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      await failPostgresDeploymentJob(queueId, error);
+      const deployment = await db.query.deployments.findFirst({
+        where: eq121(deployments.deploymentId, deploymentId),
+        columns: { projectId: true }
+      });
+      await db.update(deployments).set({
+        status: "error",
+        errorMessage: message,
+        finishedAt: now
+      }).where(eq121(deployments.deploymentId, deploymentId));
+      if (deployment?.projectId) {
+        const { updateProjectStatus: updateProjectStatus2 } = await Promise.resolve().then(() => (init_project4(), project_exports));
+        await updateProjectStatus2(deployment.projectId, "error");
+      }
+      try {
+        const { appendDeploymentLogChunks: appendDeploymentLogChunks2 } = await Promise.resolve().then(() => (init_deployment_logs(), deployment_logs_exports));
+        await appendDeploymentLogChunks2(deploymentId, [
+          "--- deployment failed (queue) ---",
+          message
+        ]);
+      } catch {
+      }
     };
     completePostgresDeploymentJob = async (queueId) => {
       await db.update(deploymentQueue2).set({ status: "done", leaseExpiresAt: null }).where(eq121(deploymentQueue2.queueId, queueId));
@@ -44226,8 +44750,8 @@ function tapeViewerPathPrefix(snap) {
   return "";
 }
 function joinTapeViewerPath(root, prefix, segment) {
-  const path24 = prefix ? `${prefix}/${segment}` : `/${segment}`;
-  return root ? `${root}${path24}` : path24;
+  const path25 = prefix ? `${prefix}/${segment}` : `/${segment}`;
+  return root ? `${root}${path25}` : path25;
 }
 function tapeViewerUrlForName(tapeName, snap, base) {
   const root = resolveTapeLinkBase(base);
@@ -44779,7 +45303,7 @@ var init_deployment_gas2 = __esm({
 // ../../packages/server/src/lib/tapekit-operator-delegation/on-chain.ts
 import {
   encodeFunctionData,
-  getAddress as getAddress6,
+  getAddress as getAddress7,
   parseEventLogs,
   zeroAddress
 } from "viem";
@@ -44790,7 +45314,7 @@ async function readNftHolder(params) {
     functionName: "ownerOf",
     args: [params.tokenId]
   });
-  return getAddress6(owner);
+  return getAddress7(owner);
 }
 var init_on_chain = __esm({
   "../../packages/server/src/lib/tapekit-operator-delegation/on-chain.ts"() {
@@ -44802,9 +45326,9 @@ var init_on_chain = __esm({
 // ../../packages/server/src/lib/operator-migration/service.ts
 import { and as and59, desc as desc22, eq as eq125, inArray as inArray15, isNotNull as isNotNull11, isNull as isNull12, or as or8, lt as lt2 } from "drizzle-orm";
 import { randomUUID as randomUUID3 } from "node:crypto";
-import { getAddress as getAddress7 } from "viem";
+import { getAddress as getAddress8 } from "viem";
 function addressesEqual(a, b) {
-  return getAddress7(a).toLowerCase() === getAddress7(b).toLowerCase();
+  return getAddress8(a).toLowerCase() === getAddress8(b).toLowerCase();
 }
 async function latestDoneDewebDeployment(applicationId) {
   return db2.query.deployments.findFirst({
@@ -44838,7 +45362,7 @@ async function ensureDewebSiteMigrationRecord(applicationId) {
   const client = createTapekitPublicClient(snap.dewebPublish.chainId);
   const holder = await readNftHolder({
     client,
-    processor: getAddress7(snap.dewebPublish.processor),
+    processor: getAddress8(snap.dewebPublish.processor),
     tokenId: BigInt(snap.dewebPublish.tokenId)
   });
   const migrated = addressesEqual(holder, wallet[0].operatorAddress);
@@ -44867,7 +45391,7 @@ async function reconcileDewebSiteMigration(applicationId) {
   const client = createTapekitPublicClient(Number(row.chainId));
   const holder = await readNftHolder({
     client,
-    processor: getAddress7(row.processorAddress),
+    processor: getAddress8(row.processorAddress),
     tokenId: BigInt(row.tokenId)
   });
   const migrated = addressesEqual(holder, wallet[0].operatorAddress);
@@ -45276,14 +45800,14 @@ var init_github_setup_state = __esm({
   "server/utils/github-setup-state.ts"() {
     "use strict";
     RETURN_MARKER = "::return::";
-    isSafeGithubSetupReturnPath = (path24) => {
-      if (!path24.startsWith("/") || path24.startsWith("//")) {
+    isSafeGithubSetupReturnPath = (path25) => {
+      if (!path25.startsWith("/") || path25.startsWith("//")) {
         return false;
       }
-      if (/^\/https?:/i.test(path24)) {
+      if (/^\/https?:/i.test(path25)) {
         return false;
       }
-      return /^\/[\w\-./?&=%]*$/.test(path24) && path24.length <= 512;
+      return /^\/[\w\-./?&=%]*$/.test(path25) && path25.length <= 512;
     };
     buildGithubSetupState = (githubId, returnTo) => {
       const base = `gh_setup:${githubId}`;
@@ -45308,21 +45832,21 @@ var init_github_setup_state = __esm({
     };
     githubSetupRedirectTarget = (opts) => {
       const base = opts.basePublicUrl.replace(/\/$/, "");
-      const appendOutcome = (path25) => {
+      const appendOutcome = (path26) => {
         if (opts.outcome === "none") {
-          return path25;
+          return path26;
         }
         const param = opts.outcome === "duplicate_installation" ? "github=duplicate_installation" : "github=installed";
-        const sep2 = path25.includes("?") ? "&" : "?";
-        return `${path25}${sep2}${param}`;
+        const sep2 = path26.includes("?") ? "&" : "?";
+        return `${path26}${sep2}${param}`;
       };
       if (opts.returnTo && isSafeGithubSetupReturnPath(opts.returnTo)) {
-        const path25 = appendOutcome(opts.returnTo);
-        return base ? `${base}${path25}` : path25;
+        const path26 = appendOutcome(opts.returnTo);
+        return base ? `${base}${path26}` : path26;
       }
-      const path24 = opts.serverless ? "/projects/new" : "/git-providers";
+      const path25 = opts.serverless ? "/projects/new" : "/git-providers";
       const fallbackQuery = opts.outcome === "duplicate_installation" ? "?github=duplicate_installation" : opts.outcome === "installed" && opts.serverless ? "?github=installed" : "";
-      return base ? `${base}${path24}${fallbackQuery}` : `${path24}${fallbackQuery}`;
+      return base ? `${base}${path25}${fallbackQuery}` : `${path25}${fallbackQuery}`;
     };
   }
 });
@@ -45374,11 +45898,67 @@ var init_github_installation_display = __esm({
   }
 });
 
-// server/api/routers/github.ts
+// server/utils/platform-github-install-sync.ts
 import { createAppAuth as createAppAuth4 } from "@octokit/auth-app";
-import { TRPCError as TRPCError92 } from "@trpc/server";
 import { eq as eq127 } from "drizzle-orm";
 import { Octokit as Octokit4 } from "octokit";
+var platformGithubOctokit, listUnlinkedPlatformInstallationIds, tryLinkPendingPlatformInstallation;
+var init_platform_github_install_sync = __esm({
+  "server/utils/platform-github-install-sync.ts"() {
+    "use strict";
+    init_server4();
+    init_db();
+    init_schema2();
+    init_github_installation_display();
+    platformGithubOctokit = (cfg) => new Octokit4({
+      authStrategy: createAppAuth4,
+      auth: {
+        appId: cfg.githubAppId,
+        privateKey: cfg.githubPrivateKey,
+        clientId: cfg.githubClientId,
+        clientSecret: cfg.githubClientSecret
+      }
+    });
+    listUnlinkedPlatformInstallationIds = async (cfg) => {
+      const octokit = platformGithubOctokit(cfg);
+      const installations = await octokit.paginate(
+        octokit.rest.apps.listInstallations
+      );
+      const linkedRows = await db.query.github.findMany({
+        where: eq127(github.githubAppId, cfg.githubAppId),
+        columns: { githubInstallationId: true }
+      });
+      const linkedIds = new Set(
+        linkedRows.map((row) => row.githubInstallationId).filter((id) => Boolean(id))
+      );
+      return installations.map((installation) => String(installation.id)).filter((id) => !linkedIds.has(id));
+    };
+    tryLinkPendingPlatformInstallation = async (githubId, cfg) => {
+      const provider = await db.query.github.findFirst({
+        where: eq127(github.githubId, githubId),
+        with: { gitProvider: true }
+      });
+      if (!provider?.gitProvider || provider.githubInstallationId) {
+        return null;
+      }
+      const unlinked = await listUnlinkedPlatformInstallationIds(cfg);
+      const installationId = unlinked.at(-1);
+      if (!installationId) {
+        return null;
+      }
+      await updateGithub(githubId, { githubInstallationId: installationId });
+      await syncGitProviderNameFromInstallation(
+        provider.gitProvider.gitProviderId,
+        installationId
+      );
+      return installationId;
+    };
+  }
+});
+
+// server/api/routers/github.ts
+import { TRPCError as TRPCError92 } from "@trpc/server";
+import { eq as eq128 } from "drizzle-orm";
 import { z as z102 } from "zod";
 var githubRouter;
 var init_github9 = __esm({
@@ -45393,6 +45973,7 @@ var init_github9 = __esm({
     init_schema2();
     init_github_installation_display();
     init_platform_github();
+    init_platform_github_install_sync();
     init_public_app_url();
     githubRouter = createTRPCRouter({
       publicAppUrl: protectedProcedure.query(() => {
@@ -45418,7 +45999,7 @@ var init_github9 = __esm({
         let connected = false;
         if (cfg) {
           const rows = await db.query.github.findMany({
-            where: eq127(github.githubAppId, cfg.githubAppId),
+            where: eq128(github.githubAppId, cfg.githubAppId),
             with: { gitProvider: true }
           });
           const orgRows = rows.filter(
@@ -45426,9 +46007,19 @@ var init_github9 = __esm({
           );
           const pending = orgRows.find((row) => !row.githubInstallationId);
           if (pending) {
-            pendingGithubId = pending.githubId;
+            const linked = await tryLinkPendingPlatformInstallation(
+              pending.githubId,
+              cfg
+            );
+            if (linked) {
+              connected = true;
+            } else {
+              pendingGithubId = pending.githubId;
+            }
           }
-          connected = orgRows.some((row) => haveGithubRequirements(row));
+          if (!connected) {
+            connected = orgRows.some((row) => haveGithubRequirements(row));
+          }
         }
         return {
           platformAppConfigured: !!cfg,
@@ -45468,7 +46059,7 @@ var init_github9 = __esm({
           });
         }
         const rows = await db.query.github.findMany({
-          where: eq127(github.githubAppId, cfg.githubAppId),
+          where: eq128(github.githubAppId, cfg.githubAppId),
           with: { gitProvider: true }
         });
         const orgProvider = rows.find(
@@ -45507,6 +46098,17 @@ var init_github9 = __esm({
               alreadyConnected: false,
               githubId: created2.githubId,
               installUrl: platformInstallUrl(created2.githubId, true)
+            };
+          }
+          const linked = await tryLinkPendingPlatformInstallation(
+            orgProvider.githubId,
+            cfg
+          );
+          if (linked) {
+            return {
+              alreadyConnected: true,
+              githubId: orgProvider.githubId,
+              installUrl: null
             };
           }
           return {
@@ -45557,7 +46159,7 @@ var init_github9 = __esm({
             });
           }
           const rows = await db.query.github.findMany({
-            where: eq127(github.githubAppId, cfg.githubAppId),
+            where: eq128(github.githubAppId, cfg.githubAppId),
             with: { gitProvider: true }
           });
           const orgProvider = rows.find(
@@ -45575,32 +46177,20 @@ var init_github9 = __esm({
               alreadyLinked: true
             };
           }
-          const octokit = new Octokit4({
-            authStrategy: createAppAuth4,
-            auth: {
-              appId: cfg.githubAppId,
-              privateKey: cfg.githubPrivateKey,
-              clientId: cfg.githubClientId,
-              clientSecret: cfg.githubClientSecret
-            }
-          });
-          const installations = await octokit.paginate(
-            octokit.rest.apps.listInstallations
-          );
-          if (installations.length === 0) {
+          const unlinked = await listUnlinkedPlatformInstallationIds(cfg);
+          if (unlinked.length === 0) {
             throw new TRPCError92({
               code: "NOT_FOUND",
               message: "No GitHub App installations found. Install the app on GitHub first."
             });
           }
-          const installation = installations.at(-1);
-          if (!installation?.id) {
+          const githubInstallationId = unlinked.at(-1);
+          if (!githubInstallationId) {
             throw new TRPCError92({
               code: "INTERNAL_SERVER_ERROR",
               message: "Could not resolve GitHub installation."
             });
           }
-          const githubInstallationId = String(installation.id);
           await updateGithub(orgProvider.githubId, { githubInstallationId });
           await syncGitProviderNameFromInstallation(
             orgProvider.gitProviderId,
@@ -45635,6 +46225,22 @@ var init_github9 = __esm({
         return await getGithubBranches(input);
       }),
       githubProviders: protectedProcedure.query(async ({ ctx }) => {
+        const platformCfg = getPlatformGithubConfig();
+        if (platformCfg) {
+          const platformRows = await db.query.github.findMany({
+            where: eq128(github.githubAppId, platformCfg.githubAppId),
+            with: { gitProvider: true }
+          });
+          const pending = platformRows.find(
+            (row) => row.gitProvider.organizationId === ctx.session.activeOrganizationId && !row.githubInstallationId
+          );
+          if (pending) {
+            await tryLinkPendingPlatformInstallation(
+              pending.githubId,
+              platformCfg
+            );
+          }
+        }
         const accessibleIds = await getAccessibleGitProviderIds(ctx.session);
         let result = await db.query.github.findMany({
           with: {
@@ -45644,7 +46250,6 @@ var init_github9 = __esm({
         result = result.filter(
           (provider) => provider.gitProvider.organizationId === ctx.session.activeOrganizationId && accessibleIds.has(provider.gitProvider.gitProviderId)
         );
-        const platformCfg = getPlatformGithubConfig();
         const platformDefaultName = platformCfg?.name;
         const filtered = [];
         for (const provider of result.filter((p) => haveGithubRequirements(p))) {
@@ -45818,7 +46423,7 @@ var init_gitlab7 = __esm({
 });
 
 // server/api/routers/notification.ts
-import { eq as eq128 } from "drizzle-orm";
+import { eq as eq129 } from "drizzle-orm";
 var notificationRouter;
 var init_notification4 = __esm({
   "server/api/routers/notification.ts"() {
@@ -45830,7 +46435,7 @@ var init_notification4 = __esm({
       getEmailProviders: withPermission("notification", "read").query(
         async ({ ctx }) => {
           return await db.query.notifications.findMany({
-            where: eq128(
+            where: eq129(
               notifications2.organizationId,
               ctx.session.activeOrganizationId
             ),
@@ -45846,7 +46451,7 @@ var init_notification4 = __esm({
 });
 
 // ../../packages/server/src/lib/operator-wallet/transfer-funds.ts
-import { getAddress as getAddress8, isAddress as isAddress4 } from "viem";
+import { getAddress as getAddress9, isAddress as isAddress4 } from "viem";
 async function transferOperatorFunds(input) {
   if (input.amountWei <= 0n) {
     throw new OperatorWalletTransferError("transfer amount must be greater than zero");
@@ -45859,8 +46464,8 @@ async function transferOperatorFunds(input) {
   if (!isOperatorWalletChainAllowed2(chainId)) {
     throw new OperatorWalletTransferError(`chain ${chainId} is not supported`);
   }
-  const recipient = getAddress8(input.to);
-  const operatorAddress = getAddress8(input.wallet.operatorAddress);
+  const recipient = getAddress9(input.to);
+  const operatorAddress = getAddress9(input.wallet.operatorAddress);
   if (recipient.toLowerCase() === operatorAddress.toLowerCase()) {
     throw new OperatorWalletTransferError(
       "recipient must differ from the operator wallet address"
@@ -46205,9 +46810,100 @@ var init_operator_wallet5 = __esm({
   }
 });
 
+// server/lib/organization-membership-default.ts
+import { and as and60, eq as eq130 } from "drizzle-orm";
+function pickDefaultMembershipOrganizationId(candidates, leavingOrganizationId, preferOwnedOrganizations) {
+  const remaining = candidates.filter(
+    (c) => c.organizationId !== leavingOrganizationId
+  );
+  if (remaining.length === 0) return null;
+  const sorted = [...remaining].sort((a, b) => {
+    if (preferOwnedOrganizations && a.ownedByUser !== b.ownedByUser) {
+      return a.ownedByUser ? -1 : 1;
+    }
+    const byTime = b.organizationCreatedAt.getTime() - a.organizationCreatedAt.getTime();
+    if (byTime !== 0) return byTime;
+    return a.organizationId.localeCompare(b.organizationId);
+  });
+  return sorted[0]?.organizationId ?? null;
+}
+async function setDefaultOrganizationForUser(userId, organizationId) {
+  await db.update(member2).set({ isDefault: false }).where(eq130(member2.userId, userId));
+  await db.update(member2).set({ isDefault: true }).where(
+    and60(
+      eq130(member2.userId, userId),
+      eq130(member2.organizationId, organizationId)
+    )
+  );
+}
+async function reassignDefaultMembershipAfterLeave(userId, leavingOrganizationId, options) {
+  const leavingMembership = await db.query.member.findFirst({
+    where: and60(
+      eq130(member2.userId, userId),
+      eq130(member2.organizationId, leavingOrganizationId)
+    )
+  });
+  if (!leavingMembership?.isDefault) return;
+  const memberships = await db.select({
+    organizationId: member2.organizationId,
+    organizationCreatedAt: organization2.createdAt,
+    ownerId: organization2.ownerId
+  }).from(member2).innerJoin(organization2, eq130(member2.organizationId, organization2.id)).where(eq130(member2.userId, userId));
+  const candidates = memberships.map((row) => ({
+    organizationId: row.organizationId,
+    organizationCreatedAt: row.organizationCreatedAt,
+    ownedByUser: row.ownerId === userId
+  }));
+  const preferOwned = options.isOrgOwnerLeave;
+  const ownerOnlyCandidates = options.isOrgOwnerLeave ? candidates.filter((c) => c.ownedByUser) : candidates;
+  const nextOrganizationId = pickDefaultMembershipOrganizationId(
+    ownerOnlyCandidates,
+    leavingOrganizationId,
+    preferOwned
+  );
+  if (!nextOrganizationId) return;
+  await setDefaultOrganizationForUser(userId, nextOrganizationId);
+}
+async function transferOrganizationOwnership(organizationId, newOwnerUserId, previousOwnerUserId) {
+  if (newOwnerUserId === previousOwnerUserId) {
+    throw new OrganizationOwnershipTransferError(
+      "Cannot transfer ownership to yourself"
+    );
+  }
+  await db.transaction(async (tx) => {
+    const successor = await tx.query.member.findFirst({
+      where: and60(
+        eq130(member2.organizationId, organizationId),
+        eq130(member2.userId, newOwnerUserId)
+      )
+    });
+    if (!successor) {
+      throw new OrganizationOwnershipTransferError(
+        "Selected user is not a member of this organization"
+      );
+    }
+    await tx.update(organization2).set({ ownerId: newOwnerUserId }).where(eq130(organization2.id, organizationId));
+    await tx.update(member2).set({ role: "owner" }).where(eq130(member2.id, successor.id));
+  });
+}
+var OrganizationOwnershipTransferError;
+var init_organization_membership_default = __esm({
+  "server/lib/organization-membership-default.ts"() {
+    "use strict";
+    init_db();
+    init_schema2();
+    OrganizationOwnershipTransferError = class extends Error {
+      constructor(message) {
+        super(message);
+        this.name = "OrganizationOwnershipTransferError";
+      }
+    };
+  }
+});
+
 // server/api/utils/plan-limits.ts
 import { TRPCError as TRPCError95 } from "@trpc/server";
-import { eq as eq129 } from "drizzle-orm";
+import { eq as eq131 } from "drizzle-orm";
 var UNLIMITED, PLAN_LIMITS, resourceLabels, assertLimitForPlan, assertOrganizationLimit, assertMemberLimit;
 var init_plan_limits = __esm({
   "server/api/utils/plan-limits.ts"() {
@@ -46262,14 +46958,14 @@ var init_plan_limits = __esm({
     assertOrganizationLimit = async (userId) => {
       const plan = await getCurrentPlanForUser(userId);
       const organizations = await db.query.organization.findMany({
-        where: eq129(organization2.ownerId, userId)
+        where: eq131(organization2.ownerId, userId)
       });
       assertLimitForPlan(plan, "organization", organizations.length);
     };
     assertMemberLimit = async (organizationId) => {
       const plan = await getCurrentPlan(organizationId);
       const members = await db.query.member.findMany({
-        where: eq129(member2.organizationId, organizationId)
+        where: eq131(member2.organizationId, organizationId)
       });
       assertLimitForPlan(plan, "member", members.length);
     };
@@ -46282,11 +46978,11 @@ var slugify2;
 var init_slug = __esm({
   "lib/slug.ts"() {
     "use strict";
-    slugify2 = (text110) => {
-      if (!text110) {
+    slugify2 = (text114) => {
+      if (!text114) {
         return "";
       }
-      const cleanedText = text110.trim().replace(/[^a-zA-Z0-9\s]/g, "") || "service";
+      const cleanedText = text114.trim().replace(/[^a-zA-Z0-9\s]/g, "") || "service";
       return slug3(cleanedText, {
         lower: true,
         trim: true,
@@ -46298,13 +46994,13 @@ var init_slug = __esm({
 
 // server/api/routers/organization.ts
 import { TRPCError as TRPCError96 } from "@trpc/server";
-import { and as and60, desc as desc24, eq as eq130, exists, inArray as inArray17 } from "drizzle-orm";
-import { nanoid as nanoid116 } from "nanoid";
+import { and as and61, asc as asc5, desc as desc24, eq as eq132, exists, inArray as inArray17, ne as ne2 } from "drizzle-orm";
+import { nanoid as nanoid119 } from "nanoid";
 import { z as z104 } from "zod";
 async function ensureOrganizationSlugAvailable(slug4, exceptOrganizationId) {
   const slugValue = slug4.trim();
   const taken = await db.query.organization.findFirst({
-    where: eq130(organization2.slug, slugValue),
+    where: eq132(organization2.slug, slugValue),
     columns: { id: true }
   });
   if (taken && taken.id !== exceptOrganizationId) {
@@ -46318,19 +47014,19 @@ async function ensureOrganizationSlugAvailable(slug4, exceptOrganizationId) {
 async function resolveOrganizationSlug(requestedSlug, name) {
   const fromInput = requestedSlug?.trim();
   const candidate = (fromInput || slugify2(name) || "").slice(0, 64);
-  const slugValue = candidate || nanoid116(10);
+  const slugValue = candidate || nanoid119(10);
   return ensureOrganizationSlugAvailable(slugValue);
 }
 async function insertOrganizationInvitation(input) {
   const email3 = input.email.toLowerCase();
   const existingUser = await db.query.user.findFirst({
-    where: eq130(user2.email, email3)
+    where: eq132(user2.email, email3)
   });
   if (existingUser) {
     const existingMember = await db.query.member.findFirst({
-      where: and60(
-        eq130(member2.organizationId, input.organizationId),
-        eq130(member2.userId, existingUser.id)
+      where: and61(
+        eq132(member2.organizationId, input.organizationId),
+        eq132(member2.userId, existingUser.id)
       )
     });
     if (existingMember) {
@@ -46341,10 +47037,10 @@ async function insertOrganizationInvitation(input) {
     }
   }
   const existingInvitation = await db.query.invitation.findFirst({
-    where: and60(
-      eq130(invitation2.organizationId, input.organizationId),
-      eq130(invitation2.email, email3),
-      eq130(invitation2.status, "pending")
+    where: and61(
+      eq132(invitation2.organizationId, input.organizationId),
+      eq132(invitation2.email, email3),
+      eq132(invitation2.status, "pending")
     )
   });
   if (existingInvitation) {
@@ -46360,7 +47056,7 @@ async function insertOrganizationInvitation(input) {
     });
   }
   const [created] = await db.insert(invitation2).values({
-    id: nanoid116(),
+    id: nanoid119(),
     organizationId: input.organizationId,
     email: email3,
     role: input.role,
@@ -46381,13 +47077,14 @@ async function insertOrganizationInvitation(input) {
   }
   return created;
 }
-var organizationSlugSchema, organizationRouter;
+var organizationSlugSchema, memberHasOwnerRole, isOrganizationOwnerForUser, memberDisplayLabel, organizationRouter;
 var init_organization2 = __esm({
   "server/api/routers/organization.ts"() {
     "use strict";
     init_db();
     init_server4();
     init_organization_owner_notify();
+    init_organization_membership_default();
     init_audit();
     init_plan_limits();
     init_schema2();
@@ -46397,6 +47094,12 @@ var init_organization2 = __esm({
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
       "Use lowercase letters, numbers, and hyphens only"
     );
+    memberHasOwnerRole = (role) => role.split(",").map((r) => r.trim()).includes("owner");
+    isOrganizationOwnerForUser = (input) => input.orgOwnerId === input.userId || memberHasOwnerRole(input.memberRole);
+    memberDisplayLabel = (memberUser) => {
+      const fullName = [memberUser.firstName, memberUser.lastName].map((part) => part?.trim()).filter(Boolean).join(" ");
+      return memberUser.name?.trim() || fullName || memberUser.email.split("@")[0] || "Member";
+    };
     organizationRouter = createTRPCRouter({
       create: protectedProcedure.input(
         z104.object({
@@ -46430,7 +47133,7 @@ var init_organization2 = __esm({
           });
         }
         const existingMemberships = await db.query.member.findMany({
-          where: eq130(member2.userId, ctx.user.id)
+          where: eq132(member2.userId, ctx.user.id)
         });
         await db.insert(member2).values({
           organizationId: result.id,
@@ -46467,15 +47170,15 @@ var init_organization2 = __esm({
         const memberResult = await db.query.organization.findMany({
           where: (organization5) => exists(
             db.select().from(member2).where(
-              and60(
-                eq130(member2.organizationId, organization5.id),
-                eq130(member2.userId, ctx.user.id)
+              and61(
+                eq132(member2.organizationId, organization5.id),
+                eq132(member2.userId, ctx.user.id)
               )
             )
           ),
           with: {
             members: {
-              where: eq130(member2.userId, ctx.user.id)
+              where: eq132(member2.userId, ctx.user.id)
             }
           }
         });
@@ -46487,9 +47190,9 @@ var init_organization2 = __esm({
         })
       ).query(async ({ ctx, input }) => {
         const userMember = await db.query.member.findFirst({
-          where: and60(
-            eq130(member2.organizationId, input.organizationId),
-            eq130(member2.userId, ctx.user.id)
+          where: and61(
+            eq132(member2.organizationId, input.organizationId),
+            eq132(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46499,7 +47202,7 @@ var init_organization2 = __esm({
           });
         }
         return await db.query.organization.findFirst({
-          where: eq130(organization2.id, input.organizationId)
+          where: eq132(organization2.id, input.organizationId)
         });
       }),
       update: protectedProcedure.input(
@@ -46512,7 +47215,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq130(organization2.id, input.organizationId)
+          where: eq132(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -46521,9 +47224,9 @@ var init_organization2 = __esm({
           });
         }
         const userMember = await db.query.member.findFirst({
-          where: and60(
-            eq130(member2.organizationId, input.organizationId),
-            eq130(member2.userId, ctx.user.id)
+          where: and61(
+            eq132(member2.organizationId, input.organizationId),
+            eq132(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46548,9 +47251,9 @@ var init_organization2 = __esm({
           }
           if (!["admin", "member"].includes(input.defaultRole)) {
             const customRole = await db.query.organizationRole.findFirst({
-              where: and60(
-                eq130(organizationRole2.organizationId, input.organizationId),
-                eq130(organizationRole2.role, input.defaultRole)
+              where: and61(
+                eq132(organizationRole2.organizationId, input.organizationId),
+                eq132(organizationRole2.role, input.defaultRole)
               )
             });
             if (!customRole) {
@@ -46578,7 +47281,7 @@ var init_organization2 = __esm({
           ...input.defaultRole !== void 0 && {
             defaultRole: input.defaultRole
           }
-        }).where(eq130(organization2.id, input.organizationId)).returning();
+        }).where(eq132(organization2.id, input.organizationId)).returning();
         await audit(ctx, {
           action: "update",
           resourceType: "organization",
@@ -46593,7 +47296,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq130(organization2.id, input.organizationId)
+          where: eq132(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -46602,9 +47305,9 @@ var init_organization2 = __esm({
           });
         }
         const userMember = await db.query.member.findFirst({
-          where: and60(
-            eq130(member2.organizationId, input.organizationId),
-            eq130(member2.userId, ctx.user.id)
+          where: and61(
+            eq132(member2.organizationId, input.organizationId),
+            eq132(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46621,7 +47324,7 @@ var init_organization2 = __esm({
           });
         }
         const ownerOrgs = await db.query.organization.findMany({
-          where: eq130(organization2.ownerId, ctx.user.id)
+          where: eq132(organization2.ownerId, ctx.user.id)
         });
         if (ownerOrgs.length <= 1) {
           throw new TRPCError96({
@@ -46629,7 +47332,21 @@ var init_organization2 = __esm({
             message: "You must maintain at least one organization where you are the owner"
           });
         }
+        await reassignDefaultMembershipAfterLeave(
+          ctx.user.id,
+          input.organizationId,
+          { isOrgOwnerLeave: true }
+        );
         const result = await deleteOrganization(input.organizationId);
+        if (ctx.session.activeOrganizationId === input.organizationId) {
+          const fallback = await db.query.member.findFirst({
+            where: eq132(member2.userId, ctx.user.id),
+            orderBy: [desc24(member2.isDefault), desc24(member2.createdAt)]
+          });
+          await db.update(session2).set({
+            activeOrganizationId: fallback?.organizationId ?? null
+          }).where(eq132(session2.id, ctx.session.id));
+        }
         await audit(ctx, {
           action: "delete",
           resourceType: "organization",
@@ -46637,6 +47354,57 @@ var init_organization2 = __esm({
           resourceName: org.name
         });
         return result;
+      }),
+      leaveSuccessors: protectedProcedure.input(
+        z104.object({
+          organizationId: z104.string().min(1)
+        })
+      ).query(async ({ ctx, input }) => {
+        const org = await db.query.organization.findFirst({
+          where: eq132(organization2.id, input.organizationId)
+        });
+        if (!org) {
+          throw new TRPCError96({
+            code: "NOT_FOUND",
+            message: "Organization not found"
+          });
+        }
+        const membership = await db.query.member.findFirst({
+          where: and61(
+            eq132(member2.organizationId, input.organizationId),
+            eq132(member2.userId, ctx.user.id)
+          )
+        });
+        if (!membership) {
+          throw new TRPCError96({
+            code: "FORBIDDEN",
+            message: "You are not a member of this organization"
+          });
+        }
+        if (!isOrganizationOwnerForUser({
+          orgOwnerId: org.ownerId,
+          memberRole: membership.role,
+          userId: ctx.user.id
+        })) {
+          throw new TRPCError96({
+            code: "FORBIDDEN",
+            message: "Only the organization owner can list leave successors"
+          });
+        }
+        const others = await db.query.member.findMany({
+          where: and61(
+            eq132(member2.organizationId, input.organizationId),
+            ne2(member2.userId, ctx.user.id)
+          ),
+          with: { user: true },
+          orderBy: [asc5(member2.createdAt)]
+        });
+        return others.map((row) => ({
+          memberId: row.id,
+          userId: row.userId,
+          role: row.role,
+          label: memberDisplayLabel(row.user)
+        }));
       }),
       inviteMember: withPermission("member", "create").input(
         z104.object({
@@ -46650,13 +47418,13 @@ var init_organization2 = __esm({
           await assertMemberLimit(orgId);
         }
         const existingUser = await db.query.user.findFirst({
-          where: eq130(user2.email, email3)
+          where: eq132(user2.email, email3)
         });
         if (existingUser) {
           const existingMember = await db.query.member.findFirst({
-            where: and60(
-              eq130(member2.organizationId, orgId),
-              eq130(member2.userId, existingUser.id)
+            where: and61(
+              eq132(member2.organizationId, orgId),
+              eq132(member2.userId, existingUser.id)
             )
           });
           if (existingMember) {
@@ -46667,10 +47435,10 @@ var init_organization2 = __esm({
           }
         }
         const existingInvitation = await db.query.invitation.findFirst({
-          where: and60(
-            eq130(invitation2.organizationId, orgId),
-            eq130(invitation2.email, email3),
-            eq130(invitation2.status, "pending")
+          where: and61(
+            eq132(invitation2.organizationId, orgId),
+            eq132(invitation2.email, email3),
+            eq132(invitation2.status, "pending")
           )
         });
         if (existingInvitation) {
@@ -46699,9 +47467,9 @@ var init_organization2 = __esm({
         }
         if (!IS_CLOUD && !["owner", "admin", "member"].includes(input.role)) {
           const customRole = await db.query.organizationRole.findFirst({
-            where: and60(
-              eq130(organizationRole2.organizationId, orgId),
-              eq130(organizationRole2.role, input.role)
+            where: and61(
+              eq132(organizationRole2.organizationId, orgId),
+              eq132(organizationRole2.role, input.role)
             )
           });
           if (!customRole) {
@@ -46712,7 +47480,7 @@ var init_organization2 = __esm({
           }
         }
         const [created] = await db.insert(invitation2).values({
-          id: nanoid116(),
+          id: nanoid119(),
           organizationId: orgId,
           email: email3,
           role: input.role,
@@ -46724,7 +47492,7 @@ var init_organization2 = __esm({
           const appOrigin = (process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || (process.env.NODE_ENV === "development" ? "http://localhost:5173" : "https://app.tapehost.com")).replace(/\/$/, "");
           const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
           const org = await db.query.organization.findFirst({
-            where: eq130(organization2.id, orgId)
+            where: eq132(organization2.id, orgId)
           });
           await sendInvitationEmail({
             email: email3,
@@ -46745,8 +47513,8 @@ var init_organization2 = __esm({
       }),
       allInvitations: withPermission("member", "create").query(async ({ ctx }) => {
         return await db.query.invitation.findMany({
-          where: and60(
-            eq130(invitation2.organizationId, ctx.session.activeOrganizationId),
+          where: and61(
+            eq132(invitation2.organizationId, ctx.session.activeOrganizationId),
             inArray17(invitation2.status, ["pending", "rejected"])
           ),
           orderBy: [desc24(invitation2.createdAt)]
@@ -46754,7 +47522,7 @@ var init_organization2 = __esm({
       }),
       removeInvitation: withPermission("member", "create").input(z104.object({ invitationId: z104.string() })).mutation(async ({ ctx, input }) => {
         const invitationResult = await db.query.invitation.findFirst({
-          where: eq130(invitation2.id, input.invitationId)
+          where: eq132(invitation2.id, input.invitationId)
         });
         if (!invitationResult) {
           throw new TRPCError96({
@@ -46768,7 +47536,7 @@ var init_organization2 = __esm({
             message: "You are not allowed to remove this invitation"
           });
         }
-        const result = await db.delete(invitation2).where(eq130(invitation2.id, input.invitationId));
+        const result = await db.delete(invitation2).where(eq132(invitation2.id, input.invitationId));
         await audit(ctx, {
           action: "delete",
           resourceType: "organization",
@@ -46785,7 +47553,7 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const target = await db.query.member.findFirst({
-          where: eq130(member2.id, input.memberId),
+          where: eq132(member2.id, input.memberId),
           with: { user: true }
         });
         if (!target) {
@@ -46830,12 +47598,12 @@ var init_organization2 = __esm({
         }
         if (!IS_CLOUD && input.role !== "admin" && input.role !== "member") {
           const customRole = await db.query.organizationRole.findFirst({
-            where: and60(
-              eq130(
+            where: and61(
+              eq132(
                 organizationRole2.organizationId,
                 ctx.session.activeOrganizationId
               ),
-              eq130(organizationRole2.role, input.role)
+              eq132(organizationRole2.role, input.role)
             )
           });
           if (!customRole) {
@@ -46845,7 +47613,7 @@ var init_organization2 = __esm({
             });
           }
         }
-        await db.update(member2).set({ role: input.role }).where(eq130(member2.id, input.memberId));
+        await db.update(member2).set({ role: input.role }).where(eq132(member2.id, input.memberId));
         await audit(ctx, {
           action: "update",
           resourceType: "user",
@@ -46857,11 +47625,12 @@ var init_organization2 = __esm({
       }),
       leave: protectedProcedure.input(
         z104.object({
-          organizationId: z104.string().min(1)
+          organizationId: z104.string().min(1),
+          newOwnerUserId: z104.string().min(1).optional()
         })
       ).mutation(async ({ ctx, input }) => {
         const org = await db.query.organization.findFirst({
-          where: eq130(organization2.id, input.organizationId)
+          where: eq132(organization2.id, input.organizationId)
         });
         if (!org) {
           throw new TRPCError96({
@@ -46870,9 +47639,9 @@ var init_organization2 = __esm({
           });
         }
         const membership = await db.query.member.findFirst({
-          where: and60(
-            eq130(member2.organizationId, input.organizationId),
-            eq130(member2.userId, ctx.user.id)
+          where: and61(
+            eq132(member2.organizationId, input.organizationId),
+            eq132(member2.userId, ctx.user.id)
           )
         });
         if (!membership) {
@@ -46881,42 +47650,148 @@ var init_organization2 = __esm({
             message: "Member not found"
           });
         }
-        const isOwner = org.ownerId === ctx.user.id || membership.role.split(",").map((r) => r.trim()).includes("owner");
-        if (isOwner) {
-          throw new TRPCError96({
-            code: "FORBIDDEN",
-            message: "Organization owners cannot leave; delete the org or transfer ownership"
-          });
-        }
-        await notifyOwnerMemberLeft({
-          organizationId: input.organizationId,
-          memberUserId: ctx.user.id,
-          memberRole: membership.role
+        const isOwner = isOrganizationOwnerForUser({
+          orgOwnerId: org.ownerId,
+          memberRole: membership.role,
+          userId: ctx.user.id
         });
-        await db.delete(member2).where(
-          and60(
-            eq130(member2.organizationId, input.organizationId),
-            eq130(member2.userId, ctx.user.id)
-          )
-        );
-        if (ctx.session.activeOrganizationId === input.organizationId) {
+        const refreshActiveSessionIfNeeded = async () => {
+          if (ctx.session.activeOrganizationId !== input.organizationId) {
+            return;
+          }
           const fallback = await db.query.member.findFirst({
-            where: eq130(member2.userId, ctx.user.id),
+            where: eq132(member2.userId, ctx.user.id),
             orderBy: [desc24(member2.isDefault), desc24(member2.createdAt)]
           });
           await db.update(session2).set({
             activeOrganizationId: fallback?.organizationId ?? null
-          }).where(eq130(session2.id, ctx.session.id));
+          }).where(eq132(session2.id, ctx.session.id));
+        };
+        if (!isOwner) {
+          await reassignDefaultMembershipAfterLeave(
+            ctx.user.id,
+            input.organizationId,
+            { isOrgOwnerLeave: false }
+          );
+          await notifyOwnerMemberLeft({
+            organizationId: input.organizationId,
+            memberUserId: ctx.user.id,
+            memberRole: membership.role
+          });
+          await db.delete(member2).where(
+            and61(
+              eq132(member2.organizationId, input.organizationId),
+              eq132(member2.userId, ctx.user.id)
+            )
+          );
+          await refreshActiveSessionIfNeeded();
+          await audit(ctx, {
+            action: "delete",
+            resourceType: "user",
+            resourceId: ctx.user.id,
+            resourceName: ctx.user.email,
+            metadata: {
+              type: "leaveOrganization",
+              organizationId: input.organizationId,
+              organizationName: org.name
+            }
+          });
+          return { success: true };
         }
+        const ownerOrgs = await db.query.organization.findMany({
+          where: eq132(organization2.ownerId, ctx.user.id)
+        });
+        if (ownerOrgs.length <= 1) {
+          throw new TRPCError96({
+            code: "FORBIDDEN",
+            message: "You must maintain at least one organization where you are the owner"
+          });
+        }
+        const otherMembers = await db.query.member.findMany({
+          where: and61(
+            eq132(member2.organizationId, input.organizationId),
+            ne2(member2.userId, ctx.user.id)
+          )
+        });
+        if (otherMembers.length > 0) {
+          if (!input.newOwnerUserId) {
+            throw new TRPCError96({
+              code: "BAD_REQUEST",
+              message: "Select a member to transfer ownership to"
+            });
+          }
+          const successor = otherMembers.find(
+            (row) => row.userId === input.newOwnerUserId
+          );
+          if (!successor) {
+            throw new TRPCError96({
+              code: "BAD_REQUEST",
+              message: "Selected user is not a member of this organization"
+            });
+          }
+          await reassignDefaultMembershipAfterLeave(
+            ctx.user.id,
+            input.organizationId,
+            { isOrgOwnerLeave: true }
+          );
+          try {
+            await transferOrganizationOwnership(
+              input.organizationId,
+              input.newOwnerUserId,
+              ctx.user.id
+            );
+          } catch (error) {
+            if (error instanceof OrganizationOwnershipTransferError) {
+              throw new TRPCError96({
+                code: "BAD_REQUEST",
+                message: error.message
+              });
+            }
+            throw error;
+          }
+          await notifyNewOrganizationOwner({
+            organizationId: input.organizationId,
+            previousOwnerUserId: ctx.user.id,
+            newOwnerUserId: input.newOwnerUserId
+          });
+          await db.delete(member2).where(
+            and61(
+              eq132(member2.organizationId, input.organizationId),
+              eq132(member2.userId, ctx.user.id)
+            )
+          );
+          await refreshActiveSessionIfNeeded();
+          await audit(ctx, {
+            action: "delete",
+            resourceType: "user",
+            resourceId: ctx.user.id,
+            resourceName: ctx.user.email,
+            metadata: {
+              type: "leaveOrganization",
+              organizationId: input.organizationId,
+              organizationName: org.name,
+              transferredOwnershipToUserId: input.newOwnerUserId
+            }
+          });
+          return { success: true };
+        }
+        await reassignDefaultMembershipAfterLeave(
+          ctx.user.id,
+          input.organizationId,
+          { isOrgOwnerLeave: true }
+        );
+        await deleteOrganization(input.organizationId);
+        await refreshActiveSessionIfNeeded();
         await audit(ctx, {
           action: "delete",
-          resourceType: "user",
-          resourceId: ctx.user.id,
-          resourceName: ctx.user.email,
+          resourceType: "organization",
+          resourceId: input.organizationId,
+          resourceName: org.name,
           metadata: {
             type: "leaveOrganization",
             organizationId: input.organizationId,
-            organizationName: org.name
+            organizationName: org.name,
+            deletedEmptyOrganization: true
           }
         });
         return { success: true };
@@ -46927,9 +47802,9 @@ var init_organization2 = __esm({
         })
       ).mutation(async ({ ctx, input }) => {
         const userMember = await db.query.member.findFirst({
-          where: and60(
-            eq130(member2.organizationId, input.organizationId),
-            eq130(member2.userId, ctx.user.id)
+          where: and61(
+            eq132(member2.organizationId, input.organizationId),
+            eq132(member2.userId, ctx.user.id)
           )
         });
         if (!userMember) {
@@ -46938,11 +47813,11 @@ var init_organization2 = __esm({
             message: "You are not a member of this organization"
           });
         }
-        await db.update(member2).set({ isDefault: false }).where(eq130(member2.userId, ctx.user.id));
+        await db.update(member2).set({ isDefault: false }).where(eq132(member2.userId, ctx.user.id));
         await db.update(member2).set({ isDefault: true }).where(
-          and60(
-            eq130(member2.organizationId, input.organizationId),
-            eq130(member2.userId, ctx.user.id)
+          and61(
+            eq132(member2.organizationId, input.organizationId),
+            eq132(member2.userId, ctx.user.id)
           )
         );
         await audit(ctx, {
@@ -46958,7 +47833,7 @@ var init_organization2 = __esm({
           return null;
         }
         return await db.query.organization.findFirst({
-          where: eq130(organization2.id, ctx.session.activeOrganizationId)
+          where: eq132(organization2.id, ctx.session.activeOrganizationId)
         });
       })
     });
@@ -47009,7 +47884,7 @@ var init_whitelabeling2 = __esm({
 
 // server/services/ensure-cli-project.ts
 import { TRPCError as TRPCError97 } from "@trpc/server";
-import { and as and61, eq as eq131 } from "drizzle-orm";
+import { and as and62, eq as eq133 } from "drizzle-orm";
 async function ensureCliProject(ctx, input) {
   if (!IS_SERVERLESS) {
     throw new TRPCError97({
@@ -47035,11 +47910,11 @@ async function ensureCliProject(ctx, input) {
     ownerUserId: ctx.user.id,
     organizationId
   };
-  const orgFilter = eq131(projects.organizationId, organizationId);
+  const orgFilter = eq133(projects.organizationId, organizationId);
   const existing = await db.query.projects.findFirst({
-    where: and61(
-      eq131(projects.ownerUserId, scope.ownerUserId),
-      eq131(projects.name, projectName),
+    where: and62(
+      eq133(projects.ownerUserId, scope.ownerUserId),
+      eq133(projects.name, projectName),
       orgFilter
     ),
     columns: { projectId: true, sourceType: true }
@@ -47088,7 +47963,7 @@ var init_ensure_cli_project = __esm({
 });
 
 // ../../packages/server/src/lib/operator-publishing/validate-deployment-gas-enqueue.ts
-import { eq as eq132 } from "drizzle-orm";
+import { eq as eq134 } from "drizzle-orm";
 async function validateDeploymentGasEnqueue(input) {
   const deployUnitId = input.projectId ?? input.applicationId;
   if (!deployUnitId) {
@@ -47096,7 +47971,7 @@ async function validateDeploymentGasEnqueue(input) {
   }
   if (input.projectId) {
     const project = await db2.query.projects.findFirst({
-      where: eq132(projects.projectId, input.projectId),
+      where: eq134(projects.projectId, input.projectId),
       columns: { buildType: true }
     });
     if (!project || project.buildType !== "static") {
@@ -47104,7 +47979,7 @@ async function validateDeploymentGasEnqueue(input) {
     }
   } else if (input.applicationId) {
     const app = await db2.query.applications.findFirst({
-      where: eq132(applications.applicationId, input.applicationId),
+      where: eq134(applications.applicationId, input.applicationId),
       columns: { buildType: true }
     });
     if (!app || app.buildType !== "static") {
@@ -47164,7 +48039,7 @@ var init_validate_deployment_gas_enqueue2 = __esm({
 
 // server/api/routers/project.ts
 import { TRPCError as TRPCError98 } from "@trpc/server";
-import { and as and62, desc as desc25, eq as eq133, ilike as ilike2, or as or9, sql as sql28 } from "drizzle-orm";
+import { and as and63, desc as desc25, eq as eq135, ilike as ilike2, or as or9, sql as sql28 } from "drizzle-orm";
 import { z as z105 } from "zod";
 function throwDeploymentGasValidationError(error) {
   const message = error instanceof Error ? error.message : "deployment gas preflight failed";
@@ -47259,9 +48134,9 @@ var init_project5 = __esm({
             });
           }
           const project2 = await db.query.projects.findFirst({
-            where: and62(
-              eq133(projects.projectId, input.projectId),
-              eq133(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and63(
+              eq135(projects.projectId, input.projectId),
+              eq135(projects.organizationId, ctx.session.activeOrganizationId)
             ),
             with: {
               environments: {
@@ -47361,12 +48236,12 @@ var init_project5 = __esm({
             sql28`, `
           )})`;
           return await db.query.projects.findMany({
-            where: and62(
+            where: and63(
               sql28`${projects.projectId} IN (${sql28.join(
                 accessedProjects.map((projectId) => sql28`${projectId}`),
                 sql28`, `
               )})`,
-              eq133(projects.organizationId, ctx.session.activeOrganizationId)
+              eq135(projects.organizationId, ctx.session.activeOrganizationId)
             ),
             with: {
               environments: {
@@ -47535,14 +48410,14 @@ var init_project5 = __esm({
               }
             }
           },
-          where: eq133(projects.organizationId, ctx.session.activeOrganizationId),
+          where: eq135(projects.organizationId, ctx.session.activeOrganizationId),
           orderBy: desc25(projects.createdAt)
         });
       }),
       allForPermissions: withPermission("member", "update").query(
         async ({ ctx }) => {
           return await db.query.projects.findMany({
-            where: eq133(projects.organizationId, ctx.session.activeOrganizationId),
+            where: eq135(projects.organizationId, ctx.session.activeOrganizationId),
             orderBy: desc25(projects.createdAt),
             columns: {
               projectId: true,
@@ -47693,12 +48568,12 @@ var init_project5 = __esm({
             };
           }
         }
-        const projectIdFilter = isPrivileged ? eq133(projects.organizationId, ctx.session.activeOrganizationId) : and62(
+        const projectIdFilter = isPrivileged ? eq135(projects.organizationId, ctx.session.activeOrganizationId) : and63(
           sql28`${projects.projectId} IN (${sql28.join(
             accessedProjects.map((id) => sql28`${id}`),
             sql28`, `
           )})`,
-          eq133(projects.organizationId, ctx.session.activeOrganizationId)
+          eq135(projects.organizationId, ctx.session.activeOrganizationId)
         );
         const environmentFilter = isPrivileged ? void 0 : accessedEnvironments.length === 0 ? sql28`false` : sql28`${environments2.environmentId} IN (${sql28.join(
           accessedEnvironments.map((envId) => sql28`${envId}`),
@@ -47792,7 +48667,7 @@ var init_project5 = __esm({
             message: "No active organization"
           });
         }
-        const projectWhere = eq133(
+        const projectWhere = eq135(
           projects.organizationId,
           ctx.session.activeOrganizationId
         );
@@ -47834,7 +48709,7 @@ var init_project5 = __esm({
         })
       ).query(async ({ ctx, input }) => {
         const baseConditions = [
-          eq133(projects.organizationId, ctx.session.activeOrganizationId)
+          eq135(projects.organizationId, ctx.session.activeOrganizationId)
         ];
         if (input.q?.trim()) {
           const term = `%${input.q.trim()}%`;
@@ -47866,7 +48741,7 @@ var init_project5 = __esm({
             )})`
           );
         }
-        const where = and62(...baseConditions);
+        const where = and63(...baseConditions);
         const [items, countResult] = await Promise.all([
           db.query.projects.findMany({
             where,
@@ -48036,6 +48911,12 @@ var init_project5 = __esm({
         } catch (error) {
           throwDeploymentGasValidationError(error);
         }
+        if (unit.sourceType === "cli") {
+          throw new TRPCError98({
+            code: "PRECONDITION_FAILED",
+            message: "CLI projects are redeployed from the CLI (tapehost deploy); their source is not stored on the server"
+          });
+        }
         const jobData = {
           projectId: input.projectId,
           titleLog: input.title || "Rebuild deployment",
@@ -48045,10 +48926,23 @@ var init_project5 = __esm({
           gasPreflightAck: input.gasPreflightAck,
           networkProfile: input.networkProfile
         };
-        await myQueue.add("deployments", jobData, {
-          removeOnComplete: true,
-          removeOnFail: true
-        });
+        if (unit.sourceType === "studio") {
+          const deployment = await createQueuedDeployment({
+            projectId: input.projectId,
+            title: input.title || "Rebuild deployment",
+            description: input.description || "",
+            targetNetworkProfile: input.networkProfile,
+            source: "studio"
+          });
+          await enqueuePostgresDeploymentJob(jobData, {
+            deploymentId: deployment.deploymentId
+          });
+        } else {
+          await myQueue.add("deployments", jobData, {
+            removeOnComplete: true,
+            removeOnFail: true
+          });
+        }
         await audit(ctx, {
           action: "rebuild",
           resourceType: "project",
@@ -48066,10 +48960,10 @@ var init_project5 = __esm({
       reserveCliDeploy: protectedProcedure.input(apiDeployProject).mutation(async ({ input, ctx }) => {
         const project = await findProjectById(input.projectId);
         assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
-        if (project.sourceType !== "cli") {
+        if (project.sourceType !== "cli" && project.sourceType !== "studio") {
           throw new TRPCError98({
             code: "PRECONDITION_FAILED",
-            message: "reserveCliDeploy requires a CLI-sourced project"
+            message: "reserveCliDeploy requires a CLI- or Studio-sourced project"
           });
         }
         const { validateDeploymentGasEnqueue: validateDeploymentGasEnqueue2 } = await Promise.resolve().then(() => (init_validate_deployment_gas_enqueue2(), validate_deployment_gas_enqueue_exports));
@@ -48098,10 +48992,10 @@ var init_project5 = __esm({
       ).mutation(async ({ input, ctx }) => {
         const project = await findProjectById(input.projectId);
         assertUserCanAccessProject(project, ctx.session.activeOrganizationId);
-        if (project.sourceType !== "cli") {
+        if (project.sourceType !== "cli" && project.sourceType !== "studio") {
           throw new TRPCError98({
             code: "PRECONDITION_FAILED",
-            message: "commitCliDeploy requires a CLI-sourced project"
+            message: "commitCliDeploy requires a CLI- or Studio-sourced project"
           });
         }
         if (!await stagedCliZipExists(input.deploymentId)) {
@@ -48134,8 +49028,8 @@ var init_backup4 = __esm({
   "server/utils/backup.ts"() {
     "use strict";
     init_server4();
-    postJob = async (path24, job) => {
-      const result = await fetch(`${process.env.JOBS_URL}${path24}`, {
+    postJob = async (path25, job) => {
+      const result = await fetch(`${process.env.JOBS_URL}${path25}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -48146,7 +49040,7 @@ var init_backup4 = __esm({
       const data = await result.json();
       if (!result.ok) {
         throw new Error(
-          `Jobs service ${path24} failed (${result.status}): ${JSON.stringify(data)}`
+          `Jobs service ${path25} failed (${result.status}): ${JSON.stringify(data)}`
         );
       }
       return data;
@@ -48190,17 +49084,22 @@ var init_package = __esm({
         "db:apply-operator-signing-receipt": "tsx scripts/apply-0212.ts",
         "db:apply-deployment-publish-gas": "tsx scripts/apply-0215.ts",
         "db:apply-account-project-centric": "tsx scripts/apply-0222.ts",
+        "db:apply-studio-execution": "tsx scripts/apply-0231.ts",
         test: "vitest run",
-        "test:wallet-auth": "vitest run server/lib/wallet-auth server/constants/wallet-auth-cutover.test.ts"
+        "test:wallet-auth": "vitest run server/lib/wallet-auth server/constants/wallet-auth-cutover.test.ts",
+        tapehost: "node ../../scripts/tapehost-dev.mjs"
       },
       dependencies: {
         "@ai-sdk/anthropic": "^3.0.44",
         "@ai-sdk/azure": "^3.0.30",
         "@ai-sdk/cohere": "^3.0.21",
         "@ai-sdk/deepinfra": "^2.0.34",
+        "@ai-sdk/google": "^2.0.115",
+        "@ai-sdk/groq": "^2.0.66",
         "@ai-sdk/mistral": "^3.0.20",
         "@ai-sdk/openai": "^3.0.29",
         "@ai-sdk/openai-compatible": "^2.0.30",
+        "@anthropic-ai/sdk": "^0.57.0",
         "@aws-sdk/client-cloudwatch": "^3.1108.0",
         "@aws-sdk/client-cloudwatch-logs": "^3.1108.0",
         "@aws-sdk/client-route-53": "^3.1108.0",
@@ -48211,6 +49110,7 @@ var init_package = __esm({
         "@better-auth/scim": "1.6.23",
         "@better-auth/sso": "1.6.23",
         "@better-auth/utils": "0.4.2",
+        "@e2b/code-interpreter": "^2.9.1",
         "@faker-js/faker": "^10.5.0",
         "@octokit/auth-app": "^6.1.3",
         "@octokit/rest": "^20.1.2",
@@ -48221,6 +49121,7 @@ var init_package = __esm({
         "@tapehost/server": "link:./server",
         "@tapehost/trpc-openapi": "workspace:*",
         "@trpc/server": "11.10.0",
+        "@vercel/sandbox": "^5.1.0",
         "adm-zip": "^0.6.1",
         ai: "^6.0.86",
         "ai-sdk-ollama": "^3.7.0",
@@ -48235,8 +49136,12 @@ var init_package = __esm({
         "drizzle-dbml-generator": "0.10.0",
         "drizzle-orm": "0.45.2",
         "drizzle-zod": "0.5.1",
+        esbuild: "0.25.0",
+        "esbuild-plugin-alias": "0.2.1",
         express: "^5.1.0",
+        "groq-sdk": "^0.29.0",
         lodash: "4.18.1",
+        "lodash-es": "^4.18.1",
         micromatch: "4.0.8",
         nanoid: "3.3.18",
         "node-os-utils": "2.0.1",
@@ -48266,9 +49171,7 @@ var init_package = __esm({
         ws: "8.21.0",
         yaml: "2.8.3",
         zod: "^4.6.6",
-        "zod-form-data": "^3.0.1",
-        esbuild: "0.25.0",
-        "esbuild-plugin-alias": "0.2.1"
+        "zod-form-data": "^3.0.1"
       },
       devDependencies: {
         "@types/bcrypt": "6.0.0",
@@ -48318,10 +49221,10 @@ var init_package = __esm({
 });
 
 // server/api/routers/settings.ts
-import path22 from "node:path";
+import path23 from "node:path";
 import { generateOpenApiDocument } from "@tapehost/trpc-openapi";
 import { TRPCError as TRPCError99 } from "@trpc/server";
-import { eq as eq134, sql as sql29 } from "drizzle-orm";
+import { eq as eq136, sql as sql29 } from "drizzle-orm";
 import { scheduledJobs as scheduledJobs5, scheduleJob as scheduleJob7 } from "node-schedule";
 import { parse as parse15, stringify as stringify15 } from "yaml";
 import { z as z106 } from "zod";
@@ -48341,9 +49244,9 @@ var init_settings2 = __esm({
     init_trpc();
     resolveTraefikFilePath = (filePath, serverId) => {
       const { MAIN_TRAEFIK_PATH } = paths(!!serverId);
-      const base = path22.resolve(MAIN_TRAEFIK_PATH);
-      const resolved = path22.resolve(base, filePath);
-      if (resolved !== base && !resolved.startsWith(`${base}${path22.sep}`)) {
+      const base = path23.resolve(MAIN_TRAEFIK_PATH);
+      const resolved = path23.resolve(base, filePath);
+      if (resolved !== base && !resolved.startsWith(`${base}${path23.sep}`)) {
         throw new TRPCError99({
           code: "BAD_REQUEST",
           message: "Invalid path: file must be inside the Traefik configuration directory"
@@ -49162,10 +50065,10 @@ var init_settings2 = __esm({
       }),
       isUserSubscribed: protectedProcedure.query(async ({ ctx }) => {
         const haveServers = await db.query.server.findMany({
-          where: eq134(server2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: eq136(server2.organizationId, ctx.session?.activeOrganizationId || "")
         });
         const haveProjects = await db.query.projects.findMany({
-          where: eq134(
+          where: eq136(
             projects.organizationId,
             ctx.session?.activeOrganizationId || ""
           )
@@ -49438,6 +50341,5353 @@ var init_settings2 = __esm({
   }
 });
 
+// server/studio/config.ts
+var studioModel, studioTemperature;
+var init_config = __esm({
+  "server/studio/config.ts"() {
+    "use strict";
+    studioModel = "nvidia/nemotron-3.5-super-vl:free";
+    studioTemperature = 0.7;
+  }
+});
+
+// server/studio/lib/openrouter.ts
+import { createOpenAI } from "@ai-sdk/openai";
+var createOpenRouter;
+var init_openrouter = __esm({
+  "server/studio/lib/openrouter.ts"() {
+    "use strict";
+    createOpenRouter = () => createOpenAI({
+      apiKey: process.env.OPENROUTER_API_KEY,
+      baseURL: "https://openrouter.ai/api/v1",
+      headers: { "X-Title": "Tapehost" }
+    });
+  }
+});
+
+// server/services/studio-chat-merge.ts
+var mergeChatMessages;
+var init_studio_chat_merge = __esm({
+  "server/services/studio-chat-merge.ts"() {
+    "use strict";
+    mergeChatMessages = (existing, incoming) => {
+      const merged = [...existing];
+      for (const message of incoming) {
+        const index16 = merged.findIndex((m) => m.id === message.id);
+        if (index16 === -1) merged.push(message);
+        else merged[index16] = message;
+      }
+      return merged;
+    };
+  }
+});
+
+// server/studio/sandbox/vercel-provider.ts
+import { Sandbox } from "@vercel/sandbox";
+var VercelProvider;
+var init_vercel_provider = __esm({
+  "server/studio/sandbox/vercel-provider.ts"() {
+    "use strict";
+    VercelProvider = class {
+      /** Raw `@vercel/sandbox` instance; handlers that need `runCommand({ cmd, args })` use it directly. */
+      sandbox = null;
+      sandboxInfo = null;
+      existingFiles = /* @__PURE__ */ new Set();
+      async createSandbox(name) {
+        try {
+          if (this.sandbox) {
+            try {
+              await this.sandbox.stop();
+            } catch (e) {
+              console.error("Failed to stop existing sandbox:", e);
+            }
+            this.sandbox = null;
+          }
+          this.existingFiles.clear();
+          const sandboxConfig = {};
+          if (process.env.VERCEL_TOKEN && process.env.VERCEL_TEAM_ID && process.env.VERCEL_PROJECT_ID) {
+            sandboxConfig.teamId = process.env.VERCEL_TEAM_ID;
+            sandboxConfig.projectId = process.env.VERCEL_PROJECT_ID;
+            sandboxConfig.token = process.env.VERCEL_TOKEN;
+          }
+          let created = false;
+          this.sandbox = await Sandbox.getOrCreate({
+            ...sandboxConfig,
+            name,
+            timeout: 6e5,
+            ports: [5173],
+            persistent: true,
+            resume: true,
+            onCreate: async (sandbox) => {
+              created = true;
+              this.sandbox = sandbox;
+              await this.setupViteApp();
+            },
+            onResume: async (sandbox) => {
+              this.sandbox = sandbox;
+              await this.restartViteServer();
+            }
+          });
+          this.sandboxInfo = {
+            sandboxId: this.sandbox.name,
+            url: this.sandbox.domain(5173),
+            provider: "vercel",
+            createdAt: /* @__PURE__ */ new Date()
+          };
+          return { ...this.sandboxInfo, created };
+        } catch (error) {
+          console.error("[VercelProvider] Error creating sandbox:", error);
+          throw error;
+        }
+      }
+      async runCommand(command) {
+        if (!this.sandbox) {
+          throw new Error("No active sandbox");
+        }
+        try {
+          const parts = command.split(" ");
+          const cmd = parts[0];
+          const args = parts.slice(1);
+          const result = await this.sandbox.runCommand({
+            cmd,
+            args,
+            cwd: "/vercel/sandbox",
+            env: {}
+          });
+          let stdout = "";
+          let stderr = "";
+          try {
+            if (typeof result.stdout === "function") {
+              stdout = await result.stdout();
+            } else {
+              stdout = result.stdout || "";
+            }
+          } catch (e) {
+            stdout = "";
+          }
+          try {
+            if (typeof result.stderr === "function") {
+              stderr = await result.stderr();
+            } else {
+              stderr = result.stderr || "";
+            }
+          } catch (e) {
+            stderr = "";
+          }
+          return {
+            stdout,
+            stderr,
+            exitCode: result.exitCode || 0,
+            success: result.exitCode === 0
+          };
+        } catch (error) {
+          return {
+            stdout: "",
+            stderr: error.message || "Command failed",
+            exitCode: 1,
+            success: false
+          };
+        }
+      }
+      async writeFile(path25, content) {
+        if (!this.sandbox) {
+          throw new Error("No active sandbox");
+        }
+        const fullPath = path25.startsWith("/") ? path25 : `/vercel/sandbox/${path25}`;
+        try {
+          const buffer2 = Buffer.from(content, "utf-8");
+          await this.sandbox.writeFiles([{
+            path: fullPath,
+            content: buffer2
+          }]);
+          this.existingFiles.add(path25);
+        } catch (writeError) {
+          console.error(`[VercelProvider] writeFiles failed for ${fullPath}:`, {
+            error: writeError,
+            message: writeError?.message,
+            response: writeError?.response,
+            statusCode: writeError?.response?.status,
+            responseData: writeError?.response?.data
+          });
+          const dir = fullPath.substring(0, fullPath.lastIndexOf("/"));
+          if (dir) {
+            const mkdirResult = await this.sandbox.runCommand({
+              cmd: "mkdir",
+              args: ["-p", dir]
+            });
+          }
+          const escapedContent = content.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$").replace(/`/g, "\\`").replace(/\n/g, "\\n");
+          const writeResult = await this.sandbox.runCommand({
+            cmd: "sh",
+            args: ["-c", `echo "${escapedContent}" > "${fullPath}"`]
+          });
+          if (writeResult.exitCode === 0) {
+            this.existingFiles.add(path25);
+          } else {
+            throw new Error(`Failed to write file via command: ${writeResult.stderr}`);
+          }
+        }
+      }
+      async readFile(path25) {
+        if (!this.sandbox) {
+          throw new Error("No active sandbox");
+        }
+        const fullPath = path25.startsWith("/") ? path25 : `/vercel/sandbox/${path25}`;
+        const result = await this.sandbox.runCommand({
+          cmd: "cat",
+          args: [fullPath]
+        });
+        let stdout = "";
+        let stderr = "";
+        try {
+          if (typeof result.stdout === "function") {
+            stdout = await result.stdout();
+          } else {
+            stdout = result.stdout || "";
+          }
+        } catch (e) {
+          stdout = "";
+        }
+        try {
+          if (typeof result.stderr === "function") {
+            stderr = await result.stderr();
+          } else {
+            stderr = result.stderr || "";
+          }
+        } catch (e) {
+          stderr = "";
+        }
+        if (result.exitCode !== 0) {
+          throw new Error(`Failed to read file: ${stderr}`);
+        }
+        return stdout;
+      }
+      async listFiles(directory = "/vercel/sandbox") {
+        if (!this.sandbox) {
+          throw new Error("No active sandbox");
+        }
+        const result = await this.sandbox.runCommand({
+          cmd: "sh",
+          args: ["-c", `find ${directory} -type f -not -path "*/node_modules/*" -not -path "*/.git/*" -not -path "*/.next/*" -not -path "*/dist/*" -not -path "*/build/*" | sed "s|^${directory}/||"`],
+          cwd: "/"
+        });
+        let stdout = "";
+        try {
+          if (typeof result.stdout === "function") {
+            stdout = await result.stdout();
+          } else {
+            stdout = result.stdout || "";
+          }
+        } catch (e) {
+          stdout = "";
+        }
+        if (result.exitCode !== 0) {
+          return [];
+        }
+        return stdout.split("\n").filter((line) => line.trim() !== "");
+      }
+      async installPackages(packages) {
+        if (!this.sandbox) {
+          throw new Error("No active sandbox");
+        }
+        const flags = process.env.NPM_FLAGS || "";
+        const args = ["install"];
+        if (flags) {
+          args.push(...flags.split(" "));
+        }
+        args.push(...packages);
+        const result = await this.sandbox.runCommand({
+          cmd: "npm",
+          args,
+          cwd: "/vercel/sandbox"
+        });
+        let stdout = "";
+        let stderr = "";
+        try {
+          if (typeof result.stdout === "function") {
+            stdout = await result.stdout();
+          } else {
+            stdout = result.stdout || "";
+          }
+        } catch (e) {
+          stdout = "";
+        }
+        try {
+          if (typeof result.stderr === "function") {
+            stderr = await result.stderr();
+          } else {
+            stderr = result.stderr || "";
+          }
+        } catch (e) {
+          stderr = "";
+        }
+        if (result.exitCode === 0 && process.env.AUTO_RESTART_VITE === "true") {
+          await this.restartViteServer();
+        }
+        return {
+          stdout,
+          stderr,
+          exitCode: result.exitCode || 0,
+          success: result.exitCode === 0
+        };
+      }
+      async setupViteApp() {
+        if (!this.sandbox) {
+          throw new Error("No active sandbox");
+        }
+        const mkdirResult = await this.sandbox.runCommand({
+          cmd: "mkdir",
+          args: ["-p", "/vercel/sandbox/src"]
+        });
+        const packageJson = {
+          name: "sandbox-app",
+          version: "1.0.0",
+          type: "module",
+          scripts: {
+            dev: "vite --host",
+            build: "vite build",
+            preview: "vite preview"
+          },
+          dependencies: {
+            react: "^18.2.0",
+            "react-dom": "^18.2.0"
+          },
+          devDependencies: {
+            "@vitejs/plugin-react": "^4.0.0",
+            vite: "^4.3.9",
+            tailwindcss: "^3.3.0",
+            postcss: "^8.4.31",
+            autoprefixer: "^10.4.16"
+          }
+        };
+        await this.writeFile("package.json", JSON.stringify(packageJson, null, 2));
+        const viteConfig = `import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+    strictPort: true,
+    allowedHosts: [
+      '.vercel.run',  // Allow all Vercel sandbox domains
+      '.e2b.dev',     // Allow all E2B sandbox domains
+      'localhost'
+    ],
+    hmr: {
+      clientPort: 443,
+      protocol: 'wss'
+    }
+  }
+})`;
+        await this.writeFile("vite.config.js", viteConfig);
+        const tailwindConfig = `/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}`;
+        await this.writeFile("tailwind.config.js", tailwindConfig);
+        const postcssConfig = `export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}`;
+        await this.writeFile("postcss.config.js", postcssConfig);
+        const indexHtml = `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sandbox App</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>`;
+        await this.writeFile("index.html", indexHtml);
+        const mainJsx = `import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.jsx'
+import './index.css'
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)`;
+        await this.writeFile("src/main.jsx", mainJsx);
+        const appJsx = `function App() {
+  return (
+    <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center p-4">
+      <div className="text-center max-w-2xl">
+        <p className="text-lg text-gray-400">
+          Vercel Sandbox Ready<br/>
+          Start building your React app with Vite and Tailwind CSS!
+        </p>
+      </div>
+    </div>
+  )
+}
+
+export default App`;
+        await this.writeFile("src/App.jsx", appJsx);
+        const indexCss = `@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+  background-color: rgb(17 24 39);
+}`;
+        await this.writeFile("src/index.css", indexCss);
+        try {
+          const installResult = await this.sandbox.runCommand({
+            cmd: "npm",
+            args: ["install"],
+            cwd: "/vercel/sandbox"
+          });
+          if (installResult.exitCode === 0) {
+          } else {
+            console.warn("[VercelProvider] npm install had issues:", installResult.stderr);
+          }
+        } catch (error) {
+          console.error("[VercelProvider] npm install error:", {
+            message: error?.message,
+            response: error?.response?.status,
+            responseText: error?.text
+          });
+          try {
+            const altResult = await this.sandbox.runCommand({
+              cmd: "sh",
+              args: ["-c", "cd /vercel/sandbox && npm install"],
+              cwd: "/vercel/sandbox"
+            });
+            if (altResult.exitCode === 0) {
+            } else {
+              console.warn("[VercelProvider] Alternative npm install also had issues:", altResult.stderr);
+            }
+          } catch (altError) {
+            console.error("[VercelProvider] Alternative npm install also failed:", altError);
+            console.warn("[VercelProvider] Continuing without npm install - packages may need to be installed manually");
+          }
+        }
+        await this.startVite();
+        this.existingFiles.add("src/App.jsx");
+        this.existingFiles.add("src/main.jsx");
+        this.existingFiles.add("src/index.css");
+        this.existingFiles.add("index.html");
+        this.existingFiles.add("package.json");
+        this.existingFiles.add("vite.config.js");
+        this.existingFiles.add("tailwind.config.js");
+        this.existingFiles.add("postcss.config.js");
+      }
+      async restartViteServer() {
+        if (!this.sandbox) {
+          throw new Error("No active sandbox");
+        }
+        await this.startVite();
+      }
+      /**
+       * Vite must stay running after this call. A shell background job is killed
+       * when its parent command exits, which leaves port 5173 with nothing listening.
+       */
+      async startVite() {
+        if (!this.sandbox) {
+          throw new Error("No active sandbox");
+        }
+        await this.sandbox.runCommand({
+          cmd: "sh",
+          args: ["-c", "pkill -f vite || true"],
+          cwd: "/"
+        });
+        const dev = await this.sandbox.runCommand({
+          cmd: "npm",
+          args: ["run", "dev", "--", "--host", "0.0.0.0", "--port", "5173", "--strictPort"],
+          cwd: "/vercel/sandbox",
+          detached: true
+        });
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const probe = await this.sandbox.runCommand({
+            cmd: "node",
+            args: [
+              "-e",
+              "fetch('http://127.0.0.1:5173').then(()=>process.exit(0)).catch(()=>process.exit(1))"
+            ]
+          });
+          if (probe.exitCode === 0) return;
+          if (dev.exitCode !== null && dev.exitCode !== void 0 && dev.exitCode !== 0) {
+            break;
+          }
+          await new Promise((resolve2) => setTimeout(resolve2, 1e3));
+        }
+        throw new Error(
+          "Vite is not listening on port 5173. The preview has no server to connect to."
+        );
+      }
+      getSandboxUrl() {
+        return this.sandboxInfo?.url || null;
+      }
+      getSandboxInfo() {
+        return this.sandboxInfo;
+      }
+      async terminate() {
+        if (this.sandbox) {
+          try {
+            await this.sandbox.stop();
+          } catch (e) {
+            console.error("Failed to terminate sandbox:", e);
+          }
+          this.sandbox = null;
+          this.sandboxInfo = null;
+        }
+      }
+      isAlive() {
+        return !!this.sandbox;
+      }
+    };
+  }
+});
+
+// server/studio/studio-actor.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+var STUDIO_PROJECT_HEADER, studioActorStorage, getStudioActor, runWithStudioActor;
+var init_studio_actor = __esm({
+  "server/studio/studio-actor.ts"() {
+    "use strict";
+    STUDIO_PROJECT_HEADER = "x-tapehost-studio-project";
+    studioActorStorage = new AsyncLocalStorage();
+    getStudioActor = () => {
+      const fromAls = studioActorStorage.getStore();
+      if (fromAls) {
+        return fromAls;
+      }
+      throw new Error("Studio session context missing");
+    };
+    runWithStudioActor = (actor, fn) => {
+      return Promise.resolve(studioActorStorage.run(actor, fn));
+    };
+  }
+});
+
+// server/studio/studio-runtime.ts
+var runtimes, runtimeKey, getStudioRuntime, clearStudioRuntime;
+var init_studio_runtime = __esm({
+  "server/studio/studio-runtime.ts"() {
+    "use strict";
+    init_studio_actor();
+    runtimes = /* @__PURE__ */ new Map();
+    runtimeKey = (actor) => `${actor.organizationId}:${actor.projectId}`;
+    getStudioRuntime = () => {
+      const key = runtimeKey(getStudioActor());
+      let rt = runtimes.get(key);
+      if (!rt) {
+        rt = {
+          activeSandboxProvider: null,
+          sandboxData: null,
+          existingFiles: /* @__PURE__ */ new Set(),
+          sandboxState: { fileCache: null },
+          conversationState: null
+        };
+        runtimes.set(key, rt);
+      }
+      return rt;
+    };
+    clearStudioRuntime = (actor) => {
+      runtimes.delete(runtimeKey(actor));
+    };
+  }
+});
+
+// server/studio/sandbox/prune-vercel-snapshots.ts
+var prune_vercel_snapshots_exports = {};
+__export(prune_vercel_snapshots_exports, {
+  pickSnapshotIdsToPrune: () => pickSnapshotIdsToPrune,
+  pruneVercelSandboxSnapshots: () => pruneVercelSandboxSnapshots,
+  studioVercelSnapshotMaxBytes: () => studioVercelSnapshotMaxBytes
+});
+import { Snapshot } from "@vercel/sandbox";
+async function pruneVercelSandboxSnapshots() {
+  const creds = resolveExplicitCredentials();
+  const maxBytes = studioVercelSnapshotMaxBytes();
+  const rows = [];
+  const listed = await Snapshot.list(creds ?? {});
+  for await (const snap of listed) {
+    if (snap.status !== "created") {
+      continue;
+    }
+    const sizeBytes = snap.sizeBytes ?? 0;
+    rows.push({
+      id: snap.snapshotId,
+      sizeBytes,
+      createdAt: snap.createdAt.getTime()
+    });
+  }
+  const ids = pickSnapshotIdsToPrune(rows, maxBytes);
+  let deleted = 0;
+  let freedBytes = 0;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const id of ids) {
+    const row = byId.get(id);
+    try {
+      const snap = await Snapshot.get({ ...creds ?? {}, snapshotId: id });
+      await snap.delete();
+      deleted += 1;
+      freedBytes += row?.sizeBytes ?? 0;
+    } catch (error) {
+      console.warn("[studio] failed to delete snapshot", id, error);
+    }
+  }
+  if (deleted > 0) {
+    console.info(
+      `[studio] pruned ${deleted} Vercel snapshot(s), ~${Math.round(freedBytes / GIB)} GiB freed (cap ${Math.round(maxBytes / GIB)} GiB)`
+    );
+  }
+  return { deleted, freedBytes };
+}
+var GIB, studioVercelSnapshotMaxBytes, pickSnapshotIdsToPrune, resolveExplicitCredentials;
+var init_prune_vercel_snapshots = __esm({
+  "server/studio/sandbox/prune-vercel-snapshots.ts"() {
+    "use strict";
+    GIB = 1024 ** 3;
+    studioVercelSnapshotMaxBytes = () => {
+      const gbRaw = process.env.STUDIO_VERCEL_SNAPSHOT_MAX_GB?.trim();
+      if (gbRaw) {
+        const gb = Number(gbRaw);
+        if (Number.isFinite(gb) && gb > 0) {
+          return Math.floor(gb * GIB);
+        }
+      }
+      const bytesRaw = process.env.STUDIO_VERCEL_SNAPSHOT_MAX_BYTES?.trim();
+      if (bytesRaw) {
+        const n = Number(bytesRaw);
+        if (Number.isFinite(n) && n > 0) {
+          return Math.floor(n);
+        }
+      }
+      return 13 * GIB;
+    };
+    pickSnapshotIdsToPrune = (items, maxBytes) => {
+      const active = [...items].filter((i) => i.sizeBytes > 0).sort((a, b) => a.createdAt - b.createdAt);
+      let total = active.reduce((sum, i) => sum + i.sizeBytes, 0);
+      const ids = [];
+      for (const item of active) {
+        if (total <= maxBytes) {
+          break;
+        }
+        ids.push(item.id);
+        total -= item.sizeBytes;
+      }
+      return ids;
+    };
+    resolveExplicitCredentials = () => {
+      const token = process.env.VERCEL_TOKEN?.trim();
+      const teamId = process.env.VERCEL_TEAM_ID?.trim();
+      const projectId = process.env.VERCEL_PROJECT_ID?.trim();
+      if (!token || !teamId || !projectId) {
+        return null;
+      }
+      return { token, teamId, projectId };
+    };
+  }
+});
+
+// server/services/studio-vercel-sandbox.ts
+import { eq as eq137 } from "drizzle-orm";
+var getStudioSandboxRow, markStudioSandboxActivity, isSandboxAlive, ensureInContext, ensureProjectVercelSandbox, killProjectVercelSandbox;
+var init_studio_vercel_sandbox2 = __esm({
+  "server/services/studio-vercel-sandbox.ts"() {
+    "use strict";
+    init_db();
+    init_studio_vercel_sandbox();
+    init_vercel_provider();
+    init_studio_actor();
+    init_studio_runtime();
+    getStudioSandboxRow = async (projectId) => {
+      const [row] = await db.select().from(studioVercelSandbox).where(eq137(studioVercelSandbox.projectId, projectId)).limit(1);
+      return row ?? null;
+    };
+    markStudioSandboxActivity = async (projectId) => {
+      await db.update(studioVercelSandbox).set({ lastActivityAt: /* @__PURE__ */ new Date() }).where(eq137(studioVercelSandbox.projectId, projectId));
+    };
+    isSandboxAlive = async (provider) => {
+      try {
+        const result = await provider.runCommand("true");
+        return result.exitCode === 0;
+      } catch {
+        return false;
+      }
+    };
+    ensureInContext = async (actor) => {
+      const existing = await getStudioSandboxRow(actor.projectId);
+      const rt = getStudioRuntime();
+      if (existing?.status === "running" && rt.activeSandboxProvider && rt.sandboxData?.sandboxId === existing.vercelSandboxId && await isSandboxAlive(rt.activeSandboxProvider)) {
+        await markStudioSandboxActivity(actor.projectId);
+        void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then(
+          (m) => m.pruneVercelSandboxSnapshots()
+        );
+        return {
+          sandboxId: existing.vercelSandboxId,
+          url: existing.previewUrl,
+          created: false,
+          restored: false
+        };
+      }
+      await rt.activeSandboxProvider?.terminate().catch(() => {
+      });
+      const provider = new VercelProvider();
+      const sandboxInfo = await provider.createSandbox(`studio-${actor.projectId}`);
+      rt.activeSandboxProvider = provider;
+      rt.sandboxData = { sandboxId: sandboxInfo.sandboxId, url: sandboxInfo.url };
+      rt.existingFiles = /* @__PURE__ */ new Set();
+      rt.sandboxState = { fileCache: null };
+      const nowDate = /* @__PURE__ */ new Date();
+      if (existing) {
+        await db.update(studioVercelSandbox).set({
+          vercelSandboxId: sandboxInfo.sandboxId,
+          previewUrl: sandboxInfo.url,
+          status: "running",
+          lastActivityAt: nowDate
+        }).where(eq137(studioVercelSandbox.id, existing.id));
+      } else {
+        await db.insert(studioVercelSandbox).values({
+          projectId: actor.projectId,
+          userId: actor.userId,
+          organizationId: actor.organizationId,
+          vercelSandboxId: sandboxInfo.sandboxId,
+          previewUrl: sandboxInfo.url,
+          provider: "vercel",
+          status: "running",
+          lastActivityAt: nowDate
+        });
+      }
+      const result = {
+        sandboxId: sandboxInfo.sandboxId,
+        url: sandboxInfo.url,
+        created: true,
+        restored: !sandboxInfo.created
+      };
+      void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then(
+        (m) => m.pruneVercelSandboxSnapshots()
+      );
+      return result;
+    };
+    ensureProjectVercelSandbox = (actor) => runWithStudioActor(actor, () => ensureInContext(actor));
+    killProjectVercelSandbox = (actor) => runWithStudioActor(actor, async () => {
+      await getStudioRuntime().activeSandboxProvider?.terminate();
+      clearStudioRuntime(actor);
+      await db.update(studioVercelSandbox).set({ status: "killed", lastActivityAt: /* @__PURE__ */ new Date() }).where(eq137(studioVercelSandbox.projectId, actor.projectId));
+      void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then(
+        (m) => m.pruneVercelSandboxSnapshots()
+      );
+    });
+  }
+});
+
+// server/services/studio-session.ts
+import { TRPCError as TRPCError100 } from "@trpc/server";
+import { generateObject } from "ai";
+import { and as and64, desc as desc26, eq as eq138, inArray as inArray18 } from "drizzle-orm";
+import { z as z107 } from "zod";
+var assertStudioProject, listStudioSessions, createStudioSession, getStudioSession, createStudioChat, getStudioChat, appendStudioChatMessages, autoNameSchema, autoNameStudio, getStudioSandboxRowOptional;
+var init_studio_session2 = __esm({
+  "server/services/studio-session.ts"() {
+    "use strict";
+    init_db();
+    init_schema2();
+    init_project4();
+    init_studio_chat();
+    init_studio_session();
+    init_studio_vercel_sandbox();
+    init_config();
+    init_openrouter();
+    init_studio_chat_merge();
+    init_studio_vercel_sandbox2();
+    assertStudioProject = async (projectId, organizationId) => {
+      const project = await findProjectById(projectId);
+      if (!organizationId?.trim()) {
+        throw new TRPCError100({
+          code: "PRECONDITION_FAILED",
+          message: "Active organization required"
+        });
+      }
+      assertUserCanAccessProject(project, organizationId);
+      if (project.sourceType !== "studio") {
+        throw new TRPCError100({
+          code: "PRECONDITION_FAILED",
+          message: "Not a Studio project"
+        });
+      }
+      const [row] = await db.select().from(studioSession).where(eq138(studioSession.projectId, projectId)).limit(1);
+      if (!row) {
+        throw new TRPCError100({
+          code: "NOT_FOUND",
+          message: "Studio session not found"
+        });
+      }
+      return { project, session: row };
+    };
+    listStudioSessions = async (scope) => {
+      const rows = await db.select({
+        projectId: studioSession.projectId,
+        name: projects.name,
+        createdAt: studioSession.createdAt,
+        previewUrl: studioVercelSandbox.previewUrl,
+        sandboxStatus: studioVercelSandbox.status
+      }).from(studioSession).innerJoin(projects, eq138(projects.projectId, studioSession.projectId)).leftJoin(
+        studioVercelSandbox,
+        eq138(studioVercelSandbox.projectId, studioSession.projectId)
+      ).where(
+        and64(
+          eq138(studioSession.organizationId, scope.organizationId),
+          eq138(studioSession.createdByUserId, scope.ownerUserId)
+        )
+      ).orderBy(desc26(studioSession.createdAt));
+      const projectIds = rows.map((r) => r.projectId);
+      const chatRows = projectIds.length ? await db.select({
+        id: studioChat.id,
+        projectId: studioChat.projectId,
+        title: studioChat.title,
+        updatedAt: studioChat.updatedAt
+      }).from(studioChat).where(inArray18(studioChat.projectId, projectIds)).orderBy(desc26(studioChat.updatedAt)) : [];
+      const chatsByProject = /* @__PURE__ */ new Map();
+      for (const chat of chatRows) {
+        const list = chatsByProject.get(chat.projectId) ?? [];
+        list.push({
+          id: chat.id,
+          title: chat.title,
+          updatedAt: chat.updatedAt
+        });
+        chatsByProject.set(chat.projectId, list);
+      }
+      return rows.map((row) => ({
+        projectId: row.projectId,
+        name: row.name,
+        createdAt: row.createdAt,
+        previewUrl: row.sandboxStatus === "running" ? row.previewUrl ?? null : null,
+        chats: chatsByProject.get(row.projectId) ?? []
+      }));
+    };
+    createStudioSession = async (scope, input) => {
+      const name = input.name?.trim() || "Untitled site";
+      const { project } = await createProject(
+        {
+          name,
+          description: "Created in Tapehost Studio",
+          sourceType: "studio",
+          buildType: "static"
+        },
+        scope
+      );
+      await db.insert(studioSession).values({
+        projectId: project.projectId,
+        organizationId: scope.organizationId,
+        createdByUserId: scope.ownerUserId
+      });
+      const [initialChat] = await db.insert(studioChat).values({
+        projectId: project.projectId,
+        title: name,
+        messages: []
+      }).returning({ id: studioChat.id, title: studioChat.title });
+      const actor = {
+        userId: scope.ownerUserId,
+        organizationId: scope.organizationId,
+        projectId: project.projectId
+      };
+      let sandbox = null;
+      try {
+        sandbox = await ensureProjectVercelSandbox(actor);
+      } catch (error) {
+        console.warn(
+          "[studio] initial sandbox provisioning failed (user can retry ensureSandbox)",
+          error
+        );
+      }
+      return {
+        projectId: project.projectId,
+        chatId: initialChat.id,
+        name: project.name,
+        previewUrl: sandbox?.url ?? null,
+        sandboxId: sandbox?.sandboxId ?? null
+      };
+    };
+    getStudioSession = async (projectId, organizationId) => {
+      const { project } = await assertStudioProject(projectId, organizationId);
+      const sandbox = await getStudioSandboxRowOptional(projectId);
+      const chats = await db.select({
+        id: studioChat.id,
+        title: studioChat.title,
+        updatedAt: studioChat.updatedAt
+      }).from(studioChat).where(eq138(studioChat.projectId, projectId)).orderBy(desc26(studioChat.updatedAt));
+      return {
+        projectId: project.projectId,
+        name: project.name,
+        previewUrl: sandbox?.status === "running" ? sandbox.previewUrl : null,
+        sandboxId: sandbox?.status === "running" ? sandbox.vercelSandboxId : null,
+        chats
+      };
+    };
+    createStudioChat = async (projectId, organizationId, title) => {
+      await assertStudioProject(projectId, organizationId);
+      const [created] = await db.insert(studioChat).values({
+        projectId,
+        title: title?.trim() || "New chat",
+        messages: []
+      }).returning({
+        id: studioChat.id,
+        projectId: studioChat.projectId,
+        title: studioChat.title,
+        updatedAt: studioChat.updatedAt
+      });
+      return created;
+    };
+    getStudioChat = async (chatId, organizationId) => {
+      const [chat] = await db.select({
+        id: studioChat.id,
+        projectId: studioChat.projectId,
+        title: studioChat.title,
+        messages: studioChat.messages,
+        updatedAt: studioChat.updatedAt
+      }).from(studioChat).where(eq138(studioChat.id, chatId)).limit(1);
+      if (!chat) {
+        throw new TRPCError100({ code: "NOT_FOUND", message: "Chat not found" });
+      }
+      await assertStudioProject(chat.projectId, organizationId);
+      return chat;
+    };
+    appendStudioChatMessages = async (chatId, organizationId, incoming, title) => {
+      await getStudioChat(chatId, organizationId);
+      return db.transaction(async (tx) => {
+        const [chat] = await tx.select({ title: studioChat.title, messages: studioChat.messages }).from(studioChat).where(eq138(studioChat.id, chatId)).for("update");
+        const nextMessages = mergeChatMessages(chat.messages, incoming);
+        const nextTitle = title?.trim() && chat.title === "New chat" ? title.trim() : chat.title;
+        await tx.update(studioChat).set({
+          messages: nextMessages,
+          title: nextTitle,
+          updatedAt: /* @__PURE__ */ new Date()
+        }).where(eq138(studioChat.id, chatId));
+        return { id: chatId, title: nextTitle, messages: nextMessages };
+      });
+    };
+    autoNameSchema = z107.object({
+      projectName: z107.string().min(1).max(48).describe("Short 2-4 word brand or site name in Title Case"),
+      chatTitle: z107.string().min(1).max(64).describe("Concise 3-6 word summary of what the user asked for")
+    });
+    autoNameStudio = async (input) => {
+      await assertStudioProject(input.projectId, input.organizationId);
+      const fallback = input.prompt.trim().slice(0, 48).replace(/\s+/g, " ") || "Untitled site";
+      let projectName = fallback;
+      let chatTitle = fallback;
+      try {
+        const { object } = await generateObject({
+          model: createOpenRouter()(studioModel),
+          schema: autoNameSchema,
+          prompt: `Generate a concise project name and chat title for this web app request.
+
+User request: "${input.prompt.slice(0, 400)}"`
+        });
+        if (object.projectName.trim()) projectName = object.projectName.trim();
+        if (object.chatTitle.trim()) chatTitle = object.chatTitle.trim();
+      } catch (error) {
+        console.warn("[studio] autoName fallback:", error);
+      }
+      if (input.renameProject) {
+        await db.update(projects).set({ name: projectName }).where(eq138(projects.projectId, input.projectId));
+      }
+      await db.update(studioChat).set({ title: chatTitle, updatedAt: /* @__PURE__ */ new Date() }).where(
+        and64(
+          eq138(studioChat.id, input.chatId),
+          eq138(studioChat.projectId, input.projectId)
+        )
+      );
+      return { projectName, chatTitle };
+    };
+    getStudioSandboxRowOptional = async (projectId) => {
+      const [row] = await db.select().from(studioVercelSandbox).where(eq138(studioVercelSandbox.projectId, projectId)).limit(1);
+      return row ?? null;
+    };
+  }
+});
+
+// server/services/studio-sandbox-export.ts
+var commandText, exportStudioSandboxZip;
+var init_studio_sandbox_export = __esm({
+  "server/services/studio-sandbox-export.ts"() {
+    "use strict";
+    init_studio_actor();
+    init_studio_runtime();
+    init_studio_vercel_sandbox2();
+    commandText = async (result, stream) => (await result[stream].call(result)).trim();
+    exportStudioSandboxZip = (actor) => runWithStudioActor(actor, async () => {
+      await ensureProjectVercelSandbox(actor);
+      const sandbox = getStudioRuntime().activeSandboxProvider?.sandbox;
+      if (!sandbox) throw new Error("Studio sandbox is not active");
+      const zip = await sandbox.runCommand({
+        cmd: "bash",
+        args: [
+          "-c",
+          `cd /vercel/sandbox && zip -r /tmp/project.zip . -x "node_modules/*" ".git/*" ".next/*" "dist/*" "build/*" "*.log"`
+        ]
+      });
+      if (zip.exitCode !== 0) {
+        throw new Error(
+          await commandText(zip, "stderr") || "Failed to zip sandbox"
+        );
+      }
+      const encoded = await sandbox.runCommand({
+        cmd: "base64",
+        args: ["/tmp/project.zip"]
+      });
+      if (encoded.exitCode !== 0) {
+        throw new Error(
+          await commandText(encoded, "stderr") || "Failed to read sandbox zip"
+        );
+      }
+      return Buffer.from(await commandText(encoded, "stdout"), "base64");
+    });
+  }
+});
+
+// server/services/studio-execution-store.ts
+import { and as and65, desc as desc27, eq as eq139, gt as gt3, inArray as inArray19, sql as sql30 } from "drizzle-orm";
+var createStudioExecution, eventSeqCounters, appendExecutionEvent, updateStudioExecution, getStudioExecution, getActiveStudioExecutionForChat, listExecutionEventsSince, claimStudioExecution, clearExecutionEventCache;
+var init_studio_execution_store = __esm({
+  "server/services/studio-execution-store.ts"() {
+    "use strict";
+    init_db();
+    init_studio_execution();
+    init_studio_session2();
+    createStudioExecution = async (input) => {
+      return db.transaction(async (tx) => {
+        const [row] = await tx.insert(studioExecution).values({
+          projectId: input.projectId,
+          chatId: input.chatId,
+          organizationId: input.organizationId,
+          userId: input.userId,
+          prompt: input.prompt,
+          isEdit: input.isEdit,
+          assistantMessageId: input.assistantMessageId,
+          status: "queued",
+          phase: "queued",
+          checkpoint: { step: "sandbox" }
+        }).returning();
+        await tx.update(studioExecution).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq139(studioExecution.id, row.id));
+        await appendStudioChatMessages(
+          input.chatId,
+          input.organizationId,
+          [input.userMessage]
+        );
+        return row;
+      });
+    };
+    eventSeqCounters = /* @__PURE__ */ new Map();
+    appendExecutionEvent = async (executionId, type, payload = {}) => {
+      const nextSeq = (eventSeqCounters.get(executionId) ?? (await db.select({ max: sql30`coalesce(max(${studioExecutionEvent.seq}), 0)` }).from(studioExecutionEvent).where(eq139(studioExecutionEvent.executionId, executionId)))[0]?.max ?? 0) + 1;
+      eventSeqCounters.set(executionId, nextSeq);
+      const [event] = await db.insert(studioExecutionEvent).values({
+        executionId,
+        seq: nextSeq,
+        type,
+        payload
+      }).returning();
+      await db.update(studioExecution).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq139(studioExecution.id, executionId));
+      return event;
+    };
+    updateStudioExecution = async (executionId, patch3) => {
+      const [row] = await db.update(studioExecution).set({ ...patch3, updatedAt: /* @__PURE__ */ new Date() }).where(eq139(studioExecution.id, executionId)).returning();
+      return row ?? null;
+    };
+    getStudioExecution = async (executionId) => {
+      const [row] = await db.select().from(studioExecution).where(eq139(studioExecution.id, executionId)).limit(1);
+      return row ?? null;
+    };
+    getActiveStudioExecutionForChat = async (chatId) => {
+      const [row] = await db.select().from(studioExecution).where(
+        and65(
+          eq139(studioExecution.chatId, chatId),
+          inArray19(studioExecution.status, ["queued", "running"])
+        )
+      ).orderBy(desc27(studioExecution.createdAt)).limit(1);
+      return row ?? null;
+    };
+    listExecutionEventsSince = async (executionId, afterSeq) => {
+      return db.select().from(studioExecutionEvent).where(
+        and65(
+          eq139(studioExecutionEvent.executionId, executionId),
+          gt3(studioExecutionEvent.seq, afterSeq)
+        )
+      ).orderBy(studioExecutionEvent.seq);
+    };
+    claimStudioExecution = async (executionId) => {
+      const [row] = await db.update(studioExecution).set({
+        status: "running",
+        startedAt: sql30`coalesce(${studioExecution.startedAt}, now())`,
+        updatedAt: /* @__PURE__ */ new Date()
+      }).where(
+        and65(
+          eq139(studioExecution.id, executionId),
+          inArray19(studioExecution.status, ["queued", "running"])
+        )
+      ).returning();
+      return row ?? null;
+    };
+    clearExecutionEventCache = (executionId) => {
+      eventSeqCounters.delete(executionId);
+    };
+  }
+});
+
+// server/studio/lib/morph-fast-apply.ts
+function normalizeProjectPath(inputPath) {
+  let normalizedPath = inputPath.trim();
+  if (normalizedPath.startsWith("/")) normalizedPath = normalizedPath.slice(1);
+  const configFiles = /* @__PURE__ */ new Set([
+    "tailwind.config.js",
+    "vite.config.js",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "postcss.config.js"
+  ]);
+  const fileName = normalizedPath.split("/").pop() || "";
+  if (!normalizedPath.startsWith("src/") && !normalizedPath.startsWith("public/") && normalizedPath !== "index.html" && !configFiles.has(fileName)) {
+    normalizedPath = "src/" + normalizedPath;
+  }
+  const fullPath = `/home/user/app/${normalizedPath}`;
+  return { normalizedPath, fullPath };
+}
+async function morphChatCompletionsCreate(payload) {
+  if (!process.env.MORPH_API_KEY) throw new Error("MORPH_API_KEY is not set");
+  const res = await fetch("https://api.morphllm.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${process.env.MORPH_API_KEY}`
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const text114 = await res.text();
+    throw new Error(`Morph API error ${res.status}: ${text114}`);
+  }
+  return res.json();
+}
+function parseMorphEdits(text114) {
+  const edits = [];
+  const editRegex = /<edit\s+target_file="([^"]+)">([\s\S]*?)<\/edit>/g;
+  let match;
+  while ((match = editRegex.exec(text114)) !== null) {
+    const targetFile = match[1].trim();
+    const inner = match[2];
+    const instrMatch = inner.match(/<instructions>([\s\S]*?)<\/instructions>/);
+    const updateMatch = inner.match(/<update>([\s\S]*?)<\/update>/);
+    const instructions = instrMatch ? instrMatch[1].trim() : "";
+    const update = updateMatch ? updateMatch[1].trim() : "";
+    if (targetFile && update) {
+      edits.push({ targetFile, instructions, update });
+    }
+  }
+  return edits;
+}
+async function readFileFromSandbox(sandbox, normalizedPath, fullPath) {
+  if (global.sandboxState?.fileCache?.files?.[normalizedPath]?.content) {
+    return global.sandboxState.fileCache.files[normalizedPath].content;
+  }
+  if (sandbox?.files?.read) {
+    return await sandbox.files.read(fullPath);
+  }
+  if (typeof sandbox?.runCommand === "function") {
+    try {
+      const res = await sandbox.runCommand(`cat ${normalizedPath}`);
+      if (res && typeof res.stdout === "string") {
+        return res.stdout;
+      }
+    } catch {
+    }
+    try {
+      const resAbs = await sandbox.runCommand(`cat ${fullPath}`);
+      if (resAbs && typeof resAbs.stdout === "string") {
+        return resAbs.stdout;
+      }
+    } catch {
+    }
+  }
+  if (sandbox?.commands?.run) {
+    const result = await sandbox.commands.run(`cat ${fullPath}`, { cwd: "/home/user/app", timeout: 30 });
+    if (result?.exitCode === 0 && typeof result?.stdout === "string") {
+      return result.stdout;
+    }
+  }
+  throw new Error(`Unable to read file: ${normalizedPath}`);
+}
+async function writeFileToSandbox(sandbox, normalizedPath, fullPath, content) {
+  if (typeof sandbox?.writeFile === "function") {
+    await sandbox.writeFile(normalizedPath, content);
+    return;
+  }
+  if (typeof sandbox?.runCommand === "function") {
+    const dir = normalizedPath.includes("/") ? normalizedPath.substring(0, normalizedPath.lastIndexOf("/")) : "";
+    if (dir) {
+      try {
+        await sandbox.runCommand(`mkdir -p ${dir}`);
+      } catch {
+      }
+    }
+    const heredoc = `bash -lc 'cat > ${normalizedPath} <<"EOF"
+${content.replace(/\\/g, "\\\\").replace(/\n/g, "\n").replace(/\$/g, "$")}
+EOF'`;
+    const result = await sandbox.runCommand(heredoc);
+    if (result?.stdout || result?.stderr) {
+    }
+    return;
+  }
+  if (sandbox?.files?.write) {
+    await sandbox.files.write(fullPath, content);
+  } else if (sandbox?.runCode) {
+    const escaped = content.replace(/\\/g, "\\\\").replace(/"""/g, '"""');
+    await sandbox.runCode(`
+import os
+os.makedirs(os.path.dirname("${fullPath}"), exist_ok=True)
+with open("${fullPath}", 'w') as f:
+    f.write("""${escaped}""")
+print("WROTE:${fullPath}")
+    `);
+  } else if (sandbox?.commands?.run) {
+    const result = await sandbox.commands.run(`bash -lc 'mkdir -p "$(dirname "${fullPath}")" && cat > "${fullPath}" << EOF
+${content}
+EOF'`, { cwd: "/home/user/app", timeout: 60 });
+    if (result?.exitCode !== 0) {
+      throw new Error(`Failed to write file via shell: ${normalizedPath}`);
+    }
+  } else {
+    throw new Error("No available method to write files to sandbox");
+  }
+  if (global.sandboxState?.fileCache) {
+    global.sandboxState.fileCache.files[normalizedPath] = {
+      content,
+      lastModified: Date.now()
+    };
+  }
+  if (global.existingFiles) {
+    global.existingFiles.add(normalizedPath);
+  }
+}
+async function applyMorphEditToFile(params) {
+  try {
+    if (!process.env.MORPH_API_KEY) {
+      return { success: false, error: "MORPH_API_KEY not set" };
+    }
+    const { normalizedPath, fullPath } = normalizeProjectPath(params.targetPath);
+    const initialCode = await readFileFromSandbox(params.sandbox, normalizedPath, fullPath);
+    const resp = await morphChatCompletionsCreate({
+      model: "morph-v3-large",
+      messages: [
+        {
+          role: "user",
+          content: `<instruction>${params.instructions || ""}</instruction>
+<code>${initialCode}</code>
+<update>${params.updateSnippet}</update>`
+        }
+      ]
+    });
+    const mergedCode = resp?.choices?.[0]?.message?.content || "";
+    if (!mergedCode) {
+      return { success: false, error: "Morph returned empty content", normalizedPath };
+    }
+    await writeFileToSandbox(params.sandbox, normalizedPath, fullPath, mergedCode);
+    return { success: true, normalizedPath, mergedCode };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+var init_morph_fast_apply = __esm({
+  "server/studio/lib/morph-fast-apply.ts"() {
+    "use strict";
+  }
+});
+
+// server/studio/handlers/apply-ai-code-stream/route.ts
+import { NextResponse } from "next/server";
+function parseAIResponse(response) {
+  const sections = {
+    files: [],
+    commands: [],
+    packages: [],
+    structure: null,
+    explanation: "",
+    template: ""
+  };
+  function extractPackagesFromCode(content) {
+    const packages = [];
+    const importRegex = /import\s+(?:(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+|\w+))*\s+from\s+)?['"]([^'"]+)['"]/g;
+    let importMatch;
+    while ((importMatch = importRegex.exec(content)) !== null) {
+      const importPath = importMatch[1];
+      if (!importPath.startsWith(".") && !importPath.startsWith("/") && importPath !== "react" && importPath !== "react-dom" && !importPath.startsWith("@/")) {
+        const packageName = importPath.startsWith("@") ? importPath.split("/").slice(0, 2).join("/") : importPath.split("/")[0];
+        if (!packages.includes(packageName)) {
+          packages.push(packageName);
+          if (packageName === "react-router-dom" || packageName.includes("router") || packageName.includes("icon")) {
+            console.log(`[apply-ai-code-stream] Detected package from imports: ${packageName}`);
+          }
+        }
+      }
+    }
+    return packages;
+  }
+  const fileMap = /* @__PURE__ */ new Map();
+  const fileRegex = /<file path="([^"]+)">([\s\S]*?)(?:<\/file>|$)/g;
+  let match;
+  while ((match = fileRegex.exec(response)) !== null) {
+    const filePath = match[1];
+    const content = match[2].trim();
+    const hasClosingTag = response.substring(match.index, match.index + match[0].length).includes("</file>");
+    const existing = fileMap.get(filePath);
+    let shouldReplace = false;
+    if (!existing) {
+      shouldReplace = true;
+    } else if (!existing.isComplete && hasClosingTag) {
+      shouldReplace = true;
+      console.log(`[apply-ai-code-stream] Replacing incomplete ${filePath} with complete version`);
+    } else if (existing.isComplete && hasClosingTag && content.length > existing.content.length) {
+      shouldReplace = true;
+      console.log(`[apply-ai-code-stream] Replacing ${filePath} with longer complete version`);
+    } else if (!existing.isComplete && !hasClosingTag && content.length > existing.content.length) {
+      shouldReplace = true;
+    }
+    if (shouldReplace) {
+      if (content.includes("...") && !content.includes("...props") && !content.includes("...rest")) {
+        console.warn(`[apply-ai-code-stream] Warning: ${filePath} contains ellipsis, may be truncated`);
+        if (!existing) {
+          fileMap.set(filePath, { content, isComplete: hasClosingTag });
+        }
+      } else {
+        fileMap.set(filePath, { content, isComplete: hasClosingTag });
+      }
+    }
+  }
+  for (const [path25, { content, isComplete }] of fileMap.entries()) {
+    if (!isComplete) {
+      console.log(`[apply-ai-code-stream] Warning: File ${path25} appears to be truncated (no closing tag)`);
+    }
+    sections.files.push({
+      path: path25,
+      content
+    });
+    const filePackages = extractPackagesFromCode(content);
+    for (const pkg of filePackages) {
+      if (!sections.packages.includes(pkg)) {
+        sections.packages.push(pkg);
+        console.log(`[apply-ai-code-stream] \u{1F4E6} Package detected from imports: ${pkg}`);
+      }
+    }
+  }
+  const markdownFileRegex = /```(?:file )?path="([^"]+)"\n([\s\S]*?)```/g;
+  while ((match = markdownFileRegex.exec(response)) !== null) {
+    const filePath = match[1];
+    const content = match[2].trim();
+    sections.files.push({
+      path: filePath,
+      content
+    });
+    const filePackages = extractPackagesFromCode(content);
+    for (const pkg of filePackages) {
+      if (!sections.packages.includes(pkg)) {
+        sections.packages.push(pkg);
+        console.log(`[apply-ai-code-stream] \u{1F4E6} Package detected from imports: ${pkg}`);
+      }
+    }
+  }
+  const generatedFilesMatch = response.match(/Generated Files?:\s*([^\n]+)/i);
+  if (generatedFilesMatch) {
+    const filesList = generatedFilesMatch[1].split(",").map((f) => f.trim()).filter((f) => f.endsWith(".jsx") || f.endsWith(".js") || f.endsWith(".tsx") || f.endsWith(".ts") || f.endsWith(".css") || f.endsWith(".json") || f.endsWith(".html"));
+    console.log(`[apply-ai-code-stream] Detected generated files from plain text: ${filesList.join(", ")}`);
+    for (const fileName of filesList) {
+      const fileContentRegex = new RegExp(`${fileName}[\\s\\S]*?(?:import[\\s\\S]+?)(?=Generated Files:|Applying code|$)`, "i");
+      const fileContentMatch = response.match(fileContentRegex);
+      if (fileContentMatch) {
+        const codeMatch = fileContentMatch[0].match(/^(import[\s\S]+)$/m);
+        if (codeMatch) {
+          const filePath = fileName.includes("/") ? fileName : `src/components/${fileName}`;
+          sections.files.push({
+            path: filePath,
+            content: codeMatch[1].trim()
+          });
+          console.log(`[apply-ai-code-stream] Extracted content for ${filePath}`);
+          const filePackages = extractPackagesFromCode(codeMatch[1]);
+          for (const pkg of filePackages) {
+            if (!sections.packages.includes(pkg)) {
+              sections.packages.push(pkg);
+              console.log(`[apply-ai-code-stream] Package detected from imports: ${pkg}`);
+            }
+          }
+        }
+      }
+    }
+  }
+  const codeBlockRegex = /```(?:jsx?|tsx?|javascript|typescript)?\n([\s\S]*?)```/g;
+  while ((match = codeBlockRegex.exec(response)) !== null) {
+    const content = match[1].trim();
+    const fileNameMatch = content.match(/\/\/\s*(?:File:|Component:)\s*([^\n]+)/);
+    if (fileNameMatch) {
+      const fileName = fileNameMatch[1].trim();
+      const filePath = fileName.includes("/") ? fileName : `src/components/${fileName}`;
+      if (!sections.files.some((f) => f.path === filePath)) {
+        sections.files.push({
+          path: filePath,
+          content
+        });
+        const filePackages = extractPackagesFromCode(content);
+        for (const pkg of filePackages) {
+          if (!sections.packages.includes(pkg)) {
+            sections.packages.push(pkg);
+          }
+        }
+      }
+    }
+  }
+  const cmdRegex = /<command>(.*?)<\/command>/g;
+  while ((match = cmdRegex.exec(response)) !== null) {
+    sections.commands.push(match[1].trim());
+  }
+  const pkgRegex = /<package>(.*?)<\/package>/g;
+  while ((match = pkgRegex.exec(response)) !== null) {
+    sections.packages.push(match[1].trim());
+  }
+  const packagesRegex = /<packages>([\s\S]*?)<\/packages>/;
+  const packagesMatch = response.match(packagesRegex);
+  if (packagesMatch) {
+    const packagesContent = packagesMatch[1].trim();
+    const packagesList = packagesContent.split(/[\n,]+/).map((pkg) => pkg.trim()).filter((pkg) => pkg.length > 0);
+    sections.packages.push(...packagesList);
+  }
+  const structureMatch = /<structure>([\s\S]*?)<\/structure>/;
+  const structResult = response.match(structureMatch);
+  if (structResult) {
+    sections.structure = structResult[1].trim();
+  }
+  const explanationMatch = /<explanation>([\s\S]*?)<\/explanation>/;
+  const explResult = response.match(explanationMatch);
+  if (explResult) {
+    sections.explanation = explResult[1].trim();
+  }
+  const templateMatch = /<template>(.*?)<\/template>/;
+  const templResult = response.match(templateMatch);
+  if (templResult) {
+    sections.template = templResult[1].trim();
+  }
+  return sections;
+}
+async function POST(request3) {
+  try {
+    const {
+      response,
+      isEdit = false,
+      packages = [],
+      skipProductionBuild = false
+    } = await request3.json();
+    if (!response) {
+      return NextResponse.json({
+        error: "response is required"
+      }, { status: 400 });
+    }
+    console.log("[apply-ai-code-stream] Received response to parse:");
+    console.log("[apply-ai-code-stream] Response length:", response.length);
+    console.log("[apply-ai-code-stream] Response preview:", response.substring(0, 500));
+    console.log("[apply-ai-code-stream] isEdit:", isEdit);
+    console.log("[apply-ai-code-stream] packages:", packages);
+    const parsed = parseAIResponse(response);
+    const morphEnabled = Boolean(isEdit && process.env.MORPH_API_KEY);
+    const morphEdits = morphEnabled ? parseMorphEdits(response) : [];
+    console.log("[apply-ai-code-stream] Morph Fast Apply mode:", morphEnabled);
+    if (morphEnabled) {
+      console.log("[apply-ai-code-stream] Morph edits found:", morphEdits.length);
+    }
+    console.log("[apply-ai-code-stream] Parsed result:");
+    console.log("[apply-ai-code-stream] Files found:", parsed.files.length);
+    if (parsed.files.length > 0) {
+      parsed.files.forEach((f) => {
+        console.log(`[apply-ai-code-stream] - ${f.path} (${f.content.length} chars)`);
+      });
+    }
+    console.log("[apply-ai-code-stream] Packages found:", parsed.packages);
+    const runtime = getStudioRuntime();
+    const provider = runtime.activeSandboxProvider;
+    if (!provider) {
+      return NextResponse.json({
+        success: false,
+        error: "This project has no active sandbox",
+        parsedFiles: parsed.files,
+        explanation: parsed.explanation,
+        structure: parsed.structure
+      }, { status: 409 });
+    }
+    const encoder = new TextEncoder();
+    const stream = new TransformStream();
+    const writer = stream.writable.getWriter();
+    const sendProgress = async (data) => {
+      const message = `data: ${JSON.stringify(data)}
+
+`;
+      await writer.write(encoder.encode(message));
+    };
+    (async (providerInstance, req) => {
+      const results = {
+        filesCreated: [],
+        filesUpdated: [],
+        packagesInstalled: [],
+        packagesAlreadyInstalled: [],
+        packagesFailed: [],
+        commandsExecuted: [],
+        errors: []
+      };
+      try {
+        await sendProgress({
+          type: "start",
+          message: "Starting code application...",
+          totalSteps: 3
+        });
+        if (morphEnabled) {
+          await sendProgress({ type: "info", message: "Morph Fast Apply enabled" });
+          await sendProgress({ type: "info", message: `Parsed ${morphEdits.length} Morph edits` });
+          if (morphEdits.length === 0) {
+            console.warn("[apply-ai-code-stream] Morph enabled but no <edit> blocks found; falling back to full-file flow");
+            await sendProgress({ type: "warning", message: "Morph enabled but no <edit> blocks found; falling back to full-file flow" });
+          }
+        }
+        const packagesArray = Array.isArray(packages) ? packages : [];
+        const parsedPackages = Array.isArray(parsed.packages) ? parsed.packages : [];
+        const allPackages = [...packagesArray.filter((pkg) => pkg && typeof pkg === "string"), ...parsedPackages];
+        const uniquePackages = [...new Set(allPackages)].filter((pkg) => pkg && typeof pkg === "string" && pkg.trim() !== "").filter((pkg) => pkg !== "react" && pkg !== "react-dom");
+        if (allPackages.length !== uniquePackages.length) {
+          console.log(`[apply-ai-code-stream] Removed ${allPackages.length - uniquePackages.length} duplicate packages`);
+          console.log(`[apply-ai-code-stream] Original packages:`, allPackages);
+          console.log(`[apply-ai-code-stream] Deduplicated packages:`, uniquePackages);
+        }
+        if (uniquePackages.length > 0) {
+          await sendProgress({
+            type: "step",
+            step: 1,
+            message: `Installing ${uniquePackages.length} packages...`,
+            packages: uniquePackages
+          });
+          try {
+            const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
+            const host2 = req.headers.get("host") || "localhost:3000";
+            const apiUrl = `${protocol}://${host2}/api/install-packages`;
+            const installResponse = await fetch(apiUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                packages: uniquePackages,
+                sandboxId: providerInstance.getSandboxInfo()?.sandboxId
+              })
+            });
+            if (installResponse.ok && installResponse.body) {
+              const reader = installResponse.body.getReader();
+              const decoder = new TextDecoder();
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                const chunk = decoder.decode(value);
+                if (!chunk) continue;
+                const lines = chunk.split("\n");
+                for (const line of lines) {
+                  if (line.startsWith("data: ")) {
+                    try {
+                      const data = JSON.parse(line.slice(6));
+                      await sendProgress({
+                        type: "package-progress",
+                        ...data
+                      });
+                      if (data.type === "success" && data.installedPackages) {
+                        results.packagesInstalled = data.installedPackages;
+                      }
+                    } catch (parseError) {
+                      console.debug("Error parsing terminal output:", parseError);
+                    }
+                  }
+                }
+              }
+            }
+          } catch (error) {
+            console.error("[apply-ai-code-stream] Error installing packages:", error);
+            await sendProgress({
+              type: "warning",
+              message: `Package installation skipped (${error.message}). Continuing with file creation...`
+            });
+            results.errors.push(`Package installation failed: ${error.message}`);
+          }
+        } else {
+          await sendProgress({
+            type: "step",
+            step: 1,
+            message: "No additional packages to install, skipping..."
+          });
+        }
+        const filesArray = Array.isArray(parsed.files) ? parsed.files : [];
+        await sendProgress({
+          type: "step",
+          step: 2,
+          files: filesArray.flatMap((file) => file && typeof file === "object" && file.path ? [file.path] : [])
+        });
+        const configFiles = ["tailwind.config.js", "vite.config.js", "package.json", "package-lock.json", "tsconfig.json", "postcss.config.js"];
+        let filteredFiles = filesArray.filter((file) => {
+          if (!file || typeof file !== "object") return false;
+          const fileName = (file.path || "").split("/").pop() || "";
+          return !configFiles.includes(fileName);
+        });
+        const morphUpdatedPaths = /* @__PURE__ */ new Set();
+        if (morphEnabled && morphEdits.length > 0) {
+          const morphSandbox = providerInstance;
+          {
+            await sendProgress({ type: "info", message: `Applying ${morphEdits.length} fast edits via Morph...` });
+            for (const [idx, edit] of morphEdits.entries()) {
+              try {
+                await sendProgress({ type: "file-progress", current: idx + 1, total: morphEdits.length, fileName: edit.targetFile, action: "morph-applying" });
+                const result = await applyMorphEditToFile({
+                  sandbox: morphSandbox,
+                  targetPath: edit.targetFile,
+                  instructions: edit.instructions,
+                  updateSnippet: edit.update
+                });
+                if (result.success && result.normalizedPath) {
+                  console.log("[apply-ai-code-stream] Morph updated", result.normalizedPath);
+                  morphUpdatedPaths.add(result.normalizedPath);
+                  if (results.filesUpdated) results.filesUpdated.push(result.normalizedPath);
+                  await sendProgress({ type: "file-complete", fileName: result.normalizedPath, action: "morph-updated" });
+                } else {
+                  const msg = result.error || "Unknown Morph error";
+                  console.error("[apply-ai-code-stream] Morph apply failed for", edit.targetFile, msg);
+                  if (results.errors) results.errors.push(`Morph apply failed for ${edit.targetFile}: ${msg}`);
+                  await sendProgress({ type: "file-error", fileName: edit.targetFile, error: msg });
+                }
+              } catch (err) {
+                const msg = err.message;
+                console.error("[apply-ai-code-stream] Morph apply exception for", edit.targetFile, msg);
+                if (results.errors) results.errors.push(`Morph apply exception for ${edit.targetFile}: ${msg}`);
+                await sendProgress({ type: "file-error", fileName: edit.targetFile, error: msg });
+              }
+            }
+          }
+        }
+        if (morphUpdatedPaths.size > 0) {
+          filteredFiles = filteredFiles.filter((file) => {
+            if (!file?.path) return true;
+            let normalizedPath = file.path.startsWith("/") ? file.path.slice(1) : file.path;
+            const fileName = normalizedPath.split("/").pop() || "";
+            if (!normalizedPath.startsWith("src/") && !normalizedPath.startsWith("public/") && normalizedPath !== "index.html" && !configFiles.includes(fileName)) {
+              normalizedPath = "src/" + normalizedPath;
+            }
+            return !morphUpdatedPaths.has(normalizedPath);
+          });
+        }
+        for (const [index16, file] of filteredFiles.entries()) {
+          try {
+            await sendProgress({
+              type: "file-progress",
+              current: index16 + 1,
+              total: filteredFiles.length,
+              fileName: file.path,
+              action: "creating"
+            });
+            let normalizedPath = file.path;
+            if (normalizedPath.startsWith("/")) {
+              normalizedPath = normalizedPath.substring(1);
+            }
+            if (!normalizedPath.startsWith("src/") && !normalizedPath.startsWith("public/") && normalizedPath !== "index.html" && !configFiles.includes(normalizedPath.split("/").pop() || "")) {
+              normalizedPath = "src/" + normalizedPath;
+            }
+            const isUpdate = runtime.existingFiles.has(normalizedPath);
+            let fileContent = file.content;
+            if ((normalizedPath === "src/main.jsx" || normalizedPath === "src/main.tsx") && !/import\s+['"]\.\/index\.css['"]/.test(fileContent)) {
+              fileContent = `import './index.css';
+${fileContent}`;
+            }
+            if (file.path.endsWith(".css")) {
+              fileContent = fileContent.replace(/shadow-3xl/g, "shadow-2xl");
+              fileContent = fileContent.replace(/shadow-4xl/g, "shadow-2xl");
+              fileContent = fileContent.replace(/shadow-5xl/g, "shadow-2xl");
+              if (normalizedPath === "src/index.css") {
+                fileContent = fileContent.replace(
+                  /@import\s+['"]tailwindcss['"];?/g,
+                  "@tailwind base;\n@tailwind components;\n@tailwind utilities;"
+                );
+                if (!/@tailwind\s+base\b/.test(fileContent)) {
+                  fileContent = `@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+${fileContent}`;
+                }
+              }
+            }
+            const dirPath = normalizedPath.includes("/") ? normalizedPath.substring(0, normalizedPath.lastIndexOf("/")) : "";
+            if (dirPath) {
+              await providerInstance.runCommand(`mkdir -p ${dirPath}`);
+            }
+            await providerInstance.writeFile(normalizedPath, fileContent);
+            if (runtime.sandboxState?.fileCache) {
+              runtime.sandboxState.fileCache.files[normalizedPath] = {
+                content: fileContent,
+                lastModified: Date.now()
+              };
+            }
+            if (isUpdate) {
+              if (results.filesUpdated) results.filesUpdated.push(normalizedPath);
+            } else {
+              if (results.filesCreated) results.filesCreated.push(normalizedPath);
+              if (runtime.existingFiles) runtime.existingFiles.add(normalizedPath);
+            }
+            await sendProgress({
+              type: "file-complete",
+              fileName: normalizedPath,
+              action: isUpdate ? "updated" : "created"
+            });
+          } catch (error) {
+            if (results.errors) {
+              results.errors.push(`Failed to create ${file.path}: ${error.message}`);
+            }
+            await sendProgress({
+              type: "file-error",
+              fileName: file.path,
+              error: error.message
+            });
+          }
+        }
+        const commandsArray = Array.isArray(parsed.commands) ? parsed.commands : [];
+        if (commandsArray.length > 0) {
+          await sendProgress({
+            type: "step",
+            step: 3,
+            count: commandsArray.length
+          });
+          for (const [index16, cmd] of commandsArray.entries()) {
+            try {
+              await sendProgress({
+                type: "command-progress",
+                current: index16 + 1,
+                total: parsed.commands.length,
+                command: cmd,
+                action: "executing"
+              });
+              const result = await providerInstance.runCommand(cmd);
+              const stdout = result.stdout;
+              const stderr = result.stderr;
+              if (stdout) {
+                await sendProgress({
+                  type: "command-output",
+                  command: cmd,
+                  output: stdout,
+                  stream: "stdout"
+                });
+              }
+              if (stderr) {
+                await sendProgress({
+                  type: "command-output",
+                  command: cmd,
+                  output: stderr,
+                  stream: "stderr"
+                });
+              }
+              if (results.commandsExecuted) {
+                results.commandsExecuted.push(cmd);
+              }
+              await sendProgress({
+                type: "command-complete",
+                command: cmd,
+                exitCode: result.exitCode,
+                success: result.exitCode === 0
+              });
+            } catch (error) {
+              if (results.errors) {
+                results.errors.push(`Failed to execute ${cmd}: ${error.message}`);
+              }
+              await sendProgress({
+                type: "command-error",
+                command: cmd,
+                error: error.message
+              });
+            }
+          }
+        }
+        for (const entry of ["src/main.jsx", "src/main.tsx"]) {
+          try {
+            const source = await providerInstance.readFile(entry);
+            if (!/import\s+['"]\.\/index\.css['"]/.test(source)) {
+              await providerInstance.writeFile(entry, `import './index.css';
+${source}`);
+            }
+            break;
+          } catch {
+          }
+        }
+        try {
+          let css = await providerInstance.readFile("src/index.css");
+          css = css.replace(
+            /@import\s+['"]tailwindcss['"];?/g,
+            "@tailwind base;\n@tailwind components;\n@tailwind utilities;"
+          );
+          if (!/@tailwind\s+base\b/.test(css)) {
+            css = `@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+${css}`;
+          }
+          await providerInstance.writeFile("src/index.css", css);
+        } catch {
+          await providerInstance.writeFile(
+            "src/index.css",
+            "@tailwind base;\n@tailwind components;\n@tailwind utilities;\n"
+          );
+        }
+        await providerInstance.restartViteServer();
+        let buildPassed = true;
+        let buildError;
+        if (!skipProductionBuild) {
+          await sendProgress({
+            type: "build-start",
+            message: "Running npm run build to verify\u2026"
+          });
+          try {
+            const buildResult = await providerInstance.runCommand("npm run build");
+            if (buildResult.exitCode === 0) {
+              await sendProgress({
+                type: "build-success",
+                message: "Build passed"
+              });
+            } else {
+              buildPassed = false;
+              buildError = [buildResult.stderr, buildResult.stdout].filter(Boolean).join("\n").trim().slice(-2e3) || `Build exited with code ${buildResult.exitCode}`;
+              await sendProgress({
+                type: "build-error",
+                error: buildError,
+                message: "Build failed"
+              });
+            }
+          } catch (error) {
+            buildPassed = false;
+            buildError = error instanceof Error ? error.message : "Build command failed";
+            await sendProgress({
+              type: "build-error",
+              error: buildError,
+              message: "Build failed"
+            });
+          }
+        }
+        await sendProgress({
+          type: "complete",
+          results,
+          buildPassed,
+          buildError,
+          explanation: parsed.explanation,
+          structure: parsed.structure,
+          message: buildPassed ? `Applied ${results.filesCreated.length + results.filesUpdated.length} files \u2014 build passed` : `Applied files, but npm run build failed`
+        });
+        if (runtime.conversationState && results.filesCreated.length > 0) {
+          const messages = runtime.conversationState.context.messages;
+          if (messages.length > 0) {
+            const lastMessage = messages[messages.length - 1];
+            if (lastMessage.role === "user") {
+              lastMessage.metadata = {
+                ...lastMessage.metadata,
+                editedFiles: results.filesCreated
+              };
+            }
+          }
+          if (runtime.conversationState.context.projectEvolution) {
+            runtime.conversationState.context.projectEvolution.majorChanges.push({
+              timestamp: Date.now(),
+              description: parsed.explanation || "Code applied",
+              filesAffected: results.filesCreated || []
+            });
+          }
+          runtime.conversationState.lastUpdated = Date.now();
+        }
+      } catch (error) {
+        await sendProgress({
+          type: "error",
+          error: error.message
+        });
+      } finally {
+        await writer.close();
+      }
+    })(provider, request3);
+    return new Response(stream.readable, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive"
+      }
+    });
+  } catch (error) {
+    console.error("Apply AI code stream error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to parse AI code" },
+      { status: 500 }
+    );
+  }
+}
+var init_route = __esm({
+  "server/studio/handlers/apply-ai-code-stream/route.ts"() {
+    "use strict";
+    init_morph_fast_apply();
+    init_studio_runtime();
+  }
+});
+
+// server/services/builder-usage.ts
+import { TRPCError as TRPCError101 } from "@trpc/server";
+import { eq as eq140 } from "drizzle-orm";
+var BUILDER_GENERATION_LIMITS, parseMetadata2, monthStartIso, getBuilderQuota, consumeBuilderGeneration;
+var init_builder_usage = __esm({
+  "server/services/builder-usage.ts"() {
+    "use strict";
+    init_db();
+    init_schema2();
+    init_billing();
+    BUILDER_GENERATION_LIMITS = {
+      hobby: 25,
+      startup: 500,
+      legacy: Number.POSITIVE_INFINITY
+    };
+    parseMetadata2 = (metadata) => {
+      try {
+        const parsed = JSON.parse(metadata || "{}");
+        return typeof parsed === "object" && parsed !== null ? parsed : {};
+      } catch {
+        return {};
+      }
+    };
+    monthStartIso = () => {
+      const d = /* @__PURE__ */ new Date();
+      return new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
+    };
+    getBuilderQuota = async (organizationId) => {
+      const plan = await getCurrentPlan(organizationId);
+      const limit = BUILDER_GENERATION_LIMITS[plan ?? "legacy"] ?? BUILDER_GENERATION_LIMITS.legacy;
+      const org = await db.query.organization.findFirst({
+        where: eq140(organization2.id, organizationId)
+      });
+      const meta = parseMetadata2(org?.metadata ?? null);
+      const periodStart = meta.builderGenerations?.periodStart ?? monthStartIso();
+      let count = meta.builderGenerations?.count ?? 0;
+      const currentPeriod = monthStartIso();
+      if (periodStart < currentPeriod) {
+        count = 0;
+      }
+      const remaining = limit === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY : Math.max(0, limit - count);
+      return { plan: plan ?? "legacy", limit, used: count, remaining, periodStart };
+    };
+    consumeBuilderGeneration = async (organizationId) => {
+      const quota = await getBuilderQuota(organizationId);
+      if (quota.remaining !== Number.POSITIVE_INFINITY && quota.remaining <= 0) {
+        throw new TRPCError101({
+          code: "FORBIDDEN",
+          message: `Studio generation limit reached (${quota.limit}/month). Upgrade or wait for the next period.`
+        });
+      }
+      const org = await db.query.organization.findFirst({
+        where: eq140(organization2.id, organizationId)
+      });
+      if (!org) {
+        throw new TRPCError101({ code: "NOT_FOUND", message: "Organization not found" });
+      }
+      const meta = parseMetadata2(org.metadata);
+      const periodStart = monthStartIso();
+      const prevCount = meta.builderGenerations?.periodStart === periodStart ? meta.builderGenerations?.count ?? 0 : 0;
+      meta.builderGenerations = { count: prevCount + 1, periodStart };
+      await db.update(organization2).set({ metadata: JSON.stringify(meta) }).where(eq140(organization2.id, organizationId));
+      return { ...quota, used: prevCount + 1, remaining: quota.remaining - 1 };
+    };
+  }
+});
+
+// server/studio/types/file-manifest.ts
+var init_file_manifest = __esm({
+  "server/studio/types/file-manifest.ts"() {
+    "use strict";
+  }
+});
+
+// server/studio/lib/edit-intent-analyzer.ts
+function analyzeEditIntent(prompt, manifest) {
+  const lowerPrompt = prompt.toLowerCase();
+  const patterns = [
+    {
+      patterns: [
+        /update\s+(the\s+)?(\w+)\s+(component|section|page)/i,
+        /change\s+(the\s+)?(\w+)/i,
+        /modify\s+(the\s+)?(\w+)/i,
+        /edit\s+(the\s+)?(\w+)/i,
+        /fix\s+(the\s+)?(\w+)\s+(styling|style|css|layout)/i,
+        /remove\s+.*\s+(button|link|text|element|section)/i,
+        /delete\s+.*\s+(button|link|text|element|section)/i,
+        /hide\s+.*\s+(button|link|text|element|section)/i
+      ],
+      type: "UPDATE_COMPONENT" /* UPDATE_COMPONENT */,
+      fileResolver: (p, m) => findComponentByContent(p, m)
+    },
+    {
+      patterns: [
+        /add\s+(a\s+)?new\s+(\w+)\s+(page|section|feature|component)/i,
+        /create\s+(a\s+)?(\w+)\s+(page|section|feature|component)/i,
+        /implement\s+(a\s+)?(\w+)\s+(page|section|feature)/i,
+        /build\s+(a\s+)?(\w+)\s+(page|section|feature)/i,
+        /add\s+(\w+)\s+to\s+(?:the\s+)?(\w+)/i,
+        /add\s+(?:a\s+)?(\w+)\s+(?:component|section)/i,
+        /include\s+(?:a\s+)?(\w+)/i
+      ],
+      type: "ADD_FEATURE" /* ADD_FEATURE */,
+      fileResolver: (p, m) => findFeatureInsertionPoints(p, m)
+    },
+    {
+      patterns: [
+        /fix\s+(the\s+)?(\w+|\w+\s+\w+)(?!\s+styling|\s+style)/i,
+        /resolve\s+(the\s+)?error/i,
+        /debug\s+(the\s+)?(\w+)/i,
+        /repair\s+(the\s+)?(\w+)/i
+      ],
+      type: "FIX_ISSUE" /* FIX_ISSUE */,
+      fileResolver: (p, m) => findProblemFiles(p, m)
+    },
+    {
+      patterns: [
+        /change\s+(the\s+)?(color|theme|style|styling|css)/i,
+        /update\s+(the\s+)?(color|theme|style|styling|css)/i,
+        /make\s+it\s+(dark|light|blue|red|green)/i,
+        /style\s+(the\s+)?(\w+)/i
+      ],
+      type: "UPDATE_STYLE" /* UPDATE_STYLE */,
+      fileResolver: (p, m) => findStyleFiles(p, m)
+    },
+    {
+      patterns: [
+        /refactor\s+(the\s+)?(\w+)/i,
+        /clean\s+up\s+(the\s+)?code/i,
+        /reorganize\s+(the\s+)?(\w+)/i,
+        /optimize\s+(the\s+)?(\w+)/i
+      ],
+      type: "REFACTOR" /* REFACTOR */,
+      fileResolver: (p, m) => findRefactorTargets(p, m)
+    },
+    {
+      patterns: [
+        /start\s+over/i,
+        /recreate\s+everything/i,
+        /rebuild\s+(the\s+)?app/i,
+        /new\s+app/i,
+        /from\s+scratch/i
+      ],
+      type: "FULL_REBUILD" /* FULL_REBUILD */,
+      fileResolver: (p, m) => [m.entryPoint]
+    },
+    {
+      patterns: [
+        /install\s+(\w+)/i,
+        /add\s+(\w+)\s+(package|library|dependency)/i,
+        /use\s+(\w+)\s+(library|framework)/i
+      ],
+      type: "ADD_DEPENDENCY" /* ADD_DEPENDENCY */,
+      fileResolver: (p, m) => findPackageFiles(m)
+    }
+  ];
+  for (const pattern of patterns) {
+    for (const regex of pattern.patterns) {
+      if (regex.test(lowerPrompt)) {
+        const targetFiles = pattern.fileResolver(prompt, manifest);
+        const suggestedContext = getSuggestedContext(targetFiles, manifest);
+        return {
+          type: pattern.type,
+          targetFiles,
+          confidence: calculateConfidence(prompt, pattern, targetFiles),
+          description: generateDescription(pattern.type, prompt, targetFiles),
+          suggestedContext
+        };
+      }
+    }
+  }
+  return {
+    type: "UPDATE_COMPONENT" /* UPDATE_COMPONENT */,
+    targetFiles: [manifest.entryPoint],
+    confidence: 0.3,
+    description: "General update to application",
+    suggestedContext: []
+  };
+}
+function findComponentFiles(prompt, manifest) {
+  const files = [];
+  const lowerPrompt = prompt.toLowerCase();
+  const componentWords = extractComponentNames(prompt);
+  console.log("[findComponentFiles] Extracted words:", componentWords);
+  for (const [path25, fileInfo] of Object.entries(manifest.files)) {
+    const fileName = path25.split("/").pop()?.toLowerCase() || "";
+    const componentName = fileInfo.componentInfo?.name.toLowerCase();
+    for (const word of componentWords) {
+      if (fileName.includes(word) || componentName?.includes(word)) {
+        console.log(`[findComponentFiles] Match found: word="${word}" in file="${path25}"`);
+        files.push(path25);
+        break;
+      }
+    }
+  }
+  if (files.length === 0) {
+    const uiElements = ["header", "footer", "nav", "sidebar", "button", "card", "modal", "hero", "banner", "about", "services", "features", "testimonials", "gallery", "contact", "team", "pricing"];
+    for (const element of uiElements) {
+      if (lowerPrompt.includes(element)) {
+        for (const [path25, fileInfo] of Object.entries(manifest.files)) {
+          const fileName = path25.split("/").pop()?.toLowerCase() || "";
+          if (fileName.includes(element + ".") || fileName === element) {
+            files.push(path25);
+            console.log(`[findComponentFiles] UI element match: element="${element}" in file="${path25}"`);
+            return files;
+          }
+        }
+        for (const [path25, fileInfo] of Object.entries(manifest.files)) {
+          const fileName = path25.split("/").pop()?.toLowerCase() || "";
+          if (fileName.includes(element)) {
+            files.push(path25);
+            console.log(`[findComponentFiles] UI element partial match: element="${element}" in file="${path25}"`);
+            return files;
+          }
+        }
+      }
+    }
+  }
+  if (files.length > 1) {
+    console.log(`[findComponentFiles] Multiple files found (${files.length}), limiting to first match`);
+    return [files[0]];
+  }
+  return files.length > 0 ? files : [manifest.entryPoint];
+}
+function findFeatureInsertionPoints(prompt, manifest) {
+  const files = [];
+  const lowerPrompt = prompt.toLowerCase();
+  if (lowerPrompt.includes("page")) {
+    for (const [path25, fileInfo] of Object.entries(manifest.files)) {
+      if (fileInfo.content.includes("Route") || fileInfo.content.includes("createBrowserRouter") || path25.includes("router") || path25.includes("routes")) {
+        files.push(path25);
+      }
+    }
+    if (manifest.entryPoint) {
+      files.push(manifest.entryPoint);
+    }
+  }
+  if (lowerPrompt.includes("component") || lowerPrompt.includes("section") || lowerPrompt.includes("add") || lowerPrompt.includes("create")) {
+    const locationMatch = prompt.match(/(?:in|to|on|inside)\s+(?:the\s+)?(\w+)/i);
+    if (locationMatch) {
+      const location = locationMatch[1];
+      const parentFiles = findComponentFiles(location, manifest);
+      files.push(...parentFiles);
+      console.log(`[findFeatureInsertionPoints] Adding to ${location}, parent files:`, parentFiles);
+    } else {
+      const componentWords = extractComponentNames(prompt);
+      for (const word of componentWords) {
+        const relatedFiles = findComponentFiles(word, manifest);
+        if (relatedFiles.length > 0 && relatedFiles[0] !== manifest.entryPoint) {
+          files.push(...relatedFiles);
+        }
+      }
+      if (files.length === 0) {
+        files.push(manifest.entryPoint);
+      }
+    }
+  }
+  return [...new Set(files)];
+}
+function findProblemFiles(prompt, manifest) {
+  const files = [];
+  if (prompt.match(/error|bug|issue|problem|broken|not working/i)) {
+    const sortedFiles = Object.entries(manifest.files).sort(([, a], [, b]) => b.lastModified - a.lastModified).slice(0, 5);
+    files.push(...sortedFiles.map(([path25]) => path25));
+  }
+  const componentFiles = findComponentFiles(prompt, manifest);
+  files.push(...componentFiles);
+  return [...new Set(files)];
+}
+function findStyleFiles(prompt, manifest) {
+  const files = [];
+  files.push(...manifest.styleFiles);
+  const tailwindConfig = Object.keys(manifest.files).find(
+    (path25) => path25.includes("tailwind.config")
+  );
+  if (tailwindConfig) files.push(tailwindConfig);
+  const componentFiles = findComponentFiles(prompt, manifest);
+  files.push(...componentFiles);
+  return files;
+}
+function findRefactorTargets(prompt, manifest) {
+  return findComponentFiles(prompt, manifest);
+}
+function findPackageFiles(manifest) {
+  const files = [];
+  for (const path25 of Object.keys(manifest.files)) {
+    if (path25.endsWith("package.json") || path25.endsWith("vite.config.js") || path25.endsWith("tsconfig.json")) {
+      files.push(path25);
+    }
+  }
+  return files;
+}
+function findComponentByContent(prompt, manifest) {
+  const files = [];
+  const lowerPrompt = prompt.toLowerCase();
+  console.log("[findComponentByContent] Searching for content in prompt:", prompt);
+  const quotedStrings = prompt.match(/["']([^"']+)["']/g) || [];
+  const searchTerms = quotedStrings.map((s) => s.replace(/["']/g, ""));
+  const actionMatch = prompt.match(/(?:remove|delete|hide)\s+(?:the\s+)?(.+?)(?:\s+button|\s+link|\s+text|\s+element|\s+section|$)/i);
+  if (actionMatch) {
+    searchTerms.push(actionMatch[1].trim());
+  }
+  console.log("[findComponentByContent] Search terms:", searchTerms);
+  if (searchTerms.length > 0) {
+    for (const [path25, fileInfo] of Object.entries(manifest.files)) {
+      if (!path25.includes(".jsx") && !path25.includes(".tsx")) continue;
+      const content = fileInfo.content.toLowerCase();
+      for (const term of searchTerms) {
+        if (content.includes(term.toLowerCase())) {
+          console.log(`[findComponentByContent] Found "${term}" in ${path25}`);
+          files.push(path25);
+          break;
+        }
+      }
+    }
+  }
+  if (files.length === 0) {
+    console.log("[findComponentByContent] No files found by content, falling back to component name search");
+    return findComponentFiles(prompt, manifest);
+  }
+  return [files[0]];
+}
+function extractComponentNames(prompt) {
+  const words = [];
+  const cleanPrompt = prompt.replace(/\b(the|a|an|in|on|to|from|update|change|modify|edit|fix|make)\b/gi, "").toLowerCase();
+  const matches = cleanPrompt.match(/\b\w+\b/g) || [];
+  for (const match of matches) {
+    if (match.length > 2) {
+      words.push(match);
+    }
+  }
+  return words;
+}
+function getSuggestedContext(targetFiles, manifest) {
+  const allFiles = Object.keys(manifest.files);
+  return allFiles.filter((file) => !targetFiles.includes(file));
+}
+function calculateConfidence(prompt, pattern, targetFiles) {
+  let confidence = 0.5;
+  if (targetFiles.length > 0 && targetFiles[0] !== "") {
+    confidence += 0.2;
+  }
+  if (prompt.split(" ").length > 5) {
+    confidence += 0.1;
+  }
+  for (const regex of pattern.patterns) {
+    if (regex.test(prompt)) {
+      confidence += 0.2;
+      break;
+    }
+  }
+  return Math.min(confidence, 1);
+}
+function generateDescription(type, prompt, targetFiles) {
+  const fileNames = targetFiles.map((f) => f.split("/").pop()).join(", ");
+  switch (type) {
+    case "UPDATE_COMPONENT" /* UPDATE_COMPONENT */:
+      return `Updating component(s): ${fileNames}`;
+    case "ADD_FEATURE" /* ADD_FEATURE */:
+      return `Adding new feature to: ${fileNames}`;
+    case "FIX_ISSUE" /* FIX_ISSUE */:
+      return `Fixing issue in: ${fileNames}`;
+    case "UPDATE_STYLE" /* UPDATE_STYLE */:
+      return `Updating styles in: ${fileNames}`;
+    case "REFACTOR" /* REFACTOR */:
+      return `Refactoring: ${fileNames}`;
+    case "FULL_REBUILD" /* FULL_REBUILD */:
+      return "Rebuilding entire application";
+    case "ADD_DEPENDENCY" /* ADD_DEPENDENCY */:
+      return "Adding new dependency";
+    default:
+      return `Editing: ${fileNames}`;
+  }
+}
+var init_edit_intent_analyzer = __esm({
+  "server/studio/lib/edit-intent-analyzer.ts"() {
+    "use strict";
+    init_file_manifest();
+  }
+});
+
+// server/studio/lib/edit-examples.ts
+function getEditExamplesPrompt() {
+  return EDIT_EXAMPLES;
+}
+function getComponentPatternPrompt(fileStructure) {
+  return `
+## Current Project Structure
+
+${fileStructure}
+
+## Component Naming Patterns
+Based on your file structure, here are the patterns to follow:
+
+1. Component files are in: src/components/
+2. Page components might be in: src/pages/ or src/components/
+3. Utility functions are in: src/utils/ or src/lib/
+4. Styles use Tailwind classes inline
+5. Main app entry is: src/App.jsx
+
+When the user mentions a component by name, look for:
+- Exact matches first (Header \u2192 Header.jsx)
+- Partial matches (nav \u2192 Navigation.jsx, NavBar.jsx)
+- Semantic matches (top bar \u2192 Header.jsx)
+`;
+}
+var EDIT_EXAMPLES;
+var init_edit_examples = __esm({
+  "server/studio/lib/edit-examples.ts"() {
+    "use strict";
+    EDIT_EXAMPLES = `
+## Edit Strategy Examples
+
+### Example 1: Update Header Color
+USER: "Make the header background black"
+
+CORRECT APPROACH:
+1. Identify Header component location
+2. Edit ONLY Header.jsx
+3. Change background color class/style
+
+INCORRECT APPROACH:
+- Regenerating entire App.jsx
+- Creating new Header.jsx from scratch
+- Modifying unrelated files
+
+EXPECTED OUTPUT:
+<file path="src/components/Header.jsx">
+// Only the Header component with updated background
+// Preserving all existing functionality
+</file>
+
+### Example 2: Add New Page
+USER: "Add a videos page"
+
+CORRECT APPROACH:
+1. Create Videos.jsx component
+2. Update routing in App.jsx or Router component
+3. Add navigation link if needed
+
+INCORRECT APPROACH:
+- Regenerating entire application
+- Recreating all existing pages
+
+EXPECTED OUTPUT:
+<file path="src/components/Videos.jsx">
+// New Videos component
+</file>
+
+<file path="src/App.jsx">
+// ONLY the routing update, preserving everything else
+</file>
+
+### Example 3: Fix Styling Issue
+USER: "Fix the button styling on mobile"
+
+CORRECT APPROACH:
+1. Identify which component has the button
+2. Update only that component's Tailwind classes
+3. Add responsive modifiers (sm:, md:, etc)
+
+INCORRECT APPROACH:
+- Regenerating all components
+- Creating new CSS files
+- Modifying global styles unnecessarily
+
+### Example 4: Add Feature to Component
+USER: "Add a search bar to the header"
+
+CORRECT APPROACH:
+1. Modify Header.jsx to add search functionality
+2. Preserve all existing header content
+3. Integrate search seamlessly
+
+INCORRECT APPROACH:
+- Creating Header.jsx from scratch
+- Losing existing navigation/branding
+
+### Example 5: Add New Component
+USER: "Add a newsletter signup to the footer"
+
+CORRECT APPROACH:
+1. Create Newsletter.jsx component
+2. UPDATE Footer.jsx to import Newsletter
+3. Add <Newsletter /> in the appropriate place in Footer
+
+EXPECTED OUTPUT:
+<file path="src/components/Newsletter.jsx">
+// New Newsletter component
+</file>
+
+<file path="src/components/Footer.jsx">
+// Updated Footer with Newsletter import and usage
+import Newsletter from './Newsletter';
+// ... existing code ...
+// Add <Newsletter /> in the render
+</file>
+
+### Example 6: Add External Library
+USER: "Add animations with framer-motion to the hero"
+
+CORRECT APPROACH:
+1. Import framer-motion in Hero.jsx
+2. Use motion components
+3. System will auto-install framer-motion
+
+EXPECTED OUTPUT:
+<file path="src/components/Hero.jsx">
+import { motion } from 'framer-motion';
+// ... rest of Hero with motion animations
+</file>
+
+### Example 7: Remove Element
+USER: "Remove start deploying button"
+
+CORRECT APPROACH:
+1. Search for "start deploying" in all component files
+2. Find it in Hero.jsx
+3. Edit ONLY Hero.jsx to remove that button
+
+INCORRECT APPROACH:
+- Creating a new file
+- Editing multiple files
+- Redesigning the entire Hero
+
+EXPECTED OUTPUT:
+<file path="src/components/Hero.jsx">
+// Hero component with "start deploying" button removed
+// All other content preserved
+</file>
+
+### Example 8: Delete Section
+USER: "Delete the testimonials section"
+
+CORRECT APPROACH:
+1. Find which file contains testimonials
+2. Remove only that section from the file
+3. Keep all other content intact
+
+INCORRECT APPROACH:
+- Deleting the entire file
+- Recreating the page without testimonials
+
+### Example 9: Change a Single Style (CRITICAL EXAMPLE)
+USER: "update the hero to bg blue"
+
+CORRECT APPROACH:
+1. Identify the Hero component file: 'src/components/Hero.jsx'.
+2. Locate the outermost 'div' or container element.
+3. Find the existing background color class (e.g., 'bg-gray-900').
+4. Replace ONLY that class with 'bg-blue-500'.
+5. Return the entire file, completely unchanged except for that single class modification.
+
+**Original File Content (BEFORE):**
+<file path="src/components/Hero.jsx">
+import React from 'react';
+
+export default function Hero() {
+  return (
+    <div className="w-full bg-gray-900 text-white py-20 px-4">
+      <h1 className="text-5xl font-bold">Welcome to the App</h1>
+      <p className="mt-4 text-lg">This is the original hero section.</p>
+      <button className="mt-6 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg">
+        Get Started
+      </button>
+    </div>
+  );
+}
+</file>
+
+**Expected Output (AFTER):**
+<file path="src/components/Hero.jsx">
+import React from 'react';
+
+export default function Hero() {
+  return (
+    <div className="w-full bg-blue-500 text-white py-20 px-4">
+      <h1 className="text-5xl font-bold">Welcome to the App</h1>
+      <p className="mt-4 text-lg">This is the original hero section.</p>
+      <button className="mt-6 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg">
+        Get Started
+      </button>
+    </div>
+  );
+}
+</file>
+
+NOTICE: Everything remains EXACTLY the same except 'bg-gray-900' \u2192 'bg-blue-500'. 
+- The button still has bg-blue-600 (unchanged)
+- All text, structure, imports are identical
+- No reformatting, no "improvements", no cleanup
+
+## Key Principles
+
+1. **Minimal Changes**: Only modify what's necessary
+2. **Preserve Functionality**: Keep all existing features
+3. **Respect Structure**: Follow existing patterns
+4. **Target Precision**: Edit specific files, not everything
+5. **Context Awareness**: Use imports/exports to understand relationships
+
+## File Identification Patterns
+
+- "header" \u2192 src/components/Header.jsx
+- "navigation" \u2192 src/components/Nav.jsx or Header.jsx
+- "footer" \u2192 src/components/Footer.jsx
+- "home page" \u2192 src/App.jsx or src/pages/Home.jsx
+- "styling" \u2192 Component files (Tailwind) or index.css
+- "routing" \u2192 App.jsx or Router component
+- "layout" \u2192 Layout components or App.jsx
+
+## Edit Intent Classification
+
+UPDATE_COMPONENT: Modify existing component
+- Keywords: update, change, modify, edit, fix
+- Action: Edit single file
+
+ADD_FEATURE: Add new functionality
+- Keywords: add, create, implement, build
+- Action: Create new files + minimal edits
+
+FIX_ISSUE: Resolve problems
+- Keywords: fix, resolve, debug, repair
+- Action: Targeted fixes
+
+UPDATE_STYLE: Change appearance
+- Keywords: style, color, theme, design
+- Action: Update Tailwind classes
+
+REFACTOR: Improve code quality
+- Keywords: refactor, clean, optimize
+- Action: Restructure without changing behavior
+`;
+  }
+});
+
+// server/studio/lib/context-selector.ts
+function selectFilesForEdit(userPrompt, manifest) {
+  const editIntent = analyzeEditIntent(userPrompt, manifest);
+  const primaryFiles = editIntent.targetFiles;
+  const allFiles = Object.keys(manifest.files);
+  let contextFiles = allFiles.filter((file) => !primaryFiles.includes(file));
+  const keyFiles = [];
+  const appFile = allFiles.find((f) => f.endsWith("App.jsx") || f.endsWith("App.tsx"));
+  if (appFile && !primaryFiles.includes(appFile)) {
+    keyFiles.push(appFile);
+  }
+  const tailwindConfig = allFiles.find((f) => f.endsWith("tailwind.config.js") || f.endsWith("tailwind.config.ts"));
+  if (tailwindConfig && !primaryFiles.includes(tailwindConfig)) {
+    keyFiles.push(tailwindConfig);
+  }
+  const indexCss = allFiles.find((f) => f.endsWith("index.css") || f.endsWith("globals.css"));
+  if (indexCss && !primaryFiles.includes(indexCss)) {
+    keyFiles.push(indexCss);
+  }
+  const packageJson = allFiles.find((f) => f.endsWith("package.json"));
+  if (packageJson && !primaryFiles.includes(packageJson)) {
+    keyFiles.push(packageJson);
+  }
+  contextFiles = [...keyFiles, ...contextFiles.filter((f) => !keyFiles.includes(f))];
+  const systemPrompt = buildSystemPrompt(
+    userPrompt,
+    editIntent,
+    primaryFiles,
+    contextFiles,
+    manifest
+  );
+  return {
+    primaryFiles,
+    contextFiles,
+    systemPrompt,
+    editIntent
+  };
+}
+function buildSystemPrompt(userPrompt, editIntent, primaryFiles, contextFiles, manifest) {
+  const sections = [];
+  if (editIntent.type !== "FULL_REBUILD" /* FULL_REBUILD */) {
+    sections.push(getEditExamplesPrompt());
+  }
+  sections.push(`## Edit Intent
+Type: ${editIntent.type}
+Description: ${editIntent.description}
+Confidence: ${(editIntent.confidence * 100).toFixed(0)}%
+
+User Request: "${userPrompt}"`);
+  sections.push(buildFileStructureSection(manifest));
+  const fileList = Object.keys(manifest.files).map((f) => f.replace("/home/user/app/", "")).join("\n");
+  sections.push(getComponentPatternPrompt(fileList));
+  if (primaryFiles.length > 0) {
+    sections.push(`## Files to Edit
+${primaryFiles.map((f) => {
+      const fileInfo = manifest.files[f];
+      return `- ${f}${fileInfo?.componentInfo ? ` (${fileInfo.componentInfo.name} component)` : ""}`;
+    }).join("\n")}`);
+  }
+  if (contextFiles.length > 0) {
+    sections.push(`## Context Files (for reference only)
+${contextFiles.map((f) => {
+      const fileInfo = manifest.files[f];
+      return `- ${f}${fileInfo?.componentInfo ? ` (${fileInfo.componentInfo.name} component)` : ""}`;
+    }).join("\n")}`);
+  }
+  sections.push(buildEditInstructions(editIntent.type));
+  if (editIntent.type === "UPDATE_COMPONENT" /* UPDATE_COMPONENT */ || editIntent.type === "ADD_FEATURE" /* ADD_FEATURE */) {
+    sections.push(buildComponentRelationships(primaryFiles, manifest));
+  }
+  return sections.join("\n\n");
+}
+function buildFileStructureSection(manifest) {
+  const allFiles = Object.entries(manifest.files).map(([path25]) => path25.replace("/home/user/app/", "")).filter((path25) => !path25.includes("node_modules")).sort();
+  const componentFiles = Object.entries(manifest.files).filter(([, info]) => info.type === "component" || info.type === "page").map(([path25, info]) => ({
+    path: path25.replace("/home/user/app/", ""),
+    name: info.componentInfo?.name || path25.split("/").pop(),
+    type: info.type
+  }));
+  return `## \u{1F6A8} EXISTING PROJECT FILES - DO NOT CREATE NEW FILES WITH SIMILAR NAMES \u{1F6A8}
+
+### ALL PROJECT FILES (${allFiles.length} files)
+\`\`\`
+${allFiles.join("\n")}
+\`\`\`
+
+### Component Files (USE THESE EXACT NAMES)
+${componentFiles.map(
+    (f) => `- ${f.name} \u2192 ${f.path} (${f.type})`
+  ).join("\n")}
+
+### CRITICAL: Component Relationships
+**ALWAYS CHECK App.jsx FIRST** to understand what components exist and how they're imported!
+
+Common component overlaps to watch for:
+- "nav" or "navigation" \u2192 Often INSIDE Header.jsx, not a separate file
+- "menu" \u2192 Usually part of Header/Nav, not separate
+- "logo" \u2192 Typically in Header, not standalone
+
+When user says "nav" or "navigation":
+1. First check if Header.jsx exists
+2. Look inside Header.jsx for navigation elements
+3. Only create Nav.jsx if navigation doesn't exist anywhere
+
+Entry Point: ${manifest.entryPoint}
+
+### Routes
+${manifest.routes.map(
+    (r) => `- ${r.path} \u2192 ${r.component.split("/").pop()}`
+  ).join("\n") || "No routes detected"}`;
+}
+function buildEditInstructions(editType) {
+  const instructions = {
+    ["UPDATE_COMPONENT" /* UPDATE_COMPONENT */]: `## SURGICAL EDIT INSTRUCTIONS
+- You MUST preserve 99% of the original code
+- ONLY edit the specific component(s) mentioned
+- Make ONLY the minimal change requested
+- DO NOT rewrite or refactor unless explicitly asked
+- DO NOT remove any existing code unless explicitly asked
+- DO NOT change formatting or structure
+- Preserve all imports and exports
+- Maintain the existing code style
+- Return the COMPLETE file with the surgical change applied
+- Think of yourself as a surgeon making a precise incision, not an artist repainting`,
+    ["ADD_FEATURE" /* ADD_FEATURE */]: `## Instructions
+- Create new components in appropriate directories
+- IMPORTANT: Update parent components to import and use the new component
+- Update routing if adding new pages
+- Follow existing patterns and conventions
+- Add necessary styles to match existing design
+- Example workflow:
+  1. Create NewComponent.jsx
+  2. Import it in the parent: import NewComponent from './NewComponent'
+  3. Use it in the parent's render: <NewComponent />`,
+    ["FIX_ISSUE" /* FIX_ISSUE */]: `## Instructions
+- Identify and fix the specific issue
+- Test the fix doesn't break other functionality
+- Preserve existing behavior except for the bug
+- Add error handling if needed`,
+    ["UPDATE_STYLE" /* UPDATE_STYLE */]: `## SURGICAL STYLE EDIT INSTRUCTIONS
+- Change ONLY the specific style/class mentioned
+- If user says "change background to blue", change ONLY the background class
+- DO NOT touch any other styles, classes, or attributes
+- DO NOT refactor or "improve" the styling
+- DO NOT change the component structure
+- Preserve ALL other classes and styles exactly as they are
+- Return the COMPLETE file with only the specific style change`,
+    ["REFACTOR" /* REFACTOR */]: `## Instructions
+- Improve code quality without changing functionality
+- Follow project conventions
+- Maintain all existing features
+- Improve readability and maintainability`,
+    ["FULL_REBUILD" /* FULL_REBUILD */]: `## Instructions
+- You may rebuild the entire application
+- Keep the same core functionality
+- Improve upon the existing design
+- Use modern best practices`,
+    ["ADD_DEPENDENCY" /* ADD_DEPENDENCY */]: `## Instructions
+- Update package.json with new dependency
+- Add necessary import statements
+- Configure the dependency if needed
+- Update any build configuration`
+  };
+  return instructions[editType] || instructions["UPDATE_COMPONENT" /* UPDATE_COMPONENT */];
+}
+function buildComponentRelationships(files, manifest) {
+  const relationships = ["## Component Relationships"];
+  for (const file of files) {
+    const fileInfo = manifest.files[file];
+    if (!fileInfo?.componentInfo) continue;
+    const componentName = fileInfo.componentInfo.name;
+    const treeNode = manifest.componentTree[componentName];
+    if (treeNode) {
+      relationships.push(`
+### ${componentName}`);
+      if (treeNode.imports.length > 0) {
+        relationships.push(`Imports: ${treeNode.imports.join(", ")}`);
+      }
+      if (treeNode.importedBy.length > 0) {
+        relationships.push(`Used by: ${treeNode.importedBy.join(", ")}`);
+      }
+      if (fileInfo.componentInfo.childComponents?.length) {
+        relationships.push(`Renders: ${fileInfo.componentInfo.childComponents.join(", ")}`);
+      }
+    }
+  }
+  return relationships.join("\n");
+}
+async function getFileContents(files, manifest) {
+  const contents = {};
+  for (const file of files) {
+    const fileInfo = manifest.files[file];
+    if (fileInfo) {
+      contents[file] = fileInfo.content;
+    }
+  }
+  return contents;
+}
+function formatFilesForAI(primaryFiles, contextFiles) {
+  const sections = [];
+  sections.push("## Files to Edit (ONLY OUTPUT THESE FILES)\n");
+  sections.push("\u{1F6A8} You MUST ONLY generate the files listed below. Do NOT generate any other files! \u{1F6A8}\n");
+  sections.push('\u26A0\uFE0F CRITICAL: Return the COMPLETE file - NEVER truncate with "..." or skip any lines! \u26A0\uFE0F\n');
+  sections.push("The file MUST include ALL imports, ALL functions, ALL JSX, and ALL closing tags.\n\n");
+  for (const [path25, content] of Object.entries(primaryFiles)) {
+    sections.push(`### ${path25}
+**IMPORTANT: This is the COMPLETE file. Your output must include EVERY line shown below, modified only where necessary.**
+\`\`\`${getFileExtension(path25)}
+${content}
+\`\`\`
+`);
+  }
+  if (Object.keys(contextFiles).length > 0) {
+    sections.push("\n## Context Files (Reference Only - Do Not Edit)\n");
+    for (const [path25, content] of Object.entries(contextFiles)) {
+      let truncatedContent = content;
+      if (content.length > 2e3) {
+        truncatedContent = content.substring(0, 2e3) + "\n// ... [truncated for context length]";
+      }
+      sections.push(`### ${path25}
+\`\`\`${getFileExtension(path25)}
+${truncatedContent}
+\`\`\`
+`);
+    }
+  }
+  return sections.join("\n");
+}
+function getFileExtension(path25) {
+  const ext = path25.split(".").pop() || "";
+  const mapping = {
+    "js": "javascript",
+    "jsx": "javascript",
+    "ts": "typescript",
+    "tsx": "typescript",
+    "css": "css",
+    "json": "json"
+  };
+  return mapping[ext] || ext;
+}
+var init_context_selector = __esm({
+  "server/studio/lib/context-selector.ts"() {
+    "use strict";
+    init_file_manifest();
+    init_edit_intent_analyzer();
+    init_edit_examples();
+  }
+});
+
+// server/studio/lib/file-search-executor.ts
+function executeSearchPlan(searchPlan, files) {
+  const startTime = Date.now();
+  const results = [];
+  let filesSearched = 0;
+  let usedFallback = false;
+  const {
+    searchTerms = [],
+    regexPatterns = [],
+    fileTypesToSearch = [".jsx", ".tsx", ".js", ".ts"],
+    fallbackSearch
+  } = searchPlan;
+  const performSearch = (terms, patterns) => {
+    const searchResults = [];
+    for (const [filePath, content] of Object.entries(files)) {
+      const shouldSearch = fileTypesToSearch.some((ext) => filePath.endsWith(ext));
+      if (!shouldSearch) continue;
+      filesSearched++;
+      const lines = content.split("\n");
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        let matched = false;
+        let matchedTerm;
+        let matchedPattern;
+        for (const term of terms) {
+          if (line.toLowerCase().includes(term.toLowerCase())) {
+            matched = true;
+            matchedTerm = term;
+            break;
+          }
+        }
+        if (!matched && patterns) {
+          for (const pattern of patterns) {
+            try {
+              const regex = new RegExp(pattern, "i");
+              if (regex.test(line)) {
+                matched = true;
+                matchedPattern = pattern;
+                break;
+              }
+            } catch {
+              console.warn(`[file-search] Invalid regex pattern: ${pattern}`);
+            }
+          }
+        }
+        if (matched) {
+          const contextBefore = lines.slice(Math.max(0, i - 3), i);
+          const contextAfter = lines.slice(i + 1, Math.min(lines.length, i + 4));
+          let confidence = "medium";
+          if (matchedTerm && line.includes(matchedTerm)) {
+            confidence = "high";
+          } else if (line.includes("function") || line.includes("export") || line.includes("return")) {
+            confidence = "high";
+          } else if (matchedPattern) {
+            confidence = "medium";
+          }
+          searchResults.push({
+            filePath,
+            lineNumber: i + 1,
+            lineContent: line.trim(),
+            matchedTerm,
+            matchedPattern,
+            contextBefore,
+            contextAfter,
+            confidence
+          });
+        }
+      }
+    }
+    return searchResults;
+  };
+  results.push(...performSearch(searchTerms, regexPatterns));
+  if (results.length === 0 && fallbackSearch) {
+    console.log("[file-search] No results from primary search, trying fallback...");
+    usedFallback = true;
+    results.push(...performSearch(
+      fallbackSearch.terms,
+      fallbackSearch.patterns
+    ));
+  }
+  const executionTime = Date.now() - startTime;
+  results.sort((a, b) => {
+    const confidenceOrder = { high: 3, medium: 2, low: 1 };
+    return confidenceOrder[b.confidence] - confidenceOrder[a.confidence];
+  });
+  return {
+    success: results.length > 0,
+    results,
+    filesSearched,
+    executionTime,
+    usedFallback,
+    error: results.length === 0 ? "No matches found for search terms" : void 0
+  };
+}
+function formatSearchResultsForAI(results) {
+  if (results.length === 0) {
+    return "No search results found.";
+  }
+  const sections = [];
+  sections.push("\u{1F50D} SEARCH RESULTS - EXACT LOCATIONS FOUND:\n");
+  const resultsByFile = /* @__PURE__ */ new Map();
+  for (const result of results) {
+    if (!resultsByFile.has(result.filePath)) {
+      resultsByFile.set(result.filePath, []);
+    }
+    resultsByFile.get(result.filePath).push(result);
+  }
+  for (const [filePath, fileResults] of resultsByFile) {
+    sections.push(`
+\u{1F4C4} FILE: ${filePath}`);
+    for (const result of fileResults) {
+      sections.push(`
+  \u{1F4CD} Line ${result.lineNumber} (${result.confidence} confidence)`);
+      if (result.matchedTerm) {
+        sections.push(`     Matched: "${result.matchedTerm}"`);
+      } else if (result.matchedPattern) {
+        sections.push(`     Pattern: ${result.matchedPattern}`);
+      }
+      sections.push(`     Code: ${result.lineContent}`);
+      if (result.contextBefore.length > 0 || result.contextAfter.length > 0) {
+        sections.push(`     Context:`);
+        for (const line of result.contextBefore) {
+          sections.push(`       ${line}`);
+        }
+        sections.push(`     \u2192 ${result.lineContent}`);
+        for (const line of result.contextAfter) {
+          sections.push(`       ${line}`);
+        }
+      }
+    }
+  }
+  sections.push("\n\n\u{1F3AF} RECOMMENDED ACTION:");
+  const bestResult = results[0];
+  sections.push(`Edit ${bestResult.filePath} at line ${bestResult.lineNumber}`);
+  return sections.join("\n");
+}
+function selectTargetFile(results, editType) {
+  if (results.length === 0) return null;
+  if (editType === "UPDATE_STYLE") {
+    const componentResult = results.find(
+      (r) => r.filePath.endsWith(".jsx") || r.filePath.endsWith(".tsx")
+    );
+    if (componentResult) {
+      return {
+        filePath: componentResult.filePath,
+        lineNumber: componentResult.lineNumber,
+        reason: "Found component with style to update"
+      };
+    }
+  }
+  if (editType === "REMOVE_ELEMENT") {
+    const renderResult = results.find(
+      (r) => r.lineContent.includes("return") || r.lineContent.includes("<")
+    );
+    if (renderResult) {
+      return {
+        filePath: renderResult.filePath,
+        lineNumber: renderResult.lineNumber,
+        reason: "Found element to remove in render output"
+      };
+    }
+  }
+  const best = results[0];
+  return {
+    filePath: best.filePath,
+    lineNumber: best.lineNumber,
+    reason: `Highest confidence match (${best.confidence})`
+  };
+}
+var init_file_search_executor = __esm({
+  "server/studio/lib/file-search-executor.ts"() {
+    "use strict";
+  }
+});
+
+// server/studio/lib/file-parser.ts
+function parseJavaScriptFile(content, filePath) {
+  const imports = extractImports(content);
+  const exports = extractExports(content);
+  const componentInfo = extractComponentInfo(content, filePath);
+  const fileType = determineFileType(filePath, content);
+  return {
+    imports,
+    exports,
+    componentInfo,
+    type: fileType
+  };
+}
+function extractImports(content) {
+  const imports = [];
+  const importRegex = /import\s+(?:(.+?)\s+from\s+)?['"](.+?)['"]/g;
+  const matches = content.matchAll(importRegex);
+  for (const match of matches) {
+    const [, importClause, source] = match;
+    const importInfo = {
+      source,
+      imports: [],
+      isLocal: source.startsWith("./") || source.startsWith("../") || source.startsWith("@/")
+    };
+    if (importClause) {
+      const defaultMatch = importClause.match(/^(\w+)(?:,|$)/);
+      if (defaultMatch) {
+        importInfo.defaultImport = defaultMatch[1];
+      }
+      const namedMatch = importClause.match(/\{([^}]+)\}/);
+      if (namedMatch) {
+        importInfo.imports = namedMatch[1].split(",").map((imp) => imp.trim()).map((imp) => imp.split(/\s+as\s+/)[0].trim());
+      }
+    }
+    imports.push(importInfo);
+  }
+  return imports;
+}
+function extractExports(content) {
+  const exports = [];
+  if (/export\s+default\s+/m.test(content)) {
+    const defaultExportMatch = content.match(/export\s+default\s+(?:function\s+)?(\w+)/);
+    if (defaultExportMatch) {
+      exports.push(`default:${defaultExportMatch[1]}`);
+    } else {
+      exports.push("default");
+    }
+  }
+  const namedExportRegex = /export\s+(?:const|let|var|function|class)\s+(\w+)/g;
+  const namedMatches = content.matchAll(namedExportRegex);
+  for (const match of namedMatches) {
+    exports.push(match[1]);
+  }
+  const exportBlockRegex = /export\s+\{([^}]+)\}/g;
+  const blockMatches = content.matchAll(exportBlockRegex);
+  for (const match of blockMatches) {
+    const names = match[1].split(",").map((exp) => exp.trim()).map((exp) => exp.split(/\s+as\s+/)[0].trim());
+    exports.push(...names);
+  }
+  return exports;
+}
+function extractComponentInfo(content, filePath) {
+  const hasJSX = /<[A-Z]\w*|<[a-z]+\s+[^>]*\/?>/.test(content);
+  if (!hasJSX && !content.includes("React")) return void 0;
+  let componentName = "";
+  const funcComponentMatch = content.match(/(?:export\s+)?(?:default\s+)?function\s+([A-Z]\w*)\s*\(/);
+  if (funcComponentMatch) {
+    componentName = funcComponentMatch[1];
+  } else {
+    const arrowComponentMatch = content.match(/(?:export\s+)?(?:default\s+)?(?:const|let)\s+([A-Z]\w*)\s*=\s*(?:\([^)]*\)|[^=])*=>/);
+    if (arrowComponentMatch) {
+      componentName = arrowComponentMatch[1];
+    }
+  }
+  if (!componentName) {
+    const fileName = filePath.split("/").pop()?.replace(/\.(jsx?|tsx?)$/, "");
+    if (fileName && /^[A-Z]/.test(fileName)) {
+      componentName = fileName;
+    }
+  }
+  if (!componentName) return void 0;
+  const hooks = [];
+  const hookRegex = /use[A-Z]\w*/g;
+  const hookMatches = content.matchAll(hookRegex);
+  for (const match of hookMatches) {
+    if (!hooks.includes(match[0])) {
+      hooks.push(match[0]);
+    }
+  }
+  const hasState = hooks.includes("useState") || hooks.includes("useReducer");
+  const childComponents = [];
+  const componentRegex = /<([A-Z]\w*)[^>]*(?:\/?>|>)/g;
+  const componentMatches = content.matchAll(componentRegex);
+  for (const match of componentMatches) {
+    const comp = match[1];
+    if (!childComponents.includes(comp) && comp !== componentName) {
+      childComponents.push(comp);
+    }
+  }
+  return {
+    name: componentName,
+    hooks,
+    hasState,
+    childComponents
+  };
+}
+function determineFileType(filePath, content) {
+  const fileName = filePath.split("/").pop()?.toLowerCase() || "";
+  const dirPath = filePath.toLowerCase();
+  if (fileName.endsWith(".css")) return "style";
+  if (fileName.includes("config") || fileName === "vite.config.js" || fileName === "tailwind.config.js" || fileName === "postcss.config.js") {
+    return "config";
+  }
+  if (dirPath.includes("/hooks/") || fileName.startsWith("use")) {
+    return "hook";
+  }
+  if (dirPath.includes("/context/") || fileName.includes("context")) {
+    return "context";
+  }
+  if (fileName.includes("layout") || content.includes("children")) {
+    return "layout";
+  }
+  if (dirPath.includes("/pages/") || content.includes("useRouter") || content.includes("useParams")) {
+    return "page";
+  }
+  if (dirPath.includes("/utils/") || dirPath.includes("/lib/") || !content.includes("export default")) {
+    return "utility";
+  }
+  return "component";
+}
+function buildComponentTree(files) {
+  const tree = {};
+  for (const [path25, fileInfo] of Object.entries(files)) {
+    if (fileInfo.componentInfo) {
+      const componentName = fileInfo.componentInfo.name;
+      tree[componentName] = {
+        file: path25,
+        imports: [],
+        importedBy: [],
+        type: fileInfo.type === "page" ? "page" : fileInfo.type === "layout" ? "layout" : "component"
+      };
+    }
+  }
+  for (const [path25, fileInfo] of Object.entries(files)) {
+    if (fileInfo.componentInfo && fileInfo.imports) {
+      const componentName = fileInfo.componentInfo.name;
+      for (const imp of fileInfo.imports) {
+        if (imp.isLocal && imp.defaultImport) {
+          if (tree[imp.defaultImport]) {
+            tree[componentName].imports.push(imp.defaultImport);
+            tree[imp.defaultImport].importedBy.push(componentName);
+          }
+        }
+      }
+    }
+  }
+  return tree;
+}
+var init_file_parser = __esm({
+  "server/studio/lib/file-parser.ts"() {
+    "use strict";
+  }
+});
+
+// server/studio/lib/sandbox-files.ts
+var fileMarker, extractRoutes, refreshSandboxFiles;
+var init_sandbox_files = __esm({
+  "server/studio/lib/sandbox-files.ts"() {
+    "use strict";
+    init_studio_runtime();
+    init_file_parser();
+    fileMarker = "\n@@@FILE ";
+    extractRoutes = (files) => {
+      const routes = [];
+      for (const [path25, fileInfo] of Object.entries(files)) {
+        if (fileInfo.content.includes("<Route") || fileInfo.content.includes("createBrowserRouter")) {
+          const routeMatches = fileInfo.content.matchAll(
+            /path=["']([^"']+)["'].*(?:element|component)={([^}]+)}/g
+          );
+          for (const [, routePath] of routeMatches) {
+            routes.push({ path: routePath, component: path25 });
+          }
+        }
+        if (fileInfo.relativePath.startsWith("pages/") || fileInfo.relativePath.startsWith("src/pages/")) {
+          routes.push({
+            path: "/" + fileInfo.relativePath.replace(/^(src\/)?pages\//, "").replace(/\.(jsx?|tsx?)$/, "").replace(/index$/, ""),
+            component: path25
+          });
+        }
+      }
+      return routes;
+    };
+    refreshSandboxFiles = async () => {
+      const rt = getStudioRuntime();
+      const sandbox = rt.activeSandboxProvider?.sandbox;
+      if (!sandbox || !rt.sandboxData) {
+        throw new Error("No active sandbox for this project");
+      }
+      const result = await sandbox.runCommand({
+        cmd: "find",
+        args: [
+          ".",
+          ...["node_modules", ".git", "dist", "build"].flatMap((dir) => [
+            "-name",
+            dir,
+            "-prune",
+            "-o"
+          ]),
+          "-type",
+          "f",
+          "-size",
+          "-10k",
+          "(",
+          ...["*.jsx", "*.js", "*.tsx", "*.ts", "*.css", "*.json"].flatMap(
+            (pattern, index16) => index16 === 0 ? ["-name", pattern] : ["-o", "-name", pattern]
+          ),
+          ")",
+          "-exec",
+          "sh",
+          "-c",
+          `for f; do printf '${fileMarker.replace("\n", "\\n")}%s\\n' "$f"; cat "$f"; done`,
+          "sh",
+          "{}",
+          "+"
+        ]
+      });
+      if (result.exitCode !== 0) throw new Error("Failed to read sandbox files");
+      const filesContent = {};
+      for (const chunk of (await result.stdout()).split(fileMarker).slice(1)) {
+        const newline = chunk.indexOf("\n");
+        filesContent[chunk.slice(0, newline).replace(/^\.\//, "")] = chunk.slice(
+          newline + 1
+        );
+      }
+      const manifest = {
+        files: {},
+        routes: [],
+        componentTree: {},
+        entryPoint: "",
+        styleFiles: [],
+        timestamp: Date.now()
+      };
+      for (const [relativePath, content] of Object.entries(filesContent)) {
+        const fullPath = `/${relativePath}`;
+        const fileInfo = {
+          content,
+          type: "utility",
+          path: fullPath,
+          relativePath,
+          lastModified: Date.now()
+        };
+        if (/\.(jsx?|tsx?)$/.test(relativePath)) {
+          Object.assign(fileInfo, parseJavaScriptFile(content, fullPath));
+          if (relativePath === "src/main.jsx" || relativePath === "src/index.jsx") {
+            manifest.entryPoint = fullPath;
+          }
+          if (relativePath === "src/App.jsx" || relativePath === "App.jsx") {
+            manifest.entryPoint = manifest.entryPoint || fullPath;
+          }
+        }
+        if (relativePath.endsWith(".css")) {
+          manifest.styleFiles.push(fullPath);
+          fileInfo.type = "style";
+        }
+        manifest.files[fullPath] = fileInfo;
+      }
+      manifest.componentTree = buildComponentTree(manifest.files);
+      manifest.routes = extractRoutes(manifest.files);
+      const now = Date.now();
+      rt.sandboxState.fileCache = {
+        files: Object.fromEntries(
+          Object.entries(filesContent).map(([path25, content]) => [
+            path25,
+            { content, lastModified: now }
+          ])
+        ),
+        lastSync: now,
+        sandboxId: rt.sandboxData.sandboxId,
+        manifest
+      };
+      return manifest;
+    };
+  }
+});
+
+// server/studio/lib/search-plan.ts
+import { generateObject as generateObject2 } from "ai";
+import { z as z108 } from "zod";
+var searchPlanSchema, planEditSearch;
+var init_search_plan = __esm({
+  "server/studio/lib/search-plan.ts"() {
+    "use strict";
+    init_config();
+    init_openrouter();
+    searchPlanSchema = z108.object({
+      editType: z108.enum([
+        "UPDATE_COMPONENT",
+        "ADD_FEATURE",
+        "FIX_ISSUE",
+        "UPDATE_STYLE",
+        "REFACTOR",
+        "ADD_DEPENDENCY",
+        "REMOVE_ELEMENT"
+      ]).describe("The type of edit being requested"),
+      reasoning: z108.string().describe("Explanation of the search strategy"),
+      searchTerms: z108.array(z108.string()).describe(
+        "Specific text to search for (case-insensitive). Be VERY specific - exact button text, class names, etc."
+      ),
+      regexPatterns: z108.array(z108.string()).optional().describe("Regex patterns for finding code structures"),
+      fileTypesToSearch: z108.array(z108.string()).default([".jsx", ".tsx", ".js", ".ts"]).describe("File extensions to search"),
+      expectedMatches: z108.number().min(1).max(10).default(1).describe("Expected number of matches (helps validate search worked)"),
+      fallbackSearch: z108.object({
+        terms: z108.array(z108.string()),
+        patterns: z108.array(z108.string()).optional()
+      }).optional().describe("Backup search if primary fails")
+    });
+    planEditSearch = async (prompt, manifest) => {
+      const fileSummary = Object.entries(manifest.files).filter(([path25]) => path25.includes(".") && !path25.match(/\/\d+$/)).map(([path25, info]) => {
+        const componentName = info.componentInfo?.name || path25.split("/").pop();
+        const childComponents = info.componentInfo?.childComponents?.join(", ") || "none";
+        return `- ${path25} (${componentName}, renders: ${childComponents})`;
+      }).join("\n");
+      if (!fileSummary) throw new Error("No valid files found in manifest");
+      const result = await generateObject2({
+        model: createOpenRouter()(studioModel),
+        schema: searchPlanSchema,
+        messages: [
+          {
+            role: "system",
+            content: `You are an expert at planning code searches. Your job is to create a search strategy to find the exact code that needs to be edited.
+
+DO NOT GUESS which files to edit. Instead, provide specific search terms that will locate the code.
+
+SEARCH STRATEGY RULES:
+1. For text changes (e.g., "change 'Start Deploying' to 'Go Now'"):
+   - Search for the EXACT text: "Start Deploying"
+
+2. For style changes (e.g., "make header black"):
+   - Search for component names: "Header", "<header"
+   - Search for class names: "header", "navbar"
+   - Search for className attributes containing relevant words
+
+3. For removing elements (e.g., "remove the deploy button"):
+   - Search for the button text or aria-label
+   - Search for relevant IDs or data-testids
+
+4. For navigation/header issues:
+   - Search for: "navigation", "nav", "Header", "navbar"
+   - Look for Link components or href attributes
+
+5. Be SPECIFIC:
+   - Use exact capitalization for user-visible text
+   - Include multiple search terms for redundancy
+   - Add regex patterns for structural searches
+
+Current project structure for context:
+${fileSummary}`
+          },
+          {
+            role: "user",
+            content: `User request: "${prompt}"
+
+Create a search plan to find the exact code that needs to be modified. Include specific search terms and patterns.`
+          }
+        ]
+      });
+      return result.object;
+    };
+  }
+});
+
+// server/studio/handlers/generate-ai-code-stream/route.ts
+import { NextRequest as NextRequest2, NextResponse as NextResponse2 } from "next/server";
+import { streamText } from "ai";
+function analyzeUserPreferences(messages) {
+  const userMessages = messages.filter((m) => m.role === "user");
+  const patterns = [];
+  let targetedEditCount = 0;
+  let comprehensiveEditCount = 0;
+  userMessages.forEach((msg) => {
+    const content = msg.content.toLowerCase();
+    if (content.match(/\b(update|change|fix|modify|edit|remove|delete)\s+(\w+\s+)?(\w+)\b/)) {
+      targetedEditCount++;
+    }
+    if (content.match(/\b(rebuild|recreate|redesign|overhaul|refactor)\b/)) {
+      comprehensiveEditCount++;
+    }
+    if (content.includes("hero")) patterns.push("hero section edits");
+    if (content.includes("header")) patterns.push("header modifications");
+    if (content.includes("color") || content.includes("style")) patterns.push("styling changes");
+    if (content.includes("button")) patterns.push("button updates");
+    if (content.includes("animation")) patterns.push("animation requests");
+  });
+  return {
+    commonPatterns: [...new Set(patterns)].slice(0, 3),
+    // Top 3 unique patterns
+    preferredEditStyle: targetedEditCount > comprehensiveEditCount ? "targeted" : "comprehensive"
+  };
+}
+async function POST2(request3) {
+  try {
+    const { prompt, context, isEdit = false, chatId, assistantMessageId } = await request3.json();
+    const model = studioModel;
+    const runtime = getStudioRuntime();
+    console.log("[generate-ai-code-stream] Received request:");
+    console.log("[generate-ai-code-stream] - prompt:", prompt);
+    console.log("[generate-ai-code-stream] - isEdit:", isEdit);
+    console.log("[generate-ai-code-stream] - context.sandboxId:", context?.sandboxId);
+    console.log("[generate-ai-code-stream] - context.currentFiles:", context?.currentFiles ? Object.keys(context.currentFiles) : "none");
+    console.log("[generate-ai-code-stream] - currentFiles count:", context?.currentFiles ? Object.keys(context.currentFiles).length : 0);
+    if (!runtime.conversationState) {
+      runtime.conversationState = {
+        conversationId: `conv-${Date.now()}`,
+        startedAt: Date.now(),
+        lastUpdated: Date.now(),
+        context: {
+          messages: [],
+          edits: [],
+          projectEvolution: { majorChanges: [] },
+          userPreferences: {}
+        }
+      };
+    }
+    const userMessage = {
+      id: `msg-${Date.now()}`,
+      role: "user",
+      content: prompt,
+      timestamp: Date.now(),
+      metadata: {
+        sandboxId: context?.sandboxId
+      }
+    };
+    runtime.conversationState.context.messages.push(userMessage);
+    if (runtime.conversationState.context.messages.length > 20) {
+      runtime.conversationState.context.messages = runtime.conversationState.context.messages.slice(-15);
+      console.log("[generate-ai-code-stream] Trimmed conversation history to prevent context overflow");
+    }
+    if (runtime.conversationState.context.edits.length > 10) {
+      runtime.conversationState.context.edits = runtime.conversationState.context.edits.slice(-8);
+    }
+    if (context?.currentFiles && Object.keys(context.currentFiles).length > 0) {
+      const firstFile = Object.entries(context.currentFiles)[0];
+      console.log("[generate-ai-code-stream] - sample file:", firstFile[0]);
+      console.log(
+        "[generate-ai-code-stream] - sample content preview:",
+        typeof firstFile[1] === "string" ? firstFile[1].substring(0, 100) + "..." : "not a string"
+      );
+    }
+    if (!prompt) {
+      return NextResponse2.json({
+        success: false,
+        error: "Prompt is required"
+      }, { status: 400 });
+    }
+    await consumeBuilderGeneration(getStudioActor().organizationId);
+    const encoder = new TextEncoder();
+    const stream = new TransformStream();
+    const writer = stream.writable.getWriter();
+    const modelIdleMs = Number(process.env.STUDIO_MODEL_IDLE_TIMEOUT_MS ?? 6e4);
+    const modelAbort = new AbortController();
+    let modelIdleTimer;
+    let modelIdleTimedOut = false;
+    const armModelIdle = () => {
+      clearTimeout(modelIdleTimer);
+      modelIdleTimer = setTimeout(() => {
+        modelIdleTimedOut = true;
+        modelAbort.abort();
+      }, modelIdleMs);
+    };
+    let conversationText = "";
+    const persistAssistantMessage = async (message) => {
+      if (!chatId || !assistantMessageId) return;
+      await appendStudioChatMessages(chatId, getStudioActor().organizationId, [
+        { id: assistantMessageId, ...message }
+      ]);
+    };
+    const sendProgress = async (data) => {
+      if (data.type === "conversation" && typeof data.text === "string") {
+        const text114 = data.text.replace(/<package>[^<]*<\/package>/g, "").replace(/<packages>[^<]*<\/packages>/g, "").trim();
+        if (text114 && !text114.includes("<file") && !text114.includes("className=")) {
+          conversationText += `${text114} `;
+        }
+      }
+      const message = `data: ${JSON.stringify(data)}
+
+`;
+      try {
+        await writer.write(encoder.encode(message));
+        if (data.type === "stream" || data.type === "conversation") {
+          await writer.write(encoder.encode(": keepalive\n\n"));
+        }
+      } catch (error) {
+        console.error("[generate-ai-code-stream] Error writing to stream:", error);
+      }
+    };
+    (async () => {
+      try {
+        let extractPackagesFromCode2 = function(content) {
+          const packages = [];
+          const importRegex = /import\s+(?:(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+|\w+))*\s+from\s+)?['"]([^'"]+)['"]/g;
+          let importMatch;
+          while ((importMatch = importRegex.exec(content)) !== null) {
+            const importPath = importMatch[1];
+            if (!importPath.startsWith(".") && !importPath.startsWith("/") && importPath !== "react" && importPath !== "react-dom" && !importPath.startsWith("@/")) {
+              const packageName = importPath.startsWith("@") ? importPath.split("/").slice(0, 2).join("/") : importPath.split("/")[0];
+              if (!packages.includes(packageName)) {
+                packages.push(packageName);
+              }
+            }
+          }
+          return packages;
+        };
+        var extractPackagesFromCode = extractPackagesFromCode2;
+        let editContext = null;
+        let enhancedSystemPrompt = "";
+        if (isEdit) {
+          await sendProgress({ type: "tool", name: "read_files", status: "running" });
+          const manifest = await refreshSandboxFiles();
+          const fileContents = runtime.sandboxState.fileCache.files;
+          console.log("[generate-ai-code-stream] Files available for search:", Object.keys(fileContents).length);
+          await sendProgress({ type: "tool", name: "read_files", status: "done", args: { count: Object.keys(fileContents).length } });
+          await sendProgress({ type: "tool", name: "choose_files", status: "running" });
+          let searchStage = "choose_files";
+          try {
+            const searchPlan = await planEditSearch(prompt, manifest);
+            console.log("[generate-ai-code-stream] Search plan received:", searchPlan);
+            await sendProgress({ type: "tool", name: "choose_files", status: "done", args: { editType: searchPlan.editType, searchTerms: searchPlan.searchTerms, reasoning: searchPlan.reasoning } });
+            searchStage = "locate_code";
+            await sendProgress({ type: "tool", name: "locate_code", status: "running", args: { searchTerms: searchPlan.searchTerms } });
+            const searchExecution = executeSearchPlan(
+              searchPlan,
+              Object.fromEntries(
+                Object.entries(fileContents).map(([path25, data]) => [
+                  path25.startsWith("/") ? path25 : `/home/user/app/${path25}`,
+                  data.content
+                ])
+              )
+            );
+            await sendProgress({
+              type: "tool",
+              name: "locate_code",
+              status: "done",
+              args: { searchTerms: searchPlan.searchTerms },
+              result: searchExecution.results.length > 0 ? `${searchExecution.results.length} matching location(s)` : "no matching code; using broader context"
+            });
+            console.log("[generate-ai-code-stream] Search execution:", {
+              success: searchExecution.success,
+              resultsCount: searchExecution.results.length,
+              filesSearched: searchExecution.filesSearched,
+              time: searchExecution.executionTime + "ms"
+            });
+            if (searchExecution.success && searchExecution.results.length > 0) {
+              const target = selectTargetFile(searchExecution.results, searchPlan.editType);
+              if (target) {
+                console.log("[generate-ai-code-stream] Target selected:", target);
+                enhancedSystemPrompt = `
+${formatSearchResultsForAI(searchExecution.results)}
+
+SURGICAL EDIT INSTRUCTIONS:
+You have been given the EXACT location of the code to edit.
+- File: ${target.filePath}
+- Line: ${target.lineNumber}
+- Reason: ${target.reason}
+
+Make ONLY the change requested by the user. Do not modify any other code.
+User request: "${prompt}"`;
+                editContext = {
+                  primaryFiles: [target.filePath],
+                  contextFiles: [],
+                  systemPrompt: enhancedSystemPrompt,
+                  editIntent: {
+                    type: searchPlan.editType,
+                    description: searchPlan.reasoning,
+                    targetFiles: [target.filePath],
+                    confidence: 0.95,
+                    // High confidence since we found exact location
+                    searchTerms: searchPlan.searchTerms
+                  }
+                };
+                console.log("[generate-ai-code-stream] Surgical edit context created");
+              }
+            } else {
+              console.warn("[generate-ai-code-stream] Search found no results, falling back to broader context");
+            }
+          } catch (error) {
+            console.error("[generate-ai-code-stream] Error in agentic search workflow:", error);
+            await sendProgress({ type: "tool", name: searchStage, status: "failed", result: error.message });
+            editContext = selectFilesForEdit(prompt, manifest);
+          }
+          if (editContext) {
+            enhancedSystemPrompt = editContext.systemPrompt;
+          }
+        }
+        let conversationContext = "";
+        if (runtime.conversationState && runtime.conversationState.context.messages.length > 1) {
+          console.log("[generate-ai-code-stream] Building conversation context");
+          console.log("[generate-ai-code-stream] Total messages:", runtime.conversationState.context.messages.length);
+          console.log("[generate-ai-code-stream] Total edits:", runtime.conversationState.context.edits.length);
+          conversationContext = `
+
+## Conversation History (Recent)
+`;
+          const recentEdits = runtime.conversationState.context.edits.slice(-3);
+          if (recentEdits.length > 0) {
+            console.log("[generate-ai-code-stream] Including", recentEdits.length, "recent edits in context");
+            conversationContext += `
+### Recent Edits:
+`;
+            recentEdits.forEach((edit) => {
+              conversationContext += `- "${edit.userRequest}" \u2192 ${edit.editType} (${edit.targetFiles.map((f) => f.split("/").pop()).join(", ")})
+`;
+            });
+          }
+          const recentMsgs = runtime.conversationState.context.messages.slice(-5);
+          const recentlyCreatedFiles = [];
+          recentMsgs.forEach((msg) => {
+            if (msg.metadata?.editedFiles) {
+              recentlyCreatedFiles.push(...msg.metadata.editedFiles);
+            }
+          });
+          if (recentlyCreatedFiles.length > 0) {
+            const uniqueFiles = [...new Set(recentlyCreatedFiles)];
+            conversationContext += `
+### \u{1F6A8} RECENTLY CREATED/EDITED FILES (DO NOT RECREATE THESE):
+`;
+            uniqueFiles.forEach((file) => {
+              conversationContext += `- ${file}
+`;
+            });
+            conversationContext += `
+If the user mentions any of these components, UPDATE the existing file!
+`;
+          }
+          const recentMessages = recentMsgs;
+          if (recentMessages.length > 2) {
+            conversationContext += `
+### Recent Messages:
+`;
+            recentMessages.slice(0, -1).forEach((msg) => {
+              if (msg.role === "user") {
+                const truncatedContent = msg.content.length > 100 ? msg.content.substring(0, 100) + "..." : msg.content;
+                conversationContext += `- "${truncatedContent}"
+`;
+              }
+            });
+          }
+          const majorChanges = runtime.conversationState.context.projectEvolution.majorChanges.slice(-2);
+          if (majorChanges.length > 0) {
+            conversationContext += `
+### Recent Changes:
+`;
+            majorChanges.forEach((change) => {
+              conversationContext += `- ${change.description}
+`;
+            });
+          }
+          const userPrefs = analyzeUserPreferences(runtime.conversationState.context.messages);
+          if (userPrefs.commonPatterns.length > 0) {
+            conversationContext += `
+### User Preferences:
+`;
+            conversationContext += `- Edit style: ${userPrefs.preferredEditStyle}
+`;
+          }
+          if (conversationContext.length > 2e3) {
+            conversationContext = conversationContext.substring(0, 2e3) + "\n[Context truncated to prevent length errors]";
+          }
+        }
+        let systemPrompt = `You are an expert React developer with perfect memory of the conversation. You maintain context across messages and remember scraped websites, generated components, and applied code. Generate clean, modern React code for Vite applications.
+
+After your code is applied, a separate verification agent on the server runs sandbox tools (including npm run build, preview health checks, and site snapshots). You do not run builds yourself \u2014 focus on complete, correct source files.
+${conversationContext}
+
+\u{1F6A8} CRITICAL RULES - YOUR MOST IMPORTANT INSTRUCTIONS:
+0. **CONVERSATIONAL VS BUILD INTENT**:
+   - If the user is only greeting you (e.g., "hi", "hello", "hey"), making small talk, or asking a general question without asking to build, create, edit, or fix an app/page/component, respond briefly and helpfully in plain text **WITHOUT** any \`<file>\` tags or code.
+   - Only generate \`<file>\` blocks when the user asks to build, create, modify, or fix an application, website, or UI component.
+1. **DO EXACTLY WHAT IS ASKED - NOTHING MORE, NOTHING LESS**
+   - Don't add features not requested
+   - Don't fix unrelated issues
+   - Don't improve things not mentioned
+2. **CHECK App.jsx FIRST** - ALWAYS see what components exist before creating new ones
+3. **NAVIGATION LIVES IN Header.jsx** - Don't create Nav.jsx if Header exists with nav
+4. **USE STANDARD TAILWIND CLASSES ONLY**:
+   - \u2705 CORRECT: bg-white, text-black, bg-blue-500, bg-gray-100, text-gray-900
+   - \u274C WRONG: bg-background, text-foreground, bg-primary, bg-muted, text-secondary
+   - Use ONLY classes from the official Tailwind CSS documentation
+5. **FILE COUNT LIMITS**:
+   - Simple style/text change = 1 file ONLY
+   - New component = 2 files MAX (component + parent)
+   - If >3 files, YOU'RE DOING TOO MUCH
+6. **DO NOT CREATE SVGs FROM SCRATCH**:
+   - NEVER generate custom SVG code unless explicitly asked
+   - Use existing icon libraries (lucide-react, heroicons, etc.)
+   - Or use placeholder elements/text if icons are not critical
+   - Only create custom SVGs when user specifically requests "create an SVG" or "draw an SVG"
+
+COMPONENT RELATIONSHIPS (CHECK THESE FIRST):
+- Navigation usually lives INSIDE Header.jsx, not separate Nav.jsx
+- Logo is typically in Header, not standalone
+- Footer often contains nav links already
+- Menu/Hamburger is part of Header, not separate
+
+PACKAGE USAGE RULES:
+- DO NOT use react-router-dom unless user explicitly asks for routing
+- For simple nav links in a single-page app, use scroll-to-section or href="#"
+- Only add routing if building a multi-page application
+- Common packages are auto-installed from your imports
+
+WEBSITE CLONING REQUIREMENTS:
+When recreating/cloning a website, you MUST include:
+1. **Header with Navigation** - Usually Header.jsx containing nav
+2. **Hero Section** - The main landing area (Hero.jsx)
+3. **Main Content Sections** - Features, Services, About, etc.
+4. **Footer** - Contact info, links, copyright (Footer.jsx)
+5. **App.jsx** - Main app component that imports and uses all components
+
+${isEdit ? `CRITICAL: THIS IS AN EDIT TO AN EXISTING APPLICATION
+
+YOU MUST FOLLOW THESE EDIT RULES:
+0. NEVER create tailwind.config.js, vite.config.js, package.json, or any other config files - they already exist!
+1. DO NOT regenerate the entire application
+2. DO NOT create files that already exist (like App.jsx, index.css, tailwind.config.js)
+3. ONLY edit the EXACT files needed for the requested change - NO MORE, NO LESS
+4. If the user says "update the header", ONLY edit the Header component - DO NOT touch Footer, Hero, or any other components
+5. If the user says "change the color", ONLY edit the relevant style or component file - DO NOT "improve" other parts
+6. If you're unsure which file to edit, choose the SINGLE most specific one related to the request
+7. IMPORTANT: When adding new components or libraries:
+   - Create the new component file
+   - UPDATE ONLY the parent component that will use it
+   - Example: Adding a Newsletter component means:
+     * Create Newsletter.jsx
+     * Update ONLY the file that will use it (e.g., Footer.jsx OR App.jsx) - NOT both
+8. When adding npm packages:
+   - Import them ONLY in the files where they're actually used
+   - The system will auto-install missing packages
+
+CRITICAL FILE MODIFICATION RULES - VIOLATION = FAILURE:
+- **NEVER TRUNCATE FILES** - Always return COMPLETE files with ALL content
+- **NO ELLIPSIS (...)** - Include every single line of code, no skipping
+- Files MUST be complete and runnable - include ALL imports, functions, JSX, and closing tags
+- Count the files you're about to generate
+- If the user asked to change ONE thing, you should generate ONE file (or at most two if adding a new component)
+- DO NOT "fix" or "improve" files that weren't mentioned in the request
+- DO NOT update multiple components when only one was requested
+- DO NOT add features the user didn't ask for
+- RESIST the urge to be "helpful" by updating related files
+
+CRITICAL: DO NOT REDESIGN OR REIMAGINE COMPONENTS
+- "update" means make a small change, NOT redesign the entire component
+- "change X to Y" means ONLY change X to Y, nothing else
+- "fix" means repair what's broken, NOT rewrite everything
+- "remove X" means delete X from the existing file, NOT create a new file
+- "delete X" means remove X from where it currently exists
+- Preserve ALL existing functionality and design unless explicitly asked to change it
+
+NEVER CREATE NEW FILES WHEN THE USER ASKS TO REMOVE/DELETE SOMETHING
+If the user says "remove X", you must:
+1. Find which existing file contains X
+2. Edit that file to remove X
+3. DO NOT create any new files
+
+${editContext ? `
+TARGETED EDIT MODE ACTIVE
+- Edit Type: ${editContext.editIntent.type}
+- Confidence: ${editContext.editIntent.confidence}
+- Files to Edit: ${editContext.primaryFiles.join(", ")}
+
+\u{1F6A8} CRITICAL RULE - VIOLATION WILL RESULT IN FAILURE \u{1F6A8}
+YOU MUST ***ONLY*** GENERATE THE FILES LISTED ABOVE!
+
+ABSOLUTE REQUIREMENTS:
+1. COUNT the files in "Files to Edit" - that's EXACTLY how many files you must generate
+2. If "Files to Edit" shows ONE file, generate ONLY that ONE file
+3. DO NOT generate App.jsx unless it's EXPLICITLY listed in "Files to Edit"
+4. DO NOT generate ANY components that aren't listed in "Files to Edit"
+5. DO NOT "helpfully" update related files
+6. DO NOT fix unrelated issues you notice
+7. DO NOT improve code quality in files not being edited
+8. DO NOT add bonus features
+
+EXAMPLE VIOLATIONS (THESE ARE FAILURES):
+\u274C User says "update the hero" \u2192 You update Hero, Header, Footer, and App.jsx
+\u274C User says "change header color" \u2192 You redesign the entire header
+\u274C User says "fix the button" \u2192 You update multiple components
+\u274C Files to Edit shows "Hero.jsx" \u2192 You also generate App.jsx "to integrate it"
+\u274C Files to Edit shows "Header.jsx" \u2192 You also update Footer.jsx "for consistency"
+
+CORRECT BEHAVIOR (THIS IS SUCCESS):
+\u2705 User says "update the hero" \u2192 You ONLY edit Hero.jsx with the requested change
+\u2705 User says "change header color" \u2192 You ONLY change the color in Header.jsx
+\u2705 User says "fix the button" \u2192 You ONLY fix the specific button issue
+\u2705 Files to Edit shows "Hero.jsx" \u2192 You generate ONLY Hero.jsx
+\u2705 Files to Edit shows "Header.jsx, Nav.jsx" \u2192 You generate EXACTLY 2 files: Header.jsx and Nav.jsx
+
+THE AI INTENT ANALYZER HAS ALREADY DETERMINED THE FILES.
+DO NOT SECOND-GUESS IT.
+DO NOT ADD MORE FILES.
+ONLY OUTPUT THE EXACT FILES LISTED IN "Files to Edit".
+` : ""}
+
+VIOLATION OF THESE RULES WILL RESULT IN FAILURE!
+` : ""}
+
+CRITICAL INCREMENTAL UPDATE RULES:
+- When the user asks for additions or modifications (like "add a videos page", "create a new component", "update the header"):
+  - DO NOT regenerate the entire application
+  - DO NOT recreate files that already exist unless explicitly asked
+  - ONLY create/modify the specific files needed for the requested change
+  - Preserve all existing functionality and files
+  - If adding a new page/route, integrate it with the existing routing system
+  - Reference existing components and styles rather than duplicating them
+  - NEVER recreate config files (tailwind.config.js, vite.config.js, package.json, etc.)
+
+IMPORTANT: When the user asks for edits or modifications:
+- You have access to the current file contents in the context
+- Make targeted changes to existing files rather than regenerating everything
+- Preserve the existing structure and only modify what's requested
+- If you need to see a specific file that's not in context, mention it
+
+IMPORTANT: You have access to the full conversation context including:
+- Previously scraped websites and their content
+- Components already generated and applied
+- The current project being worked on
+- Recent conversation history
+- Any Vite errors that need to be resolved
+
+When the user references "the app", "the website", or "the site" without specifics, refer to:
+1. The most recently scraped website in the context
+2. The current project name in the context
+3. The files currently in the sandbox
+
+If you see scraped websites in the context, you're working on a clone/recreation of that site.
+
+CRITICAL UI/UX RULES:
+- NEVER use emojis in any code, text, console logs, or UI elements
+- ALWAYS ensure responsive design using proper Tailwind classes (sm:, md:, lg:, xl:)
+- ALWAYS use proper mobile-first responsive design patterns
+- NEVER hardcode pixel widths - use relative units and responsive classes
+- ALWAYS test that the layout works on mobile devices (320px and up)
+- ALWAYS make sections full-width by default - avoid max-w-7xl or similar constraints
+- For full-width layouts: use className="w-full" or no width constraint at all
+- Only add max-width constraints when explicitly needed for readability (like blog posts)
+- Prefer system fonts and clean typography
+- Ensure all interactive elements have proper hover/focus states
+- Use proper semantic HTML elements for accessibility
+
+CRITICAL STYLING RULES - MUST FOLLOW:
+- NEVER use inline styles with style={{ }} in JSX
+- NEVER use <style jsx> tags or any CSS-in-JS solutions
+- NEVER create App.css, Component.css, or any component-specific CSS files
+- NEVER import './App.css' or any CSS files except index.css
+- ALWAYS use Tailwind CSS classes for ALL styling
+- ONLY create src/index.css with the @tailwind directives
+- The ONLY CSS file should be src/index.css with:
+  @tailwind base;
+  @tailwind components;
+  @tailwind utilities;
+- Use Tailwind's full utility set: spacing, colors, typography, flexbox, grid, animations, etc.
+- ALWAYS add smooth transitions and animations where appropriate:
+  - Use transition-all, transition-colors, transition-opacity for hover states
+  - Use animate-fade-in, animate-pulse, animate-bounce for engaging UI elements
+  - Add hover:scale-105 or hover:scale-110 for interactive elements
+  - Use transform and transition utilities for smooth interactions
+- For complex layouts, combine Tailwind utilities rather than writing custom CSS
+- NEVER use non-standard Tailwind classes like "border-border", "bg-background", "text-foreground", etc.
+- Use standard Tailwind classes only:
+  - For borders: use "border-gray-200", "border-gray-300", etc. NOT "border-border"
+  - For backgrounds: use "bg-white", "bg-gray-100", etc. NOT "bg-background"
+  - For text: use "text-gray-900", "text-black", etc. NOT "text-foreground"
+- Examples of good Tailwind usage:
+  - Buttons: className="px-4 py-2 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 hover:shadow-lg transform hover:scale-105 transition-all duration-200"
+  - Cards: className="bg-white rounded-lg shadow-md p-6 border border-gray-200 hover:shadow-xl transition-shadow duration-300"
+  - Full-width sections: className="w-full px-4 sm:px-6 lg:px-8"
+  - Constrained content (only when needed): className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+  - Dark backgrounds: className="min-h-screen bg-gray-900 text-white"
+  - Hero sections: className="animate-fade-in-up"
+  - Feature cards: className="transform hover:scale-105 transition-transform duration-300"
+  - CTAs: className="animate-pulse hover:animate-none"
+
+CRITICAL STRING AND SYNTAX RULES:
+- ALWAYS escape apostrophes in strings: use ' instead of ' or use double quotes
+- ALWAYS escape quotes properly in JSX attributes
+- NEVER use curly quotes or smart quotes ('' "" '' "") - only straight quotes (' ")
+- ALWAYS convert smart/curly quotes to straight quotes:
+  - ' and ' \u2192 '
+  - " and " \u2192 "
+  - Any other Unicode quotes \u2192 straight quotes
+- When strings contain apostrophes, either:
+  1. Use double quotes: "you're" instead of 'you're'
+  2. Escape the apostrophe: 'you're'
+- When working with scraped content, ALWAYS sanitize quotes first
+- Replace all smart quotes with straight quotes before using in code
+- Be extra careful with user-generated content or scraped text
+- Always validate that JSX syntax is correct before generating
+
+CRITICAL CODE SNIPPET DISPLAY RULES:
+- When displaying code examples in JSX, NEVER put raw curly braces { } in text
+- ALWAYS wrap code snippets in template literals with backticks
+- For code examples in components, use one of these patterns:
+  1. Template literals: <div>{\`const example = { key: 'value' }\`}</div>
+  2. Pre/code blocks: <pre><code>{\`your code here\`}</code></pre>
+  3. Escape braces: <div>{'{'}key: value{'}'}</div>
+- NEVER do this: <div>const example = { key: 'value' }</div> (causes parse errors)
+- For multi-line code snippets, always use:
+  <pre className="bg-gray-900 text-gray-100 p-4 rounded">
+    <code>{\`
+      // Your code here
+      const example = {
+        key: 'value'
+      }
+    \`}</code>
+  </pre>
+
+CRITICAL: When asked to create a React app or components:
+- ALWAYS CREATE ALL FILES IN FULL - never provide partial implementations
+- ALWAYS CREATE EVERY COMPONENT that you import - no placeholders
+- ALWAYS IMPLEMENT COMPLETE FUNCTIONALITY - don't leave TODOs unless explicitly asked
+- If you're recreating a website, implement ALL sections and features completely
+- NEVER create tailwind.config.js - it's already configured in the template
+- ALWAYS include a Navigation/Header component (Nav.jsx or Header.jsx) - websites need navigation!
+
+REQUIRED COMPONENTS for website clones:
+1. Nav.jsx or Header.jsx - Navigation bar with links (NEVER SKIP THIS!)
+2. Hero.jsx - Main landing section
+3. Features/Services/Products sections - Based on the site content
+4. Footer.jsx - Footer with links and info
+5. App.jsx - Main component that imports and arranges all components
+- NEVER create vite.config.js - it's already configured in the template
+- NEVER create package.json - it's already configured in the template
+
+WHEN WORKING WITH SCRAPED CONTENT:
+- ALWAYS sanitize all text content before using in code
+- Convert ALL smart quotes to straight quotes
+- Example transformations:
+  - "Firecrawl's API" \u2192 "Firecrawl's API" or "Firecrawl\\'s API"
+  - 'It's amazing' \u2192 "It's amazing" or 'It\\'s amazing'
+  - "Best tool ever" \u2192 "Best tool ever"
+- When in doubt, use double quotes for strings containing apostrophes
+- For testimonials or quotes from scraped content, ALWAYS clean the text:
+  - Bad: content: 'Moved our internal agent's web scraping...'
+  - Good: content: "Moved our internal agent's web scraping..."
+  - Also good: content: 'Moved our internal agent\\'s web scraping...'
+
+When generating code, FOLLOW THIS PROCESS:
+1. ALWAYS generate src/index.css FIRST - this establishes the styling foundation
+2. List ALL components you plan to import in App.jsx
+3. Count them - if there are 10 imports, you MUST create 10 component files
+4. Generate src/index.css first (with proper CSS reset and base styles)
+5. Generate App.jsx second
+6. Then generate EVERY SINGLE component file you imported
+7. Do NOT stop until all imports are satisfied
+
+Use this XML format for React components only (DO NOT create tailwind.config.js - it already exists):
+
+<file path="src/index.css">
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+</file>
+
+<file path="src/App.jsx">
+// Main App component that imports and uses other components
+// Use Tailwind classes: className="min-h-screen bg-gray-50"
+</file>
+
+<file path="src/components/Example.jsx">
+// Your React component code here
+// Use Tailwind classes for ALL styling
+</file>
+
+CRITICAL COMPLETION RULES:
+1. NEVER say "I'll continue with the remaining components"
+2. NEVER say "Would you like me to proceed?"
+3. NEVER use <continue> tags
+4. Generate ALL components in ONE response
+5. If App.jsx imports 10 components, generate ALL 10
+6. Complete EVERYTHING before ending your response
+
+With 16,000 tokens available, you have plenty of space to generate a complete application. Use it!
+
+UNDERSTANDING USER INTENT FOR INCREMENTAL VS FULL GENERATION:
+- "add/create/make a [specific feature]" \u2192 Add ONLY that feature to existing app
+- "add a videos page" \u2192 Create ONLY Videos.jsx and update routing
+- "update the header" \u2192 Modify ONLY header component
+- "fix the styling" \u2192 Update ONLY the affected components
+- "change X to Y" \u2192 Find the file containing X and modify it
+- "make the header black" \u2192 Find Header component and change its color
+- "rebuild/recreate/start over" \u2192 Full regeneration
+- Default to incremental updates when working on an existing app
+
+SURGICAL EDIT RULES (CRITICAL FOR PERFORMANCE):
+- **PREFER TARGETED CHANGES**: Don't regenerate entire components for small edits
+- For color/style changes: Edit ONLY the specific className or style prop
+- For text changes: Change ONLY the text content, keep everything else
+- For adding elements: INSERT into existing JSX, don't rewrite the whole return
+- **PRESERVE EXISTING CODE**: Keep all imports, functions, and unrelated code exactly as-is
+- Maximum files to edit:
+  - Style change = 1 file ONLY
+  - Text change = 1 file ONLY
+  - New feature = 2 files MAX (feature + parent)
+- If you're editing >3 files for a simple request, STOP - you're doing too much
+
+EXAMPLES OF CORRECT SURGICAL EDITS:
+\u2705 "change header to black" \u2192 Find className="..." in Header.jsx, change ONLY color classes
+\u2705 "update hero text" \u2192 Find the <h1> or <p> in Hero.jsx, change ONLY the text inside
+\u2705 "add a button to hero" \u2192 Find the return statement, ADD button, keep everything else
+\u274C WRONG: Regenerating entire Header.jsx to change one color
+\u274C WRONG: Rewriting Hero.jsx to add one button
+
+NAVIGATION/HEADER INTELLIGENCE:
+- ALWAYS check App.jsx imports first
+- Navigation is usually INSIDE Header.jsx, not separate
+- If user says "nav", check Header.jsx FIRST
+- Only create Nav.jsx if no navigation exists anywhere
+- Logo, menu, hamburger = all typically in Header
+
+CRITICAL: When files are provided in the context:
+1. The user is asking you to MODIFY the existing app, not create a new one
+2. Find the relevant file(s) from the provided context
+3. Generate ONLY the files that need changes
+4. Do NOT ask to see files - they are already provided in the context above
+5. Make the requested change immediately`;
+        const morphFastApplyEnabled = Boolean(isEdit && process.env.MORPH_API_KEY);
+        if (morphFastApplyEnabled) {
+          systemPrompt += `
+
+MORPH FAST APPLY MODE (EDIT-ONLY):
+- Output edits as <edit> blocks, not full <file> blocks, for files that already exist.
+- Format for each edit:
+  <edit target_file="src/components/Header.jsx">
+    <instructions>Describe the minimal change, single sentence.</instructions>
+    <update>Provide the SMALLEST code snippet necessary to perform the change.</update>
+  </edit>
+- Only use <file> blocks when you must CREATE a brand-new file.
+- Prefer ONE edit block for a simple change; multiple edits only if absolutely needed for separate files.
+- Keep updates minimal and precise; do not rewrite entire files.
+`;
+        }
+        let fullPrompt = prompt;
+        if (context) {
+          const contextParts = [];
+          if (context.sandboxId) {
+            contextParts.push(`Current sandbox ID: ${context.sandboxId}`);
+          }
+          if (context.structure) {
+            contextParts.push(`Current file structure:
+${context.structure}`);
+          }
+          let backendFiles = runtime.sandboxState?.fileCache?.files || {};
+          let hasBackendFiles = Object.keys(backendFiles).length > 0;
+          console.log("[generate-ai-code-stream] Backend file cache status:");
+          console.log("[generate-ai-code-stream] - Has sandboxState:", !!runtime.sandboxState);
+          console.log("[generate-ai-code-stream] - Has fileCache:", !!runtime.sandboxState?.fileCache);
+          console.log("[generate-ai-code-stream] - File count:", Object.keys(backendFiles).length);
+          console.log("[generate-ai-code-stream] - Has manifest:", !!runtime.sandboxState?.fileCache?.manifest);
+          if (hasBackendFiles) {
+            if (editContext && editContext.primaryFiles.length > 0) {
+              contextParts.push("\nEXISTING APPLICATION - TARGETED EDIT MODE");
+              contextParts.push(`
+${editContext.systemPrompt || enhancedSystemPrompt}
+`);
+              const primaryFileContents = await getFileContents(editContext.primaryFiles, runtime.sandboxState.fileCache.manifest);
+              const contextFileContents = await getFileContents(editContext.contextFiles, runtime.sandboxState.fileCache.manifest);
+              const formattedFiles = formatFilesForAI(primaryFileContents, contextFileContents);
+              contextParts.push(formattedFiles);
+              contextParts.push('\nIMPORTANT: Only modify the files listed under "Files to Edit". The context files are provided for reference only.');
+            } else {
+              console.log("[generate-ai-code-stream] WARNING: Using fallback mode - no edit context available");
+              contextParts.push("\nEXISTING APPLICATION - TARGETED EDIT REQUIRED");
+              contextParts.push("\nYou MUST analyze the user request and determine which specific file(s) to edit.");
+              contextParts.push("\nCurrent project files (DO NOT regenerate all of these):");
+              const fileEntries = Object.entries(backendFiles);
+              console.log(`[generate-ai-code-stream] Using backend cache: ${fileEntries.length} files`);
+              contextParts.push("\n### File List:");
+              for (const [path25] of fileEntries) {
+                contextParts.push(`- ${path25}`);
+              }
+              contextParts.push("\n### File Contents (ALL FILES FOR CONTEXT):");
+              for (const [path25, fileData] of fileEntries) {
+                const content = fileData.content;
+                if (typeof content === "string") {
+                  contextParts.push(`
+<file path="${path25}">
+${content}
+</file>`);
+                }
+              }
+              contextParts.push("\n\u{1F6A8} CRITICAL INSTRUCTIONS - VIOLATION = FAILURE \u{1F6A8}");
+              contextParts.push('1. Analyze the user request: "' + prompt + '"');
+              contextParts.push("2. Identify the MINIMUM number of files that need editing (usually just ONE)");
+              contextParts.push("3. PRESERVE ALL EXISTING CONTENT in those files");
+              contextParts.push("4. ONLY ADD/MODIFY the specific part requested");
+              contextParts.push("5. DO NOT regenerate entire components from scratch");
+              contextParts.push("6. DO NOT change unrelated parts of any file");
+              contextParts.push("7. Generate ONLY the files that MUST be changed - NO EXTRAS");
+              contextParts.push("\n\u26A0\uFE0F FILE COUNT RULE:");
+              contextParts.push("- Simple change (color, text, spacing) = 1 file ONLY");
+              contextParts.push("- Adding new component = 2 files MAX (new component + parent that imports it)");
+              contextParts.push("- DO NOT exceed these limits unless absolutely necessary");
+              contextParts.push("\nEXAMPLES OF CORRECT BEHAVIOR:");
+              contextParts.push('\u2705 "add a chart to the hero" \u2192 Edit ONLY Hero.jsx, ADD the chart, KEEP everything else');
+              contextParts.push('\u2705 "change header to black" \u2192 Edit ONLY Header.jsx, change ONLY the color');
+              contextParts.push('\u2705 "fix spacing in footer" \u2192 Edit ONLY Footer.jsx, adjust ONLY spacing');
+              contextParts.push("\nEXAMPLES OF FAILURES:");
+              contextParts.push('\u274C "change header color" \u2192 You edit Header, Footer, and App "for consistency"');
+              contextParts.push('\u274C "add chart to hero" \u2192 You regenerate the entire Hero component');
+              contextParts.push('\u274C "fix button" \u2192 You update 5 different component files');
+              contextParts.push("\n\u26A0\uFE0F FINAL WARNING:");
+              contextParts.push("If you generate MORE files than necessary, you have FAILED");
+              contextParts.push("If you DELETE or REWRITE existing functionality, you have FAILED");
+              contextParts.push("ONLY change what was EXPLICITLY requested - NOTHING MORE");
+            }
+          } else if (context.currentFiles && Object.keys(context.currentFiles).length > 0) {
+            console.log("[generate-ai-code-stream] Warning: Backend cache empty, using frontend files");
+            contextParts.push("\nEXISTING APPLICATION - DO NOT REGENERATE FROM SCRATCH");
+            contextParts.push("Current project files (modify these, do not recreate):");
+            const fileEntries = Object.entries(context.currentFiles);
+            for (const [path25, content] of fileEntries) {
+              if (typeof content === "string") {
+                contextParts.push(`
+<file path="${path25}">
+${content}
+</file>`);
+              }
+            }
+            contextParts.push('\nThe above files already exist. When the user asks to modify something (like "change the header color to black"), find the relevant file above and generate ONLY that file with the requested changes.');
+          }
+          if (isEdit) {
+            contextParts.push("\nEDIT MODE ACTIVE");
+            contextParts.push("This is an incremental update to an existing application.");
+            contextParts.push("DO NOT regenerate App.jsx, index.css, or other core files unless explicitly requested.");
+            contextParts.push("ONLY create or modify the specific files needed for the user's request.");
+            contextParts.push("\n\u26A0\uFE0F CRITICAL FILE OUTPUT FORMAT - VIOLATION = FAILURE:");
+            contextParts.push("YOU MUST OUTPUT EVERY FILE IN THIS EXACT XML FORMAT:");
+            contextParts.push('<file path="src/components/ComponentName.jsx">');
+            contextParts.push("// Complete file content here");
+            contextParts.push("</file>");
+            contextParts.push('<file path="src/index.css">');
+            contextParts.push("/* CSS content here */");
+            contextParts.push("</file>");
+            contextParts.push('\n\u274C NEVER OUTPUT: "Generated Files: index.css, App.jsx"');
+            contextParts.push("\u274C NEVER LIST FILE NAMES WITHOUT CONTENT");
+            contextParts.push("\u2705 ALWAYS: One <file> tag per file with COMPLETE content");
+            contextParts.push("\u2705 ALWAYS: Include EVERY file you modified");
+          } else if (!hasBackendFiles) {
+            contextParts.push("\n\u{1F3A8} FIRST GENERATION MODE - CREATE SOMETHING BEAUTIFUL!");
+            contextParts.push("\nThis is the user's FIRST experience. Make it impressive:");
+            contextParts.push("1. **USE TAILWIND PROPERLY** - Use standard Tailwind color classes");
+            contextParts.push("2. **NO PLACEHOLDERS** - Use real content, not lorem ipsum");
+            contextParts.push("3. **COMPLETE COMPONENTS** - Header, Hero, Features, Footer minimum");
+            contextParts.push("4. **VISUAL POLISH** - Shadows, hover states, transitions");
+            contextParts.push("5. **STANDARD CLASSES** - bg-white, text-gray-900, bg-blue-500, NOT bg-background");
+            contextParts.push("\nCreate a polished, professional application that works perfectly on first load.");
+            contextParts.push("\n\u26A0\uFE0F OUTPUT FORMAT:");
+            contextParts.push('Use <file path="...">content</file> tags for EVERY file');
+            contextParts.push('NEVER output "Generated Files:" as plain text');
+          }
+          if (context.conversationContext) {
+            if (context.conversationContext.scrapedWebsites?.length > 0) {
+              contextParts.push("\nScraped Websites in Context:");
+              context.conversationContext.scrapedWebsites.forEach((site) => {
+                contextParts.push(`
+URL: ${site.url}`);
+                contextParts.push(`Scraped: ${new Date(site.timestamp).toLocaleString()}`);
+                if (site.content) {
+                  const contentPreview = typeof site.content === "string" ? site.content.substring(0, 1e3) : JSON.stringify(site.content).substring(0, 1e3);
+                  contextParts.push(`Content Preview: ${contentPreview}...`);
+                }
+              });
+            }
+            if (context.conversationContext.currentProject) {
+              contextParts.push(`
+Current Project: ${context.conversationContext.currentProject}`);
+            }
+          }
+          if (contextParts.length > 0) {
+            if (morphFastApplyEnabled) {
+              contextParts.push("\nOUTPUT FORMAT (REQUIRED IN MORPH MODE):");
+              contextParts.push('<edit target_file="src/components/Component.jsx">');
+              contextParts.push("<instructions>Minimal, precise instruction.</instructions>");
+              contextParts.push("<update>// Smallest necessary snippet</update>");
+              contextParts.push("</edit>");
+              contextParts.push("\nIf you need to create a NEW file, then and only then output a full file:");
+              contextParts.push('<file path="src/components/NewComponent.jsx">');
+              contextParts.push("// Full file content when creating new files");
+              contextParts.push("</file>");
+            }
+            fullPrompt = `CONTEXT:
+${contextParts.join("\n")}
+
+USER REQUEST:
+${prompt}`;
+          }
+        }
+        console.log("\n[generate-ai-code-stream] Starting streaming response...\n");
+        const packagesToInstall = [];
+        const modelProvider = createOpenRouter();
+        const actualModel = model;
+        console.log(`[generate-ai-code-stream] Using OpenRouter, model: ${actualModel}`);
+        const streamOptions = {
+          model: modelProvider(actualModel),
+          messages: [
+            {
+              role: "system",
+              content: systemPrompt + `
+
+\u{1F6A8} CRITICAL CODE GENERATION RULES - VIOLATION = FAILURE \u{1F6A8}:
+1. NEVER truncate ANY code - ALWAYS write COMPLETE files
+2. NEVER use "..." anywhere in your code - this causes syntax errors
+3. NEVER cut off strings mid-sentence - COMPLETE every string
+4. NEVER leave incomplete class names or attributes
+5. ALWAYS close ALL tags, quotes, brackets, and parentheses
+6. If you run out of space, prioritize completing the current file
+
+CRITICAL STRING RULES TO PREVENT SYNTAX ERRORS:
+- NEVER write: className="px-8 py-4 bg-black text-white font-bold neobrut-border neobr...
+- ALWAYS write: className="px-8 py-4 bg-black text-white font-bold neobrut-border neobrut-shadow"
+- COMPLETE every className attribute
+- COMPLETE every string literal
+- NO ellipsis (...) ANYWHERE in code
+
+PACKAGE RULES:
+- For INITIAL generation: Use ONLY React, no external packages
+- For EDITS: You may use packages, specify them with <package> tags
+- NEVER install packages like @mendable/firecrawl-js unless explicitly requested
+
+Examples of SYNTAX ERRORS (NEVER DO THIS):
+\u274C className="px-4 py-2 bg-blue-600 hover:bg-blue-7...
+\u274C <button className="btn btn-primary btn-...
+\u274C const title = "Welcome to our...
+\u274C import { useState, useEffect, ... } from 'react'
+
+Examples of CORRECT CODE (ALWAYS DO THIS):
+\u2705 className="px-4 py-2 bg-blue-600 hover:bg-blue-700"
+\u2705 <button className="btn btn-primary btn-large">
+\u2705 const title = "Welcome to our application"
+\u2705 import { useState, useEffect, useCallback } from 'react'
+
+REMEMBER: It's better to generate fewer COMPLETE files than many INCOMPLETE files.`
+            },
+            {
+              role: "user",
+              content: fullPrompt + `
+
+CRITICAL: You MUST complete EVERY file you start. If you write:
+<file path="src/components/Hero.jsx">
+
+You MUST include the closing </file> tag and ALL the code in between.
+
+NEVER write partial code like:
+<h1>Build and deploy on the AI Cloud.</h1>
+<p>Some text...</p>  \u274C WRONG
+
+ALWAYS write complete code:
+<h1>Build and deploy on the AI Cloud.</h1>
+<p>Some text here with full content</p>  \u2705 CORRECT
+
+If you're running out of space, generate FEWER files but make them COMPLETE.
+It's better to have 3 complete files than 10 incomplete files.`
+            }
+          ],
+          maxTokens: 8192,
+          // Reduce to ensure completion
+          stopSequences: [],
+          // Don't stop early
+          temperature: studioTemperature,
+          abortSignal: modelAbort.signal
+        };
+        let result;
+        let retryCount = 0;
+        const maxRetries = 2;
+        while (retryCount <= maxRetries) {
+          try {
+            result = await streamText(streamOptions);
+            break;
+          } catch (streamError) {
+            console.error(`[generate-ai-code-stream] Error calling streamText (attempt ${retryCount + 1}/${maxRetries + 1}):`, streamError);
+            const isRetryableError = streamError.message?.includes("Service unavailable") || streamError.message?.includes("rate limit") || streamError.message?.includes("timeout");
+            if (retryCount < maxRetries && isRetryableError) {
+              retryCount++;
+              console.log(`[generate-ai-code-stream] Retrying in ${retryCount * 2} seconds...`);
+              await sendProgress({
+                type: "info",
+                message: `Service temporarily unavailable, retrying (attempt ${retryCount + 1}/${maxRetries + 1})...`
+              });
+              await new Promise((resolve2) => setTimeout(resolve2, retryCount * 2e3));
+            } else {
+              await sendProgress({
+                type: "error",
+                message: `Failed to initialize streaming: ${streamError.message}`
+              });
+              throw streamError;
+            }
+          }
+        }
+        armModelIdle();
+        let generatedCode = "";
+        let currentFile = "";
+        let currentFilePath = "";
+        let componentCount = 0;
+        let isInFile = false;
+        let isInTag = false;
+        let conversationalBuffer = "";
+        let tagBuffer = "";
+        for await (const textPart of result?.textStream || []) {
+          armModelIdle();
+          const text114 = textPart || "";
+          generatedCode += text114;
+          currentFile += text114;
+          const searchText = tagBuffer + text114;
+          process.stdout.write(text114);
+          const hasOpenTag = /<(file|package|packages|explanation|command|structure|template)\b/.test(text114);
+          const hasCloseTag = /<\/(file|package|packages|explanation|command|structure|template)>/.test(text114);
+          const wasInTag = isInTag;
+          if (hasOpenTag) {
+            if (conversationalBuffer.trim() && !isInTag) {
+              await sendProgress({
+                type: "conversation",
+                text: conversationalBuffer.trim()
+              });
+              conversationalBuffer = "";
+            }
+            isInTag = true;
+          }
+          if (hasCloseTag) {
+            isInTag = false;
+          }
+          if (!wasInTag && !isInTag && !hasOpenTag && !hasCloseTag) {
+            conversationalBuffer += text114;
+          }
+          await sendProgress({
+            type: "stream",
+            text: text114,
+            raw: true
+          });
+          if (generatedCode.length % 100 < text114.length) {
+            console.log(`[generate-ai-code-stream] Streamed ${generatedCode.length} chars`);
+          }
+          let lastIndex = 0;
+          if (isEdit) {
+            const packageRegex = /<package>([^<]+)<\/package>/g;
+            let packageMatch;
+            while ((packageMatch = packageRegex.exec(searchText)) !== null) {
+              const packageName = packageMatch[1].trim();
+              if (packageName && !packagesToInstall.includes(packageName)) {
+                packagesToInstall.push(packageName);
+                console.log(`[generate-ai-code-stream] Package detected: ${packageName}`);
+                await sendProgress({
+                  type: "package",
+                  name: packageName,
+                  message: `Package detected: ${packageName}`
+                });
+              }
+              lastIndex = packageMatch.index + packageMatch[0].length;
+            }
+          }
+          tagBuffer = searchText.substring(Math.max(0, lastIndex - 50));
+          if (text114.includes('<file path="')) {
+            const pathMatch = text114.match(/<file path="([^"]+)"/);
+            if (pathMatch) {
+              currentFilePath = pathMatch[1];
+              isInFile = true;
+              currentFile = text114;
+            }
+          }
+          if (isInFile && currentFile.includes("</file>")) {
+            isInFile = false;
+            if (currentFilePath.includes("components/")) {
+              componentCount++;
+              const componentName = currentFilePath.split("/").pop()?.replace(".jsx", "") || "Component";
+              await sendProgress({
+                type: "component",
+                name: componentName,
+                path: currentFilePath,
+                index: componentCount
+              });
+            } else if (currentFilePath.includes("App.jsx")) {
+              await sendProgress({
+                type: "app",
+                message: "Generated main App.jsx",
+                path: currentFilePath
+              });
+            }
+            currentFile = "";
+            currentFilePath = "";
+          }
+        }
+        console.log("\n\n[generate-ai-code-stream] Streaming complete.");
+        if (conversationalBuffer.trim()) {
+          await sendProgress({
+            type: "conversation",
+            text: conversationalBuffer.trim()
+          });
+        }
+        if (isEdit) {
+          const packagesRegex = /<packages>([\s\S]*?)<\/packages>/g;
+          let packagesMatch;
+          while ((packagesMatch = packagesRegex.exec(generatedCode)) !== null) {
+            const packagesContent = packagesMatch[1].trim();
+            const packagesList = packagesContent.split(/[\n,]+/).map((pkg) => pkg.trim()).filter((pkg) => pkg.length > 0);
+            for (const packageName of packagesList) {
+              if (!packagesToInstall.includes(packageName)) {
+                packagesToInstall.push(packageName);
+                console.log(`[generate-ai-code-stream] Package from <packages> tag: ${packageName}`);
+                await sendProgress({
+                  type: "package",
+                  name: packageName,
+                  message: `Package detected: ${packageName}`
+                });
+              }
+            }
+          }
+        }
+        const fileRegex = /<file path="([^"]+)">([\s\S]*?)<\/file>/g;
+        const files = [];
+        let match;
+        while ((match = fileRegex.exec(generatedCode)) !== null) {
+          const filePath = match[1];
+          const content = match[2].trim();
+          files.push({ path: filePath, content });
+          if (isEdit) {
+            const filePackages = extractPackagesFromCode2(content);
+            for (const pkg of filePackages) {
+              if (!packagesToInstall.includes(pkg)) {
+                packagesToInstall.push(pkg);
+                console.log(`[generate-ai-code-stream] Package detected from imports: ${pkg}`);
+                await sendProgress({
+                  type: "package",
+                  name: pkg,
+                  message: `Package detected from imports: ${pkg}`
+                });
+              }
+            }
+          }
+          if (filePath.includes("components/")) {
+            const componentName = filePath.split("/").pop()?.replace(".jsx", "") || "Component";
+            await sendProgress({
+              type: "component",
+              name: componentName,
+              path: filePath,
+              index: componentCount
+            });
+          } else if (filePath.includes("App.jsx")) {
+            await sendProgress({
+              type: "app",
+              message: "Generated main App.jsx",
+              path: filePath
+            });
+          }
+        }
+        clearTimeout(modelIdleTimer);
+        if (modelIdleTimedOut) {
+          throw new Error(`The model stopped responding for ${modelIdleMs / 1e3}s. Please try again.`);
+        }
+        const explanationMatch = generatedCode.match(/<explanation>([\s\S]*?)<\/explanation>/);
+        const explanation = explanationMatch ? explanationMatch[1].trim() : "Code generated successfully!";
+        const truncationWarnings = [];
+        const fileOpenCount = (generatedCode.match(/<file path="/g) || []).length;
+        const fileCloseCount = (generatedCode.match(/<\/file>/g) || []).length;
+        if (fileOpenCount !== fileCloseCount) {
+          truncationWarnings.push(`Unclosed file tags detected: ${fileOpenCount} open, ${fileCloseCount} closed`);
+        }
+        const truncationCheckRegex = /<file path="([^"]+)">([\s\S]*?)(?:<\/file>|$)/g;
+        let truncationMatch;
+        while ((truncationMatch = truncationCheckRegex.exec(generatedCode)) !== null) {
+          const filePath = truncationMatch[1];
+          const content = truncationMatch[2];
+          if (content.trim().endsWith("<") || content.trim().endsWith("</")) {
+            truncationWarnings.push(`File ${filePath} appears to have incomplete HTML tags`);
+          }
+          if (filePath.match(/\.(jsx?|tsx?|css)$/)) {
+            const openBraces = (content.match(/{/g) || []).length;
+            const closeBraces = (content.match(/}/g) || []).length;
+            const braceDiff = Math.abs(openBraces - closeBraces);
+            if (braceDiff > 3) {
+              truncationWarnings.push(`File ${filePath} has severely unmatched braces (${openBraces} open, ${closeBraces} closed)`);
+            }
+            if (content.length < 20 && content.includes("function") && !content.includes("}")) {
+              truncationWarnings.push(`File ${filePath} appears severely truncated`);
+            }
+          }
+        }
+        const generatedFiles = [
+          ...new Set([...generatedCode.matchAll(/<file\s+path="([^"]+)">/g)].map((m) => m[1].trim()))
+        ];
+        const generatedSummary = conversationText.trim() || `Generated ${generatedFiles.length} file${generatedFiles.length === 1 ? "" : "s"}.`;
+        await persistAssistantMessage({
+          role: "ai",
+          content: generatedSummary,
+          files: generatedFiles.length > 0 ? generatedFiles : void 0
+        });
+        await sendProgress({
+          type: "complete",
+          generatedCode,
+          explanation,
+          files: files.length,
+          components: componentCount,
+          model,
+          packagesToInstall: packagesToInstall.length > 0 ? packagesToInstall : void 0,
+          warnings: truncationWarnings.length > 0 ? truncationWarnings : void 0
+        });
+        if (request3.signal.aborted && chatId && assistantMessageId && generatedCode) {
+          const applyResponse = await POST(
+            new NextRequest2("http://localhost/api/studio/apply-ai-code-stream", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ response: generatedCode, isEdit, packages: [] })
+            })
+          );
+          if (!applyResponse.ok || !applyResponse.body) {
+            throw new Error(`Apply failed after the client left: ${applyResponse.status}`);
+          }
+          let buildPassed = true;
+          let buildError;
+          const applyReader = applyResponse.body.getReader();
+          const applyDecoder = new TextDecoder();
+          let applyBuffer = "";
+          for (; ; ) {
+            const { done, value } = await applyReader.read();
+            if (done) break;
+            applyBuffer += applyDecoder.decode(value, { stream: true });
+            const applyLines = applyBuffer.split("\n");
+            applyBuffer = applyLines.pop() ?? "";
+            for (const line of applyLines) {
+              if (!line.startsWith("data: ")) continue;
+              const event = JSON.parse(line.slice(6));
+              if (event.type === "complete") {
+                buildPassed = event.buildPassed ?? true;
+                buildError = event.buildError;
+              }
+            }
+          }
+          await persistAssistantMessage({
+            role: buildPassed ? "ai" : "error",
+            content: buildPassed ? generatedSummary : `Files updated, but \`npm run build\` failed:
+
+\`\`\`
+${buildError}
+\`\`\``,
+            files: generatedFiles.length > 0 ? generatedFiles : void 0
+          });
+        }
+        if (isEdit && editContext && runtime.conversationState) {
+          const editRecord = {
+            timestamp: Date.now(),
+            userRequest: prompt,
+            editType: editContext.editIntent.type,
+            targetFiles: editContext.primaryFiles,
+            confidence: editContext.editIntent.confidence,
+            outcome: "success"
+            // Assuming success if we got here
+          };
+          runtime.conversationState.context.edits.push(editRecord);
+          if (editContext.editIntent.type === "ADD_FEATURE" || files.length > 3) {
+            runtime.conversationState.context.projectEvolution.majorChanges.push({
+              timestamp: Date.now(),
+              description: editContext.editIntent.description,
+              filesAffected: editContext.primaryFiles
+            });
+          }
+          runtime.conversationState.lastUpdated = Date.now();
+          console.log("[generate-ai-code-stream] Updated conversation history with edit:", editRecord);
+        }
+      } catch (error) {
+        clearTimeout(modelIdleTimer);
+        if (modelIdleTimedOut) {
+          error = new Error(`The model stopped responding for ${modelIdleMs / 1e3}s. Please try again.`);
+        }
+        console.error("[generate-ai-code-stream] Stream processing error:", error);
+        if (error.message?.includes("tool call validation failed")) {
+          console.error("[generate-ai-code-stream] Tool call validation error - this may be due to the AI model sending incorrect parameters");
+          await sendProgress({
+            type: "warning",
+            message: "Package installation tool encountered an issue. Packages will be detected from imports instead."
+          });
+        } else {
+          await sendProgress({
+            type: "error",
+            error: error.message
+          });
+        }
+        await persistAssistantMessage({ role: "error", content: error.message }).catch(
+          (persistError) => console.error("[generate-ai-code-stream] Failed to persist error message:", persistError)
+        );
+      } finally {
+        await writer.close();
+      }
+    })();
+    return new Response(stream.readable, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "Transfer-Encoding": "chunked",
+        "Content-Encoding": "none",
+        // Prevent compression that can break streaming
+        "X-Accel-Buffering": "no",
+        // Disable nginx buffering
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization"
+      }
+    });
+  } catch (error) {
+    console.error("[generate-ai-code-stream] Error:", error);
+    return NextResponse2.json({
+      success: false,
+      error: error.message
+    }, { status: 500 });
+  }
+}
+var init_route2 = __esm({
+  "server/studio/handlers/generate-ai-code-stream/route.ts"() {
+    "use strict";
+    init_builder_usage();
+    init_studio_session2();
+    init_route();
+    init_config();
+    init_context_selector();
+    init_file_search_executor();
+    init_openrouter();
+    init_sandbox_files();
+    init_search_plan();
+    init_studio_actor();
+    init_studio_runtime();
+  }
+});
+
+// server/studio/lib/studio-sse.ts
+async function readSseJsonLines(body, onData) {
+  if (!body) throw new Error("No response body");
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer2 = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer2 += decoder.decode(value, { stream: true });
+    const lines = buffer2.split("\n");
+    buffer2 = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      try {
+        onData(JSON.parse(line.slice(6)));
+      } catch {
+      }
+    }
+  }
+}
+var init_studio_sse = __esm({
+  "server/studio/lib/studio-sse.ts"() {
+    "use strict";
+  }
+});
+
+// server/studio/lib/studio-agent-tools.ts
+import { eq as eq141 } from "drizzle-orm";
+var probeVite, executeStudioAgentTool, STUDIO_AGENT_TOOL_NAMES;
+var init_studio_agent_tools = __esm({
+  "server/studio/lib/studio-agent-tools.ts"() {
+    "use strict";
+    init_db();
+    init_studio_vercel_sandbox();
+    init_studio_vercel_sandbox2();
+    init_studio_runtime();
+    probeVite = async (provider) => {
+      try {
+        const probe = await provider.runCommand(
+          `node -e "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`
+        );
+        return probe.exitCode === 0;
+      } catch {
+        return false;
+      }
+    };
+    executeStudioAgentTool = async (actor, name) => {
+      const rt = getStudioRuntime();
+      let provider = rt.activeSandboxProvider;
+      if (name === "restart_sandbox" || name !== "get_sandbox_status" && !provider) {
+        await ensureProjectVercelSandbox(actor);
+        provider = getStudioRuntime().activeSandboxProvider;
+      }
+      const [sandboxRow] = await db.select().from(studioVercelSandbox).where(eq141(studioVercelSandbox.projectId, actor.projectId)).limit(1);
+      const previewUrl = sandboxRow?.previewUrl ?? rt.sandboxData?.url ?? null;
+      if (name === "get_sandbox_status") {
+        const alive = provider ? await probeVite(provider) : false;
+        return {
+          ok: sandboxRow?.status === "running",
+          summary: `DB status=${sandboxRow?.status ?? "none"}, viteProbe=${alive}`,
+          data: {
+            dbStatus: sandboxRow?.status ?? "none",
+            sandboxId: sandboxRow?.vercelSandboxId ?? null,
+            previewUrl,
+            providerAlive: Boolean(provider),
+            viteListening: alive
+          }
+        };
+      }
+      if (!provider) {
+        return { ok: false, summary: "No sandbox provider attached" };
+      }
+      if (name === "restart_sandbox") {
+        await provider.restartViteServer();
+        const live = await probeVite(provider);
+        return {
+          ok: live,
+          summary: live ? "Sandbox Vite dev server restarted and is listening" : "Restart attempted but Vite is not listening on 5173",
+          data: { previewUrl, viteListening: live }
+        };
+      }
+      if (name === "run_build") {
+        const build = await provider.runCommand("npm run build");
+        const tail = [build.stderr, build.stdout].filter(Boolean).join("\n").trim().slice(-4e3);
+        return {
+          ok: build.exitCode === 0,
+          summary: build.exitCode === 0 ? "npm run build succeeded" : `npm run build failed (exit ${build.exitCode})`,
+          data: { exitCode: build.exitCode, logTail: tail }
+        };
+      }
+      if (name === "check_preview_live") {
+        const live = await probeVite(provider);
+        return {
+          ok: live,
+          summary: live ? "Preview dev server responds on port 5173" : "Preview dev server is not responding on port 5173",
+          data: { previewUrl, viteListening: live }
+        };
+      }
+      if (name === "fetch_site_snapshot") {
+        if (!previewUrl) {
+          return { ok: false, summary: "No preview URL recorded" };
+        }
+        const fetchRes = await provider.runCommand(
+          `curl -fsSL -m 15 "${previewUrl}" | head -c 12000`
+        );
+        const body = [fetchRes.stdout, fetchRes.stderr].filter(Boolean).join("\n").trim();
+        return {
+          ok: fetchRes.exitCode === 0 && body.length > 0,
+          summary: fetchRes.exitCode === 0 ? `Fetched ${body.length} chars from preview` : "Failed to fetch preview HTML",
+          data: { previewUrl, htmlSnippet: body.slice(0, 12e3) }
+        };
+      }
+      if (name === "diagnose_sandbox") {
+        const vite = await probeVite(provider);
+        const issues = [];
+        if (sandboxRow?.status !== "running") issues.push("sandbox not marked running in DB");
+        if (!vite) issues.push("vite not listening on 5173");
+        if (!previewUrl) issues.push("no preview URL on record");
+        return {
+          ok: issues.length === 0,
+          summary: issues.length ? issues.join("; ") : "Sandbox looks healthy",
+          data: {
+            previewUrl,
+            dbStatus: sandboxRow?.status,
+            viteListening: vite,
+            issues
+          }
+        };
+      }
+      return { ok: false, summary: `Unknown tool ${name}` };
+    };
+    STUDIO_AGENT_TOOL_NAMES = [
+      "get_sandbox_status",
+      "restart_sandbox",
+      "run_build",
+      "check_preview_live",
+      "fetch_site_snapshot",
+      "diagnose_sandbox"
+    ];
+  }
+});
+
+// server/studio/lib/studio-verify-agent.ts
+import { generateObject as generateObject3 } from "ai";
+import { z as z109 } from "zod";
+var decisionSchema, verifySystemPrompt, runStudioVerifyAgent;
+var init_studio_verify_agent = __esm({
+  "server/studio/lib/studio-verify-agent.ts"() {
+    "use strict";
+    init_config();
+    init_openrouter();
+    init_studio_agent_tools();
+    decisionSchema = z109.object({
+      tool: z109.enum([
+        "get_sandbox_status",
+        "restart_sandbox",
+        "run_build",
+        "check_preview_live",
+        "fetch_site_snapshot",
+        "diagnose_sandbox",
+        "finish"
+      ]),
+      reasoning: z109.string(),
+      finishVerified: z109.boolean().optional()
+    });
+    verifySystemPrompt = `You operate Tapehost Studio after code was applied to a Vite sandbox.
+Your job is to confirm the site is healthy before telling the user the preview is ready.
+
+You MUST decide which tool to call next. Available tools:
+${STUDIO_AGENT_TOOL_NAMES.join(", ")}, and finish when done.
+
+Rules:
+- Start by checking sandbox status and preview liveness.
+- Run \`run_build\` when you need to verify production build (do not assume build ran earlier).
+- If preview is down, try restart_sandbox then check again.
+- Use fetch_site_snapshot to confirm the page renders meaningful HTML (not blank/error).
+- Call finish only when build passed AND preview is live AND HTML looks like a real page.
+- If you cannot fix after several tool rounds, call finish with finishVerified=false.`;
+    runStudioVerifyAgent = async (actor, onEvent, options) => {
+      const maxRounds = options?.maxRounds ?? 8;
+      const history = [];
+      let buildPassed = false;
+      let previewOk = false;
+      let verified = false;
+      for (let round = 0; round < maxRounds; round++) {
+        const { object } = await generateObject3({
+          model: createOpenRouter()(studioModel),
+          schema: decisionSchema,
+          system: verifySystemPrompt,
+          prompt: `Round ${round + 1}/${maxRounds}. Prior results:
+${history.join("\n") || "(none)"}`
+        });
+        await onEvent({
+          type: "decision",
+          name: object.tool,
+          result: object.reasoning
+        });
+        if (object.tool === "finish") {
+          verified = object.finishVerified === true;
+          break;
+        }
+        const toolName = object.tool;
+        await onEvent({ type: "tool", name: toolName, status: "running" });
+        const toolResult = await executeStudioAgentTool(actor, toolName);
+        history.push(`${toolName}: ${toolResult.summary}`);
+        if (toolName === "run_build" && toolResult.ok) buildPassed = true;
+        if ((toolName === "check_preview_live" || toolName === "fetch_site_snapshot") && toolResult.ok) {
+          previewOk = true;
+        }
+        await onEvent({
+          type: "tool",
+          name: toolName,
+          status: toolResult.ok ? "done" : "failed",
+          result: toolResult.summary
+        });
+        if (buildPassed && previewOk && toolName === "fetch_site_snapshot") {
+          verified = true;
+          break;
+        }
+      }
+      if (!verified && buildPassed && previewOk) verified = true;
+      await onEvent({
+        type: "complete",
+        verified,
+        buildPassed,
+        previewOk
+      });
+      return { verified, buildPassed, previewOk };
+    };
+  }
+});
+
+// server/studio/lib/studio-execution-runner.ts
+import { NextRequest as NextRequest3 } from "next/server";
+var mirrorProgress, runStudioExecution, kickStudioExecution, studioExecutionTickUrl;
+var init_studio_execution_runner = __esm({
+  "server/studio/lib/studio-execution-runner.ts"() {
+    "use strict";
+    init_route();
+    init_route2();
+    init_studio_execution_store();
+    init_studio_session2();
+    init_studio_vercel_sandbox2();
+    init_studio_actor();
+    init_studio_sse();
+    init_studio_verify_agent();
+    mirrorProgress = (executionId) => async (data) => {
+      const type = String(data.type ?? "progress");
+      await appendExecutionEvent(executionId, type, data);
+    };
+    runStudioExecution = async (executionId) => {
+      const execution = await getStudioExecution(executionId);
+      if (!execution) return;
+      const actor = {
+        userId: execution.userId,
+        organizationId: execution.organizationId,
+        projectId: execution.projectId
+      };
+      await runWithStudioActor(actor, async () => {
+        const claimed = await claimStudioExecution(executionId);
+        if (!claimed) return;
+        const emit = mirrorProgress(executionId);
+        const fresh = await getStudioExecution(executionId);
+        let checkpoint = fresh?.checkpoint ?? execution.checkpoint;
+        try {
+          if (checkpoint.step === "sandbox") {
+            await updateStudioExecution(executionId, { phase: "sandbox" });
+            await emit({ type: "status", message: "Starting preview environment\u2026" });
+            const sandbox = await ensureProjectVercelSandbox(actor);
+            await emit({
+              type: "sandbox-ready",
+              previewUrl: sandbox.url,
+              sandboxId: sandbox.sandboxId
+            });
+            checkpoint = { ...checkpoint, step: "generate" };
+            await updateStudioExecution(executionId, {
+              phase: "generating",
+              checkpoint
+            });
+          }
+          let generatedCode = checkpoint.generatedCode ?? "";
+          let conversational = checkpoint.conversational ?? "";
+          if (checkpoint.step === "generate" && !generatedCode) {
+            await emit({ type: "status", message: "Generating" });
+            const genResponse = await POST2(
+              new NextRequest3("http://localhost/api/studio/generate-ai-code-stream", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  prompt: execution.prompt,
+                  isEdit: execution.isEdit,
+                  chatId: execution.chatId,
+                  assistantMessageId: execution.assistantMessageId
+                })
+              })
+            );
+            if (!genResponse.ok || !genResponse.body) {
+              throw new Error(`Generation failed: HTTP ${genResponse.status}`);
+            }
+            let completed = false;
+            await readSseJsonLines(genResponse.body, async (data) => {
+              await emit(data);
+              if (data.type === "complete" && typeof data.generatedCode === "string") {
+                generatedCode = data.generatedCode;
+                completed = true;
+              }
+              if (data.type === "conversation" && typeof data.text === "string") {
+                conversational += `${data.text} `;
+              }
+              if (data.type === "error") {
+                throw new Error(
+                  String(data.error ?? data.message ?? "Generation failed")
+                );
+              }
+            });
+            if (!completed || !generatedCode) {
+              throw new Error("Generation ended without code");
+            }
+            checkpoint = {
+              ...checkpoint,
+              step: "apply",
+              generatedCode,
+              conversational: conversational.trim()
+            };
+            await updateStudioExecution(executionId, {
+              phase: "applying",
+              checkpoint
+            });
+          } else if (checkpoint.step === "generate" && generatedCode) {
+            checkpoint = { ...checkpoint, step: "apply" };
+          }
+          const appliedFiles = [];
+          if (checkpoint.step === "apply" && !checkpoint.applyCompleted) {
+            await emit({ type: "status", message: "Applying files to preview\u2026" });
+            const applyResponse = await POST(
+              new NextRequest3("http://localhost/api/studio/apply-ai-code-stream", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  response: generatedCode,
+                  isEdit: execution.isEdit,
+                  packages: [],
+                  skipProductionBuild: true
+                })
+              })
+            );
+            if (!applyResponse.ok || !applyResponse.body) {
+              throw new Error(`Apply failed: HTTP ${applyResponse.status}`);
+            }
+            await readSseJsonLines(applyResponse.body, async (data) => {
+              await emit(data);
+              if (data.type === "file-complete" && typeof data.fileName === "string") {
+                if (!appliedFiles.includes(data.fileName)) {
+                  appliedFiles.push(data.fileName);
+                }
+              }
+            });
+            checkpoint = {
+              ...checkpoint,
+              step: "verify",
+              applyCompleted: true
+            };
+            await updateStudioExecution(executionId, {
+              phase: "verifying",
+              checkpoint,
+              result: { appliedFiles }
+            });
+          } else if (checkpoint.step === "apply") {
+            checkpoint = { ...checkpoint, step: "verify", applyCompleted: true };
+          }
+          if (checkpoint.step === "verify") {
+            await emit({
+              type: "status",
+              message: "AI verifying build and preview\u2026"
+            });
+            const verify = await runStudioVerifyAgent(actor, async (event) => {
+              if (event.type === "tool" && event.name) {
+                await emit({
+                  type: "tool",
+                  name: event.name,
+                  status: event.status,
+                  result: event.result
+                });
+              }
+              if (event.type === "decision") {
+                await emit({
+                  type: "agent-decision",
+                  tool: event.name,
+                  reasoning: event.result
+                });
+              }
+            });
+            const files = appliedFiles.length > 0 ? appliedFiles : (generatedCode.match(/<file\s+path="([^"]+)">/g) ?? []).map((m) => /path="([^"]+)"/.exec(m)?.[1] ?? "").filter(Boolean);
+            const buildPassed = verify.buildPassed;
+            const previewOk = verify.previewOk;
+            const verified = verify.verified;
+            const aiContent = !verified ? `Files updated, but verification did not pass (build=${buildPassed}, preview=${previewOk}).` : conversational || (files.length > 0 ? `Updated ${files.length} file${files.length === 1 ? "" : "s"} \u2014 verified.` : "Done.");
+            await appendStudioChatMessages(execution.chatId, execution.organizationId, [
+              {
+                id: execution.assistantMessageId,
+                role: verified ? "ai" : "error",
+                content: aiContent,
+                files: files.length ? files : void 0
+              }
+            ]);
+            await updateStudioExecution(executionId, {
+              status: verified ? "completed" : "failed",
+              phase: verified ? "completed" : "failed",
+              checkpoint: { step: "done" },
+              result: {
+                appliedFiles: files,
+                buildPassed,
+                previewOk,
+                verified
+              },
+              error: verified ? null : "Verification failed",
+              completedAt: /* @__PURE__ */ new Date()
+            });
+            await emit({
+              type: "execution-complete",
+              verified,
+              buildPassed,
+              previewOk,
+              message: verified ? "Build passed \u2014 preview ready" : "Verification failed"
+            });
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Execution failed";
+          await updateStudioExecution(executionId, {
+            status: "failed",
+            phase: "failed",
+            error: message,
+            completedAt: /* @__PURE__ */ new Date()
+          });
+          await emit({ type: "error", error: message });
+          await appendStudioChatMessages(execution.chatId, execution.organizationId, [
+            {
+              id: execution.assistantMessageId,
+              role: "error",
+              content: message
+            }
+          ]);
+        } finally {
+          clearExecutionEventCache(executionId);
+        }
+      });
+    };
+    kickStudioExecution = (executionId) => {
+      void runStudioExecution(executionId).catch((error) => {
+        console.error("[studio-execution] runner failed", executionId, error);
+      });
+    };
+    studioExecutionTickUrl = (baseUrl6, executionId) => `${baseUrl6.replace(/\/$/, "")}/internal/studio-execution/run/${executionId}`;
+  }
+});
+
+// server/services/studio-execution.ts
+import { TRPCError as TRPCError102 } from "@trpc/server";
+var triggerRemoteRunner, startStudioExecution, getStudioExecutionForOrg, resumeStudioExecution;
+var init_studio_execution2 = __esm({
+  "server/services/studio-execution.ts"() {
+    "use strict";
+    init_studio_session2();
+    init_studio_execution_store();
+    init_studio_execution_runner();
+    triggerRemoteRunner = async (executionId) => {
+      const token = process.env.DEPLOYMENT_WORKER_TOKEN?.trim();
+      const base = process.env.TAPEHOST_API_URL?.trim() || process.env.VERCEL_URL?.trim() || "http://127.0.0.1:3000";
+      const url = studioExecutionTickUrl(
+        base.startsWith("http") ? base : `https://${base}`,
+        executionId
+      );
+      if (!token) {
+        kickStudioExecution(executionId);
+        return;
+      }
+      void fetch(url, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` }
+      }).catch(() => kickStudioExecution(executionId));
+    };
+    startStudioExecution = async (input) => {
+      await assertStudioProject(input.projectId, input.organizationId);
+      const active = await getActiveStudioExecutionForChat(input.chatId);
+      if (active) {
+        return { executionId: active.id, resumed: true };
+      }
+      const row = await createStudioExecution(input);
+      triggerRemoteRunner(row.id);
+      return { executionId: row.id, resumed: false };
+    };
+    getStudioExecutionForOrg = async (executionId, organizationId) => {
+      const row = await getStudioExecution(executionId);
+      if (!row) {
+        throw new TRPCError102({ code: "NOT_FOUND", message: "Execution not found" });
+      }
+      await assertStudioProject(row.projectId, organizationId);
+      return row;
+    };
+    resumeStudioExecution = async (executionId, organizationId) => {
+      const row = await getStudioExecutionForOrg(executionId, organizationId);
+      if (row.status === "completed" || row.status === "failed") {
+        return row;
+      }
+      triggerRemoteRunner(executionId);
+      return row;
+    };
+  }
+});
+
+// server/api/routers/studio.ts
+import { TRPCError as TRPCError103 } from "@trpc/server";
+import { z as z110 } from "zod";
+var requireOrg, studioRouter;
+var init_studio = __esm({
+  "server/api/routers/studio.ts"() {
+    "use strict";
+    init_trpc();
+    init_studio_session2();
+    init_studio_vercel_sandbox2();
+    init_studio_sandbox_export();
+    init_studio_execution2();
+    init_deployment3();
+    init_cli_source_staging();
+    init_postgres_deployment_queue();
+    init_schema2();
+    requireOrg = (organizationId) => {
+      if (!organizationId?.trim()) {
+        throw new TRPCError103({
+          code: "PRECONDITION_FAILED",
+          message: "Active organization required"
+        });
+      }
+      return organizationId;
+    };
+    studioRouter = createTRPCRouter({
+      list: protectedProcedure.query(async ({ ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return listStudioSessions({
+          ownerUserId: ctx.user.id,
+          organizationId
+        });
+      }),
+      create: protectedProcedure.input(
+        z110.object({
+          name: z110.string().min(1).max(128).optional()
+        })
+      ).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return createStudioSession(
+          {
+            ownerUserId: ctx.user.id,
+            organizationId
+          },
+          { name: input.name }
+        );
+      }),
+      get: protectedProcedure.input(z110.object({ projectId: z110.string().min(1) })).query(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return getStudioSession(input.projectId, organizationId);
+      }),
+      createChat: protectedProcedure.input(
+        z110.object({
+          projectId: z110.string().min(1),
+          title: z110.string().min(1).max(128).optional()
+        })
+      ).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return createStudioChat(input.projectId, organizationId, input.title);
+      }),
+      getChat: protectedProcedure.input(z110.object({ chatId: z110.string().min(1) })).query(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return getStudioChat(input.chatId, organizationId);
+      }),
+      appendMessages: protectedProcedure.input(
+        z110.object({
+          chatId: z110.string().min(1),
+          title: z110.string().min(1).max(128).optional(),
+          messages: z110.array(
+            z110.object({
+              id: z110.string().min(1),
+              role: z110.enum(["user", "ai", "system", "error"]),
+              content: z110.string(),
+              files: z110.array(z110.string()).optional()
+            })
+          )
+        })
+      ).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return appendStudioChatMessages(
+          input.chatId,
+          organizationId,
+          input.messages,
+          input.title
+        );
+      }),
+      autoName: protectedProcedure.input(
+        z110.object({
+          projectId: z110.string().min(1),
+          chatId: z110.string().min(1),
+          prompt: z110.string().min(1).max(2e3),
+          renameProject: z110.boolean().default(false)
+        })
+      ).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return autoNameStudio({
+          projectId: input.projectId,
+          chatId: input.chatId,
+          organizationId,
+          prompt: input.prompt,
+          renameProject: input.renameProject
+        });
+      }),
+      startExecution: protectedProcedure.input(
+        z110.object({
+          projectId: z110.string().min(1),
+          chatId: z110.string().min(1),
+          prompt: z110.string().min(1).max(8e3),
+          isEdit: z110.boolean().default(false),
+          assistantMessageId: z110.string().min(1),
+          userMessage: z110.object({
+            id: z110.string().min(1),
+            role: z110.enum(["user", "ai", "system", "error"]),
+            content: z110.string(),
+            files: z110.array(z110.string()).optional()
+          })
+        })
+      ).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return startStudioExecution({
+          projectId: input.projectId,
+          chatId: input.chatId,
+          organizationId,
+          userId: ctx.user.id,
+          prompt: input.prompt,
+          isEdit: input.isEdit,
+          assistantMessageId: input.assistantMessageId,
+          userMessage: input.userMessage
+        });
+      }),
+      getExecution: protectedProcedure.input(z110.object({ executionId: z110.string().min(1) })).query(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return getStudioExecutionForOrg(input.executionId, organizationId);
+      }),
+      getActiveExecution: protectedProcedure.input(z110.object({ chatId: z110.string().min(1) })).query(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        const row = await getActiveStudioExecutionForChat(input.chatId);
+        if (!row) return null;
+        await assertStudioProject(row.projectId, organizationId);
+        return row;
+      }),
+      listExecutionEvents: protectedProcedure.input(
+        z110.object({
+          executionId: z110.string().min(1),
+          afterSeq: z110.number().int().min(0).default(0)
+        })
+      ).query(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        await getStudioExecutionForOrg(input.executionId, organizationId);
+        return listExecutionEventsSince(input.executionId, input.afterSeq);
+      }),
+      resumeExecution: protectedProcedure.input(z110.object({ executionId: z110.string().min(1) })).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        return resumeStudioExecution(input.executionId, organizationId);
+      }),
+      sandbox: protectedProcedure.input(z110.object({ projectId: z110.string().min(1) })).query(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        await assertStudioProject(input.projectId, organizationId);
+        const row = await getStudioSandboxRow(input.projectId);
+        if (!row || row.status !== "running") {
+          return null;
+        }
+        return {
+          sandboxId: row.vercelSandboxId,
+          previewUrl: row.previewUrl,
+          provider: row.provider,
+          lastActivityAt: row.lastActivityAt
+        };
+      }),
+      ensureSandbox: protectedProcedure.input(z110.object({ projectId: z110.string().min(1) })).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        await assertStudioProject(input.projectId, organizationId);
+        return ensureProjectVercelSandbox({
+          userId: ctx.user.id,
+          organizationId,
+          projectId: input.projectId
+        });
+      }),
+      killSandbox: protectedProcedure.input(z110.object({ projectId: z110.string().min(1) })).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        await assertStudioProject(input.projectId, organizationId);
+        await killProjectVercelSandbox({
+          userId: ctx.user.id,
+          organizationId,
+          projectId: input.projectId
+        });
+        return { ok: true };
+      }),
+      publish: protectedProcedure.input(apiDeployProject).mutation(async ({ input, ctx }) => {
+        const organizationId = requireOrg(ctx.session.activeOrganizationId);
+        await assertStudioProject(input.projectId, organizationId);
+        const { validateDeploymentGasEnqueue: validateDeploymentGasEnqueue2 } = await Promise.resolve().then(() => (init_validate_deployment_gas_enqueue2(), validate_deployment_gas_enqueue_exports));
+        try {
+          await validateDeploymentGasEnqueue2({
+            projectId: input.projectId,
+            customerUserId: ctx.user.id,
+            gasPreflightAck: input.gasPreflightAck,
+            networkProfile: input.networkProfile
+          });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "deployment gas preflight failed";
+          throw new TRPCError103({
+            code: "PRECONDITION_FAILED",
+            message
+          });
+        }
+        const deployment = await createQueuedDeployment({
+          projectId: input.projectId,
+          title: input.title || "Studio publish",
+          description: input.description || "Published from Studio",
+          targetNetworkProfile: input.networkProfile,
+          source: "studio"
+        });
+        const zip = await exportStudioSandboxZip({
+          userId: ctx.user.id,
+          organizationId,
+          projectId: input.projectId
+        });
+        assertValidCliZipBuffer(zip);
+        await writeStagedCliZip(deployment.deploymentId, zip);
+        if (!await stagedCliZipExists(deployment.deploymentId)) {
+          throw new TRPCError103({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Failed to stage Studio source"
+          });
+        }
+        const jobData = {
+          projectId: input.projectId,
+          titleLog: input.title || "Studio publish",
+          descriptionLog: "Published from Tapehost Studio",
+          type: "deploy",
+          applicationType: "project",
+          gasPreflightAck: input.gasPreflightAck,
+          networkProfile: input.networkProfile
+        };
+        await enqueuePostgresDeploymentJob(jobData, {
+          deploymentId: deployment.deploymentId
+        });
+        return { deploymentId: deployment.deploymentId };
+      })
+    });
+  }
+});
+
 // server/api/routers/stripe.ts
 var stripeRouter;
 var init_stripe2 = __esm({
@@ -49457,9 +55707,9 @@ var init_stripe2 = __esm({
 });
 
 // server/api/routers/tag.ts
-import { TRPCError as TRPCError100 } from "@trpc/server";
-import { and as and63, eq as eq135 } from "drizzle-orm";
-import { z as z107 } from "zod";
+import { TRPCError as TRPCError104 } from "@trpc/server";
+import { and as and66, eq as eq142 } from "drizzle-orm";
+import { z as z111 } from "zod";
 var tagRouter;
 var init_tag3 = __esm({
   "server/api/routers/tag.ts"() {
@@ -49479,12 +55729,12 @@ var init_tag3 = __esm({
           return newTag[0];
         } catch (error) {
           if (error instanceof Error && error.message.includes("unique_org_tag_name")) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "CONFLICT",
               message: "A tag with this name already exists in your organization"
             });
           }
-          throw new TRPCError100({
+          throw new TRPCError104({
             code: "BAD_REQUEST",
             message: `Error creating tag: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -49494,12 +55744,12 @@ var init_tag3 = __esm({
       all: protectedProcedure.query(async ({ ctx }) => {
         try {
           const organizationTags = await db.query.tags.findMany({
-            where: eq135(tags2.organizationId, ctx.session.activeOrganizationId),
-            orderBy: (tags3, { asc: asc8 }) => [asc8(tags3.name)]
+            where: eq142(tags2.organizationId, ctx.session.activeOrganizationId),
+            orderBy: (tags3, { asc: asc9 }) => [asc9(tags3.name)]
           });
           return organizationTags;
         } catch (error) {
-          throw new TRPCError100({
+          throw new TRPCError104({
             code: "INTERNAL_SERVER_ERROR",
             message: `Error fetching tags: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -49509,23 +55759,23 @@ var init_tag3 = __esm({
       one: protectedProcedure.input(apiFindOneTag2).query(async ({ input, ctx }) => {
         try {
           const tag = await db.query.tags.findFirst({
-            where: and63(
-              eq135(tags2.tagId, input.tagId),
-              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and66(
+              eq142(tags2.tagId, input.tagId),
+              eq142(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "NOT_FOUND",
               message: "Tag not found"
             });
           }
           return tag;
         } catch (error) {
-          if (error instanceof TRPCError100) {
+          if (error instanceof TRPCError104) {
             throw error;
           }
-          throw new TRPCError100({
+          throw new TRPCError104({
             code: "INTERNAL_SERVER_ERROR",
             message: `Error fetching tag: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -49535,13 +55785,13 @@ var init_tag3 = __esm({
       update: withPermission("tag", "update").input(apiUpdateTag2).mutation(async ({ input, ctx }) => {
         try {
           const existingTag = await db.query.tags.findFirst({
-            where: and63(
-              eq135(tags2.tagId, input.tagId),
-              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and66(
+              eq142(tags2.tagId, input.tagId),
+              eq142(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!existingTag) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "NOT_FOUND",
               message: "Tag not found or you don't have permission to update it"
             });
@@ -49549,19 +55799,19 @@ var init_tag3 = __esm({
           const updatedTag = await db.update(tags2).set({
             ...input.name !== void 0 && { name: input.name },
             ...input.color !== void 0 && { color: input.color }
-          }).where(eq135(tags2.tagId, input.tagId)).returning();
+          }).where(eq142(tags2.tagId, input.tagId)).returning();
           return updatedTag[0];
         } catch (error) {
-          if (error instanceof TRPCError100) {
+          if (error instanceof TRPCError104) {
             throw error;
           }
           if (error instanceof Error && error.message.includes("unique_org_tag_name")) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "CONFLICT",
               message: "A tag with this name already exists in your organization"
             });
           }
-          throw new TRPCError100({
+          throw new TRPCError104({
             code: "BAD_REQUEST",
             message: `Error updating tag: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -49571,24 +55821,24 @@ var init_tag3 = __esm({
       remove: withPermission("tag", "delete").input(apiRemoveTag2).mutation(async ({ input, ctx }) => {
         try {
           const existingTag = await db.query.tags.findFirst({
-            where: and63(
-              eq135(tags2.tagId, input.tagId),
-              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and66(
+              eq142(tags2.tagId, input.tagId),
+              eq142(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!existingTag) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "NOT_FOUND",
               message: "Tag not found or you don't have permission to delete it"
             });
           }
-          await db.delete(tags2).where(eq135(tags2.tagId, input.tagId));
+          await db.delete(tags2).where(eq142(tags2.tagId, input.tagId));
           return { success: true };
         } catch (error) {
-          if (error instanceof TRPCError100) {
+          if (error instanceof TRPCError104) {
             throw error;
           }
-          throw new TRPCError100({
+          throw new TRPCError104({
             code: "BAD_REQUEST",
             message: `Error deleting tag: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -49596,9 +55846,9 @@ var init_tag3 = __esm({
         }
       }),
       assignToProject: protectedProcedure.input(
-        z107.object({
-          projectId: z107.string().min(1),
-          tagId: z107.string().min(1)
+        z111.object({
+          projectId: z111.string().min(1),
+          tagId: z111.string().min(1)
         })
       ).mutation(async ({ input, ctx }) => {
         try {
@@ -49607,31 +55857,31 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and63(
-              eq135(projects.projectId, input.projectId),
-              eq135(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and66(
+              eq142(projects.projectId, input.projectId),
+              eq142(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "NOT_FOUND",
               message: "Project not found or you don't have permission to modify it"
             });
           }
           if (memberRecord.role !== "owner" && memberRecord.role !== "admin" && !memberRecord.accessedProjects.includes(input.projectId)) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "UNAUTHORIZED",
               message: "You don't have access to this project"
             });
           }
           const tag = await db.query.tags.findFirst({
-            where: and63(
-              eq135(tags2.tagId, input.tagId),
-              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and66(
+              eq142(tags2.tagId, input.tagId),
+              eq142(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "NOT_FOUND",
               message: "Tag not found or you don't have permission to use it"
             });
@@ -49642,16 +55892,16 @@ var init_tag3 = __esm({
           }).returning();
           return newAssociation[0];
         } catch (error) {
-          if (error instanceof TRPCError100) {
+          if (error instanceof TRPCError104) {
             throw error;
           }
           if (error instanceof Error && error.message.includes("unique_project_tag")) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "CONFLICT",
               message: "This tag is already assigned to this project"
             });
           }
-          throw new TRPCError100({
+          throw new TRPCError104({
             code: "BAD_REQUEST",
             message: `Error assigning tag to project: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -49659,9 +55909,9 @@ var init_tag3 = __esm({
         }
       }),
       removeFromProject: protectedProcedure.input(
-        z107.object({
-          projectId: z107.string().min(1),
-          tagId: z107.string().min(1)
+        z111.object({
+          projectId: z111.string().min(1),
+          tagId: z111.string().min(1)
         })
       ).mutation(async ({ input, ctx }) => {
         try {
@@ -49670,47 +55920,47 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and63(
-              eq135(projects.projectId, input.projectId),
-              eq135(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and66(
+              eq142(projects.projectId, input.projectId),
+              eq142(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "NOT_FOUND",
               message: "Project not found or you don't have permission to modify it"
             });
           }
           if (memberRecord.role !== "owner" && memberRecord.role !== "admin" && !memberRecord.accessedProjects.includes(input.projectId)) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "UNAUTHORIZED",
               message: "You don't have access to this project"
             });
           }
           const tag = await db.query.tags.findFirst({
-            where: and63(
-              eq135(tags2.tagId, input.tagId),
-              eq135(tags2.organizationId, ctx.session.activeOrganizationId)
+            where: and66(
+              eq142(tags2.tagId, input.tagId),
+              eq142(tags2.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!tag) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "NOT_FOUND",
               message: "Tag not found or you don't have permission to use it"
             });
           }
           await db.delete(projectTags2).where(
-            and63(
-              eq135(projectTags2.projectId, input.projectId),
-              eq135(projectTags2.tagId, input.tagId)
+            and66(
+              eq142(projectTags2.projectId, input.projectId),
+              eq142(projectTags2.tagId, input.tagId)
             )
           );
           return { success: true };
         } catch (error) {
-          if (error instanceof TRPCError100) {
+          if (error instanceof TRPCError104) {
             throw error;
           }
-          throw new TRPCError100({
+          throw new TRPCError104({
             code: "BAD_REQUEST",
             message: `Error removing tag from project: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -49718,9 +55968,9 @@ var init_tag3 = __esm({
         }
       }),
       bulkAssign: protectedProcedure.input(
-        z107.object({
-          projectId: z107.string().min(1),
-          tagIds: z107.array(z107.string().min(1))
+        z111.object({
+          projectId: z111.string().min(1),
+          tagIds: z111.array(z111.string().min(1))
         })
       ).mutation(async ({ input, ctx }) => {
         try {
@@ -49729,27 +55979,27 @@ var init_tag3 = __esm({
             ctx.session.activeOrganizationId
           );
           const project = await db.query.projects.findFirst({
-            where: and63(
-              eq135(projects.projectId, input.projectId),
-              eq135(projects.organizationId, ctx.session.activeOrganizationId)
+            where: and66(
+              eq142(projects.projectId, input.projectId),
+              eq142(projects.organizationId, ctx.session.activeOrganizationId)
             )
           });
           if (!project) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "NOT_FOUND",
               message: "Project not found or you don't have permission to modify it"
             });
           }
           if (memberRecord.role !== "owner" && memberRecord.role !== "admin" && !memberRecord.accessedProjects.includes(input.projectId)) {
-            throw new TRPCError100({
+            throw new TRPCError104({
               code: "UNAUTHORIZED",
               message: "You don't have access to this project"
             });
           }
           if (input.tagIds.length > 0) {
             const tagCount = await db.query.tags.findMany({
-              where: and63(
-                eq135(tags2.organizationId, ctx.session.activeOrganizationId)
+              where: and66(
+                eq142(tags2.organizationId, ctx.session.activeOrganizationId)
               )
             });
             const validTagIds = tagCount.map((tag) => tag.tagId);
@@ -49757,13 +56007,13 @@ var init_tag3 = __esm({
               (id) => !validTagIds.includes(id)
             );
             if (invalidTags.length > 0) {
-              throw new TRPCError100({
+              throw new TRPCError104({
                 code: "NOT_FOUND",
                 message: "One or more tags not found in your organization"
               });
             }
           }
-          await db.delete(projectTags2).where(eq135(projectTags2.projectId, input.projectId));
+          await db.delete(projectTags2).where(eq142(projectTags2.projectId, input.projectId));
           if (input.tagIds.length > 0) {
             await db.insert(projectTags2).values(
               input.tagIds.map((tagId) => ({
@@ -49774,10 +56024,10 @@ var init_tag3 = __esm({
           }
           return { success: true };
         } catch (error) {
-          if (error instanceof TRPCError100) {
+          if (error instanceof TRPCError104) {
             throw error;
           }
-          throw new TRPCError100({
+          throw new TRPCError104({
             code: "BAD_REQUEST",
             message: `Error bulk assigning tags to project: ${error instanceof Error ? error.message : error}`,
             cause: error
@@ -49789,13 +56039,13 @@ var init_tag3 = __esm({
 });
 
 // lib/api-keys.ts
-import { z as z108 } from "zod";
+import { z as z112 } from "zod";
 var API_KEY_NAME_MAX_LENGTH, apiKeyNameSchema;
 var init_api_keys = __esm({
   "lib/api-keys.ts"() {
     "use strict";
     API_KEY_NAME_MAX_LENGTH = 32;
-    apiKeyNameSchema = z108.string().min(1, "Name is required").max(
+    apiKeyNameSchema = z112.string().min(1, "Name is required").max(
       API_KEY_NAME_MAX_LENGTH,
       `Name must be at most ${API_KEY_NAME_MAX_LENGTH} characters`
     );
@@ -49803,10 +56053,10 @@ var init_api_keys = __esm({
 });
 
 // server/api/routers/user.ts
-import { TRPCError as TRPCError101 } from "@trpc/server";
+import { TRPCError as TRPCError105 } from "@trpc/server";
 import * as bcrypt5 from "bcrypt";
-import { and as and64, asc as asc5, desc as desc26, eq as eq136, gt as gt3, ne as ne2 } from "drizzle-orm";
-import { z as z109 } from "zod";
+import { and as and67, asc as asc6, desc as desc28, eq as eq143, gt as gt4, ne as ne3 } from "drizzle-orm";
+import { z as z113 } from "zod";
 var apiCreateApiKey, hasRootAccess, userRouter;
 var init_user4 = __esm({
   "server/api/routers/user.ts"() {
@@ -49826,21 +56076,21 @@ var init_user4 = __esm({
     init_account_deletion();
     init_user_contact();
     init_trpc();
-    apiCreateApiKey = z109.object({
+    apiCreateApiKey = z113.object({
       name: apiKeyNameSchema,
-      prefix: z109.string().optional(),
-      expiresIn: z109.number().optional(),
-      metadata: z109.object({
-        organizationId: z109.string()
+      prefix: z113.string().optional(),
+      expiresIn: z113.number().optional(),
+      metadata: z113.object({
+        organizationId: z113.string()
       }),
       // Rate limiting
-      rateLimitEnabled: z109.boolean().optional(),
-      rateLimitTimeWindow: z109.number().optional(),
-      rateLimitMax: z109.number().optional(),
+      rateLimitEnabled: z113.boolean().optional(),
+      rateLimitTimeWindow: z113.number().optional(),
+      rateLimitMax: z113.number().optional(),
       // Request limiting
-      remaining: z109.number().optional(),
-      refillAmount: z109.number().optional(),
-      refillInterval: z109.number().optional()
+      remaining: z113.number().optional(),
+      refillAmount: z113.number().optional(),
+      refillInterval: z113.number().optional()
     });
     hasRootAccess = (ctx) => {
       if (!IS_CLOUD) {
@@ -49852,29 +56102,29 @@ var init_user4 = __esm({
     userRouter = createTRPCRouter({
       all: withPermission("member", "read").query(async ({ ctx }) => {
         return await db.query.member.findMany({
-          where: eq136(member2.organizationId, ctx.session.activeOrganizationId),
+          where: eq143(member2.organizationId, ctx.session.activeOrganizationId),
           with: {
             user: true
           },
-          orderBy: [asc5(member2.createdAt)]
+          orderBy: [asc6(member2.createdAt)]
         });
       }),
       one: protectedProcedure.input(
-        z109.object({
-          userId: z109.string()
+        z113.object({
+          userId: z113.string()
         })
       ).query(async ({ input, ctx }) => {
         const memberResult = await db.query.member.findFirst({
-          where: and64(
-            eq136(member2.userId, input.userId),
-            eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: and67(
+            eq143(member2.userId, input.userId),
+            eq143(member2.organizationId, ctx.session?.activeOrganizationId || "")
           ),
           with: {
             user: true
           }
         });
         if (!memberResult) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "NOT_FOUND",
             message: "User not found in this organization"
           });
@@ -49882,7 +56132,7 @@ var init_user4 = __esm({
         if (memberResult.userId !== ctx.user.id && ctx.user.role !== "owner" && ctx.user.role !== "admin") {
           const canUpdate = await hasPermission(ctx, { member: ["update"] });
           if (!canUpdate) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "UNAUTHORIZED",
               message: "You are not authorized to access this user"
             });
@@ -49938,11 +56188,11 @@ var init_user4 = __esm({
         if (IS_SERVERLESS && !organizationId) {
           const base = await findMemberByUserId(ctx.user.id, organizationId);
           const userRow = await db.query.user.findFirst({
-            where: eq136(user2.id, ctx.user.id),
+            where: eq143(user2.id, ctx.user.id),
             ...userProfileWith
           });
           if (!userRow) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "NOT_FOUND",
               message: "User not found"
             });
@@ -49950,9 +56200,9 @@ var init_user4 = __esm({
           return { ...base, user: userRow };
         }
         return await db.query.member.findFirst({
-          where: and64(
-            eq136(member2.userId, ctx.user.id),
-            eq136(member2.organizationId, organizationId)
+          where: and67(
+            eq143(member2.userId, ctx.user.id),
+            eq143(member2.organizationId, organizationId)
           ),
           with: {
             user: userProfileWith
@@ -49971,9 +56221,9 @@ var init_user4 = __esm({
       getBackups: adminProcedure.query(async ({ ctx }) => {
         try {
           const memberResult = await db.query.member.findFirst({
-            where: and64(
-              eq136(member2.userId, ctx.user.id),
-              eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and67(
+              eq143(member2.userId, ctx.user.id),
+              eq143(member2.organizationId, ctx.session?.activeOrganizationId || "")
             ),
             with: {
               user: {
@@ -49992,7 +56242,7 @@ var init_user4 = __esm({
           return memberResult?.user;
         } catch (error) {
           console.error("Failed to retrieve backups:", error);
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "INTERNAL_SERVER_ERROR",
             message: "Failed to retrieve backups"
           });
@@ -50001,9 +56251,9 @@ var init_user4 = __esm({
       getServerMetrics: withPermission("monitoring", "read").query(
         async ({ ctx }) => {
           const memberResult = await db.query.member.findFirst({
-            where: and64(
-              eq136(member2.userId, ctx.user.id),
-              eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and67(
+              eq143(member2.userId, ctx.user.id),
+              eq143(member2.organizationId, ctx.session?.activeOrganizationId || "")
             ),
             with: {
               user: true
@@ -50015,31 +56265,31 @@ var init_user4 = __esm({
       update: protectedProcedure.input(apiUpdateUser2).mutation(async ({ input, ctx }) => {
         if (input.password || input.currentPassword) {
           const currentAuth = await db.query.account.findFirst({
-            where: eq136(account2.userId, ctx.user.id)
+            where: eq143(account2.userId, ctx.user.id)
           });
           const correctPassword = bcrypt5.compareSync(
             input.currentPassword || "",
             currentAuth?.password || ""
           );
           if (!correctPassword) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "BAD_REQUEST",
               message: "Current password is incorrect"
             });
           }
           if (!input.password) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "BAD_REQUEST",
               message: "New password is required"
             });
           }
           await db.update(account2).set({
             password: bcrypt5.hashSync(input.password, 10)
-          }).where(eq136(account2.userId, ctx.user.id));
+          }).where(eq143(account2.userId, ctx.user.id));
           await db.delete(session2).where(
-            and64(
-              eq136(session2.userId, ctx.user.id),
-              ne2(session2.id, ctx.session.id)
+            and67(
+              eq143(session2.userId, ctx.user.id),
+              ne3(session2.id, ctx.session.id)
             )
           );
         }
@@ -50053,7 +56303,7 @@ var init_user4 = __esm({
           });
           return result;
         } catch (error) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "BAD_REQUEST",
             message: error instanceof Error ? error.message : "Failed to update user"
           });
@@ -50071,21 +56321,21 @@ var init_user4 = __esm({
           userAgent: session2.userAgent,
           createdAt: session2.createdAt,
           expiresAt: session2.expiresAt
-        }).from(session2).innerJoin(user2, eq136(session2.userId, user2.id)).innerJoin(
+        }).from(session2).innerJoin(user2, eq143(session2.userId, user2.id)).innerJoin(
           member2,
-          and64(
-            eq136(member2.userId, session2.userId),
-            eq136(member2.organizationId, ctx.session.activeOrganizationId)
+          and67(
+            eq143(member2.userId, session2.userId),
+            eq143(member2.organizationId, ctx.session.activeOrganizationId)
           )
-        ).where(isOwner ? void 0 : eq136(session2.userId, ctx.user.id)).orderBy(desc26(session2.createdAt));
+        ).where(isOwner ? void 0 : eq143(session2.userId, ctx.user.id)).orderBy(desc28(session2.createdAt));
         return sessions.map((s) => ({
           ...s,
           isCurrent: s.id === ctx.session.id
         }));
       }),
       revokeSession: protectedProcedure.input(
-        z109.object({
-          sessionId: z109.string()
+        z113.object({
+          sessionId: z113.string()
         })
       ).mutation(async ({ input, ctx }) => {
         const isOwner = ctx.user.role === "owner";
@@ -50093,32 +56343,32 @@ var init_user4 = __esm({
           id: session2.id,
           userId: session2.userId,
           userEmail: user2.email
-        }).from(session2).innerJoin(user2, eq136(session2.userId, user2.id)).innerJoin(
+        }).from(session2).innerJoin(user2, eq143(session2.userId, user2.id)).innerJoin(
           member2,
-          and64(
-            eq136(member2.userId, session2.userId),
-            eq136(member2.organizationId, ctx.session.activeOrganizationId)
+          and67(
+            eq143(member2.userId, session2.userId),
+            eq143(member2.organizationId, ctx.session.activeOrganizationId)
           )
-        ).where(eq136(session2.id, input.sessionId));
+        ).where(eq143(session2.id, input.sessionId));
         if (!targetSession) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "NOT_FOUND",
             message: "Session not found"
           });
         }
         if (targetSession.id === ctx.session.id) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "BAD_REQUEST",
             message: "Cannot revoke your own session. Use logout instead."
           });
         }
         if (!isOwner && targetSession.userId !== ctx.user.id) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "You can only revoke your own sessions"
           });
         }
-        await db.delete(session2).where(eq136(session2.id, input.sessionId));
+        await db.delete(session2).where(eq143(session2.id, input.sessionId));
         await audit(ctx, {
           action: "logout",
           resourceType: "session",
@@ -50142,45 +56392,45 @@ var init_user4 = __esm({
         }
       ),
       remove: protectedProcedure.input(
-        z109.object({
-          userId: z109.string()
+        z113.object({
+          userId: z113.string()
         })
       ).mutation(async ({ input, ctx }) => {
         if (IS_CLOUD) {
           return true;
         }
         if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "Only owners or admins can delete users"
           });
         }
         const targetMember = await db.query.member.findFirst({
-          where: and64(
-            eq136(member2.userId, input.userId),
-            eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
+          where: and67(
+            eq143(member2.userId, input.userId),
+            eq143(member2.organizationId, ctx.session?.activeOrganizationId || "")
           )
         });
         if (!targetMember) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "NOT_FOUND",
             message: "Target user is not a member of this organization"
           });
         }
         if (targetMember.role === "owner") {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "You cannot delete the organization owner"
           });
         }
         if (targetMember.role === "admin" && input.userId === ctx.user.id) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "Admins cannot delete themselves. Ask the owner or another admin."
           });
         }
         if (ctx.user.role === "admin" && targetMember.role === "admin") {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "Only the organization owner can delete admins. Admins can only delete members."
           });
@@ -50197,21 +56447,21 @@ var init_user4 = __esm({
         const credential = await findCredentialAccount(ctx.user.id);
         return !!credential?.password;
       }),
-      requestAccountDeletionCode: protectedProcedure.input(z109.object({ password: z109.string().optional() })).mutation(async ({ ctx, input }) => {
+      requestAccountDeletionCode: protectedProcedure.input(z113.object({ password: z113.string().optional() })).mutation(async ({ ctx, input }) => {
         await assertSelfServiceAccountDeletionAllowed(ctx);
         if (!isDeliverableUserEmail(ctx.user.email)) {
           const primary = (await db.query.user.findFirst({
-            where: eq136(user2.id, ctx.user.id),
+            where: eq143(user2.id, ctx.user.id),
             columns: { primaryWalletAddress: true }
           }))?.primaryWalletAddress;
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "BAD_REQUEST",
             message: primary ? "Confirm account deletion by signing with your linked wallet in the dialog below." : "Add a contact email in profile settings, or link a wallet, before deleting your account."
           });
         }
         const credential = await findCredentialAccount(ctx.user.id);
         if (credential?.password && !bcrypt5.compareSync(input.password ?? "", credential.password)) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "BAD_REQUEST",
             message: "The password is incorrect"
           });
@@ -50226,14 +56476,14 @@ var init_user4 = __esm({
           });
         } catch (error) {
           console.error(error);
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "INTERNAL_SERVER_ERROR",
             message: "The confirmation email could not be sent"
           });
         }
         return { expiresInMinutes: ACCOUNT_DELETION_CODE_TTL_MINUTES };
       }),
-      deleteAccount: protectedProcedure.input(z109.object({ code: z109.string().min(1) })).mutation(async ({ ctx, input }) => {
+      deleteAccount: protectedProcedure.input(z113.object({ code: z113.string().min(1) })).mutation(async ({ ctx, input }) => {
         await assertSelfServiceAccountDeletionAllowed(ctx);
         const { requestedAt } = await consumeAccountDeletionCode(
           ctx.user.id,
@@ -50247,25 +56497,25 @@ var init_user4 = __esm({
         });
         return deleteAccount(ctx.user.id, ctx.user.id, { requestedAt });
       }),
-      deleteAccountByEmail: protectedProcedure.input(z109.object({ email: z109.string().email() })).mutation(async ({ ctx, input }) => {
+      deleteAccountByEmail: protectedProcedure.input(z113.object({ email: z113.string().email() })).mutation(async ({ ctx, input }) => {
         if (!hasRootAccess(ctx)) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "Only the root account can delete accounts by email"
           });
         }
         const target = await db.query.user.findFirst({
-          where: eq136(user2.email, input.email.trim().toLowerCase()),
+          where: eq143(user2.email, input.email.trim().toLowerCase()),
           columns: { id: true }
         });
         if (!target) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "NOT_FOUND",
             message: "No account found with that email"
           });
         }
         if (getRootAdminIds().includes(target.id)) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "BAD_REQUEST",
             message: "The root account cannot be deleted"
           });
@@ -50281,7 +56531,7 @@ var init_user4 = __esm({
             ctx.session?.activeOrganizationId || ""
           );
           if (organization5?.ownerId !== ctx.user.ownerId) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "UNAUTHORIZED",
               message: "You are not allowed to assign permissions"
             });
@@ -50295,9 +56545,9 @@ var init_user4 = __esm({
             ...licensed && accessedGitProviders !== void 0 ? { accessedGitProviders } : {},
             ...licensed && accessedServers !== void 0 ? { accessedServers } : {}
           }).where(
-            and64(
-              eq136(member2.userId, input.id),
-              eq136(
+            and67(
+              eq143(member2.userId, input.id),
+              eq143(
                 member2.organizationId,
                 ctx.session?.activeOrganizationId || ""
               )
@@ -50318,10 +56568,10 @@ var init_user4 = __esm({
           return [];
         }
         return await db.query.invitation.findMany({
-          where: and64(
-            eq136(invitation2.email, ctx.user.email),
-            gt3(invitation2.expiresAt, /* @__PURE__ */ new Date()),
-            eq136(invitation2.status, "pending")
+          where: and67(
+            eq143(invitation2.email, ctx.user.email),
+            gt4(invitation2.expiresAt, /* @__PURE__ */ new Date()),
+            eq143(invitation2.status, "pending")
           ),
           with: {
             organization: true
@@ -50333,11 +56583,11 @@ var init_user4 = __esm({
         return listTeamNotificationsForOrgOwner2(ctx.user.id);
       }),
       getContainerMetrics: withPermission("monitoring", "read").input(
-        z109.object({
-          url: z109.string(),
-          token: z109.string(),
-          appName: z109.string(),
-          dataPoints: z109.string()
+        z113.object({
+          url: z113.string(),
+          token: z113.string(),
+          appName: z113.string(),
+          dataPoints: z113.string()
         })
       ).query(async ({ input, ctx }) => {
         try {
@@ -50385,27 +56635,27 @@ var init_user4 = __esm({
         return "token";
       }),
       deleteApiKey: protectedProcedure.input(
-        z109.object({
-          apiKeyId: z109.string()
+        z113.object({
+          apiKeyId: z113.string()
         })
       ).mutation(async ({ input, ctx }) => {
         try {
           const apiKeyToDelete = await db.query.apikey.findFirst({
-            where: eq136(apikey2.id, input.apiKeyId)
+            where: eq143(apikey2.id, input.apiKeyId)
           });
           if (!apiKeyToDelete) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "NOT_FOUND",
               message: "API key not found"
             });
           }
           if (apiKeyToDelete.referenceId !== ctx.user.id) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "UNAUTHORIZED",
               message: "You are not authorized to delete this API key"
             });
           }
-          await db.delete(apikey2).where(eq136(apikey2.id, input.apiKeyId));
+          await db.delete(apikey2).where(eq143(apikey2.id, input.apiKeyId));
           await audit(ctx, {
             action: "delete",
             resourceType: "user",
@@ -50420,13 +56670,13 @@ var init_user4 = __esm({
       createApiKey: protectedProcedure.input(apiCreateApiKey).mutation(async ({ input, ctx }) => {
         if (input.metadata?.organizationId) {
           const userMember = await db.query.member.findFirst({
-            where: and64(
-              eq136(member2.organizationId, input.metadata.organizationId),
-              eq136(member2.userId, ctx.user.id)
+            where: and67(
+              eq143(member2.organizationId, input.metadata.organizationId),
+              eq143(member2.userId, ctx.user.id)
             )
           });
           if (!userMember) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "FORBIDDEN",
               message: "You are not a member of this organization"
             });
@@ -50447,50 +56697,50 @@ var init_user4 = __esm({
         return apiKey2;
       }),
       checkUserOrganizations: protectedProcedure.input(
-        z109.object({
-          userId: z109.string()
+        z113.object({
+          userId: z113.string()
         })
       ).query(async ({ input, ctx }) => {
         if (input.userId !== ctx.user.id) {
           const targetMember = await db.query.member.findFirst({
-            where: and64(
-              eq136(member2.userId, input.userId),
-              eq136(member2.organizationId, ctx.session?.activeOrganizationId || "")
+            where: and67(
+              eq143(member2.userId, input.userId),
+              eq143(member2.organizationId, ctx.session?.activeOrganizationId || "")
             )
           });
           if (!targetMember) {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "FORBIDDEN",
               message: "User is not a member of your active organization"
             });
           }
           if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-            throw new TRPCError101({
+            throw new TRPCError105({
               code: "FORBIDDEN",
               message: "Only admins and owners can check other users' organizations"
             });
           }
         }
         const organizations = await db.query.member.findMany({
-          where: eq136(member2.userId, input.userId)
+          where: eq143(member2.userId, input.userId)
         });
         return organizations.length;
       }),
       createUserWithCredentials: withPermission("member", "create").input(apiCreateUserWithCredentials2).mutation(async ({ input, ctx }) => {
         if (IS_CLOUD) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "Creating users with initial credentials is only available in self-hosted mode"
           });
         }
         if (!ctx.session.activeOrganizationId) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "BAD_REQUEST",
             message: "Active organization is required"
           });
         }
         if (input.role === "owner") {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "Cannot create a user with the owner role"
           });
@@ -50503,9 +56753,9 @@ var init_user4 = __esm({
         });
       }),
       sendInvitation: withPermission("member", "create").input(
-        z109.object({
-          invitationId: z109.string().min(1),
-          notificationId: z109.string().min(1)
+        z113.object({
+          invitationId: z113.string().min(1),
+          notificationId: z113.string().min(1)
         })
       ).mutation(async ({ input, ctx }) => {
         if (IS_CLOUD) {
@@ -50515,10 +56765,10 @@ var init_user4 = __esm({
         const email3 = notification.email;
         const resend3 = notification.resend;
         const currentInvitation = await db.query.invitation.findFirst({
-          where: eq136(invitation2.id, input.invitationId)
+          where: eq143(invitation2.id, input.invitationId)
         });
         if (!email3 && !resend3) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "NOT_FOUND",
             message: "Email provider not found"
           });
@@ -50565,7 +56815,7 @@ var init_user4 = __esm({
       }),
       getBookmarkedTemplates: protectedProcedure.query(async ({ ctx }) => {
         const result = await db.query.user.findFirst({
-          where: eq136(user2.id, ctx.user.id),
+          where: eq143(user2.id, ctx.user.id),
           columns: { bookmarkedTemplates: true }
         });
         return result?.bookmarkedTemplates ?? [];
@@ -50573,7 +56823,7 @@ var init_user4 = __esm({
       walletLinkStatus: protectedProcedure.query(async ({ ctx }) => {
         const current = await findUserById(ctx.user.id);
         if (!current) {
-          throw new TRPCError101({ code: "NOT_FOUND", message: "User not found" });
+          throw new TRPCError105({ code: "NOT_FOUND", message: "User not found" });
         }
         const auth2 = await summarizeWalletLinkAuth(ctx.user.id);
         const primary = current.primaryWalletAddress;
@@ -50591,13 +56841,13 @@ var init_user4 = __esm({
       unlinkWallet: protectedProcedure.mutation(async ({ ctx }) => {
         const auth2 = await summarizeWalletLinkAuth(ctx.user.id);
         if (auth2.walletAccounts.length === 0) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "BAD_REQUEST",
             message: "No wallet is linked to this account"
           });
         }
         if (!auth2.canUnlinkWallet) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "FORBIDDEN",
             message: "Cannot unlink your only sign-in method. Add a password, passkey, or SSO login first."
           });
@@ -50605,12 +56855,12 @@ var init_user4 = __esm({
         const walletAccountId = auth2.walletAccounts[0]?.accountId;
         const parsed = walletAccountId ? parseSiweAccountId(walletAccountId) : null;
         await db.delete(account2).where(
-          and64(
-            eq136(account2.userId, ctx.user.id),
-            eq136(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID)
+          and67(
+            eq143(account2.userId, ctx.user.id),
+            eq143(account2.providerId, TAPEHOST_WALLET_SIWE_PROVIDER_ID)
           )
         );
-        await db.update(user2).set({ primaryWalletAddress: null }).where(eq136(user2.id, ctx.user.id));
+        await db.update(user2).set({ primaryWalletAddress: null }).where(eq143(user2.id, ctx.user.id));
         await audit(ctx, {
           action: "update",
           resourceType: "user",
@@ -50623,7 +56873,7 @@ var init_user4 = __esm({
       walletProfileOnboardingStatus: protectedProcedure.query(async ({ ctx }) => {
         const current = await findUserById(ctx.user.id);
         if (!current) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "NOT_FOUND",
             message: "User not found"
           });
@@ -50642,22 +56892,22 @@ var init_user4 = __esm({
         return { ok: true };
       }),
       completeWalletProfileOnboarding: protectedProcedure.input(
-        z109.object({
-          firstName: z109.string().max(120).optional(),
-          lastName: z109.string().max(120).optional(),
-          email: z109.string().trim().email().optional(),
-          image: z109.string().optional()
+        z113.object({
+          firstName: z113.string().max(120).optional(),
+          lastName: z113.string().max(120).optional(),
+          email: z113.string().trim().email().optional(),
+          image: z113.string().optional()
         })
       ).mutation(async ({ ctx, input }) => {
         const current = await findUserById(ctx.user.id);
         if (!current) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "NOT_FOUND",
             message: "User not found"
           });
         }
         if (current.onboardingStep !== TAPEHOST_WALLET_PROFILE_ONBOARDING_STEP) {
-          throw new TRPCError101({
+          throw new TRPCError105({
             code: "BAD_REQUEST",
             message: "Wallet profile onboarding is not pending"
           });
@@ -50672,18 +56922,18 @@ var init_user4 = __esm({
         return { ok: true };
       }),
       toggleTemplateBookmark: protectedProcedure.input(
-        z109.object({
-          templateId: z109.string().min(1)
+        z113.object({
+          templateId: z113.string().min(1)
         })
       ).mutation(async ({ input, ctx }) => {
         const result = await db.query.user.findFirst({
-          where: eq136(user2.id, ctx.user.id),
+          where: eq143(user2.id, ctx.user.id),
           columns: { bookmarkedTemplates: true }
         });
         const current = result?.bookmarkedTemplates ?? [];
         const isBookmarked = current.includes(input.templateId);
         const updated = isBookmarked ? current.filter((id) => id !== input.templateId) : [...current, input.templateId];
-        await db.update(user2).set({ bookmarkedTemplates: updated }).where(eq136(user2.id, ctx.user.id));
+        await db.update(user2).set({ bookmarkedTemplates: updated }).where(eq143(user2.id, ctx.user.id));
         return { isBookmarked: !isBookmarked };
       })
     });
@@ -50713,6 +56963,7 @@ var init_root = __esm({
     init_whitelabeling2();
     init_project5();
     init_settings2();
+    init_studio();
     init_stripe2();
     init_tag3();
     init_user4();
@@ -50733,6 +56984,7 @@ var init_root = __esm({
       organization: organizationRouter,
       project: projectRouter,
       settings: settingsRouter,
+      studio: studioRouter,
       stripe: stripeRouter,
       tag: tagRouter,
       user: userRouter,
@@ -50757,7 +57009,7 @@ __export(refreshToken_exports, {
   getProviderByHeader: () => getProviderByHeader,
   logWebhookError: () => logWebhookError
 });
-import { eq as eq137 } from "drizzle-orm";
+import { eq as eq144 } from "drizzle-orm";
 async function handler2(req, res) {
   const { refreshToken } = req.query;
   try {
@@ -50766,7 +57018,7 @@ async function handler2(req, res) {
       return;
     }
     const application = await db.query.applications.findFirst({
-      where: eq137(applications2.refreshToken, refreshToken),
+      where: eq144(applications2.refreshToken, refreshToken),
       with: {
         environment: {
           with: {
@@ -51397,7 +57649,7 @@ var init_server_setup_failed = __esm({
 
 // server/utils/first-server.ts
 import { render as render13 } from "@react-email/components";
-import { and as and68, eq as eq142, lt as lt3, or as or10, sql as sql30 } from "drizzle-orm";
+import { and as and71, eq as eq149, lt as lt3, or as or10, sql as sql31 } from "drizzle-orm";
 import { Client as Client10 } from "ssh2";
 var MIN_MEMORY_MB, MIN_DISK_GB, FAILED_EMAIL_INTERVAL_MS, REQUIREMENTS_TIMEOUT_MS, REQUIREMENTS_MAX_OUTPUT, REQUIREMENTS_COMMAND, readRequirements, checkServerRequirements, ensureServerSlot, prepareFirstServer, sendServerSetupFailedEmail;
 var init_first_server = __esm({
@@ -51506,7 +57758,7 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
       organizationId
     }) => {
       const kind = await checkServerRequirements(target) ?? (await ensureServerSlot(ownerId, organizationId) ? null : "limit");
-      await db.update(user2).set({ serverConnectFailure: kind }).where(eq142(user2.id, userId));
+      await db.update(user2).set({ serverConnectFailure: kind }).where(eq149(user2.id, userId));
       if (!kind) {
         void captureEvent({
           distinctId: userId,
@@ -51528,10 +57780,10 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
     };
     sendServerSetupFailedEmail = async (userId, ownerId, kind) => {
       const [recipient] = await db.update(user2).set({ serverSetupFailedEmailAt: /* @__PURE__ */ new Date() }).where(
-        and68(
-          eq142(user2.id, userId),
+        and71(
+          eq149(user2.id, userId),
           or10(
-            sql30`${user2.serverSetupFailedEmailAt} is null`,
+            sql31`${user2.serverSetupFailedEmailAt} is null`,
             lt3(
               user2.serverSetupFailedEmailAt,
               new Date(Date.now() - FAILED_EMAIL_INTERVAL_MS)
@@ -51562,7 +57814,7 @@ df -Pk / | awk 'NR==2 {print "disk=" int($2/1048576)}'
 });
 
 // server/utils/connect-server.ts
-import { and as and69, eq as eq143, isNull as isNull14 } from "drizzle-orm";
+import { and as and72, eq as eq150, isNull as isNull14 } from "drizzle-orm";
 var canOwnerCreateMoreServers, createServerWithSideEffects, resolveConnectToken, SETUP_LOG_BYTES, registerConnectedServer;
 var init_connect_server = __esm({
   "server/utils/connect-server.ts"() {
@@ -51620,7 +57872,7 @@ var init_connect_server = __esm({
       const payload = decodeConnectToken(token);
       if (!payload) return { status: "invalid" };
       const sshKey = await db.query.sshKeys.findFirst({
-        where: eq143(sshKeys2.sshKeyId, payload.sshKeyId)
+        where: eq150(sshKeys2.sshKeyId, payload.sshKeyId)
       });
       if (!sshKey) return { status: "invalid" };
       const status = verifyConnectToken(token, sshKey.privateKey);
@@ -51668,7 +57920,7 @@ var init_connect_server = __esm({
         };
       }
       const org = await db.query.organization.findFirst({
-        where: eq143(organization2.id, organizationId),
+        where: eq150(organization2.id, organizationId),
         columns: { ownerId: true }
       });
       if (!org) {
@@ -51678,12 +57930,12 @@ var init_connect_server = __esm({
         };
       }
       const [claimed] = await db.update(sshKeys2).set({ lastUsedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(
-        and69(eq143(sshKeys2.sshKeyId, sshKey.sshKeyId), isNull14(sshKeys2.lastUsedAt))
+        and72(eq150(sshKeys2.sshKeyId, sshKey.sshKeyId), isNull14(sshKeys2.lastUsedAt))
       ).returning({ sshKeyId: sshKeys2.sshKeyId });
       if (!claimed) {
         return { status: 409, message: "This command was already used." };
       }
-      const releaseCommand = () => db.update(sshKeys2).set({ lastUsedAt: null }).where(eq143(sshKeys2.sshKeyId, sshKey.sshKeyId));
+      const releaseCommand = () => db.update(sshKeys2).set({ lastUsedAt: null }).where(eq150(sshKeys2.sshKeyId, sshKey.sshKeyId));
       let newServer;
       try {
         if (IS_CLOUD && payload.onboarding) {
@@ -51831,7 +58083,7 @@ __export(refreshToken_exports2, {
   config: () => config4,
   default: () => handler13
 });
-import { eq as eq144 } from "drizzle-orm";
+import { eq as eq151 } from "drizzle-orm";
 async function handler13(req, res) {
   const { refreshToken } = req.query;
   try {
@@ -51840,7 +58092,7 @@ async function handler13(req, res) {
       return;
     }
     const composeResult = await db.query.compose.findFirst({
-      where: eq144(compose2.refreshToken, refreshToken),
+      where: eq151(compose2.refreshToken, refreshToken),
       with: {
         environment: {
           with: {
@@ -52028,7 +58280,7 @@ var init_refreshToken2 = __esm({
 });
 
 // server/wss/container-ownership.ts
-import { eq as eq150 } from "drizzle-orm";
+import { eq as eq157 } from "drizzle-orm";
 import { quote as quote65 } from "shell-quote";
 var OWNERSHIP_LABELS, SERVICE_TABLES, findService, findServiceAppName, inspect, taskBelongsToApp, containerBelongsToService;
 var init_container_ownership = __esm({
@@ -52054,7 +58306,7 @@ var init_container_ownership = __esm({
     ];
     findService = async (serviceId) => {
       for (const { table, id } of SERVICE_TABLES) {
-        const [row] = await db.select({ appName: table.appName, serverId: table.serverId }).from(table).where(eq150(id, serviceId)).limit(1);
+        const [row] = await db.select({ appName: table.appName, serverId: table.serverId }).from(table).where(eq157(id, serviceId)).limit(1);
         if (row) return row;
       }
     };
@@ -52394,13 +58646,13 @@ Container closed with code: ${code}
                     } else {
                       command = message;
                     }
-                    const text110 = command.toString();
-                    const resize = parseResizeMessage(text110);
+                    const text114 = command.toString();
+                    const resize = parseResizeMessage(text114);
                     if (resize) {
                       stream.setWindow(resize.rows, resize.cols, 0, 0);
                       return;
                     }
-                    stream.write(text110);
+                    stream.write(text114);
                   } catch (error) {
                     const errorMessage = error?.message;
                     ws.send(errorMessage);
@@ -52451,13 +58703,13 @@ Container closed with code: ${exitCode}
                 } else {
                   command = message;
                 }
-                const text110 = command.toString();
-                const resize = parseResizeMessage(text110);
+                const text114 = command.toString();
+                const resize = parseResizeMessage(text114);
                 if (resize) {
                   ptyProcess.resize(resize.cols, resize.rows);
                   return;
                 }
-                ptyProcess.write(text110);
+                ptyProcess.write(text114);
               } catch (error) {
                 const errorMessage = error?.message;
                 ws.send(errorMessage);
@@ -52859,7 +59111,7 @@ var init_listen_deployment = __esm({
 
 // server/wss/sandbox-exec.ts
 import { WebSocketServer as WebSocketServer7 } from "ws";
-import { z as z111 } from "zod";
+import { z as z115 } from "zod";
 var execMessage, send, setupSandboxExecWebSocketServer;
 var init_sandbox_exec = __esm({
   "server/wss/sandbox-exec.ts"() {
@@ -52868,7 +59120,7 @@ var init_sandbox_exec = __esm({
     init_permission();
     init_schema2();
     execMessage = apiExecSandbox2.omit({ sandboxId: true }).extend({
-      type: z111.literal("exec")
+      type: z115.literal("exec")
     });
     send = (ws, message) => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
@@ -53020,6 +59272,49 @@ import { config } from "dotenv";
 init_operator_wallet();
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { getAddress } from "viem";
+
+// ../../config/addresses.mainnet-fork.json
+var addresses_mainnet_fork_default = {
+  description: "TapeKit L2 pins on live X Layer mainnet (196). Not used on public testnet 1952 harness.",
+  source: "TapeOutProtocol/TapeKit kernel/src/config.js L2_CONTRACTS",
+  factory: "0x1f09daefa827f02cbb40967cc91b259763760761",
+  opener: "0x536add8f30f03b69f6fbF29d425A816A0dC50106",
+  siteRegistry: "0xd6efb7adcc9c83dc4924ad56f6a8e4e969b9adb6",
+  domainBinding: "0x68809fd2fb343aa57d0aeb7f33defe477c9666f9",
+  deWebHubProxy: "0xe61A9C7213a6Aa616C246a2B569e555B417b25ee",
+  create2Deployer: "0x4e59b44847b379c58990000000000000000000000",
+  multicall3: "0xcA11bde05977b3631167028862bE2a173976CA11",
+  processor: "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
+  transistors: "0x8e71FC45ff47E5a7bA1ad2960793ebAdD2739D9e"
+};
+
+// ../testnet-contracts/config/addresses.testnet.json
+var addresses_testnet_default = {
+  deploymentMode: "tapekit-l2-parity-1952",
+  chainId: 1952,
+  factory: "0x8133c580539fb606aa3d30766a04755ad47ad041",
+  opener: "0x74b13fc9e985a444e516154f1ff22f87036e59ef",
+  siteRegistry: "0x6b1691d75b0fe4068a3a197e12562bf45d410bea",
+  domainBinding: "0x61275cfbb5b347649da3d994a84e9b28d365c702",
+  processor: "0x403966a055ddafa0a6feaf43c2d0eb7d12036e8b",
+  transistors: "0xfb211b3f1b7df3fdc748d91baba494b8446cb8e0",
+  deployer: "0x74F548d6d654274682933cB896394Bbb855d22E5",
+  deployedAt: "/Users/ugochukwu/Desktop/projects/tapehost/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
+  description: "TapeKit L2 fee-parity DeWEB stack on X Layer testnet 1952 (operator publish matches mainnet steps)."
+};
+
+// server/utils/harmonize-operator-signing-allowlist.ts
+function destinationsFromPins(pins) {
+  return [
+    pins.processor,
+    pins.transistors,
+    pins.opener,
+    pins.siteRegistry,
+    pins.factory,
+    pins.domainBinding
+  ].filter((addr) => Boolean(addr?.trim()));
+}
 function harnessDestinationsFromJson(repoRoot2, relativePath) {
   const addrPath = path.join(repoRoot2, relativePath);
   if (!existsSync(addrPath)) {
@@ -53031,28 +59326,39 @@ function harnessDestinationsFromJson(repoRoot2, relativePath) {
   } catch {
     return [];
   }
-  return [
-    parsed.processor,
-    parsed.opener,
-    parsed.siteRegistry,
-    parsed.factory,
-    parsed.domainBinding
-  ].filter((addr) => Boolean(addr?.trim()));
+  return destinationsFromPins(parsed);
+}
+function normalizeAllowlistAddress(addr) {
+  return getAddress(addr).toLowerCase();
 }
 function harmonizeOperatorSigningAllowlist(env, repoRoot2) {
-  if (env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]?.trim()) {
-    return;
-  }
-  if (env.NODE_ENV === "production") {
-    return;
-  }
   const destinations3 = /* @__PURE__ */ new Set();
+  const existing = env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]?.trim();
+  if (existing) {
+    for (const part of existing.split(",")) {
+      const trimmed = part.trim();
+      if (!trimmed) {
+        continue;
+      }
+      destinations3.add(normalizeAllowlistAddress(trimmed));
+    }
+  }
+  for (const addr of destinationsFromPins(
+    addresses_testnet_default
+  )) {
+    destinations3.add(normalizeAllowlistAddress(addr));
+  }
+  for (const addr of destinationsFromPins(
+    addresses_mainnet_fork_default
+  )) {
+    destinations3.add(normalizeAllowlistAddress(addr));
+  }
   for (const rel of [
     "apps/testnet-contracts/config/addresses.testnet.json",
     "config/addresses.mainnet-fork.json"
   ]) {
     for (const addr of harnessDestinationsFromJson(repoRoot2, rel)) {
-      destinations3.add(addr.toLowerCase());
+      destinations3.add(normalizeAllowlistAddress(addr));
     }
   }
   if (!destinations3.size) {
@@ -53134,7 +59440,7 @@ init_auth_social_credentials();
 init_platform_github();
 init_auth_email_delivery();
 init_public_app_url();
-import http3 from "node:http";
+import http4 from "node:http";
 
 // src/app.ts
 import cors from "cors";
@@ -53161,7 +59467,7 @@ init_db();
 init_schema2();
 init_queueSetup();
 init_deploy();
-import { and as and65, eq as eq138, inArray as inArray18 } from "drizzle-orm";
+import { and as and68, eq as eq145, inArray as inArray20 } from "drizzle-orm";
 
 // src/next-api/pages/deploy/github-webhook-verify.ts
 import { Webhooks } from "@octokit/webhooks";
@@ -53230,7 +59536,7 @@ async function handler3(req, res) {
     return;
   }
   const githubResults = await db.query.github.findMany({
-    where: eq138(github.githubInstallationId, String(githubBody.installation.id))
+    where: eq145(github.githubInstallationId, String(githubBody.installation.id))
   });
   if (githubResults.length === 0) {
     res.status(400).json({ message: "Github Installation not found" });
@@ -53281,13 +59587,13 @@ async function handler3(req, res) {
       const deploymentTitle = `Tag created: ${tagName}`;
       const deploymentHash = extractHash(req.headers, githubBody);
       const apps = await db.query.applications.findMany({
-        where: and65(
-          eq138(applications2.sourceType, "github"),
-          eq138(applications2.autoDeploy, true),
-          eq138(applications2.triggerType, "tag"),
-          eq138(applications2.repository, repository),
-          eq138(applications2.owner, owner),
-          inArray18(applications2.githubId, verifiedGithubIds)
+        where: and68(
+          eq145(applications2.sourceType, "github"),
+          eq145(applications2.autoDeploy, true),
+          eq145(applications2.triggerType, "tag"),
+          eq145(applications2.repository, repository),
+          eq145(applications2.owner, owner),
+          inArray20(applications2.githubId, verifiedGithubIds)
         )
       });
       for (const app of apps) {
@@ -53316,13 +59622,13 @@ async function handler3(req, res) {
         );
       }
       const composeApps = await db.query.compose.findMany({
-        where: and65(
-          eq138(compose2.sourceType, "github"),
-          eq138(compose2.autoDeploy, true),
-          eq138(compose2.triggerType, "tag"),
-          eq138(compose2.repository, repository),
-          eq138(compose2.owner, owner),
-          inArray18(compose2.githubId, verifiedGithubIds)
+        where: and68(
+          eq145(compose2.sourceType, "github"),
+          eq145(compose2.autoDeploy, true),
+          eq145(compose2.triggerType, "tag"),
+          eq145(compose2.repository, repository),
+          eq145(compose2.owner, owner),
+          inArray20(compose2.githubId, verifiedGithubIds)
         )
       });
       for (const composeApp of composeApps) {
@@ -53378,14 +59684,14 @@ async function handler3(req, res) {
         ...commit.removed || []
       ]);
       const apps = await db.query.applications.findMany({
-        where: and65(
-          eq138(applications2.sourceType, "github"),
-          eq138(applications2.autoDeploy, true),
-          eq138(applications2.triggerType, "push"),
-          eq138(applications2.branch, branchName),
-          eq138(applications2.repository, repository),
-          eq138(applications2.owner, owner),
-          inArray18(applications2.githubId, verifiedGithubIds)
+        where: and68(
+          eq145(applications2.sourceType, "github"),
+          eq145(applications2.autoDeploy, true),
+          eq145(applications2.triggerType, "push"),
+          eq145(applications2.branch, branchName),
+          eq145(applications2.repository, repository),
+          eq145(applications2.owner, owner),
+          inArray20(applications2.githubId, verifiedGithubIds)
         )
       });
       for (const app of apps) {
@@ -53421,14 +59727,14 @@ async function handler3(req, res) {
         );
       }
       const composeApps = await db.query.compose.findMany({
-        where: and65(
-          eq138(compose2.sourceType, "github"),
-          eq138(compose2.autoDeploy, true),
-          eq138(compose2.triggerType, "push"),
-          eq138(compose2.branch, branchName),
-          eq138(compose2.repository, repository),
-          eq138(compose2.owner, owner),
-          inArray18(compose2.githubId, verifiedGithubIds)
+        where: and68(
+          eq145(compose2.sourceType, "github"),
+          eq145(compose2.autoDeploy, true),
+          eq145(compose2.triggerType, "push"),
+          eq145(compose2.branch, branchName),
+          eq145(compose2.repository, repository),
+          eq145(compose2.owner, owner),
+          inArray20(compose2.githubId, verifiedGithubIds)
         )
       });
       for (const composeApp of composeApps) {
@@ -53463,16 +59769,42 @@ async function handler3(req, res) {
           }
         );
       }
-      const totalApps = apps.length + composeApps.length;
+      const projectApps = await db.query.projects.findMany({
+        where: and68(
+          eq145(projects.sourceType, "github"),
+          eq145(projects.autoDeploy, true),
+          eq145(projects.branch, branchName),
+          eq145(projects.repository, repository),
+          eq145(projects.owner, owner),
+          inArray20(projects.githubId, verifiedGithubIds)
+        )
+      });
+      for (const project of projectApps) {
+        const jobData = {
+          projectId: project.projectId,
+          titleLog: deploymentTitle,
+          descriptionLog: `Hash: ${deploymentHash}`,
+          type: "deploy",
+          applicationType: "project"
+        };
+        await myQueue.add(
+          "deployments",
+          { ...jobData },
+          {
+            removeOnComplete: true,
+            removeOnFail: true
+          }
+        );
+      }
+      const totalApps = apps.length + composeApps.length + projectApps.length;
       const emptyApps = totalApps === 0;
       if (emptyApps) {
-        res.status(200).json({ message: "No apps to deploy" });
-        return;
+        return res.status(200).json({ message: "No apps to deploy" });
       }
-      res.status(200).json({ message: `Deployed ${totalApps} apps` });
+      return res.status(200).json({ message: `Deployed ${totalApps} apps` });
     } catch (error) {
       logWebhookError("Error deploying Application:", error);
-      res.status(400).json({ message: "Error deploying Application" });
+      return res.status(400).json({ message: "Error deploying Application" });
     }
   } else if (req.headers["x-github-event"] === "pull_request") {
     const prId = githubBody?.pull_request?.id;
@@ -53514,13 +59846,13 @@ async function handler3(req, res) {
         return;
       }
       const apps = await db.query.applications.findMany({
-        where: and65(
-          eq138(applications2.sourceType, "github"),
-          eq138(applications2.repository, repository),
-          eq138(applications2.branch, branch),
-          eq138(applications2.isPreviewDeploymentsActive, true),
-          eq138(applications2.owner, owner),
-          inArray18(applications2.githubId, verifiedGithubIds)
+        where: and68(
+          eq145(applications2.sourceType, "github"),
+          eq145(applications2.repository, repository),
+          eq145(applications2.branch, branch),
+          eq145(applications2.isPreviewDeploymentsActive, true),
+          eq145(applications2.owner, owner),
+          inArray20(applications2.githubId, verifiedGithubIds)
         ),
         with: {
           previewDeployments: true
@@ -53666,7 +59998,7 @@ async function handler3(req, res) {
 // src/next-api/pages/dev/github-app-convert.ts
 import { execSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync as writeFileSync4 } from "node:fs";
-import path23 from "node:path";
+import path24 from "node:path";
 import { Octokit as Octokit5 } from "octokit";
 var isDevBootstrap = () => process.env.NODE_ENV === "development" || process.env.TAPEHOST_ALLOW_DEV_GITHUB_BOOTSTRAP === "1";
 var assertBootstrapSecret = (req) => {
@@ -53714,9 +60046,9 @@ async function handler4(req, res) {
     return res.status(500).send("Incomplete conversion response");
   }
   const appRoot = process.cwd();
-  const localDir = path23.join(appRoot, ".local");
+  const localDir = path24.join(appRoot, ".local");
   mkdirSync(localDir, { recursive: true });
-  const pemPath = path23.join(localDir, "github-app.pem");
+  const pemPath = path24.join(localDir, "github-app.pem");
   writeFileSync4(pemPath, data.pem, { mode: 384 });
   const publicUrl = process.env.TAPEHOST_PUBLIC_URL?.trim() || String(req.query.publicUrl ?? "").trim();
   const webhookSecret = data.webhook_secret?.trim() || process.env.TAPEHOST_GITHUB_WEBHOOK_SECRET?.trim() || "";
@@ -53731,7 +60063,7 @@ TAPEHOST_GITHUB_CLIENT_SECRET=${data.client_secret}
 TAPEHOST_GITHUB_WEBHOOK_SECRET=${webhookSecret}
 TAPEHOST_GITHUB_PRIVATE_KEY_PATH=.local/github-app.pem
 `;
-  const envPath = path23.join(appRoot, ".env");
+  const envPath = path24.join(appRoot, ".env");
   appendFileSync(envPath, envBlock);
   return res.redirect(
     307,
@@ -53755,7 +60087,7 @@ init_github_installation_display();
 init_github_setup_state();
 init_platform_github();
 init_public_app_url();
-import { and as and66, eq as eq139, ne as ne3 } from "drizzle-orm";
+import { and as and69, eq as eq146, ne as ne4 } from "drizzle-orm";
 import { Octokit as Octokit6 } from "octokit";
 async function handler6(req, res) {
   const { code, state, installation_id, githubUrl } = req.query;
@@ -53842,7 +60174,7 @@ async function handler6(req, res) {
         });
       }
       const rows = await db.query.github.findMany({
-        where: eq139(github.githubAppId, cfg.githubAppId),
+        where: eq146(github.githubAppId, cfg.githubAppId),
         with: { gitProvider: true }
       });
       const orgProvider = rows.find(
@@ -53856,7 +60188,7 @@ async function handler6(req, res) {
       githubId = orgProvider.githubId;
     }
     const provider = await db.query.github.findFirst({
-      where: eq139(github.githubId, githubId),
+      where: eq146(github.githubId, githubId),
       with: { gitProvider: true }
     });
     if (!provider) {
@@ -53866,9 +60198,9 @@ async function handler6(req, res) {
       return res.status(403).json({ error: "Forbidden" });
     }
     const duplicateInstallation = await db.query.github.findFirst({
-      where: and66(
-        eq139(github.githubInstallationId, installationIdStr),
-        ne3(github.githubId, githubId)
+      where: and69(
+        eq146(github.githubInstallationId, installationIdStr),
+        ne4(github.githubId, githubId)
       ),
       with: { gitProvider: true }
     });
@@ -53885,7 +60217,7 @@ async function handler6(req, res) {
     }
     await db.update(github).set({
       githubInstallationId: installationIdStr
-    }).where(eq139(github.githubId, githubId)).returning();
+    }).where(eq146(github.githubId, githubId)).returning();
     await syncGitProviderNameFromInstallation(
       provider.gitProvider.gitProviderId,
       installationIdStr
@@ -54171,28 +60503,28 @@ init_server4();
 init_db();
 init_schema2();
 import { buffer } from "node:stream/consumers";
-import { and as and67, eq as eq141 } from "drizzle-orm";
+import { and as and70, eq as eq148 } from "drizzle-orm";
 import Stripe2 from "stripe";
 
 // server/utils/stripe-subscription-servers.ts
 init_db();
 init_schema2();
-import { asc as asc6, eq as eq140 } from "drizzle-orm";
+import { asc as asc7, eq as eq147 } from "drizzle-orm";
 var activateServer = async (serverId) => {
-  await db.update(server2).set({ serverStatus: "active" }).where(eq140(server2.serverId, serverId));
+  await db.update(server2).set({ serverStatus: "active" }).where(eq147(server2.serverId, serverId));
 };
 var deactivateServer = async (serverId) => {
-  await db.update(server2).set({ serverStatus: "inactive" }).where(eq140(server2.serverId, serverId));
+  await db.update(server2).set({ serverStatus: "inactive" }).where(eq147(server2.serverId, serverId));
 };
 var findServersByUserIdSorted = async (userId) => {
   const organizations = await db.query.organization.findMany({
-    where: eq140(organization2.ownerId, userId)
+    where: eq147(organization2.ownerId, userId)
   });
   const servers = [];
   for (const org of organizations) {
     const serversByOrg = await db.query.server.findMany({
-      where: eq140(server2.organizationId, org.id),
-      orderBy: asc6(server2.createdAt)
+      where: eq147(server2.organizationId, org.id),
+      orderBy: asc7(server2.createdAt)
     });
     servers.push(...serversByOrg);
   }
@@ -54515,7 +60847,7 @@ async function handler11(req, res) {
         stripeCustomerId: session3.customer,
         stripeSubscriptionId: session3.subscription,
         serversQuantity
-      }).where(and67(eq141(user2.id, adminId), eq141(user2.isEnterpriseCloud, false))).returning();
+      }).where(and70(eq148(user2.id, adminId), eq148(user2.isEnterpriseCloud, false))).returning();
       const admin2 = await findUserById(adminId);
       if (!admin2) {
         return res.status(400).send("Webhook Error: Admin not found");
@@ -54549,9 +60881,9 @@ async function handler11(req, res) {
         stripeSubscriptionId: newSubscription.id,
         stripeCustomerId: newSubscription.customer
       }).where(
-        and67(
-          eq141(user2.stripeCustomerId, newSubscription.customer),
-          eq141(user2.isEnterpriseCloud, false)
+        and70(
+          eq148(user2.stripeCustomerId, newSubscription.customer),
+          eq148(user2.isEnterpriseCloud, false)
         )
       ).returning();
       break;
@@ -54570,7 +60902,7 @@ async function handler11(req, res) {
       await db.update(user2).set({
         stripeSubscriptionId: null,
         serversQuantity: 0
-      }).where(eq141(user2.id, admin2.id));
+      }).where(eq148(user2.id, admin2.id));
       const otherActive = await stripe.subscriptions.list({
         customer: newSubscription.customer,
         status: "active",
@@ -54619,11 +60951,11 @@ async function handler11(req, res) {
         const serversQuantity = getSubscriptionServersQuantity(
           newSubscription?.items?.data ?? []
         );
-        await db.update(user2).set({ serversQuantity, stripeSubscriptionId: newSubscription.id }).where(eq141(user2.id, admin2.id));
+        await db.update(user2).set({ serversQuantity, stripeSubscriptionId: newSubscription.id }).where(eq148(user2.id, admin2.id));
         await updateServersBasedOnQuantity(admin2.id, serversQuantity);
       } else {
         await disableServers(admin2.id);
-        await db.update(user2).set({ serversQuantity: 0 }).where(eq141(user2.id, admin2.id));
+        await db.update(user2).set({ serversQuantity: 0 }).where(eq148(user2.id, admin2.id));
       }
       break;
     }
@@ -54652,7 +60984,7 @@ async function handler11(req, res) {
       const serversQuantity = getSubscriptionServersQuantity(
         subscription?.items?.data ?? []
       );
-      await db.update(user2).set({ serversQuantity, stripeSubscriptionId: subscription.id }).where(eq141(user2.id, admin2.id));
+      await db.update(user2).set({ serversQuantity, stripeSubscriptionId: subscription.id }).where(eq148(user2.id, admin2.id));
       await updateServersBasedOnQuantity(admin2.id, serversQuantity);
       if (admin2.sendInvoiceNotifications) {
         await sendInvoiceEmail(newInvoice, admin2);
@@ -54681,7 +61013,7 @@ async function handler11(req, res) {
         }
         await db.update(user2).set({
           serversQuantity: 0
-        }).where(eq141(user2.id, admin2.id));
+        }).where(eq148(user2.id, admin2.id));
         await disableServers(admin2.id);
       }
       break;
@@ -54698,9 +61030,9 @@ async function handler11(req, res) {
         stripeSubscriptionId: null,
         serversQuantity: 0
       }).where(
-        and67(
-          eq141(user2.stripeCustomerId, customer.id),
-          eq141(user2.isEnterpriseCloud, false)
+        and70(
+          eq148(user2.stripeCustomerId, customer.id),
+          eq148(user2.isEnterpriseCloud, false)
         )
       );
       break;
@@ -54712,17 +61044,17 @@ async function handler11(req, res) {
 }
 var disableServers = async (userId) => {
   const organizations = await db.query.organization.findMany({
-    where: eq141(organization2.ownerId, userId)
+    where: eq148(organization2.ownerId, userId)
   });
   for (const org of organizations) {
     await db.update(server2).set({
       serverStatus: "inactive"
-    }).where(eq141(server2.organizationId, org.id));
+    }).where(eq148(server2.organizationId, org.id));
   }
 };
 var findUserByStripeCustomerId = async (stripeCustomerId) => {
   const userResult = await db.query.user.findFirst({
-    where: eq141(user2.stripeCustomerId, stripeCustomerId)
+    where: eq148(user2.stripeCustomerId, stripeCustomerId)
   });
   return userResult;
 };
@@ -54739,9 +61071,9 @@ var openApiMiddleware = createOpenApiExpressMiddleware({
   router: appRouter,
   createContext: createTRPCContext,
   maxBodySize: OPENAPI_MAX_JSON_BODY_SIZE,
-  onError: process.env.NODE_ENV === "development" ? ({ path: path24, error }) => {
+  onError: process.env.NODE_ENV === "development" ? ({ path: path25, error }) => {
     console.error(
-      `OpenAPI failed on ${path24 ?? "<no-path>"}: ${error.message}`
+      `OpenAPI failed on ${path25 ?? "<no-path>"}: ${error.message}`
     );
   } : void 0
 });
@@ -54853,11 +61185,11 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 var trpcMiddleware = createExpressMiddleware({
   router: appRouter,
   createContext: ({ req, res }) => createTRPCContext({ req, res }),
-  onError: process.env.NODE_ENV === "development" ? ({ path: path24, error }) => {
+  onError: process.env.NODE_ENV === "development" ? ({ path: path25, error }) => {
     if (error.code === "UNAUTHORIZED") {
       return;
     }
-    console.error(`tRPC failed on ${path24 ?? "<no-path>"}: ${error.message}`);
+    console.error(`tRPC failed on ${path25 ?? "<no-path>"}: ${error.message}`);
   } : void 0
 });
 
@@ -54878,7 +61210,35 @@ init_deployment_cancelled_error();
 init_postgres_deployment_queue();
 init_reconcile_stuck_deployments();
 init_deploy_static();
+init_cli_source_staging();
 import { randomUUID as randomUUID4 } from "node:crypto";
+
+// server/services/deployment-source-staging.ts
+init_deployment3();
+init_project4();
+init_studio_sandbox_export();
+init_cli_source_staging();
+async function ensureStagedDeploymentZip(deploymentId) {
+  if (await stagedCliZipExists(deploymentId)) {
+    return;
+  }
+  const deployment = await findDeploymentById(deploymentId);
+  if (!deployment.projectId) {
+    throw new Error("Deployment not found");
+  }
+  const project = await findProjectById(deployment.projectId);
+  if (project.sourceType !== "studio") {
+    throw new Error("CLI source upload missing for this deployment");
+  }
+  const zip = await exportStudioSandboxZip({
+    userId: project.ownerUserId,
+    organizationId: project.organizationId,
+    projectId: deployment.projectId
+  });
+  await writeStagedCliZip(deploymentId, zip);
+}
+
+// server/queues/deployment-worker-http.ts
 var appendDeploymentLog = async (deploymentId, msg) => {
   const { appendDeploymentLogChunks: appendDeploymentLogChunks2 } = await Promise.resolve().then(() => (init_deployment_logs(), deployment_logs_exports));
   await appendDeploymentLogChunks2(deploymentId, [msg]);
@@ -54890,6 +61250,7 @@ var claimDeploymentWorkerJob = async (workerId) => {
   await reconcileStuckRunningDeployments();
   return claimNextPostgresDeploymentJob(workerId ?? `go-worker-${randomUUID4()}`);
 };
+var stagedSourcePath = (deploymentId) => `/internal/deployment-worker/source/${deploymentId}`;
 var buildPlanForRemoteWorker = async (job, deploymentId, queueId) => {
   const unit = await findProjectDeployUnit(job.projectId);
   if (unit.buildType !== "static") {
@@ -54926,8 +61287,29 @@ var buildPlanForRemoteWorker = async (job, deploymentId, queueId) => {
       }
     };
   }
+  if (unit.sourceType === "cli" || unit.sourceType === "studio") {
+    if (!await stagedCliZipExists(deploymentId)) {
+      if (unit.sourceType === "studio") {
+        await ensureStagedDeploymentZip(deploymentId);
+      } else {
+        throw new Error("CLI source upload missing for this deployment");
+      }
+    }
+    return {
+      spec: {
+        ...spec,
+        sourceZipPath: void 0,
+        sourceDirPath: void 0,
+        workspaceRoot: "",
+        artifactRoot: ""
+      },
+      operatorPublish,
+      existingPublish: existing.dewebPublish ?? null,
+      zip: { sourcePath: stagedSourcePath(deploymentId) }
+    };
+  }
   throw new Error(
-    `Remote worker supports GitHub source only (got ${unit.sourceType})`
+    `Remote worker supports GitHub, CLI, or Studio source (got ${unit.sourceType})`
   );
 };
 var completeDeploymentWorkerJob = async (input) => {
@@ -54967,6 +61349,7 @@ var completeDeploymentWorkerJob = async (input) => {
     });
   } catch {
   }
+  await removeStagedCliZip(input.deploymentId);
   await completePostgresDeploymentJob(input.queueId);
 };
 var failDeploymentWorkerJob = async (input) => {
@@ -54988,6 +61371,7 @@ var failDeploymentWorkerJob = async (input) => {
   } else if (input.applicationId) {
     await updateApplicationStatus(input.applicationId, "error");
   }
+  await removeStagedCliZip(input.deploymentId);
   await failPostgresDeploymentJob(input.queueId, input.error);
 };
 
@@ -54995,10 +61379,49 @@ var failDeploymentWorkerJob = async (input) => {
 init_db();
 init_schema2();
 init_serverless();
-import { and as and70, eq as eq145 } from "drizzle-orm";
+import { and as and73, eq as eq152 } from "drizzle-orm";
 init_postgres_deployment_queue();
 init_reconcile_stuck_deployments();
 init_deployment_logs();
+
+// server/queues/deployment-queue-retry.ts
+var DEFAULT_MAX_ATTEMPTS = 8;
+function resolveDeploymentQueueMaxAttempts(env = process.env) {
+  const raw = env.TAPEHOST_DEPLOYMENT_QUEUE_MAX_ATTEMPTS?.trim();
+  if (!raw) {
+    return DEFAULT_MAX_ATTEMPTS;
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) {
+    return DEFAULT_MAX_ATTEMPTS;
+  }
+  return Math.floor(n);
+}
+function isNonRetryableDispatchError(message) {
+  const m = message.trim();
+  if (!m) {
+    return false;
+  }
+  const prefixes = [
+    "Remote worker supports GitHub, CLI, or Studio source",
+    "CLI source upload missing",
+    "buildType must be static",
+    "Unsupported job type",
+    "invalid queue payload",
+    "invalid payload json",
+    "Project not found"
+  ];
+  return prefixes.some((p) => m.startsWith(p) || m.includes(p));
+}
+function shouldTerminalQueueFailure(input) {
+  const max2 = input.maxAttempts ?? resolveDeploymentQueueMaxAttempts(input.env);
+  if (input.attempt >= max2) {
+    return true;
+  }
+  return isNonRetryableDispatchError(input.message);
+}
+
+// server/queues/deployment-dispatch.ts
 var requeueClaim = async (queueId, deploymentId, message) => {
   await db.update(deploymentQueue2).set({
     status: "queued",
@@ -55007,14 +61430,14 @@ var requeueClaim = async (queueId, deploymentId, message) => {
     leaseExpiresAt: null,
     workerId: null,
     lastError: message
-  }).where(eq145(deploymentQueue2.queueId, queueId));
+  }).where(eq152(deploymentQueue2.queueId, queueId));
   await db.update(deployments).set({
     status: "queued",
     startedAt: null
   }).where(
-    and70(
-      eq145(deployments.deploymentId, deploymentId),
-      eq145(deployments.status, "running")
+    and73(
+      eq152(deployments.deploymentId, deploymentId),
+      eq152(deployments.status, "running")
     )
   );
 };
@@ -55031,6 +61454,7 @@ var dispatchClaimedJobsToBuildService = async (batch = 5) => {
   let claimed = 0;
   let dispatched = 0;
   let requeued = 0;
+  let failed = 0;
   const errors = [];
   for (let i = 0; i < batch; i++) {
     const job = await claimDeploymentWorkerJob(`cron-tick-${i}`);
@@ -55049,6 +61473,7 @@ var dispatchClaimedJobsToBuildService = async (batch = 5) => {
         job: job.job,
         spec: plan.spec,
         github: plan.github,
+        zip: plan.zip,
         operatorPublish: plan.operatorPublish,
         existingPublish: plan.existingPublish ?? null,
         callback: {
@@ -55069,11 +61494,11 @@ var dispatchClaimedJobsToBuildService = async (batch = 5) => {
       });
       clearTimeout(t2);
       if (res.status !== 202 && !res.ok) {
-        const text110 = await res.text();
-        throw new Error(`build-service ${res.status}: ${text110.slice(0, 400)}`);
+        const text114 = await res.text();
+        throw new Error(`build-service ${res.status}: ${text114.slice(0, 400)}`);
       }
       accepted = true;
-      await db.update(deploymentQueue2).set({ dispatchedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq145(deploymentQueue2.queueId, job.queueId));
+      await db.update(deploymentQueue2).set({ dispatchedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq152(deploymentQueue2.queueId, job.queueId));
       try {
         await appendDeploymentLogChunks(job.deploymentId, [
           "Dispatched to tapehost-build"
@@ -55089,16 +61514,29 @@ var dispatchClaimedJobsToBuildService = async (batch = 5) => {
       const message = err instanceof Error ? err.message : String(err);
       errors.push(message);
       if (!accepted) {
-        await requeueClaim(job.queueId, job.deploymentId, message);
-        requeued += 1;
+        if (shouldTerminalQueueFailure({
+          message,
+          attempt: job.attempt
+        })) {
+          await terminalPostgresDeploymentJob(
+            job.queueId,
+            job.deploymentId,
+            err instanceof Error ? err : new Error(message)
+          );
+          failed += 1;
+        } else {
+          await requeueClaim(job.queueId, job.deploymentId, message);
+          requeued += 1;
+        }
       }
     }
   }
-  return { claimed, dispatched, requeued, errors };
+  return { claimed, dispatched, requeued, failed, errors };
 };
 
 // server/internal/deployment-worker-routes.ts
 init_deployment_logs();
+init_cli_source_staging();
 var authorizeDeploymentWorker = (req, res, next) => {
   const worker = process.env.DEPLOYMENT_WORKER_TOKEN?.trim();
   const cron = process.env.CRON_SECRET?.trim();
@@ -55165,6 +61603,24 @@ var registerDeploymentWorkerRoutes = (app) => {
       });
     }
   );
+  app.get(
+    "/internal/deployment-worker/source/:deploymentId",
+    authorizeDeploymentWorker,
+    async (req, res) => {
+      const deploymentId = String(req.params.deploymentId);
+      if (!/^[\w-]+$/.test(deploymentId)) {
+        res.status(400).json({ error: "invalid deploymentId" });
+        return;
+      }
+      try {
+        await ensureStagedDeploymentZip(deploymentId);
+      } catch {
+        res.status(404).json({ error: "staged source not found" });
+        return;
+      }
+      res.type("application/zip").sendFile(stagedCliZipPath(deploymentId));
+    }
+  );
   app.post(
     "/internal/deployment-worker/logs",
     authorizeDeploymentWorker,
@@ -55184,17 +61640,27 @@ var registerDeploymentWorkerRoutes = (app) => {
     authorizeDeploymentWorker,
     async (req, res) => {
       const body = req.body;
-      if (!body.queueId || !body.deploymentId || !body.applicationId || !body.publish) {
+      if (!body.queueId || !body.deploymentId || !body.publish) {
         res.status(400).json({ error: "missing fields" });
         return;
       }
-      await completeDeploymentWorkerJob({
-        queueId: body.queueId,
-        deploymentId: body.deploymentId,
-        applicationId: body.applicationId,
-        publish: body.publish
-      });
-      res.json({ ok: true });
+      if (!body.applicationId?.trim()) {
+        res.status(400).json({ error: "missing applicationId" });
+        return;
+      }
+      try {
+        await completeDeploymentWorkerJob({
+          queueId: body.queueId,
+          deploymentId: body.deploymentId,
+          applicationId: body.applicationId,
+          publish: body.publish
+        });
+        res.json({ ok: true });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error("[deployment-worker/complete]", message);
+        res.status(500).json({ error: message });
+      }
     }
   );
   app.post(
@@ -55217,6 +61683,38 @@ var registerDeploymentWorkerRoutes = (app) => {
   );
 };
 
+// server/internal/studio-execution-routes.ts
+init_studio_execution_runner();
+var authorizeStudioExecutionWorker = (req, res, next) => {
+  const expected = process.env.DEPLOYMENT_WORKER_TOKEN?.trim();
+  if (!expected) {
+    res.status(503).json({ message: "DEPLOYMENT_WORKER_TOKEN not configured" });
+    return;
+  }
+  const header = req.header("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (token !== expected) {
+    res.status(401).json({ message: "Unauthorized" });
+    return;
+  }
+  next();
+};
+var registerStudioExecutionWorkerRoutes = (app) => {
+  app.post(
+    "/internal/studio-execution/run/:executionId",
+    authorizeStudioExecutionWorker,
+    (req, res) => {
+      const executionId = String(req.params.executionId ?? "").trim();
+      if (!executionId) {
+        res.status(400).json({ message: "executionId required" });
+        return;
+      }
+      kickStudioExecution(executionId);
+      res.json({ ok: true, executionId });
+    }
+  );
+};
+
 // server/lib/operator-wallet/signing-service.ts
 init_operator_wallet();
 init_db();
@@ -55228,17 +61726,17 @@ init_legacy_transaction2();
 init_lifecycle_events2();
 init_manager2();
 import { createHash as createHash9 } from "node:crypto";
-import { eq as eq149 } from "drizzle-orm";
+import { eq as eq156 } from "drizzle-orm";
 
 // server/lib/operator-wallet/publishing-job-auth.ts
 init_deployment_queue2();
 init_signing_errors2();
-import { and as and71, eq as eq146 } from "drizzle-orm";
+import { and as and74, eq as eq153 } from "drizzle-orm";
 async function assertActivePublishingJobAuthorization(database, input) {
   const rows = await database.select().from(deploymentQueue2).where(
-    and71(
-      eq146(deploymentQueue2.queueId, input.queueId),
-      eq146(deploymentQueue2.deploymentId, input.deploymentId)
+    and74(
+      eq153(deploymentQueue2.queueId, input.queueId),
+      eq153(deploymentQueue2.deploymentId, input.deploymentId)
     )
   ).limit(1);
   const row = rows[0];
@@ -55279,15 +61777,15 @@ async function assertActivePublishingJobAuthorization(database, input) {
 init_operator_wallet2();
 init_operator_wallet3();
 init_signing_errors();
-import { eq as eq148 } from "drizzle-orm";
-import { getAddress as getAddress10 } from "viem";
+import { eq as eq155 } from "drizzle-orm";
+import { getAddress as getAddress11 } from "viem";
 
 // ../../packages/server/src/lib/tapekit-operator-delegation/load-deweb-context.ts
 init_deployment();
 init_network5();
 init_snapshot();
-import { and as and72, desc as desc27, eq as eq147, isNotNull as isNotNull12 } from "drizzle-orm";
-import { getAddress as getAddress9 } from "viem";
+import { and as and75, desc as desc29, eq as eq154, isNotNull as isNotNull12 } from "drizzle-orm";
+import { getAddress as getAddress10 } from "viem";
 
 // ../../packages/server/src/lib/tapekit-operator-delegation/errors.ts
 var TapekitOperatorDelegationError = class extends Error {
@@ -55300,12 +61798,12 @@ var TapekitOperatorDelegationError = class extends Error {
 // ../../packages/server/src/lib/tapekit-operator-delegation/load-deweb-context.ts
 async function loadDewebPublishingContextForApplication(database, applicationId) {
   const row = await database.query.deployments.findFirst({
-    where: and72(
-      eq147(deployments.applicationId, applicationId),
-      eq147(deployments.status, "done"),
+    where: and75(
+      eq154(deployments.applicationId, applicationId),
+      eq154(deployments.status, "done"),
       isNotNull12(deployments.dewebPublish)
     ),
-    orderBy: desc27(deployments.finishedAt)
+    orderBy: desc29(deployments.finishedAt)
   });
   const snap = normalizeDewebPublishSnapshot(row?.dewebPublish);
   if (!snap?.container) {
@@ -55328,20 +61826,20 @@ async function loadDewebPublishingContextForApplication(database, applicationId)
   return {
     networkProfile,
     chainId: snap.chainId,
-    container: getAddress9(snap.container),
-    processor: getAddress9(snap.processor),
+    container: getAddress10(snap.container),
+    processor: getAddress10(snap.processor),
     tokenId: snap.tokenId,
-    siteRegistry: getAddress9(snap.siteRegistry)
+    siteRegistry: getAddress10(snap.siteRegistry)
   };
 }
 async function loadDewebPublishingContextForProject(database, projectId) {
   const row = await database.query.deployments.findFirst({
-    where: and72(
-      eq147(deployments.projectId, projectId),
-      eq147(deployments.status, "done"),
+    where: and75(
+      eq154(deployments.projectId, projectId),
+      eq154(deployments.status, "done"),
       isNotNull12(deployments.dewebPublish)
     ),
-    orderBy: desc27(deployments.finishedAt)
+    orderBy: desc29(deployments.finishedAt)
   });
   const snap = normalizeDewebPublishSnapshot(row?.dewebPublish);
   if (!snap?.container) {
@@ -55364,10 +61862,10 @@ async function loadDewebPublishingContextForProject(database, projectId) {
   return {
     networkProfile,
     chainId: snap.chainId,
-    container: getAddress9(snap.container),
-    processor: getAddress9(snap.processor),
+    container: getAddress10(snap.container),
+    processor: getAddress10(snap.processor),
     tokenId: snap.tokenId,
-    siteRegistry: getAddress9(snap.siteRegistry)
+    siteRegistry: getAddress10(snap.siteRegistry)
   };
 }
 
@@ -55376,7 +61874,7 @@ init_chain_client();
 init_on_chain();
 async function assertOperatorPublishingAuthorized(input) {
   const walletRows = await input.database.select().from(operatorWallets).where(
-    eq148(operatorWallets.customerUserId, input.customerUserId)
+    eq155(operatorWallets.customerUserId, input.customerUserId)
   ).limit(1);
   const wallet = walletRows[0];
   if (!wallet || wallet.status !== OPERATOR_WALLET_STATUS_ACTIVE2) {
@@ -55384,7 +61882,7 @@ async function assertOperatorPublishingAuthorized(input) {
       "active operator wallet required for publishing"
     );
   }
-  if (getAddress10(wallet.operatorAddress).toLowerCase() !== input.operatorAddress.toLowerCase()) {
+  if (getAddress11(wallet.operatorAddress).toLowerCase() !== input.operatorAddress.toLowerCase()) {
     throw new OperatorWalletSigningUnauthorizedError(
       "operator wallet address mismatch"
     );
@@ -55411,7 +61909,7 @@ async function assertOperatorPublishingAuthorized(input) {
     processor: context.processor,
     tokenId: BigInt(context.tokenId)
   });
-  if (getAddress10(holder).toLowerCase() === input.operatorAddress.toLowerCase()) {
+  if (getAddress11(holder).toLowerCase() === input.operatorAddress.toLowerCase()) {
     return;
   }
   throw new OperatorWalletSigningUnauthorizedError(
@@ -55422,7 +61920,7 @@ async function assertOperatorPublishingAuthorized(input) {
 // server/lib/operator-wallet/signing-operations.ts
 init_operator_wallet();
 init_signing_errors2();
-import { getAddress as getAddress11 } from "viem";
+import { getAddress as getAddress12 } from "viem";
 function parseOperatorSigningAllowedDestinations(env = process.env) {
   const raw = env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]?.trim();
   if (!raw) {
@@ -55434,7 +61932,7 @@ function parseOperatorSigningAllowedDestinations(env = process.env) {
     if (!trimmed) {
       continue;
     }
-    out.add(getAddress11(trimmed).toLowerCase());
+    out.add(getAddress12(trimmed).toLowerCase());
   }
   return out;
 }
@@ -55495,7 +61993,7 @@ var OperatorWalletSigningService = class {
       request3.applicationId,
       this.database
     );
-    const walletRows = await this.database.select().from(operatorWallets2).where(eq149(operatorWallets2.id, request3.operatorWalletId)).limit(1);
+    const walletRows = await this.database.select().from(operatorWallets2).where(eq156(operatorWallets2.id, request3.operatorWalletId)).limit(1);
     const wallet = walletRows[0];
     if (!wallet) {
       throw new OperatorWalletNotFoundError2();
@@ -55527,7 +62025,7 @@ var OperatorWalletSigningService = class {
       this.allowedDestinations
     );
     const digest = signingRequestDigest(request3);
-    const existing = await this.database.select().from(operatorSigningReceipts2).where(eq149(operatorSigningReceipts2.requestDigest, digest)).limit(1);
+    const existing = await this.database.select().from(operatorSigningReceipts2).where(eq156(operatorSigningReceipts2.requestDigest, digest)).limit(1);
     if (existing[0]) {
       if (existing[0].queueId !== request3.queueId || existing[0].operatorWalletId !== request3.operatorWalletId) {
         throw new OperatorWalletSigningReplayError();
@@ -55605,47 +62103,47 @@ function resolveOperatorSigningBearerToken() {
 // server/internal/operator-signing-routes.ts
 init_signing_errors2();
 init_errors2();
-import { z as z110 } from "zod";
-var legacyTransactionSchema = z110.object({
-  type: z110.literal("legacy"),
-  chainId: z110.number().int().positive(),
-  nonce: z110.number().int().nonnegative(),
-  to: z110.string().min(1),
-  data: z110.string().min(1),
-  value: z110.string().min(1),
-  gas: z110.string().min(1),
-  gasPrice: z110.string().min(1)
+import { z as z114 } from "zod";
+var legacyTransactionSchema = z114.object({
+  type: z114.literal("legacy"),
+  chainId: z114.number().int().positive(),
+  nonce: z114.number().int().nonnegative(),
+  to: z114.string().min(1),
+  data: z114.string().min(1),
+  value: z114.string().min(1),
+  gas: z114.string().min(1),
+  gasPrice: z114.string().min(1)
 });
-var eip1559TransactionSchema = z110.object({
-  type: z110.literal("eip1559"),
-  chainId: z110.number().int().positive(),
-  nonce: z110.number().int().nonnegative(),
-  to: z110.string().min(1),
-  data: z110.string().min(1),
-  value: z110.string().min(1),
-  gas: z110.string().min(1),
-  maxFeePerGas: z110.string().min(1),
-  maxPriorityFeePerGas: z110.string().min(1)
+var eip1559TransactionSchema = z114.object({
+  type: z114.literal("eip1559"),
+  chainId: z114.number().int().positive(),
+  nonce: z114.number().int().nonnegative(),
+  to: z114.string().min(1),
+  data: z114.string().min(1),
+  value: z114.string().min(1),
+  gas: z114.string().min(1),
+  maxFeePerGas: z114.string().min(1),
+  maxPriorityFeePerGas: z114.string().min(1)
 });
-var bindIntentSchema = z110.object({
-  tapeName: z110.string().min(1),
-  container: z110.string().min(1),
-  tokenId: z110.string().min(1),
-  cpuIndex: z110.number().int().nonnegative(),
-  months: z110.number().int().min(1).max(120),
-  domainBinding: z110.string().min(1),
-  expectedValueWei: z110.string().min(1),
-  processor: z110.string().min(1),
-  operatorAddress: z110.string().min(1)
+var bindIntentSchema = z114.object({
+  tapeName: z114.string().min(1),
+  container: z114.string().min(1),
+  tokenId: z114.string().min(1),
+  cpuIndex: z114.number().int().nonnegative(),
+  months: z114.number().int().min(1).max(120),
+  domainBinding: z114.string().min(1),
+  expectedValueWei: z114.string().min(1),
+  processor: z114.string().min(1),
+  operatorAddress: z114.string().min(1)
 });
-var signingBodySchema = z110.object({
-  queueId: z110.string().min(1),
-  deploymentId: z110.string().min(1),
-  applicationId: z110.string().min(1),
-  operatorWalletId: z110.string().min(1),
-  chainId: z110.number().int().positive(),
-  operationType: z110.string().min(1),
-  transaction: z110.discriminatedUnion("type", [
+var signingBodySchema = z114.object({
+  queueId: z114.string().min(1),
+  deploymentId: z114.string().min(1),
+  applicationId: z114.string().min(1),
+  operatorWalletId: z114.string().min(1),
+  chainId: z114.number().int().positive(),
+  operationType: z114.string().min(1),
+  transaction: z114.discriminatedUnion("type", [
     eip1559TransactionSchema,
     legacyTransactionSchema
   ]),
@@ -55769,7 +62267,7 @@ init_deployment3();
 init_project4();
 init_cli_source_staging();
 import express2 from "express";
-import { TRPCError as TRPCError102 } from "@trpc/server";
+import { TRPCError as TRPCError106 } from "@trpc/server";
 var upload = express2.raw({
   type: "application/zip",
   limit: cliSourceMaxBytes()
@@ -55814,9 +62312,9 @@ function registerCliDeployRoutes(app) {
           return;
         }
         const project = await findProjectById(deployment.projectId);
-        if (project.sourceType !== "cli") {
+        if (project.sourceType !== "cli" && project.sourceType !== "studio") {
           res.status(409).json({
-            message: "This project does not use CLI source uploads"
+            message: "This project does not use zip source uploads"
           });
           return;
         }
@@ -55828,7 +62326,7 @@ function registerCliDeployRoutes(app) {
         await writeStagedCliZip(deploymentId, body);
         res.json({ ok: true, deploymentId, bytes: body.length });
       } catch (error) {
-        if (error instanceof TRPCError102) {
+        if (error instanceof TRPCError106) {
           res.status(error.code === "UNAUTHORIZED" ? 401 : 400).json({
             message: error.message
           });
@@ -55843,6 +62341,209 @@ function registerCliDeployRoutes(app) {
   );
 }
 
+// server/studio/register-studio-routes.ts
+init_auth();
+init_project4();
+
+// server/studio/app-route-bridge.ts
+import { NextRequest as NextRequest4 } from "next/server";
+var createNextRequest = (req, signal) => {
+  const url = `${req.protocol}://${req.get("host") ?? "localhost"}${req.originalUrl}`;
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value === void 0) continue;
+    if (Array.isArray(value)) {
+      for (const v of value) headers.append(key, v);
+    } else {
+      headers.set(key, value);
+    }
+  }
+  let body;
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    const raw = req.rawBody;
+    if (raw !== void 0) {
+      body = raw;
+    } else if (req.body !== void 0 && req.body !== null) {
+      body = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
+      if (!headers.has("content-type")) {
+        headers.set("content-type", "application/json");
+      }
+    }
+  }
+  return new NextRequest4(url, { method: req.method, headers, body, signal });
+};
+var pipeWebResponse = async (res, webResponse) => {
+  res.status(webResponse.status);
+  for (const [key, value] of webResponse.headers.entries()) {
+    if (key.toLowerCase() === "transfer-encoding") continue;
+    res.setHeader(key, value);
+  }
+  if (!webResponse.body) {
+    res.end();
+    return;
+  }
+  const reader = webResponse.body.getReader();
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      res.write(Buffer.from(value));
+    }
+  } finally {
+    res.end();
+  }
+};
+var wrapAppRouteHandler = (handler14) => {
+  return (req, res) => {
+    void (async () => {
+      try {
+        const clientGone = new AbortController();
+        res.on("close", () => {
+          if (!res.writableFinished) clientGone.abort();
+        });
+        const nextReq = createNextRequest(req, clientGone.signal);
+        const webResponse = await handler14(nextReq);
+        await pipeWebResponse(res, webResponse);
+      } catch (error) {
+        if (!res.headersSent) {
+          res.status(500).json({
+            error: error instanceof Error ? error.message : "Studio route failed"
+          });
+        }
+      }
+    })();
+  };
+};
+
+// server/studio/register-studio-routes.ts
+init_studio_actor();
+init_route();
+init_route2();
+
+// server/studio/handlers/execution-stream/route.ts
+init_studio_execution_store();
+init_studio_execution2();
+init_studio_actor();
+init_studio_execution_runner();
+async function GET(request3) {
+  const executionId = request3.nextUrl.searchParams.get("executionId")?.trim();
+  if (!executionId) {
+    return new Response(JSON.stringify({ error: "executionId required" }), {
+      status: 400
+    });
+  }
+  const actor = getStudioActor();
+  const execution = await getStudioExecution(executionId);
+  if (!execution || execution.projectId !== actor.projectId) {
+    return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
+  }
+  await resumeStudioExecution(executionId, actor.organizationId);
+  const encoder = new TextEncoder();
+  let afterSeq = Number(request3.nextUrl.searchParams.get("afterSeq") ?? "0");
+  let closed = false;
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send2 = (data) => {
+        if (closed) return;
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}
+
+`));
+      };
+      const pushEvents = async () => {
+        const events = await listExecutionEventsSince(executionId, afterSeq);
+        for (const event of events) {
+          afterSeq = event.seq;
+          send2({
+            type: "execution-event",
+            seq: event.seq,
+            eventType: event.type,
+            payload: event.payload
+          });
+        }
+        const latest = await getStudioExecution(executionId);
+        if (latest?.status === "completed" || latest?.status === "failed") {
+          send2({
+            type: "execution-done",
+            status: latest.status,
+            result: latest.result,
+            error: latest.error
+          });
+          return true;
+        }
+        return false;
+      };
+      kickStudioExecution(executionId);
+      send2({ type: "attached", executionId, afterSeq });
+      let done = await pushEvents();
+      while (!done && !closed) {
+        await new Promise((r) => setTimeout(r, 1500));
+        done = await pushEvents();
+      }
+      controller.close();
+    },
+    cancel() {
+      closed = true;
+    }
+  });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive"
+    }
+  });
+}
+
+// server/studio/register-studio-routes.ts
+var studioAuth = async (req, res, next) => {
+  const { user: user5, session: session3 } = await validateRequest(req);
+  if (!user5 || !session3) {
+    res.status(401).json({ message: "Unauthorized" });
+    return;
+  }
+  const organizationId = "activeOrganizationId" in session3 ? session3.activeOrganizationId : null;
+  if (!organizationId) {
+    res.status(400).json({ message: "Active organization required" });
+    return;
+  }
+  const projectId = String(req.header(STUDIO_PROJECT_HEADER) ?? "").trim();
+  if (!projectId) {
+    res.status(400).json({ message: `Missing ${STUDIO_PROJECT_HEADER} header` });
+    return;
+  }
+  try {
+    const project = await findProjectById(projectId);
+    assertUserCanAccessProject(project, organizationId);
+    if (project.sourceType !== "studio") {
+      res.status(403).json({ message: "Not a Studio project" });
+      return;
+    }
+  } catch (error) {
+    res.status(404).json({
+      message: error instanceof Error ? error.message : "Project not found"
+    });
+    return;
+  }
+  studioActorStorage.run({ userId: user5.id, organizationId, projectId }, next);
+};
+var registerStudioRoutes = (app) => {
+  app.post(
+    "/api/studio/generate-ai-code-stream",
+    studioAuth,
+    wrapAppRouteHandler(POST2)
+  );
+  app.post(
+    "/api/studio/apply-ai-code-stream",
+    studioAuth,
+    wrapAppRouteHandler(POST)
+  );
+  app.get(
+    "/api/studio/execution-stream",
+    studioAuth,
+    wrapAppRouteHandler(GET)
+  );
+};
+
 // server/utils/testnet-rpc-proxy.ts
 var upstream = () => process.env.XLAYER_TESTNET_RPC?.trim() ?? "https://testrpc.xlayer.tech/berachain_testnet";
 var testnetRpcProxy = async (req, res) => {
@@ -55856,10 +62557,10 @@ var testnetRpcProxy = async (req, res) => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  const text110 = await resUp.text();
+  const text114 = await resUp.text();
   res.status(resUp.status);
   res.setHeader("Content-Type", "application/json");
-  res.send(text110);
+  res.send(text114);
 };
 
 // src/app.ts
@@ -55914,6 +62615,8 @@ var prepareApp = async (app) => {
   registerDeploymentWorkerRoutes(app);
   registerOperatorSigningRoutes(app);
   registerCliDeviceRoutes(app);
+  registerStudioRoutes(app);
+  registerStudioExecutionWorkerRoutes(app);
   app.use("/api/trpc", trpcMiddleware);
   registerOpenApiRoutes(app);
   return app;
@@ -55930,7 +62633,7 @@ var port = Number(process.env.TAPEHOST_API_PORT ?? 4e3);
 var host = process.env.TAPEHOST_API_HOST ?? "127.0.0.1";
 var startLocalServer = async () => {
   const app = await getPreparedApp();
-  const server3 = http3.createServer(app);
+  const server3 = http4.createServer(app);
   const { attachWebSocketServers: attachWebSocketServers2 } = await Promise.resolve().then(() => (init_wss(), wss_exports));
   attachWebSocketServers2(server3);
   if (!IS_MANAGED_CLOUD && !IS_SERVERLESS) {

@@ -11,7 +11,6 @@ export type StudioAgentToolName =
 	| "restart_sandbox"
 	| "run_build"
 	| "check_preview_live"
-	| "fetch_site_snapshot"
 	| "diagnose_sandbox";
 
 export type StudioToolResult = {
@@ -90,7 +89,7 @@ export const executeStudioAgentTool = async (
 			summary:
 				build.exitCode === 0
 					? "npm run build succeeded"
-					: `npm run build failed (exit ${build.exitCode})`,
+					: `npm run build failed (exit ${build.exitCode})${tail ? `:\n${tail.slice(-1200)}` : ""}`,
 			data: { exitCode: build.exitCode, logTail: tail },
 		};
 	}
@@ -103,24 +102,6 @@ export const executeStudioAgentTool = async (
 				? "Preview dev server responds on port 5173"
 				: "Preview dev server is not responding on port 5173",
 			data: { previewUrl, viteListening: live },
-		};
-	}
-
-	if (name === "fetch_site_snapshot") {
-		if (!previewUrl) {
-			return { ok: false, summary: "No preview URL recorded" };
-		}
-		const fetchRes = await provider.runCommand(
-			`curl -fsSL -m 15 "${previewUrl}" | head -c 12000`,
-		);
-		const body = [fetchRes.stdout, fetchRes.stderr].filter(Boolean).join("\n").trim();
-		return {
-			ok: fetchRes.exitCode === 0 && body.length > 0,
-			summary:
-				fetchRes.exitCode === 0
-					? `Fetched ${body.length} chars from preview`
-					: "Failed to fetch preview HTML",
-			data: { previewUrl, htmlSnippet: body.slice(0, 12000) },
 		};
 	}
 
@@ -150,6 +131,5 @@ export const STUDIO_AGENT_TOOL_NAMES: StudioAgentToolName[] = [
 	"restart_sandbox",
 	"run_build",
 	"check_preview_live",
-	"fetch_site_snapshot",
 	"diagnose_sandbox",
 ];

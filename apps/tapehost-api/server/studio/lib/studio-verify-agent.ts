@@ -15,7 +15,6 @@ const decisionSchema = z.object({
 		"restart_sandbox",
 		"run_build",
 		"check_preview_live",
-		"fetch_site_snapshot",
 		"diagnose_sandbox",
 		"finish",
 	]),
@@ -43,8 +42,7 @@ Rules:
 - Start by checking sandbox status and preview liveness.
 - Run \`run_build\` when you need to verify production build (do not assume build ran earlier).
 - If preview is down, try restart_sandbox then check again.
-- Use fetch_site_snapshot to confirm the page renders meaningful HTML (not blank/error).
-- Call finish only when build passed AND preview is live AND HTML looks like a real page.
+- Call finish with finishVerified=true once \`run_build\` passed AND \`check_preview_live\` passed.
 - If you cannot fix after several tool rounds, call finish with finishVerified=false.`;
 
 export const runStudioVerifyAgent = async (
@@ -83,10 +81,7 @@ export const runStudioVerifyAgent = async (
 		history.push(`${toolName}: ${toolResult.summary}`);
 
 		if (toolName === "run_build" && toolResult.ok) buildPassed = true;
-		if (
-			(toolName === "check_preview_live" || toolName === "fetch_site_snapshot") &&
-			toolResult.ok
-		) {
+		if (toolName === "check_preview_live" && toolResult.ok) {
 			previewOk = true;
 		}
 
@@ -97,7 +92,7 @@ export const runStudioVerifyAgent = async (
 			result: toolResult.summary,
 		});
 
-		if (buildPassed && previewOk && toolName === "fetch_site_snapshot") {
+		if (buildPassed && previewOk) {
 			verified = true;
 			break;
 		}

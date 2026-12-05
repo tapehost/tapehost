@@ -38,6 +38,19 @@ const corsOrigin: cors.CorsOptions["origin"] = (origin, cb) => {
 
 export const createExpressApp = (): Express => {
 	const app = express();
+	// One line per request except the polled tRPC queries.
+	app.use((req, res, next) => {
+		if (req.method === "GET" && req.originalUrl.startsWith("/api/trpc")) {
+			return next();
+		}
+		const startedAt = Date.now();
+		res.on("close", () =>
+			console.log(
+				`[http] ${req.method} ${req.originalUrl.slice(0, 120)} ${res.statusCode} ${Date.now() - startedAt}ms`,
+			),
+		);
+		next();
+	});
 	app.use(cors({ origin: corsOrigin, credentials: true }));
 
 	app.post(
@@ -81,6 +94,26 @@ export const prepareApp = async (app: Express): Promise<Express> => {
 	registerCliDeviceRoutes(app);
 	registerStudioRoutes(app);
 	registerStudioExecutionWorkerRoutes(app);
+	// Log every tRPC mutation (not the polled queries) with its duration, plus any request that never finishes.
+	app.use("/api/trpc", (req, res, next) => {
+		if (req.method !== "POST") return next();
+		const startedAt = Date.now();
+		console.log(`[trpc] -> ${req.originalUrl}`);
+		const pending = setInterval(
+			() =>
+				console.warn(
+					`[trpc] still pending after ${Date.now() - startedAt}ms ${req.originalUrl}`,
+				),
+			10_000,
+		);
+		res.on("close", () => {
+			clearInterval(pending);
+			console.log(
+				`[trpc] <- ${req.originalUrl} ${res.statusCode} ${Date.now() - startedAt}ms`,
+			);
+		});
+		next();
+	});
 	app.use("/api/trpc", trpcMiddleware);
 	registerOpenApiRoutes(app);
 	return app;
