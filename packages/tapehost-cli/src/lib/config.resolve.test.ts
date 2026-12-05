@@ -1,4 +1,4 @@
-import { TAPEHOST_ORIGINS } from "@tapehost/urls";
+import { TAPEHOST_ORIGINS } from "./production-origins";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEV_API_URL, DEV_WEB_URL } from "./defaults";
 

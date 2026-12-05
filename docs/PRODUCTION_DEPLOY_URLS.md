@@ -1,6 +1,8 @@
 # Production URLs (post-merge checklist)
 
-Canonical hostnames live in `@tapehost/urls` (`packages/urls`). After merging URL changes:
+Canonical hostnames: [`config/tapehost-production-origins.json`](../config/tapehost-production-origins.json). App code mirrors those strings in CLI `production-origins.ts`, `tapehost-public-links.ts`, and `tapehost-public-urls.ts` (API/server).
+
+After merging URL changes:
 
 ## Vercel domains
 

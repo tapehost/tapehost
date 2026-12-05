@@ -1,4 +1,4 @@
-import { TAPEHOST_WEB_ORIGIN } from "@tapehost/urls";
+import { TAPEHOST_WEB_ORIGIN } from "@tapehost/server/constants/tapehost-public-urls";
 import { db } from "@tapehost/server/db";
 import {
 	invitation,

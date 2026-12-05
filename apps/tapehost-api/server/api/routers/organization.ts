@@ -1,4 +1,4 @@
-import { resolvePublicWebOrigin } from "@tapehost/urls";
+import { resolvePublicWebOrigin } from "@tapehost/server/constants/tapehost-public-urls";
 import { db } from "@tapehost/server/db";
 import {
 	deleteOrganization,

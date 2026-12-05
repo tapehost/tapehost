@@ -11,7 +11,7 @@ import {
 	Text,
 } from "@react-email/components";
 import { emailTailwindConfig } from "../tailwind-config";
-import { webAsset, webUrl } from "@tapehost/urls";
+import { webAsset, webUrl } from "@tapehost/server/constants/tapehost-public-urls";
 
 
 export type TemplateProps = {

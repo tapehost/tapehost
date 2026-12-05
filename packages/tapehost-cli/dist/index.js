@@ -51,7 +51,16 @@ import path2 from "path";
 
 // src/lib/defaults.ts
 import path from "path";
-import { TAPEHOST_ORIGINS } from "@tapehost/urls";
+
+// src/lib/production-origins.ts
+var TAPEHOST_ORIGINS = {
+  web: "https://tapehost.com",
+  api: "https://api.tapehost.com",
+  browser: "https://browser.tapehost.com",
+  docs: "https://docs.tapehost.com"
+};
+
+// src/lib/defaults.ts
 var DEV_API_URL = "http://localhost:4000";
 var DEV_WEB_URL = "http://localhost:5173";
 function bakedApiUrl() {
@@ -2402,7 +2411,7 @@ var main = defineCommand12({
   meta: {
     name: "tapehost",
     description: "Tapehost CLI \u2014 deploy static apps to TapeOut DeWEB",
-    version: "0.2.5"
+    version: "0.2.6"
   },
   subCommands: {
     init: initCommand,
@@ -2424,7 +2433,7 @@ void (async () => {
     return;
   }
   if (rawArgs.length === 1 && isVersionArg(rawArgs[0])) {
-    console.log("0.2.5");
+    console.log("0.2.6");
     return;
   }
   if (rawArgs.includes("--help") || rawArgs.includes("-h") || rawArgs.includes("--version") || rawArgs.includes("-v") || rawArgs.includes("-V")) {

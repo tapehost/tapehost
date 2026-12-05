@@ -27,7 +27,7 @@ alwaysApply: true
 - `TAPEHOST_BUILD_HTTP_TOKEN` — optional bearer for worker
 - `DEPLOYMENT_WORKER_URL` — Go `deployment-worker` base (polls API `claim` / `complete`)
 - `DEPLOYMENT_WORKER_TOKEN` — shared secret for `/internal/deployment-worker/*`
-- `TAPEHOST_TAPE_LINK_BASE` / `VITE_TAPE_LINK_BASE` — `https://browser.tapehost.com` (tape + container links; see `@tapehost/urls`)
+- `TAPEHOST_TAPE_LINK_BASE` / `VITE_TAPE_LINK_BASE` — `https://browser.tapehost.com` (tape + container links; see `config/tapehost-production-origins.json`)
 
 ## Tape viewer
 

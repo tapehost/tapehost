@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TAPEHOST_WEB_ORIGIN } from "@tapehost/urls";
+import { TAPEHOST_WEB_ORIGIN } from "../tapehost-origins";
 
 const dashboardUrl = TAPEHOST_WEB_ORIGIN;
 </script>
