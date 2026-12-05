@@ -74,6 +74,7 @@ ALLOW_EMPTY_PROTOCOL=1 VERIFY_TARGET=public ./bin/tapeout verify-env
 | [`apps/shared`](apps/shared/) | Shared Go libs + `cmd/tapeout` (Anvil, verify, orchestration) |
 | [`apps/tapehost-api`](apps/tapehost-api/) | Org-first serverless control plane (Express + tRPC, project → DeWEB deploy) |
 | [`apps/tapehost-web`](apps/tapehost-web/) | Vite dashboard (projects & orgs; talks to tapehost-api) |
+| [`apps/tapehost-browser`](apps/tapehost-browser/) | Static Tape browser (`browser.testnet.tapehost.com`) |
 | [`apps/tapehost-build`](apps/tapehost-build/) | Build + DeWEB publish worker (Go; not on Vercel API) |
 
 Each app owns its Go code (`deweb-viewer/viewer`, `deweb-deployer/deployer`). [`apps/shared/`](apps/shared/) has cross-cutting libs and [`cmd/tapeout`](apps/shared/cmd/tapeout). Overview: [`apps/README.md`](apps/README.md).
@@ -87,7 +88,7 @@ pnpm install
 pnpm run build:go
 cp apps/tapehost-api/.env.example apps/tapehost-api/.env   # then set DATABASE_URL
 pnpm db:migrate
-pnpm stack:dev   # API :4000 (waits for /health) then web :5173
+pnpm stack:dev   # API :4000, web :5173, browser :5180 (set TAPEHOST_TAPE_LINK_BASE=http://localhost:5180)
 ```
 
 **Deploy networks:** **X Layer testnet** (`operator-testnet-1952`) and **live mainnet** (`operator-mainnet-196`). Set `X_LAYER_MAINNET_RPC` and fund the operator wallet on both chains. Ops checklist: [`docs/MAINNET_OPERATOR_DEPLOY.md`](docs/MAINNET_OPERATOR_DEPLOY.md).
@@ -155,11 +156,15 @@ go run -mod=mod ./apps/shared/cmd/tapeout proof-deweb-testnet
 
 ### Browser preview (public testnet)
 
+**Tapehost stack:** with `pnpm stack:dev`, open **http://127.0.0.1:5180/testnet** (`tapehost-browser`).
+
+**Go-only (repo-root static):**
+
 ```bash
 ./bin/tapeout start-testnet-viewer
 ```
 
-Open **http://127.0.0.1:4173/apps/deweb-viewer/web/testnet-viewer/** — loads your published container from `apps/deweb-viewer/config/testnet-viewer.json` (updated after `proof-deweb-testnet`). Chain reads go through a local `/testnet-rpc` proxy so the browser avoids CORS limits on public RPCs.
+Serves the monorepo at **http://127.0.0.1:4173** with `/testnet-rpc` proxy. Pretty `.tape` URLs match production when using `tapehost-browser` dev instead.
 
 Dry-run (no gas): `cd apps/testnet-contracts && forge script script/DeployTestnet.s.sol:DeployTestnet --rpc-url https://testrpc.xlayer.tech/terigon`
 

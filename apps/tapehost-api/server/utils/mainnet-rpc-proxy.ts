@@ -1,7 +1,9 @@
 import type express from "express";
 
 const upstream = () =>
-	process.env.X_LAYER_MAINNET_RPC?.trim() ?? "https://rpc.xlayer.tech";
+	process.env.XLAYER_MAINNET_RPC?.trim() ??
+	process.env.TAPEHOST_MAINNET_FORK_RPC?.trim() ??
+	"https://rpc.xlayer.tech";
 
 /** Browser-safe JSON-RPC proxy for chain 196 (Tape viewer CSP connect-src 'self'). */
 export const mainnetRpcProxy = async (

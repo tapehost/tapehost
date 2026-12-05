@@ -4,20 +4,21 @@ description: Open a published DeWEB site by container address or .tape name from
 
 # Tape viewer
 
-The Tape viewer loads a published site from DeWEB in your browser.
+The Tape browser loads published sites from DeWEB on-chain. It runs on a **dedicated origin**, separate from the dashboard.
 
 ## Open a site
 
-On the Tapehost origin you can use either form:
+Base URL: **https://browser.testnet.tapehost.com**
 
-- **Container address:** `https://testnet.tapehost.com/0x...` (40-character hex)
-- **Bound name:** `https://testnet.tapehost.com/{name}.tape`
+- **Testnet (1952):** `https://browser.testnet.tapehost.com/testnet/{name}.tape` or `/testnet/0x…`
+- **Mainnet (196):** `https://browser.testnet.tapehost.com/{name}.tape` or `/0x…`
+- **Home:** `https://browser.testnet.tapehost.com/testnet`
 
-Deployment rows in the dashboard link to the viewer after publish completes.
+Deployment rows in the dashboard link to the viewer after publish completes (when `VITE_TAPE_LINK_BASE` / `TAPEHOST_TAPE_LINK_BASE` is set).
 
 ## How it loads
 
-The viewer reads through `/testnet-rpc` on the same origin so page assets and chain reads share one host.
+Chain reads use `/testnet-rpc` or `/mainnet-rpc` on the **browser origin** (proxied to the API), so the viewer stays same-origin for CSP.
 
 ## Next steps
 

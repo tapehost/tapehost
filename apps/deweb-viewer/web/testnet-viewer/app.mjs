@@ -30,7 +30,7 @@ const MAINNET_VIEWER_CFG_URL = '/apps/deweb-viewer/config/mainnet-viewer.json';
 const TESTNET_ADDR_URL = '/apps/testnet-contracts/config/addresses.testnet.json';
 const TESTNET_VIEWER_PREFIX = '/testnet';
 const FRAME_HTML = '/apps/deweb-viewer/web/local-viewer/frame.html';
-const VIEWER_HOME = '/apps/deweb-viewer/web/testnet-viewer/index.html';
+const VIEWER_HOME = '/testnet';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
