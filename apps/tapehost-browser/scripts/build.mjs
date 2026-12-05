@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ensureTapeKitVendor } from "./ensure-tapekit.mjs";
 
 const rootDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repoRoot = path.resolve(rootDir, "../..");
@@ -27,6 +28,8 @@ if (fs.existsSync(dist)) {
 	fs.rmSync(dist, { recursive: true });
 }
 fs.mkdirSync(dist, { recursive: true });
+
+ensureTapeKitVendor();
 
 copyDir(
 	path.join(repoRoot, "apps/deweb-viewer/web"),
