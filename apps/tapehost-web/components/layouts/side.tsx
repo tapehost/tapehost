@@ -123,7 +123,7 @@ import {
 	getNotificationsReadAt,
 	markNotificationsRead,
 } from "@/lib/notifications-read-cursor";
-import { openTapeViewerShell } from "@/lib/tape-viewer-shell";
+import { tapeBrowserHomeUrl } from "@/lib/tape-browser-url";
 import {
 	getUserDisplayName,
 } from "@/lib/user-identity";
@@ -156,8 +156,6 @@ type SingleNavItem = {
 	url: string;
 	icon?: LucideIcon;
 	isEnabled?: (opts: EnabledOpts) => boolean;
-	/** Opens the Tape viewer shell in a new tab instead of in-app navigation. */
-	openTapeViewer?: boolean;
 };
 
 // NavItem type
@@ -202,9 +200,9 @@ const OPERATOR_NAV_ITEM: SingleNavItem = {
 const TAPE_VIEWER_NAV_ITEM: SingleNavItem = {
 	isSingle: true,
 	title: "Tape browser",
-	url: "",
+	url: tapeBrowserHomeUrl() ?? "",
 	icon: Globe,
-	openTapeViewer: true,
+	isEnabled: () => Boolean(tapeBrowserHomeUrl()),
 };
 
 const STUDIO_NAV_ITEM: SingleNavItem = {
@@ -709,8 +707,10 @@ function SidebarNavItems({
 		<>
 			{items.map((item) => {
 				const isSingle = item.isSingle !== false;
+				const externalNav =
+					isSingle && /^https?:\/\//i.test(item.url ?? "");
 				const isActive =
-					isSingle && item.openTapeViewer
+					externalNav
 						? false
 						: isSingle
 							? isActiveRoute({ itemUrl: item.url, pathname })
@@ -746,19 +746,21 @@ function SidebarNavItems({
 										<StudioNavTree />
 									</CollapsibleContent>
 								</>
-							) : isSingle && item.openTapeViewer ? (
-								<SidebarMenuButton
-									type="button"
-									tooltip={`${item.title} (opens in new tab)`}
-									className="flex w-full items-center gap-2"
-									onClick={() => openTapeViewerShell()}
-								>
-									{item.icon && <item.icon />}
-									<span className="flex-1 text-left">{item.title}</span>
-									<ExternalLink
-										className="size-3.5 shrink-0 opacity-60"
-										aria-hidden
-									/>
+							) : isSingle && externalNav ? (
+								<SidebarMenuButton asChild tooltip={item.title}>
+									<a
+										href={item.url}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="flex w-full items-center gap-2"
+									>
+										{item.icon && <item.icon />}
+										<span className="flex-1 text-left">{item.title}</span>
+										<ExternalLink
+											className="size-3.5 shrink-0 opacity-60"
+											aria-hidden
+										/>
+									</a>
 								</SidebarMenuButton>
 							) : isSingle ? (
 								<SidebarMenuButton

@@ -1,12 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 import { defineConfig, loadEnv } from "vite";
 
 const rootDir = path.resolve(__dirname);
-const repoRoot = path.resolve(rootDir, "../..");
 const nextCompat = path.join(rootDir, "src/next-compat");
 const serverSrc = path.resolve(rootDir, "../tapehost-api/server");
 
@@ -42,110 +41,6 @@ const tapehostAtAlias = (): Plugin => ({
 	},
 });
 
-const TAPE_LINK_PATH =
-	/^\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/.*)?$/i;
-const TAPE_CONTAINER_PATH = /^\/0x[0-9a-fA-F]{40}(?:\/.*)?$/;
-const TESTNET_TAPE_LINK_PATH =
-	/^\/testnet\/[0-9]+(?:\.[0-9]+)+\.tape(?:\/.*)?$/i;
-const TESTNET_TAPE_CONTAINER_PATH =
-	/^\/testnet\/0x[0-9a-fA-F]{40}(?:\/.*)?$/;
-
-/** Tape viewer: mainnet at `/{name}.tape`, testnet at `/testnet/{name}.tape`. */
-const tapeLinkRoutes = (): Plugin => ({
-	name: "tape-link-routes",
-	configureServer(server) {
-		const viewerHtml = path.join(
-			repoRoot,
-			"apps/deweb-viewer/web/testnet-viewer/index.html",
-		);
-		server.middlewares.use((req, res, next) => {
-			const url = req.url?.split("?")[0] ?? "";
-			if (
-				!TAPE_LINK_PATH.test(url) &&
-				!TAPE_CONTAINER_PATH.test(url) &&
-				!TESTNET_TAPE_LINK_PATH.test(url) &&
-				!TESTNET_TAPE_CONTAINER_PATH.test(url)
-			) {
-				next();
-				return;
-			}
-			res.statusCode = 200;
-			res.setHeader("Content-Type", "text/html; charset=utf-8");
-			fs.createReadStream(viewerHtml).pipe(res);
-		});
-	},
-});
-
-const copyDir = (from: string, to: string) => {
-	if (!fs.existsSync(from)) return;
-	fs.mkdirSync(path.dirname(to), { recursive: true });
-	fs.cpSync(from, to, { recursive: true });
-};
-
-/** Copy viewer + TapeKit kernel into Vite dist so Vercel static hosting can serve tape links. */
-const copyViewerIntoDist = (): Plugin => ({
-	name: "copy-viewer-into-dist",
-	closeBundle() {
-		const dist = path.join(rootDir, "dist");
-		copyDir(
-			path.join(repoRoot, "apps/deweb-viewer/web"),
-			path.join(dist, "apps/deweb-viewer/web"),
-		);
-		copyDir(
-			path.join(repoRoot, "apps/deweb-viewer/config"),
-			path.join(dist, "apps/deweb-viewer/config"),
-		);
-		copyDir(
-			path.join(repoRoot, "apps/testnet-contracts/config"),
-			path.join(dist, "apps/testnet-contracts/config"),
-		);
-		copyDir(
-			path.join(repoRoot, "vendor/TapeKit/kernel/src"),
-			path.join(dist, "vendor/TapeKit/kernel/src"),
-		);
-	},
-});
-
-/** Serve Tape viewer assets from the monorepo so stack:dev needs no port 4173. */
-const tapeViewerStatic = (): Plugin => ({
-	name: "tape-viewer-static",
-	configureServer(server) {
-		const prefixes = [
-			"/apps/deweb-viewer",
-			"/apps/testnet-contracts/config",
-			"/config",
-			"/vendor/TapeKit",
-		];
-		server.middlewares.use((req, res, next) => {
-			const url = req.url?.split("?")[0] ?? "";
-			const match = prefixes.find(
-				(p) => url === p || url.startsWith(`${p}/`),
-			);
-			if (!match) {
-				next();
-				return;
-			}
-			const filePath = path.join(repoRoot, url.replace(/^\//, ""));
-			if (!filePath.startsWith(repoRoot) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-				next();
-				return;
-			}
-			const type =
-				filePath.endsWith(".html")
-					? "text/html"
-					: filePath.endsWith(".mjs") || filePath.endsWith(".js")
-						? "text/javascript"
-						: filePath.endsWith(".css")
-							? "text/css"
-							: filePath.endsWith(".json")
-								? "application/json"
-								: "application/octet-stream";
-			res.setHeader("Content-Type", type);
-			fs.createReadStream(filePath).pipe(res);
-		});
-	},
-});
-
 const publicUrlHostname = (raw: string | undefined): string | null => {
 	if (!raw?.trim()) return null;
 	try {
@@ -175,12 +70,16 @@ export default defineConfig(({ mode }) => {
 			tapehostAtAlias(),
 			react(),
 			tailwindcss(),
-			tapeLinkRoutes(),
-			tapeViewerStatic(),
-			copyViewerIntoDist(),
 		],
 		publicDir: path.join(rootDir, "public"),
 		define: {
+			"import.meta.env.VITE_TAPE_LINK_BASE": JSON.stringify(
+				env.VITE_TAPE_LINK_BASE?.trim() ??
+					env.VITE_TAPE_LINK_BASE_URL?.trim() ??
+					tapehostEnv.TAPEHOST_TAPE_LINK_BASE?.trim() ??
+					tapehostEnv.TAPEHOST_TAPE_LINK_BASE_URL?.trim() ??
+					"",
+			),
 			"import.meta.env.VITE_TAPEHOST_RUNTIME": JSON.stringify(
 				env.VITE_TAPEHOST_RUNTIME ?? tapehostEnv.TAPEHOST_RUNTIME ?? "",
 			),
@@ -292,18 +191,6 @@ export default defineConfig(({ mode }) => {
 					target: process.env.VITE_API_PROXY ?? "http://127.0.0.1:4000",
 					changeOrigin: true,
 					ws: true,
-				},
-				"/testnet-rpc": {
-					target: process.env.VITE_API_PROXY ?? "http://127.0.0.1:4000",
-					changeOrigin: true,
-				},
-				"/mainnet-rpc": {
-					target: process.env.VITE_API_PROXY ?? "http://127.0.0.1:4000",
-					changeOrigin: true,
-				},
-				"/tapehost-manifest": {
-					target: process.env.VITE_API_PROXY ?? "http://127.0.0.1:4000",
-					changeOrigin: true,
 				},
 			},
 		},

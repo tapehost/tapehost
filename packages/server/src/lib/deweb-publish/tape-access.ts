@@ -10,17 +10,9 @@ import {
 	normalizeDewebPublishSnapshot,
 } from "./snapshot";
 
-import {
-	DEFAULT_TAPE_VIEWER_BASE,
-	tapeViewerUrlForContainer,
-	tapeViewerUrlForName,
-} from "./tape-viewer-url";
+import { tapeViewerUrlForContainer, tapeViewerUrlForName } from "./tape-viewer-url";
 
-export {
-	DEFAULT_TAPE_VIEWER_BASE,
-	tapeViewerUrlForContainer,
-	tapeViewerUrlForName,
-} from "./tape-viewer-url";
+export { tapeViewerUrlForContainer, tapeViewerUrlForName } from "./tape-viewer-url";
 
 export type DeploymentTapeAccess = {
 	deploymentId: string;
@@ -69,6 +61,7 @@ export function buildDeploymentTapeAccess(
 		options.tapeLinkBase ??
 		options.tapeViewerBase ??
 		process.env.TAPEHOST_TAPE_LINK_BASE?.trim() ??
+		process.env.TAPEHOST_TAPE_LINK_BASE_URL?.trim() ??
 		"";
 	const binding = snap.tapeBinding;
 	const tapeUrlReady = isTapeUrlReadyForNetwork(networkProfile, snap);

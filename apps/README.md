@@ -8,6 +8,7 @@
 | **shared** | [`shared/`](shared/) | `env`, `foundry`, `localfork`, `verify`, `cmd/tapeout` |
 | **tapehost-api** | [`tapehost-api/`](tapehost-api/) | Org-first serverless control plane (Express + tRPC on Vercel) |
 | **tapehost-web** | [`tapehost-web/`](tapehost-web/) | Serverless dashboard (projects → deployments; Vite SPA) |
+| **tapehost-browser** | [`tapehost-browser/`](tapehost-browser/) | DeWEB Tape browser (static; `browser.testnet.tapehost.com`) |
 | **tapehost-build** | [`tapehost-build/`](tapehost-build/) | Static-site build + publish worker |
 
 Workspace CLI:

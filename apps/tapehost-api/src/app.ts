@@ -15,6 +15,7 @@ import { registerOperatorSigningRoutes } from "../server/internal/operator-signi
 import { registerCliDeviceRoutes } from "../server/internal/cli-device-routes.js";
 import { registerCliDeployRoutes } from "../server/internal/cli-deploy-routes.js";
 import { registerStudioRoutes } from "../server/studio/register-studio-routes.js";
+import { mainnetRpcProxy } from "../server/utils/mainnet-rpc-proxy.js";
 import { testnetRpcProxy } from "../server/utils/testnet-rpc-proxy.js";
 
 const corsOrigin: cors.CorsOptions["origin"] = (origin, cb) => {
@@ -43,6 +44,12 @@ export const createExpressApp = (): Express => {
 		"/testnet-rpc",
 		express.json({ limit: "1mb" }),
 		(req, res) => void testnetRpcProxy(req, res),
+	);
+
+	app.post(
+		"/mainnet-rpc",
+		express.json({ limit: "1mb" }),
+		(req, res) => void mainnetRpcProxy(req, res),
 	);
 
 	const nodeAuthHandler = toNodeHandler(auth.handler);

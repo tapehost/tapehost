@@ -11,6 +11,7 @@ alwaysApply: true
 |-----------|------|
 | **tapehost-web** | Vercel (static + edge) |
 | **tapehost-api** | Vercel (HTTP, tRPC, auth, Postgres queue) |
+| **tapehost-browser** | Vercel (static DeWEB viewer) at `browser.testnet.tapehost.com` |
 | **tapehost-docs** | Vercel (static VitePress build) at `docs.testnet.tapehost.com` |
 | **tapehost-build worker** | Go only — AWS Lambda, Cloud Run, Fly, Railway, Vercel Sandbox *for worker image tests*, etc. **Never** co-locate with tapehost-api on Vercel |
 
@@ -26,7 +27,9 @@ alwaysApply: true
 - `TAPEHOST_BUILD_HTTP_TOKEN` — optional bearer for worker
 - `DEPLOYMENT_WORKER_URL` — Go `deployment-worker` base (polls API `claim` / `complete`)
 - `DEPLOYMENT_WORKER_TOKEN` — shared secret for `/internal/deployment-worker/*`
+- `TAPEHOST_TAPE_LINK_BASE` / `VITE_TAPE_LINK_BASE` — `https://browser.testnet.tapehost.com` (tape + container links)
 
 ## Tape viewer
 
-- **tapehost-web** serves static testnet viewer; **`/testnet-rpc`** on the **browser origin** (Vite proxy in dev, Vercel rewrite or tapehost-api route in prod).
+- **tapehost-browser** serves the viewer; **tapehost-web** does **not** host `.tape` routes.
+- **`/testnet-rpc`** and **`/mainnet-rpc`** on the **browser origin** (Vite proxy in dev, Vercel rewrite → tapehost-api in prod).
