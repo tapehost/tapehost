@@ -48,9 +48,11 @@ const ensureInContext = async (actor: StudioActor) => {
 		(await isSandboxAlive(rt.activeSandboxProvider))
 	) {
 		await markStudioSandboxActivity(actor.projectId);
-		void import("@/server/studio/sandbox/prune-vercel-snapshots.js").then((m) =>
-			m.pruneVercelSandboxSnapshots(),
-		);
+		void import("@/server/studio/sandbox/prune-vercel-snapshots.js")
+			.then((m) => m.pruneVercelSandboxSnapshots())
+			.catch((error) =>
+				console.warn("[studio] snapshot prune failed:", error),
+			);
 		return {
 			sandboxId: existing.vercelSandboxId,
 			url: existing.previewUrl,
@@ -100,9 +102,9 @@ const ensureInContext = async (actor: StudioActor) => {
 		created: true,
 		restored: !sandboxInfo.created,
 	};
-	void import("@/server/studio/sandbox/prune-vercel-snapshots.js").then((m) =>
-		m.pruneVercelSandboxSnapshots(),
-	);
+	void import("@/server/studio/sandbox/prune-vercel-snapshots.js")
+		.then((m) => m.pruneVercelSandboxSnapshots())
+		.catch((error) => console.warn("[studio] snapshot prune failed:", error));
 	return result;
 };
 
@@ -117,7 +119,9 @@ export const killProjectVercelSandbox = (actor: StudioActor) =>
 			.update(studioVercelSandbox)
 			.set({ status: "killed", lastActivityAt: new Date() })
 			.where(eq(studioVercelSandbox.projectId, actor.projectId));
-		void import("@/server/studio/sandbox/prune-vercel-snapshots.js").then((m) =>
-			m.pruneVercelSandboxSnapshots(),
-		);
+		void import("@/server/studio/sandbox/prune-vercel-snapshots.js")
+			.then((m) => m.pruneVercelSandboxSnapshots())
+			.catch((error) =>
+				console.warn("[studio] snapshot prune failed:", error),
+			);
 	});

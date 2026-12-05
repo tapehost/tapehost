@@ -17,6 +17,13 @@ import {
 	killProjectVercelSandbox,
 } from "@/server/services/studio-vercel-sandbox";
 import { exportStudioSandboxZip } from "@/server/services/studio-sandbox-export";
+import {
+	getActiveStudioExecutionForChat,
+	getStudioExecutionForOrg,
+	listExecutionEventsSince,
+	resumeStudioExecution,
+	startStudioExecution,
+} from "@/server/services/studio-execution";
 import { createQueuedDeployment } from "@/server/services/deployment";
 import {
 	assertValidCliZipBuffer,
@@ -132,6 +139,73 @@ export const studioRouter = createTRPCRouter({
 				prompt: input.prompt,
 				renameProject: input.renameProject,
 			});
+		}),
+
+	startExecution: protectedProcedure
+		.input(
+			z.object({
+				projectId: z.string().min(1),
+				chatId: z.string().min(1),
+				prompt: z.string().min(1).max(8000),
+				isEdit: z.boolean().default(false),
+				assistantMessageId: z.string().min(1),
+				userMessage: z.object({
+					id: z.string().min(1),
+					role: z.enum(["user", "ai", "system", "error"]),
+					content: z.string(),
+					files: z.array(z.string()).optional(),
+				}),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const organizationId = requireOrg(ctx.session.activeOrganizationId);
+			return startStudioExecution({
+				projectId: input.projectId,
+				chatId: input.chatId,
+				organizationId,
+				userId: ctx.user.id,
+				prompt: input.prompt,
+				isEdit: input.isEdit,
+				assistantMessageId: input.assistantMessageId,
+				userMessage: input.userMessage,
+			});
+		}),
+
+	getExecution: protectedProcedure
+		.input(z.object({ executionId: z.string().min(1) }))
+		.query(async ({ input, ctx }) => {
+			const organizationId = requireOrg(ctx.session.activeOrganizationId);
+			return getStudioExecutionForOrg(input.executionId, organizationId);
+		}),
+
+	getActiveExecution: protectedProcedure
+		.input(z.object({ chatId: z.string().min(1) }))
+		.query(async ({ input, ctx }) => {
+			const organizationId = requireOrg(ctx.session.activeOrganizationId);
+			const row = await getActiveStudioExecutionForChat(input.chatId);
+			if (!row) return null;
+			await assertStudioProject(row.projectId, organizationId);
+			return row;
+		}),
+
+	listExecutionEvents: protectedProcedure
+		.input(
+			z.object({
+				executionId: z.string().min(1),
+				afterSeq: z.number().int().min(0).default(0),
+			}),
+		)
+		.query(async ({ input, ctx }) => {
+			const organizationId = requireOrg(ctx.session.activeOrganizationId);
+			await getStudioExecutionForOrg(input.executionId, organizationId);
+			return listExecutionEventsSince(input.executionId, input.afterSeq);
+		}),
+
+	resumeExecution: protectedProcedure
+		.input(z.object({ executionId: z.string().min(1) }))
+		.mutation(async ({ input, ctx }) => {
+			const organizationId = requireOrg(ctx.session.activeOrganizationId);
+			return resumeStudioExecution(input.executionId, organizationId);
 		}),
 
 	sandbox: protectedProcedure

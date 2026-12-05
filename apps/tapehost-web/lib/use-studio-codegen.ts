@@ -27,6 +27,7 @@ export type StudioCodegenPhase =
 	| "generating"
 	| "applying"
 	| "building"
+	| "verifying"
 	| "done"
 	| "error";
 
@@ -65,8 +66,21 @@ const extractFilePaths = (code: string): string[] => {
 	return paths;
 };
 
+type StartExecutionInput = {
+	projectId: string;
+	chatId: string;
+	prompt: string;
+	isEdit: boolean;
+	assistantMessageId: string;
+	userMessage: StudioChatLine;
+};
+
 export function useStudioCodegen(
 	ensureSandbox: (projectId: string) => Promise<{ url: string }>,
+	startExecution: (
+		input: StartExecutionInput,
+	) => Promise<{ executionId: string; resumed?: boolean }>,
+	onExecutionComplete?: () => Promise<void> | void,
 ) {
 	const [phase, setPhase] = useState<StudioCodegenPhase>("idle");
 	const [statusLine, setStatusLine] = useState<string>("");
@@ -184,7 +198,15 @@ export function useStudioCodegen(
 				if (type === "status" && typeof data.message === "string") {
 					setStatusLine(data.message);
 				}
-				if (type === "error") {
+				if (type === "execution-complete") {
+				const msg = data.assistantMessage as StudioChatLine | undefined;
+				if (msg && msg.id && msg.content) {
+					setMessages((prev) =>
+						prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+					);
+				}
+			}
+			if (type === "error") {
 					failure =
 						typeof data.error === "string"
 							? data.error
@@ -361,6 +383,125 @@ export function useStudioCodegen(
 		]);
 	}, []);
 
+	const applyExecutionPayload = useCallback(
+		(data: Record<string, unknown>) => {
+			const type = data.type as string | undefined;
+			if (type === "status" && typeof data.message === "string") {
+				setStatusLine(data.message);
+			}
+			if (type === "sandbox-ready" && typeof data.previewUrl === "string") {
+				setPreviewUrl(data.previewUrl);
+				setPhase("sandbox");
+			}
+			if (type === "stream" && typeof data.text === "string") {
+				setStreaming(true);
+				setPhase("generating");
+				setRawStream((prev) => prev + data.text);
+			}
+			if (type === "tool" && typeof data.name === "string") {
+				const status = data.status as "running" | "done" | "failed" | undefined;
+				const toolName =
+					data.name === "run_build" ? "npm run build" : data.name;
+				if (status) {
+					recordTool(
+						toolName,
+						status,
+						{},
+						typeof data.result === "string" ? data.result : undefined,
+					);
+				}
+				if (data.name === "run_build") setPhase("building");
+				if (data.name === "check_preview_live" || data.name === "fetch_site_snapshot") {
+					setPhase("verifying");
+				}
+			}
+			if (type === "build-start") {
+				setPhase("building");
+				recordTool("npm run build", "running");
+			}
+			if (type === "build-success") recordTool("npm run build", "done");
+			if (type === "build-error") {
+				recordTool(
+					"npm run build",
+					"failed",
+					{},
+					typeof data.error === "string" ? data.error : undefined,
+				);
+			}
+			if (type === "file-complete" && typeof data.fileName === "string") {
+				setPhase("applying");
+				setStreamedFiles((prev) =>
+					prev.includes(data.fileName as string)
+						? prev
+						: [...prev, data.fileName as string],
+				);
+			}
+			if (type === "execution-complete") {
+				const msg = data.assistantMessage as StudioChatLine | undefined;
+				if (msg && msg.id && msg.content) {
+					setMessages((prev) =>
+						prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+					);
+				}
+			}
+			if (type === "error") {
+				throw new Error(
+					typeof data.error === "string"
+						? data.error
+						: "Execution failed",
+				);
+			}
+		},
+		[recordTool, setPreviewUrl],
+	);
+
+	const attachToExecution = useCallback(
+		async (
+			executionId: string,
+			pid: string,
+			afterSeq = 0,
+			onComplete?: () => Promise<void> | void,
+		) => {
+			setStreaming(true);
+			setToolCalls([]);
+			const response = await fetch(
+				`/api/studio/execution-stream?executionId=${encodeURIComponent(executionId)}&afterSeq=${afterSeq}`,
+				{
+					credentials: "include",
+					headers: { "x-tapehost-studio-project": pid },
+				},
+			);
+			if (!response.ok) {
+				throw new Error(`Execution stream failed: ${response.status}`);
+			}
+			let verified = true;
+			await readSseJson(response, (data) => {
+				if (data.type === "execution-event") {
+					const payload = (data.payload ?? {}) as Record<string, unknown>;
+					applyExecutionPayload(payload);
+					return;
+				}
+				if (data.type === "execution-done") {
+					verified = data.status === "completed";
+					const message =
+						typeof data.error === "string"
+							? data.error
+							: verified
+								? "Build passed — preview ready"
+								: "Verification failed";
+					setStatusLine(message);
+					setPhase(verified ? "done" : "error");
+				}
+			});
+			setStreaming(false);
+			appliedOnce.current = true;
+			await onComplete?.();
+			await onExecutionComplete?.();
+			return verified;
+		},
+		[applyExecutionPayload, onExecutionComplete],
+	);
+
 	const runPrompt = useCallback(
 		async (
 			prompt: string,
@@ -370,76 +511,25 @@ export function useStudioCodegen(
 			existingUserMsg?: StudioChatLine,
 		) => {
 			const userMsg = existingUserMsg ?? beginPrompt(prompt, "Saving message…");
-			// Same id for the server's save and ours (upsert by id), so the reply is never duplicated.
 			const assistantMessageId = `a-${Date.now()}`;
 
 			try {
-				setPhase("creating");
-				setStatusLine("Saving message…");
-				// Saved before anything streams: a reload mid-generation still shows the prompt.
-				await onPersist?.([userMsg]);
-				await provisionSandbox(pid);
-
-				const firstPass = await streamGeneration(
-					prompt,
-					pid,
-					appliedOnce.current,
-					chatId ? { chatId, assistantMessageId } : undefined,
-				);
-				let appliedFiles = extractFilePaths(firstPass.generatedCode);
-				let buildPassed = true;
-				let buildError: string | undefined;
-
-				if (firstPass.generatedCode) {
-					const applyResult = await applyCode(firstPass.generatedCode, pid);
-					if (applyResult.appliedFiles.length > 0) {
-						appliedFiles = applyResult.appliedFiles;
-					}
-					buildPassed = applyResult.buildPassed;
-					buildError = applyResult.buildError;
-
-					// One automatic self-fix pass if `npm run build` fails.
-					if (!buildPassed && buildError) {
-						setRawStream("");
-						setStatusLine("Build failed — fixing errors…");
-						const fixPass = await streamGeneration(
-							`The Vite production build (\`npm run build\`) failed with the following error. Fix the broken file(s) so \`npm run build\` passes:\n\n${buildError}`,
-							pid,
-							true,
-						);
-						if (fixPass.generatedCode) {
-							const retryApply = await applyCode(fixPass.generatedCode, pid);
-							for (const f of retryApply.appliedFiles) {
-								if (!appliedFiles.includes(f)) appliedFiles.push(f);
-							}
-							buildPassed = retryApply.buildPassed;
-							buildError = retryApply.buildError;
-						}
-					}
+				if (!chatId) {
+					throw new Error("Chat is required before running a prompt");
 				}
-
-				setPhase(buildPassed ? "done" : "error");
-				setStatusLine(buildPassed ? "Build passed — preview ready" : "Build failed");
-
-				const aiContent = !buildPassed && buildError
-					? `Files updated, but \`npm run build\` failed:\n\n\`\`\`\n${buildError}\n\`\`\``
-					: firstPass.conversational ||
-						(appliedFiles.length > 0
-							? `Updated ${appliedFiles.length} file${appliedFiles.length === 1 ? "" : "s"} — build passed.`
-							: "Done.");
-
-				const aiMsg: StudioChatLine = {
-					id: assistantMessageId,
-					role: buildPassed ? "ai" : "error",
-					content: aiContent,
-					files: appliedFiles.length > 0 ? appliedFiles : undefined,
-				};
-
-				setStreamText("");
-				setRawStream("");
-				setStreamedFiles([]);
-				setMessages((prev) => [...prev, aiMsg]);
-				await onPersist?.([aiMsg]);
+				setPhase("creating");
+				setStatusLine("Queuing server execution…");
+				// startExecution persists userMessage on the server, so skip a separate appendMessages roundtrip
+				// (which also avoids tRPC batching it behind autoName).
+				const { executionId } = await startExecution({
+					projectId: pid,
+					chatId,
+					prompt,
+					isEdit: appliedOnce.current,
+					assistantMessageId,
+					userMessage: userMsg,
+				});
+				await attachToExecution(executionId, pid, 0);
 			} catch (error) {
 				setPhase("error");
 				setStreaming(false);
@@ -458,7 +548,7 @@ export function useStudioCodegen(
 				await onPersist?.([userMsg, errMsg]);
 			}
 		},
-		[applyCode, beginPrompt, provisionSandbox, streamGeneration],
+		[attachToExecution, beginPrompt, startExecution],
 	);
 
 	const resetThread = useCallback(
@@ -492,5 +582,6 @@ export function useStudioCodegen(
 		resetThread,
 		restoreSandbox,
 		runPrompt,
+		attachToExecution,
 	};
 }

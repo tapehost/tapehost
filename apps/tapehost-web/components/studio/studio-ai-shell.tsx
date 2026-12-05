@@ -4,7 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { differenceInSeconds } from "date-fns";
 import { toast } from "sonner";
-import { FileCode2, FolderOpen, UploadCloud } from "lucide-react";
+import {
+	CheckCircle2,
+	Code2,
+	FileCode2,
+	FolderOpen,
+	Loader2,
+	UploadCloud,
+	XCircle,
+} from "lucide-react";
 import MatrixOrb from "@/components/ui/matrix-orb";
 import { PromptBox } from "@/components/ui/prompt-box";
 import { AiStatus, type AiStatusState } from "@/components/ui/ai-status";
@@ -54,7 +62,19 @@ type Props = {
 		prompt: string;
 		renameProject: boolean;
 	}) => Promise<unknown>;
-	onEnsureSandbox: (projectId: string) => Promise<{ url: string }>;
+	onEnsureSandbox: (
+		projectId: string,
+	) => Promise<{ url: string; created?: boolean; restored?: boolean }>;
+	onStartExecution: (input: {
+		projectId: string;
+		chatId: string;
+		prompt: string;
+		isEdit: boolean;
+		assistantMessageId: string;
+		userMessage: StudioChatLine;
+	}) => Promise<{ executionId: string; resumed?: boolean }>;
+	activeExecutionId?: string | null;
+	onExecutionComplete?: () => void;
 	onPublish: () => Promise<void>;
 	publishing?: boolean;
 	appName: string;
@@ -62,7 +82,12 @@ type Props = {
 
 /** Icon for a phase that is actively doing work; null when nothing is running. */
 const phaseToAiStatus = (phase: string): AiStatusState | null => {
-	if (phase === "sandbox" || phase === "creating" || phase === "building") {
+	if (
+		phase === "sandbox" ||
+		phase === "creating" ||
+		phase === "building" ||
+		phase === "verifying"
+	) {
 		return "analyzing";
 	}
 	if (phase === "generating" || phase === "applying") return "writing";
@@ -80,6 +105,9 @@ export function StudioAiShell({
 	onAppendMessages,
 	onAutoName,
 	onEnsureSandbox,
+	onStartExecution,
+	activeExecutionId = null,
+	onExecutionComplete,
 	onPublish,
 	publishing = false,
 }: Props) {
@@ -90,11 +118,14 @@ export function StudioAiShell({
 	);
 	const [localChatId, setLocalChatId] = useState<string | null>(activeChatId);
 	const [bootstrapping, setBootstrapping] = useState(false);
+	const [restartingSandbox, setRestartingSandbox] = useState(false);
+	const [streamBlurring, setStreamBlurring] = useState(false);
 	const iframeRef = useRef<HTMLIFrameElement>(null);
 	const chatScrollRef = useRef<HTMLDivElement>(null);
 	const rawStreamRef = useRef<HTMLPreElement>(null);
 	const loadedChatKeyRef = useRef<string | null>(null);
 	const restoredProjectRef = useRef<string | null>(null);
+	const attachedExecutionRef = useRef<string | null>(null);
 
 	const projectId = localProjectId ?? activeProjectId;
 	const chatId = localChatId ?? activeChatId;
@@ -116,7 +147,8 @@ export function StudioAiShell({
 		resetThread,
 		restoreSandbox,
 		runPrompt,
-	} = useStudioCodegen(onEnsureSandbox);
+		attachToExecution,
+	} = useStudioCodegen(onEnsureSandbox, onStartExecution, onExecutionComplete);
 
 	useEffect(() => {
 		setLocalProjectId(activeProjectId);
@@ -135,11 +167,15 @@ export function StudioAiShell({
 			}
 			return;
 		}
-		if (activeChatId && activeChatMessages === null) return;
+		if (bootstrapping || (activeChatId && activeChatMessages === null)) return;
 		const key = `${activeProjectId}:${activeChatId ?? ""}`;
 		if (loadedChatKeyRef.current === key) return;
 		loadedChatKeyRef.current = key;
 		const initial = activeChatMessages ?? [];
+		// Never wipe messages already in the current thread if DB hasn't caught up yet.
+		if (initial.length === 0 && messages.length > 0 && localProjectId === activeProjectId) {
+			return;
+		}
 		resetThread(initial, Boolean(activePreviewUrl) || initial.length > 0);
 	}, [
 		activeProjectId,
@@ -147,6 +183,8 @@ export function StudioAiShell({
 		activeChatMessages,
 		activePreviewUrl,
 		bootstrapping,
+		localProjectId,
+		messages.length,
 		resetThread,
 		setPreviewUrl,
 	]);
@@ -159,7 +197,19 @@ export function StudioAiShell({
 		phase === "sandbox" ||
 		phase === "applying" ||
 		phase === "building" ||
+		phase === "verifying" ||
 		streaming;
+
+	useEffect(() => {
+		if (!activeExecutionId || !projectId || busy) return;
+		if (attachedExecutionRef.current === activeExecutionId) return;
+		attachedExecutionRef.current = activeExecutionId;
+		void attachToExecution(activeExecutionId, projectId).finally(() => {
+			if (attachedExecutionRef.current === activeExecutionId) {
+				attachedExecutionRef.current = null;
+			}
+		});
+	}, [activeExecutionId, attachToExecution, busy, projectId]);
 
 	useEffect(() => {
 		if (busy || !activeProjectId || !activeChatId || !activeChatMessages?.length)
@@ -168,6 +218,50 @@ export function StudioAiShell({
 		restoredProjectRef.current = activeProjectId;
 		void restoreSandbox(activeProjectId);
 	}, [activeProjectId, activeChatId, activeChatMessages, busy, restoreSandbox]);
+
+	// Keepalive: while Studio is open, confirm the sandbox is alive; if it stopped/recreated,
+	// immediately show the loading preview until the new sandbox URL is ready.
+	const ensuringSandboxRef = useRef(false);
+	const ensureLiveSandbox = useCallback(
+		(pid: string) => {
+			if (ensuringSandboxRef.current) return;
+			ensuringSandboxRef.current = true;
+			onEnsureSandbox(pid)
+				.then((sandbox) => {
+					if (sandbox.created || sandbox.restored) {
+						setRestartingSandbox(true);
+						setPreviewUrl(sandbox.url);
+						setTimeout(() => setRestartingSandbox(false), 1500);
+					} else {
+						setPreviewUrl(sandbox.url);
+					}
+				})
+				.catch((error) =>
+					console.error("[studio] sandbox keepalive failed", error),
+				)
+				.finally(() => {
+					ensuringSandboxRef.current = false;
+				});
+		},
+		[onEnsureSandbox, setPreviewUrl],
+	);
+
+	useEffect(() => {
+		if (!projectId || busy || activeExecutionId) return;
+		const timer = setInterval(() => {
+			if (!document.hidden) ensureLiveSandbox(projectId);
+		}, 20_000);
+		const onVisible = () => {
+			if (!document.hidden) ensureLiveSandbox(projectId);
+		};
+		window.addEventListener("focus", onVisible);
+		document.addEventListener("visibilitychange", onVisible);
+		return () => {
+			clearInterval(timer);
+			window.removeEventListener("focus", onVisible);
+			document.removeEventListener("visibilitychange", onVisible);
+		};
+	}, [projectId, busy, activeExecutionId, ensureLiveSandbox]);
 
 	useEffect(() => {
 		if (activePreviewUrl) setPreviewUrl(activePreviewUrl);
@@ -178,9 +272,20 @@ export function StudioAiShell({
 		if (el) el.scrollTop = el.scrollHeight;
 	}, [messages.length, streamText, rawStream, statusLine]);
 
+	// Paced code-stream scroll: brief pause + subtle blur, smooth scroll down, then sharpen back into focus.
 	useEffect(() => {
 		const el = rawStreamRef.current;
-		if (el) el.scrollTop = el.scrollHeight;
+		if (!el || !rawStream) return;
+		let settleTimer: ReturnType<typeof setTimeout> | undefined;
+		const pauseTimer = setTimeout(() => {
+			setStreamBlurring(true);
+			el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+			settleTimer = setTimeout(() => setStreamBlurring(false), 280);
+		}, 140);
+		return () => {
+			clearTimeout(pauseTimer);
+			if (settleTimer) clearTimeout(settleTimer);
+		};
 	}, [rawStream]);
 
 	const activeSessionRow = useMemo(
@@ -196,7 +301,12 @@ export function StudioAiShell({
 	// The prompt is saved before its reply. If a reload finds a prompt with no reply yet, show how long
 	// it has been waiting. After 90s nothing is coming, so say so and let the user send it again.
 	const awaitingSeconds =
-		!busy && messages.at(-1)?.role === "user" && activeChatSummary
+		!busy &&
+		!activeExecutionId &&
+		phase !== "done" &&
+		phase !== "error" &&
+		messages.at(-1)?.role === "user" &&
+		activeChatSummary
 			? differenceInSeconds(new Date(), new Date(activeChatSummary.updatedAt))
 			: null;
 	const awaitingReply = awaitingSeconds !== null && awaitingSeconds < 90;
@@ -208,7 +318,6 @@ export function StudioAiShell({
 			loadedChatKeyRef.current !== `${activeProjectId}:${activeChatId}`,
 	);
 
-	// Replies the server saved while we were away show up without a manual refresh.
 	useEffect(() => {
 		if (busy || !activeChatMessages) return;
 		if (loadedChatKeyRef.current !== `${activeProjectId}:${activeChatId ?? ""}`) {
@@ -448,19 +557,59 @@ export function StudioAiShell({
 											/>
 										) : null}
 										{toolCalls.length > 0 ? (
-											<ul className="space-y-1 font-mono text-xs">
-												{toolCalls.map((call, index) => (
-													<li
-														key={`${call.name}-${index}`}
-														className={call.status === "failed" ? "text-destructive" : "text-muted-foreground"}
-													>
-														{call.status === "running" ? "▸" : call.status === "failed" ? "✕" : "✓"}{" "}
-														{call.name}
-														{Object.keys(call.args).length > 0 ? `(${JSON.stringify(call.args)})` : "()"}
-														{call.result ? ` → ${call.result}` : ""}
-													</li>
-												))}
-											</ul>
+											<div className="space-y-1.5">
+												{toolCalls.map((call, index) => {
+													const isRunning = call.status === "running";
+													const isFailed = call.status === "failed";
+													const argEntries = Object.entries(call.args);
+													return (
+														<div
+															key={`${call.name}-${index}`}
+															className={cn(
+																"rounded-lg border px-3 py-2 transition-colors",
+																isFailed
+																	? "border-destructive/30 bg-destructive/5"
+																	: isRunning
+																		? "border-primary/30 bg-primary/5"
+																		: "border-border bg-card/70",
+															)}
+														>
+															<div className="flex items-center gap-2">
+																{isRunning ? (
+																	<Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+																) : isFailed ? (
+																	<XCircle className="size-3.5 shrink-0 text-destructive" />
+																) : (
+																	<CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
+																)}
+																<span className="font-mono text-xs font-medium text-foreground">
+																	{call.name}
+																</span>
+																{argEntries.length > 0 ? (
+																	<span className="truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+																		{argEntries
+																			.map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
+																			.join(", ")}
+																	</span>
+																) : null}
+																<span className="ml-auto text-xs capitalize text-muted-foreground">
+																	{call.status}
+																</span>
+															</div>
+															{call.result ? (
+																<p
+																	className={cn(
+																		"mt-1 line-clamp-3 whitespace-pre-wrap pl-5 font-mono text-xs",
+																		isFailed ? "text-destructive/90" : "text-muted-foreground",
+																	)}
+																>
+																	{call.result}
+																</p>
+															) : null}
+														</div>
+													);
+												})}
+											</div>
 										) : null}
 										{streamedFiles.length > 0 ? (
 											<div className="flex flex-wrap gap-1.5">
@@ -484,12 +633,29 @@ export function StudioAiShell({
 											/>
 										) : null}
 										{rawStream ? (
-											<pre
-												ref={rawStreamRef}
-												className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/50 p-3 font-mono text-xs leading-relaxed text-foreground/90"
-											>
-												{rawStream}
-											</pre>
+											<div className="overflow-hidden rounded-xl border border-border bg-muted/40 shadow-xs">
+												<div className="flex items-center justify-between border-b border-border/70 bg-muted/60 px-3 py-1.5">
+													<div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+														<Code2 className="size-3.5 text-primary" />
+														<span>Generated source</span>
+													</div>
+													{streaming ? (
+														<span className="inline-flex items-center gap-1.5 text-xs text-primary">
+															<span className="size-1.5 animate-pulse rounded-full bg-primary" />
+															Streaming
+														</span>
+													) : null}
+												</div>
+												<pre
+													ref={rawStreamRef}
+													className={cn(
+														"max-h-64 overflow-y-auto whitespace-pre-wrap break-words p-3 font-mono text-xs leading-relaxed text-foreground/90 transition-all duration-300",
+														streamBlurring ? "opacity-75 blur-xs" : "opacity-100 blur-none",
+													)}
+												>
+													{rawStream}
+												</pre>
+											</div>
 										) : null}
 									</div>
 								)}
@@ -509,32 +675,55 @@ export function StudioAiShell({
 						</div>
 					</div>
 
-					<div
-						className={cn(
-							"relative flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30",
-							!effectivePreview && "items-center justify-center",
-						)}
-					>
-						{effectivePreview ? (
-							<iframe
-								ref={iframeRef}
-								title="Studio preview"
-								src={effectivePreview}
-								className="h-full w-full flex-1 border-0 bg-white"
-							/>
-						) : (
-							<div className="flex flex-col items-center gap-4 px-6 text-center">
-								<MatrixOrb
-									size={56}
-									state={activity ? "thinking" : "idle"}
-									className="h-14 w-14 gap-0 opacity-90 [&_[role=status]]:sr-only"
-								/>
-								<p className="max-w-xs text-sm text-muted-foreground">
-									{statusLine || "Preview will appear here."}
-								</p>
+					{(() => {
+						const showPreview = Boolean(
+							effectivePreview &&
+								!busy &&
+								!restartingSandbox &&
+								phase !== "error",
+						);
+						const previewLoadingLabel = restartingSandbox
+							? "Starting preview environment…"
+							: busy
+								? statusLine || "Building…"
+								: phase === "error"
+									? statusLine || "Build failed — send a follow-up prompt to fix."
+									: statusLine || "Preview will appear here.";
+						return (
+							<div
+								className={cn(
+									"relative flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30",
+									!showPreview && "items-center justify-center",
+								)}
+							>
+								{showPreview ? (
+									<iframe
+										ref={iframeRef}
+										title="Studio preview"
+										src={effectivePreview!}
+										onError={() => {
+											if (projectId) {
+												setRestartingSandbox(true);
+												ensureLiveSandbox(projectId);
+											}
+										}}
+										className="h-full w-full flex-1 border-0 bg-white"
+									/>
+								) : (
+									<div className="flex flex-col items-center gap-4 px-6 text-center">
+										<MatrixOrb
+											size={56}
+											state={busy || restartingSandbox ? "thinking" : "idle"}
+											className="h-14 w-14 gap-0 opacity-90 [&_[role=status]]:sr-only"
+										/>
+										<p className="max-w-xs text-sm text-muted-foreground">
+											{previewLoadingLabel}
+										</p>
+									</div>
+								)}
 							</div>
-						)}
-					</div>
+						);
+					})()}
 				</div>
 			)}
 		</div>

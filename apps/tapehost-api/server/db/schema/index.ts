@@ -48,6 +48,7 @@ export * from "./server";
 export * from "./session";
 export * from "./shared";
 export * from "./studio-chat";
+export * from "./studio-execution";
 export * from "./studio-session";
 export * from "./studio-vercel-sandbox";
 export * from "./ssh-key";

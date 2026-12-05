@@ -26,7 +26,11 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 		);
 	const resolvedChatId =
 		chatIdFromQuery ?? activeSession?.chats?.[0]?.id ?? null;
-	const { data: activeChat } = api.studio.getChat.useQuery(
+	const { data: activeExecution } = api.studio.getActiveExecution.useQuery(
+		{ chatId: resolvedChatId ?? "" },
+		{ enabled: Boolean(resolvedChatId), refetchInterval: 5000 },
+	);
+	const { data: activeChat, refetch: refetchChat } = api.studio.getChat.useQuery(
 		{ chatId: resolvedChatId ?? "" },
 		{
 			enabled: Boolean(resolvedChatId),
@@ -37,7 +41,7 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 				const waitingForReply =
 					chat?.messages.at(-1)?.role === "user" &&
 					differenceInSeconds(new Date(), new Date(chat.updatedAt)) < 90;
-				return waitingForReply ? 3000 : false;
+				return activeExecution || waitingForReply ? 3000 : false;
 			},
 		},
 	);
@@ -47,6 +51,7 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 	const appendMessages = api.studio.appendMessages.useMutation();
 	const autoName = api.studio.autoName.useMutation();
 	const ensureSandbox = api.studio.ensureSandbox.useMutation();
+	const startExecution = api.studio.startExecution.useMutation();
 	const publish = api.studio.publish.useMutation();
 
 	const onCreateProject = useCallback(
@@ -114,6 +119,12 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 		}
 	}, [projectIdFromQuery, publish, router]);
 
+	const onExecutionComplete = useCallback(() => {
+		void refetchChat();
+		void refetchActiveSession();
+		void refetchSessions();
+	}, [refetchActiveSession, refetchChat, refetchSessions]);
+
 	return (
 		<StudioAiShell
 			appName={appName}
@@ -129,6 +140,9 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 			onAppendMessages={onAppendMessages}
 			onAutoName={onAutoName}
 			onEnsureSandbox={onEnsureSandbox}
+			onStartExecution={(input) => startExecution.mutateAsync(input)}
+			activeExecutionId={activeExecution?.id ?? null}
+			onExecutionComplete={onExecutionComplete}
 			onPublish={onPublish}
 			publishing={publish.isPending}
 		/>

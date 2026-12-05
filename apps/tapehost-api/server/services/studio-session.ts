@@ -145,29 +145,13 @@ export const createStudioSession = async (
 		})
 		.returning({ id: studioChat.id, title: studioChat.title });
 
-	const actor: StudioActor = {
-		userId: scope.ownerUserId,
-		organizationId: scope.organizationId,
-		projectId: project.projectId,
-	};
-
-	let sandbox: Awaited<ReturnType<typeof ensureProjectVercelSandbox>> | null =
-		null;
-	try {
-		sandbox = await ensureProjectVercelSandbox(actor);
-	} catch (error) {
-		console.warn(
-			"[studio] initial sandbox provisioning failed (user can retry ensureSandbox)",
-			error,
-		);
-	}
-
+	// Sandbox provisioning happens in the execution runner's "sandbox" step so project creation returns immediately.
 	return {
 		projectId: project.projectId,
 		chatId: initialChat!.id,
 		name: project.name,
-		previewUrl: sandbox?.url ?? null,
-		sandboxId: sandbox?.sandboxId ?? null,
+		previewUrl: null,
+		sandboxId: null,
 	};
 };
 
