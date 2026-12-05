@@ -1,6 +1,8 @@
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import mainnetBundled from "../../../../../config/addresses.mainnet-fork.json";
+import testnetBundled from "../../../../../apps/testnet-contracts/config/addresses.testnet.json";
 
 function defaultRepoRoot(): string {
 	const configured = process.env.TAPEHOST_REPO_ROOT?.trim();
@@ -25,13 +27,14 @@ export type TapekitDeployAddresses = {
 const MAINNET_PINS = "config/addresses.mainnet-fork.json";
 const TESTNET_PINS = "apps/testnet-contracts/config/addresses.testnet.json";
 
-function loadJson(repoRoot: string, rel: string): TapekitDeployAddresses | null {
-	const file = path.join(repoRoot, rel);
-	if (!existsSync(file)) {
-		return null;
-	}
-	const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
-	if (!raw.factory || !raw.opener || !raw.siteRegistry || !raw.domainBinding || !raw.processor) {
+function parsePins(raw: Record<string, string>): TapekitDeployAddresses | null {
+	if (
+		!raw.factory ||
+		!raw.opener ||
+		!raw.siteRegistry ||
+		!raw.domainBinding ||
+		!raw.processor
+	) {
 		return null;
 	}
 	return {
@@ -44,15 +47,34 @@ function loadJson(repoRoot: string, rel: string): TapekitDeployAddresses | null 
 	};
 }
 
+function loadJson(repoRoot: string, rel: string): TapekitDeployAddresses | null {
+	const file = path.join(repoRoot, rel);
+	if (!existsSync(file)) {
+		return null;
+	}
+	const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
+	return parsePins(raw);
+}
+
+function bundledPinsForProfile(profile: string): TapekitDeployAddresses | null {
+	if (profile === "operator-mainnet-196" || profile === "operator-mainnet-fork") {
+		return parsePins(mainnetBundled as Record<string, string>);
+	}
+	if (profile === "operator-testnet-1952") {
+		return parsePins(testnetBundled as Record<string, string>);
+	}
+	return null;
+}
+
 export function resolveTapekitAddressesForProfile(
 	profile: string,
 	repoRoot: string = defaultRepoRoot(),
 ): TapekitDeployAddresses | null {
 	if (profile === "operator-mainnet-196" || profile === "operator-mainnet-fork") {
-		return loadJson(repoRoot, MAINNET_PINS);
+		return loadJson(repoRoot, MAINNET_PINS) ?? bundledPinsForProfile(profile);
 	}
 	if (profile === "operator-testnet-1952") {
-		return loadJson(repoRoot, TESTNET_PINS);
+		return loadJson(repoRoot, TESTNET_PINS) ?? bundledPinsForProfile(profile);
 	}
 	return null;
 }
