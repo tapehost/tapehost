@@ -1,5 +1,5 @@
 import path from "node:path";
-import { TAPEHOST_ORIGINS } from "@tapehost/urls";
+import { TAPEHOST_ORIGINS } from "./production-origins";
 
 declare const __TAPEHOST_DEFAULT_API_URL__: string | undefined;
 declare const __TAPEHOST_DEFAULT_WEB_URL__: string | undefined;

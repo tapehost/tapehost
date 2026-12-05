@@ -15,7 +15,6 @@
 		"tapehost": "node ../../scripts/tapehost-dev.mjs"
 	},
 	"dependencies": {
-		"@tapehost/urls": "workspace:*",
 		"@ai-sdk/anthropic": "^3.0.44",
 		"@ai-sdk/azure": "^3.0.30",
 		"@ai-sdk/cohere": "^3.0.21",

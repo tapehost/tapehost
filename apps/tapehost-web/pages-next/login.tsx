@@ -1,4 +1,4 @@
-import { TAPEHOST_API_ORIGIN } from "@tapehost/urls";
+import { TAPEHOST_API_ORIGIN } from "@/lib/tapehost-public-links";
 import { useRouter } from "next/router";
 import { useEffect, useMemo } from "react";
 import { AuthGateway } from "@/components/proprietary/auth/auth-gateway";

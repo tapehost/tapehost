@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/** Assert Vercel rewrite targets match @tapehost/urls API origin (packages/urls/origins.json). */
+/** Assert Vercel rewrite targets match config/tapehost-production-origins.json. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { api } = JSON.parse(
-	readFileSync(path.join(root, "packages/urls/origins.json"), "utf8"),
+	readFileSync(path.join(root, "config/tapehost-production-origins.json"), "utf8"),
 );
 
 function readJson(rel) {

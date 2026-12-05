@@ -1,4 +1,4 @@
-import { cliInstallCurl } from "@tapehost/urls";
+import { cliInstallCurl } from "@/lib/tapehost-public-links";
 import copy from "copy-to-clipboard";
 import { useEffect, useState } from "react";
 

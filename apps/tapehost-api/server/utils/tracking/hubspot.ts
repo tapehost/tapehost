@@ -1,4 +1,4 @@
-import { webUrl } from "@tapehost/urls";
+import { webUrl } from "@tapehost/server/constants/tapehost-public-urls";
 
 interface HubSpotFormField {
 	objectTypeId: string;

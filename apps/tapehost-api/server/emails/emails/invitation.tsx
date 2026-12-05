@@ -14,7 +14,7 @@ import {
 	Text,
 } from "@react-email/components";
 import { emailTailwindConfig } from "../tailwind-config";
-import { webAsset } from "@tapehost/urls";
+import { webAsset } from "@tapehost/server/constants/tapehost-public-urls";
 
 
 interface InvitationEmailProps {

@@ -6,7 +6,7 @@ const cliPackageVersion = JSON.parse(
 ).version as string;
 
 const { api: defaultApi, web: defaultWeb } = JSON.parse(
-	readFileSync(new URL("../urls/origins.json", import.meta.url), "utf8"),
+	readFileSync(new URL("../../config/tapehost-production-origins.json", import.meta.url), "utf8"),
 ) as { api: string; web: string };
 
 export default defineConfig({

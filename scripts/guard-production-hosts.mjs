@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Fail if legacy production hostnames appear in the repo.
- * sync with @tapehost/urls — allowed hosts: tapehost.com subdomains only.
+ * sync with config/tapehost-production-origins.json — tapehost.com subdomains only.
  */
 import { execSync } from "node:child_process";
 import path from "node:path";
@@ -35,7 +35,7 @@ for (const pattern of FORBIDDEN) {
 
 if (failed) {
 	console.error(
-		"Use @tapehost/urls (packages/urls) for production hostnames.",
+		"Set production hosts in config/tapehost-production-origins.json and app constants.",
 	);
 	process.exit(1);
 }

@@ -115,9 +115,6 @@ importers:
       '@tapehost/trpc-openapi':
         specifier: workspace:*
         version: link:../../packages/trpc-openapi
-      '@tapehost/urls':
-        specifier: workspace:*
-        version: link:../../packages/urls
       '@trpc/server':
         specifier: 11.10.0
         version: 11.10.0(typescript@5.9.3)
@@ -355,10 +352,6 @@ importers:
         version: 6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.22.4)(yaml@2.8.3)
 
   apps/tapehost-docs:
-    dependencies:
-      '@tapehost/urls':
-        specifier: workspace:*
-        version: link:../../packages/urls
     devDependencies:
       vitepress:
         specifier: ^1.6.4
@@ -459,9 +452,6 @@ importers:
       '@tapehost/trpc-openapi':
         specifier: workspace:*
         version: link:../../packages/trpc-openapi
-      '@tapehost/urls':
-        specifier: workspace:*
-        version: link:../../packages/urls
       '@trpc/client':
         specifier: 11.10.0
         version: 11.10.0(@trpc/server@11.10.0(typescript@7.0.2))(typescript@7.0.2)
@@ -775,9 +765,6 @@ importers:
       '@react-email/components':
         specifier: ^1.0.12
         version: 1.0.12(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@tapehost/urls':
-        specifier: workspace:*
-        version: link:../urls
       '@trpc/server':
         specifier: 11.10.0
         version: 11.10.0(typescript@7.0.2)
@@ -974,9 +961,6 @@ importers:
       '@clack/prompts':
         specifier: ^0.10.0
         version: 0.10.1
-      '@tapehost/urls':
-        specifier: workspace:*
-        version: link:../urls
       '@trpc/client':
         specifier: 11.10.0
         version: 11.10.0(@trpc/server@11.10.0(typescript@5.9.3))(typescript@5.9.3)
@@ -1071,15 +1055,6 @@ importers:
       typescript:
         specifier: 5.8.3
         version: 5.8.3
-
-  packages/urls:
-    devDependencies:
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-      vitest:
-        specifier: ^4.1.11
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(jsdom@26.1.0(bufferutil@4.2.0)(utf-8-validate@5.0.10))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.8.3))
 
 packages:
 
