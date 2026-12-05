@@ -24,6 +24,8 @@
 		"cli:pack": "pnpm run cli:build && pnpm --filter @tapehost/cli exec npm pack",
 		"cli:publish": "pnpm run cli:build && pnpm --filter @tapehost/cli publish --access public --no-git-checks",
 		"cli:sync-installer": "cp scripts/install-cli.sh apps/tapehost-web/public/cli/install.sh",
+		"urls:guard": "node scripts/guard-production-hosts.mjs",
+		"urls:verify-vercel": "node scripts/verify-vercel-rewrites.mjs",
 		"docs:dev": "pnpm --filter tapehost-docs dev",
 		"tapehost": "node scripts/tapehost-dev.mjs",
 		"test": "pnpm run test:go",

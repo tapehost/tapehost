@@ -62,6 +62,7 @@
 		"@oslojs/crypto": "1.0.1",
 		"@oslojs/encoding": "1.1.0",
 		"@react-email/components": "^1.0.12",
+		"@tapehost/urls": "workspace:*",
 		"@tapehost/server": "link:./server",
 		"@tapehost/trpc-openapi": "workspace:*",
 		"@trpc/server": "11.10.0",

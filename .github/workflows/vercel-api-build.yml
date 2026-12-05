@@ -20,6 +20,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm urls:guard
+      - run: pnpm urls:verify-vercel
       - run: test "$(wc -c < apps/tapehost-api/api/index.js)" -lt 4096
       - run: node esbuild.vercel.mjs
         working-directory: apps/tapehost-api

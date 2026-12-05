@@ -1,6 +1,20 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitepress";
 
+const dir = path.dirname(fileURLToPath(import.meta.url));
+
 export default defineConfig({
+	vite: {
+		resolve: {
+			alias: {
+				"@tapehost/urls": path.resolve(dir, "../../../packages/urls/src/index.ts"),
+			},
+		},
+		ssr: {
+			noExternal: ["@tapehost/urls"],
+		},
+	},
 	title: "Tapehost Docs",
 	description: "Publish static sites from GitHub to DeWEB.",
 	cleanUrls: true,

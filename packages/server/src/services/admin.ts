@@ -1,3 +1,4 @@
+import { TAPEHOST_WEB_ORIGIN } from "@tapehost/urls";
 import { db } from "@tapehost/server/db";
 import {
 	invitation,
@@ -115,7 +116,7 @@ export const removeUserById = async (userId: string) => {
 
 export const getTapehostUrl = async () => {
 	if (IS_CLOUD) {
-		return "https://app.tapehost.com";
+		return TAPEHOST_WEB_ORIGIN;
 	}
 	const settings = await getWebServerSettings();
 

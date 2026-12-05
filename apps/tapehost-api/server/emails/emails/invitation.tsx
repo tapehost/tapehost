@@ -14,6 +14,8 @@ import {
 	Text,
 } from "@react-email/components";
 import { emailTailwindConfig } from "../tailwind-config";
+import { webAsset } from "@tapehost/urls";
+
 
 interface InvitationEmailProps {
 	inviteLink: string;
@@ -37,7 +39,7 @@ export const InvitationEmail = ({
 						{/* Header */}
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://app.tapehost.com/logo.png"
+								src={webAsset("/logo.png")}
 								width="190"
 								height="120"
 								alt="Tapehost"

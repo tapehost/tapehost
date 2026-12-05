@@ -1,3 +1,4 @@
+import { resolvePublicWebOrigin } from "@tapehost/urls";
 import { db } from "@tapehost/server/db";
 import {
 	deleteOrganization,
@@ -128,14 +129,13 @@ async function insertOrganizationInvitation(input: {
 		})
 		.returning();
 	if (IS_CLOUD && created) {
-		const appOrigin = (
+		const appOrigin =
 			process.env.TAPEHOST_PUBLIC_URL?.trim() ||
 			process.env.BETTER_AUTH_URL?.trim() ||
 			(process.env.NODE_ENV === "development"
 				? "http://localhost:5173"
-				: "https://app.tapehost.com")
-		).replace(/\/$/, "");
-		const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
+				: resolvePublicWebOrigin(process.env));
+		const inviteLink = `${appOrigin.replace(/\/$/, "")}/invitation?token=${created.id}`;
 		await sendInvitationEmail({
 			email,
 			inviteLink,
@@ -677,14 +677,13 @@ export const organizationRouter = createTRPCRouter({
 				.returning();
 
 			if (IS_CLOUD && created) {
-				const appOrigin = (
+				const appOrigin =
 					process.env.TAPEHOST_PUBLIC_URL?.trim() ||
 					process.env.BETTER_AUTH_URL?.trim() ||
 					(process.env.NODE_ENV === "development"
 						? "http://localhost:5173"
-						: "https://app.tapehost.com")
-				).replace(/\/$/, "");
-				const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
+						: resolvePublicWebOrigin(process.env));
+				const inviteLink = `${appOrigin.replace(/\/$/, "")}/invitation?token=${created.id}`;
 
 				const org = await db.query.organization.findFirst({
 					where: eq(organization.id, orgId),

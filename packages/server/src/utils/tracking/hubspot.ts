@@ -1,3 +1,5 @@
+import { webUrl } from "@tapehost/urls";
+
 interface HubSpotFormField {
 	objectTypeId: string;
 	name: string;
@@ -66,7 +68,7 @@ export function formatContactDataForHubSpot(
 			},
 		],
 		context: {
-			pageUri: "https://app.tapehost.com/register",
+			pageUri: webUrl("/register"),
 			pageName: "Sign Up",
 		},
 	};

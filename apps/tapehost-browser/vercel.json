@@ -13,11 +13,11 @@
 	"rewrites": [
 		{
 			"source": "/testnet-rpc",
-			"destination": "https://api.testnet.tapehost.com/testnet-rpc"
+			"destination": "https://api.tapehost.com/testnet-rpc"
 		},
 		{
 			"source": "/mainnet-rpc",
-			"destination": "https://api.testnet.tapehost.com/mainnet-rpc"
+			"destination": "https://api.tapehost.com/mainnet-rpc"
 		},
 		{
 			"source": "/testnet",

@@ -1,8 +1,6 @@
+import { TAPEHOST_ORIGINS } from "@tapehost/urls";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEV_API_URL, DEV_WEB_URL } from "./defaults";
-
-const TESTNET_API = "https://api.testnet.tapehost.com";
-const TESTNET_WEB = "https://testnet.tapehost.com";
 
 describe("resolveApiUrlFromEnvOrFile", () => {
   afterEach(() => {
@@ -10,13 +8,13 @@ describe("resolveApiUrlFromEnvOrFile", () => {
     vi.resetModules();
   });
 
-  it("ignores saved testnet session when TAPEHOST_CLI_DEV=1", async () => {
+  it("ignores saved production session when TAPEHOST_CLI_DEV=1", async () => {
     vi.stubEnv("TAPEHOST_CLI_DEV", "1");
     const { resolveApiUrlFromEnvOrFile, resolveWebUrlFromEnvOrFile } =
       await import("./config");
     const session = {
-      apiUrl: TESTNET_API,
-      webUrl: TESTNET_WEB,
+      apiUrl: TAPEHOST_ORIGINS.api,
+      webUrl: TAPEHOST_ORIGINS.web,
       apiKey: "th_test",
     };
     expect(resolveApiUrlFromEnvOrFile(session)).toBe(DEV_API_URL);
@@ -29,12 +27,12 @@ describe("resolveApiUrlFromEnvOrFile", () => {
     const { resolveApiUrlFromEnvOrFile, resolveWebUrlFromEnvOrFile } =
       await import("./config");
     const session = {
-      apiUrl: TESTNET_API,
-      webUrl: TESTNET_WEB,
+      apiUrl: TAPEHOST_ORIGINS.api,
+      webUrl: TAPEHOST_ORIGINS.web,
       apiKey: "th_test",
     };
-    expect(resolveApiUrlFromEnvOrFile(session)).toBe(TESTNET_API);
-    expect(resolveWebUrlFromEnvOrFile(session)).toBe(TESTNET_WEB);
+    expect(resolveApiUrlFromEnvOrFile(session)).toBe(TAPEHOST_ORIGINS.api);
+    expect(resolveWebUrlFromEnvOrFile(session)).toBe(TAPEHOST_ORIGINS.web);
   });
 
   it("prefers TAPEHOST_API_URL over dev defaults", async () => {

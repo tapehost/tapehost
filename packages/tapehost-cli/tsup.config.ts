@@ -5,6 +5,10 @@ const cliPackageVersion = JSON.parse(
 	readFileSync(new URL("./package.json", import.meta.url), "utf8"),
 ).version as string;
 
+const { api: defaultApi, web: defaultWeb } = JSON.parse(
+	readFileSync(new URL("../urls/origins.json", import.meta.url), "utf8"),
+) as { api: string; web: string };
+
 export default defineConfig({
 	entry: ["src/index.ts"],
 	format: ["esm"],
@@ -14,12 +18,10 @@ export default defineConfig({
 	define: {
 		__CLI_VERSION__: JSON.stringify(cliPackageVersion),
 		__TAPEHOST_DEFAULT_API_URL__: JSON.stringify(
-			process.env.TAPEHOST_CLI_DEFAULT_API_URL?.trim() ||
-				"https://api.testnet.tapehost.com",
+			process.env.TAPEHOST_CLI_DEFAULT_API_URL?.trim() || defaultApi,
 		),
 		__TAPEHOST_DEFAULT_WEB_URL__: JSON.stringify(
-			process.env.TAPEHOST_CLI_DEFAULT_WEB_URL?.trim() ||
-				"https://testnet.tapehost.com",
+			process.env.TAPEHOST_CLI_DEFAULT_WEB_URL?.trim() || defaultWeb,
 		),
 	},
 	banner: {
