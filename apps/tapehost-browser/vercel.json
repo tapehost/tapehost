@@ -24,6 +24,10 @@
 			"destination": "/apps/deweb-viewer/web/testnet-viewer/index.html"
 		},
 		{
+			"source": "/mainnet",
+			"destination": "/apps/deweb-viewer/web/testnet-viewer/index.html"
+		},
+		{
 			"source": "/testnet/(.*)\\.tape",
 			"destination": "/apps/deweb-viewer/web/testnet-viewer/index.html"
 		},

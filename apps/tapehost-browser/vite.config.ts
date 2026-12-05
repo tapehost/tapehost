@@ -27,12 +27,13 @@ const serveViewerShell = (
 ) => {
 	const url = req.url?.split("?")[0] ?? "";
 	const isTestnetHome = url === "/testnet" || url === "/testnet/";
+	const isMainnetHome = url === "/mainnet" || url === "/mainnet/";
 	const isTapeRoute =
 		TAPE_LINK_PATH.test(url) ||
 		TAPE_CONTAINER_PATH.test(url) ||
 		TESTNET_TAPE_LINK_PATH.test(url) ||
 		TESTNET_TAPE_CONTAINER_PATH.test(url);
-	if (!isTestnetHome && !isTapeRoute) {
+	if (!isTestnetHome && !isMainnetHome && !isTapeRoute) {
 		next();
 		return;
 	}

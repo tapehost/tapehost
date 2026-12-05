@@ -30,7 +30,57 @@ const MAINNET_VIEWER_CFG_URL = '/apps/deweb-viewer/config/mainnet-viewer.json';
 const TESTNET_ADDR_URL = '/apps/testnet-contracts/config/addresses.testnet.json';
 const TESTNET_VIEWER_PREFIX = '/testnet';
 const FRAME_HTML = '/apps/deweb-viewer/web/local-viewer/frame.html';
-const VIEWER_HOME = '/testnet';
+const MAINNET_VIEWER_HOME = '/mainnet';
+
+function networkDisplayLabel(mode) {
+  return mode === 'testnet' ? 'X Layer Testnet' : 'X Layer Mainnet';
+}
+
+function viewerHomePath(mode = viewerNetworkMode()) {
+  return mode === 'testnet' ? TESTNET_VIEWER_PREFIX : MAINNET_VIEWER_HOME;
+}
+
+let netSwitchOpen = false;
+
+function setNetSwitchOpen(open) {
+  netSwitchOpen = open;
+  const btn = $('netSwitchBtn');
+  const menu = $('netSwitchMenu');
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  menu.hidden = !open;
+}
+
+function syncNetSwitchUi() {
+  const mode = viewerNetworkMode();
+  $('netSwitchLabel').textContent = networkDisplayLabel(mode);
+  for (const el of document.querySelectorAll('.net-switch-option')) {
+    const active = el.dataset.network === mode;
+    el.setAttribute('aria-selected', active ? 'true' : 'false');
+  }
+}
+
+function urlForViewerNetwork(mode) {
+  const tape = tapeFromLocation();
+  if (tape) {
+    const parts = splitTapeTarget(tape);
+    if (parts) {
+      const tail =
+        parts.kind === 'name'
+          ? parts.base + (parts.path ? `/${parts.path}` : '')
+          : parts.base + (parts.path ? `/${parts.path}` : '');
+      const path = mode === 'testnet' ? `${TESTNET_VIEWER_PREFIX}/${tail}` : `/${tail}`;
+      return `${path}${location.search}`;
+    }
+  }
+  return `${viewerHomePath(mode)}${location.search}`;
+}
+
+function switchViewerNetwork(mode) {
+  if (mode !== 'testnet' && mode !== 'mainnet') return;
+  setNetSwitchOpen(false);
+  if (mode === viewerNetworkMode()) return;
+  location.assign(urlForViewerNetwork(mode));
+}
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -373,7 +423,7 @@ function showWelcome() {
   message(
     'welcome',
     'DeWEB preview',
-  `<p class="lede">Open TapeKit sites stored on-chain — enter a Tape name or container in the bar above.</p><p class="hint">${cfg.viewerMode === 'mainnet' ? 'X Layer mainnet' : 'X Layer testnet'} · content verified before render</p>`,
+  `<p class="lede">Open TapeKit sites stored on-chain — enter a Tape name or container in the bar above.</p><p class="hint">${networkDisplayLabel(cfg.viewerMode)} · content verified before render</p>`,
   );
 }
 
@@ -491,15 +541,14 @@ function unpaidMessage(res) {
 }
 
 function goHome() {
-  const shell = new URL(VIEWER_HOME, location.origin);
-  const onShell =
-    location.pathname === shell.pathname && !tapeFromLocation();
+  const homePath = viewerHomePath();
+  const onShell = location.pathname === homePath && !tapeFromLocation();
   if (!onShell) {
-    location.assign(shell.pathname);
+    location.assign(homePath);
     return;
   }
   $('addr').value = '';
-  const url = `${shell.pathname}${location.search}`;
+  const url = `${homePath}${location.search}`;
   commitHistory(url, 'push');
   showWelcome();
 }
@@ -709,12 +758,32 @@ $('detailsClose').addEventListener('click', (e) => {
 });
 
 document.addEventListener('click', (e) => {
-  if (!detailsOpen || !current) return;
-  const panel = $('identity');
-  const btn = $('detailsBtn');
-  if (panel.contains(e.target) || btn.contains(e.target)) return;
-  setDetailsOpen(false);
+  if (detailsOpen && current) {
+    const panel = $('identity');
+    const btn = $('detailsBtn');
+    if (!panel.contains(e.target) && !btn.contains(e.target)) {
+      setDetailsOpen(false);
+    }
+  }
+  if (netSwitchOpen) {
+    const wrap = $('netSwitch');
+    if (!wrap.contains(e.target)) {
+      setNetSwitchOpen(false);
+    }
+  }
 });
+
+$('netSwitchBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  setNetSwitchOpen(!netSwitchOpen);
+});
+
+for (const opt of document.querySelectorAll('.net-switch-option')) {
+  opt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    switchViewerNetwork(opt.dataset.network);
+  });
+}
 
 addEventListener('popstate', () => {
   syncHistoryCursorFromUrl();
@@ -733,8 +802,8 @@ addEventListener('popstate', () => {
 
 try {
   await loadConfig();
-  $('netPill').hidden = false;
-  $('netPill').textContent = `Chain ${cfg.chainId}`;
+  $('netSwitch').hidden = false;
+  syncNetSwitchUi();
   const initial =
     tapeFromLocation()
     || new URLSearchParams(location.search).get('container')
