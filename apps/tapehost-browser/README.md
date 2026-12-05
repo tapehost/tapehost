@@ -2,7 +2,7 @@
 
 Static Tape browser for DeWEB sites on X Layer testnet (1952) and mainnet (196).
 
-- **Home:** `/testnet` on this origin (prod: `https://browser.testnet.tapehost.com/testnet`)
+- **Home:** `/testnet` on this origin (prod: `https://browser.tapehost.com/testnet`)
 - **Testnet sites:** `/testnet/{name}.tape`, `/testnet/0x…`
 - **Mainnet sites:** `/{name}.tape`, `/0x…`
 
@@ -26,6 +26,6 @@ Set `VITE_TAPE_LINK_BASE=http://localhost:5180` and `TAPEHOST_TAPE_LINK_BASE` to
 pnpm --filter tapehost-browser build
 ```
 
-Output: `dist/` (viewer assets + TapeKit kernel). Deploy as a separate Vercel project with domain `browser.testnet.tapehost.com`.
+Output: `dist/` (viewer assets + TapeKit kernel). Deploy as a separate Vercel project with domain `browser.tapehost.com`.
 
 Vercel does not always populate git submodules; `scripts/ensure-tapekit.mjs` fetches `vendor/TapeKit/kernel/src` from the gitlink on `HEAD` (or `TAPEKIT_VENDOR_REF`) before build.

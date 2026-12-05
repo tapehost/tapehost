@@ -11,6 +11,8 @@ import {
 	Text,
 } from "@react-email/components";
 import { emailTailwindConfig } from "../tailwind-config";
+import { webAsset, webUrl } from "@tapehost/urls";
+
 
 export type TemplateProps = {
 	date: string;
@@ -30,9 +32,7 @@ export const TapehostRestartEmail = ({
 					<Container className="border border-solid border-[#eaeaea] rounded-lg my-[40px] mx-auto p-[20px] max-w-[465px]">
 						<Section className="mt-[32px]">
 							<Img
-								src={
-									"https://app.tapehost.com/logo-light.png"
-								}
+								src={webAsset("/logo-light.png")}
 								width="100"
 								height="50"
 								alt="Tapehost"

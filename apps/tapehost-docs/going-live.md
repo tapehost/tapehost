@@ -8,7 +8,7 @@ Tapehost builds a static site from your GitHub repository and publishes the outp
 
 ## Prerequisites
 
-- A [Tapehost account](https://testnet.tapehost.com/register)
+- A [Tapehost account](https://tapehost.com/register)
 - A GitHub repository that produces **static** assets when built (for example Vite, Next.js static export, or plain HTML)
 - Permission to install the Tapehost GitHub app on that repository
 
@@ -16,7 +16,7 @@ Tapehost builds a static site from your GitHub repository and publishes the outp
 
 ### 1. Sign in
 
-Open the [dashboard](https://testnet.tapehost.com) and sign in. New accounts get an organization with owner access.
+Open the [dashboard](https://tapehost.com) and sign in. New accounts get an organization with owner access.
 
 ### 2. Install the GitHub app
 
@@ -30,7 +30,7 @@ Create a project from that repository and select the branch to deploy (often `ma
 
 Publishing runs from your **operator** (publishing wallet). On-chain mint, open, and upload steps need OKB on X Layer testnet.
 
-1. Open **Operator** in the dashboard (or go to [Operator](https://testnet.tapehost.com/operator)).
+1. Open **Operator** in the dashboard (or go to [Operator](https://tapehost.com/operator)).
 2. Send OKB to the address shown for your operator.
 3. Confirm the balance meets the recommendation before you deploy. The dashboard warns you when funds are low.
 

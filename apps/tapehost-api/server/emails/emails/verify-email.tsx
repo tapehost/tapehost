@@ -14,6 +14,8 @@ import {
 	Text,
 } from "@react-email/components";
 import { emailTailwindConfig } from "../tailwind-config";
+import { webAsset, webUrl } from "@tapehost/urls";
+
 
 export type TemplateProps = {
 	userName: string;
@@ -22,7 +24,7 @@ export type TemplateProps = {
 
 export const VerifyEmailTemplate = ({
 	userName = "User",
-	verificationUrl = "https://app.tapehost.com/verify",
+	verificationUrl = webUrl("/verify"),
 }: TemplateProps) => {
 	const previewText = "Verify your email address to get started with Tapehost";
 	return (
@@ -35,7 +37,7 @@ export const VerifyEmailTemplate = ({
 						{/* Header */}
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://app.tapehost.com/logo.png"
+								src={webAsset("/logo.png")}
 								width="190"
 								height="120"
 								alt="Tapehost"

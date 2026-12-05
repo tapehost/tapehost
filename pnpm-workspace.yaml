@@ -7,3 +7,4 @@ packages:
   - "packages/trpc-openapi"
   - "packages/tapehost-cli"
   - "packages/tapehost-cli-types"
+  - "packages/urls"

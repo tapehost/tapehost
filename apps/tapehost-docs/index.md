@@ -15,7 +15,7 @@ Node.js **22** or newer.
 ::: code-group
 
 ```sh [curl]
-curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash
+curl -fsSL https://tapehost.com/cli/install.sh | bash
 ```
 
 ```sh [npm]

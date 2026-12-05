@@ -1,3 +1,4 @@
+import { TAPEHOST_ORIGINS } from "@tapehost/urls";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEV_API_URL,
@@ -6,9 +7,6 @@ import {
   defaultWebUrl,
   isWorkspaceCliEntry,
 } from "./defaults";
-
-const TESTNET_API = "https://api.testnet.tapehost.com";
-const TESTNET_WEB = "https://testnet.tapehost.com";
 
 describe("defaults", () => {
   afterEach(() => {
@@ -21,11 +19,11 @@ describe("defaults", () => {
     expect(defaultWebUrl(DEV_API_URL)).toBe(DEV_WEB_URL);
   });
 
-  it("uses testnet URLs when not in dev mode", () => {
+  it("uses production URLs when not in dev mode", () => {
     vi.stubEnv("TAPEHOST_CLI_DEV", "");
     delete process.env.TAPEHOST_CLI_DEV;
-    expect(defaultApiUrl()).toBe(TESTNET_API);
-    expect(defaultWebUrl(TESTNET_API)).toBe(TESTNET_WEB);
+    expect(defaultApiUrl()).toBe(TAPEHOST_ORIGINS.api);
+    expect(defaultWebUrl(TAPEHOST_ORIGINS.api)).toBe(TAPEHOST_ORIGINS.web);
   });
 
   it("detects monorepo workspace CLI from entry path", () => {

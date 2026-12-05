@@ -1,8 +1,8 @@
+import { cliInstallCurl } from "@tapehost/urls";
 import copy from "copy-to-clipboard";
 import { useEffect, useState } from "react";
 
-const installCommand =
-	"curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash";
+const installCommand = cliInstallCurl;
 
 const cliInstallTabs = [
 	{

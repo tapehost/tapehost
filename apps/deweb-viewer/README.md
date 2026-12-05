@@ -8,7 +8,7 @@ Static browser clients and Go server for on-chain DeWEB sites.
 - **`viewer/`** — HTTP server (`StartLocal`, `StartTestnet`).
 - **`cmd/deweb-viewer/`** — Standalone CLI.
 
-**Production / local stack:** viewer assets are built and served by [`apps/tapehost-browser`](../tapehost-browser/) (`https://browser.testnet.tapehost.com`, home `/testnet`).
+**Production / local stack:** viewer assets are built and served by [`apps/tapehost-browser`](../tapehost-browser/) (`https://browser.tapehost.com`, home `/testnet`).
 
 ## Run (Go, repo-root static)
 

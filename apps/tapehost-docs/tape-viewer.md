@@ -8,11 +8,11 @@ The Tape browser loads published sites from DeWEB on-chain. It runs on a **dedic
 
 ## Open a site
 
-Base URL: **https://browser.testnet.tapehost.com**
+Base URL: **https://browser.tapehost.com**
 
-- **Testnet (1952):** `https://browser.testnet.tapehost.com/testnet/{name}.tape` or `/testnet/0x…`
-- **Mainnet (196):** `https://browser.testnet.tapehost.com/{name}.tape` or `/0x…`
-- **Home:** `https://browser.testnet.tapehost.com/testnet`
+- **Testnet (1952):** `https://browser.tapehost.com/testnet/{name}.tape` or `/testnet/0x…`
+- **Mainnet (196):** `https://browser.tapehost.com/{name}.tape` or `/0x…`
+- **Home:** `https://browser.tapehost.com/testnet`
 
 Deployment rows in the dashboard link to the viewer after publish completes (when `VITE_TAPE_LINK_BASE` / `TAPEHOST_TAPE_LINK_BASE` is set).
 

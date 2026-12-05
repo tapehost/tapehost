@@ -51,7 +51,7 @@ Web `vercel.json` proxies `/api/*` to **`https://tapehost-api.vercel.app`**.
 
 On project **tapehost-api**: **Settings → Domains** → add **`tapehost-api.vercel.app`** (or the team default production URL) so rewrites stay valid after Git deploys.
 
-After custom DNS: point `api.testnet.tapehost.com` at the API project and update web rewrites to that host.
+After custom DNS: point `api.tapehost.com` at the API project and update web rewrites to that host.
 
 ## Env vars
 

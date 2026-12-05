@@ -1,3 +1,4 @@
+import { TAPEHOST_API_ORIGIN } from "@tapehost/urls";
 import { useRouter } from "next/router";
 import { useEffect, useMemo } from "react";
 import { AuthGateway } from "@/components/proprietary/auth/auth-gateway";
@@ -46,8 +47,8 @@ export default function LoginPage() {
 				<AlertBlock type="warning" className="mt-4">
 					Could not reach the API. Wallet, Google, and GitHub sign-in need a
 					working <code className="text-xs">/api</code> backend—check{" "}
-					<code className="text-xs">api.testnet.tapehost.com</code> and Vercel{" "}
-					<code className="text-xs">tapehost-api</code> deploys.
+					<code className="text-xs">{new URL(TAPEHOST_API_ORIGIN).host}</code> and
+					Vercel <code className="text-xs">tapehost-api</code> deploys.
 				</AlertBlock>
 			) : null}
 		</OnboardingLayout>

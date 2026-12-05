@@ -74,7 +74,7 @@ ALLOW_EMPTY_PROTOCOL=1 VERIFY_TARGET=public ./bin/tapeout verify-env
 | [`apps/shared`](apps/shared/) | Shared Go libs + `cmd/tapeout` (Anvil, verify, orchestration) |
 | [`apps/tapehost-api`](apps/tapehost-api/) | Org-first serverless control plane (Express + tRPC, project → DeWEB deploy) |
 | [`apps/tapehost-web`](apps/tapehost-web/) | Vite dashboard (projects & orgs; talks to tapehost-api) |
-| [`apps/tapehost-browser`](apps/tapehost-browser/) | Static Tape browser (`browser.testnet.tapehost.com`) |
+| [`apps/tapehost-browser`](apps/tapehost-browser/) | Static Tape browser (`browser.tapehost.com`) |
 | [`apps/tapehost-build`](apps/tapehost-build/) | Build + DeWEB publish worker (Go; not on Vercel API) |
 
 Each app owns its Go code (`deweb-viewer/viewer`, `deweb-deployer/deployer`). [`apps/shared/`](apps/shared/) has cross-cutting libs and [`cmd/tapeout`](apps/shared/cmd/tapeout). Overview: [`apps/README.md`](apps/README.md).

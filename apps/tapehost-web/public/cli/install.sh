@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install @tapehost/cli globally via npm. Requires Node.js 22+.
-# Prod:  curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash
-# Pin:   curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash -s -- --version 0.1.0
+# Prod:  curl -fsSL https://tapehost.com/cli/install.sh | bash
+# Pin:   curl -fsSL https://tapehost.com/cli/install.sh | bash -s -- --version 0.1.0
 set -euo pipefail
 
 VERSION="${TAPEHOST_CLI_VERSION:-latest}"
@@ -10,8 +10,8 @@ usage() {
 	cat <<'EOF'
 Install Tapehost CLI (npm global, Node.js 22+).
 
-  curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash
-  curl -fsSL https://testnet.tapehost.com/cli/install.sh | bash -s -- --version 0.1.0
+  curl -fsSL https://tapehost.com/cli/install.sh | bash
+  curl -fsSL https://tapehost.com/cli/install.sh | bash -s -- --version 0.1.0
 
 Options:
   --version VER   npm package version (default: latest)

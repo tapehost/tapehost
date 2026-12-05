@@ -51,21 +51,20 @@ import path2 from "path";
 
 // src/lib/defaults.ts
 import path from "path";
-var FALLBACK_API_URL = "https://api.testnet.tapehost.com";
-var FALLBACK_WEB_URL = "https://testnet.tapehost.com";
+import { TAPEHOST_ORIGINS } from "@tapehost/urls";
 var DEV_API_URL = "http://localhost:4000";
 var DEV_WEB_URL = "http://localhost:5173";
 function bakedApiUrl() {
   if (true) {
-    return "https://api.testnet.tapehost.com";
+    return "https://api.tapehost.com";
   }
-  return FALLBACK_API_URL;
+  return TAPEHOST_ORIGINS.api;
 }
 function bakedWebUrl() {
   if (true) {
-    return "https://testnet.tapehost.com";
+    return "https://tapehost.com";
   }
-  return FALLBACK_WEB_URL;
+  return TAPEHOST_ORIGINS.web;
 }
 var WORKSPACE_CLI_ENTRY = /[/\\]packages[/\\]tapehost-cli[/\\]/;
 function isWorkspaceCliEntry(entryPath = process.argv[1]) {
@@ -607,7 +606,7 @@ function projectDeploymentsUrl(projectId, webUrl) {
 
 // src/lib/tape-access-url.ts
 function resolveTapeLinkBase() {
-  const base = process.env.TAPEHOST_TAPE_LINK_BASE?.trim() || process.env.TAPEHOST_WEB_URL?.trim() || loadGlobalCredentials()?.webUrl || resolveWebUrl();
+  const base = process.env.TAPEHOST_TAPE_LINK_BASE?.trim() || process.env.TAPEHOST_TAPE_LINK_BASE_URL?.trim() || process.env.TAPEHOST_WEB_URL?.trim() || loadGlobalCredentials()?.webUrl || resolveWebUrl();
   return base.replace(/\/$/, "");
 }
 function absoluteTapeHref(href, webUrl) {
@@ -2403,7 +2402,7 @@ var main = defineCommand12({
   meta: {
     name: "tapehost",
     description: "Tapehost CLI \u2014 deploy static apps to TapeOut DeWEB",
-    version: "0.2.4"
+    version: "0.2.5"
   },
   subCommands: {
     init: initCommand,
@@ -2425,7 +2424,7 @@ void (async () => {
     return;
   }
   if (rawArgs.length === 1 && isVersionArg(rawArgs[0])) {
-    console.log("0.2.4");
+    console.log("0.2.5");
     return;
   }
   if (rawArgs.includes("--help") || rawArgs.includes("-h") || rawArgs.includes("--version") || rawArgs.includes("-v") || rawArgs.includes("-V")) {

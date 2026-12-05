@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const dashboardUrl = "https://testnet.tapehost.com";
+import { TAPEHOST_WEB_ORIGIN } from "@tapehost/urls";
+
+const dashboardUrl = TAPEHOST_WEB_ORIGIN;
 </script>
 
 <template>

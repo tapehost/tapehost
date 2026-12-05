@@ -7,15 +7,15 @@
 	"rewrites": [
 		{
 			"source": "/api/:path*",
-			"destination": "https://api.testnet.tapehost.com/api/:path*"
+			"destination": "https://api.tapehost.com/api/:path*"
 		},
 		{
 			"source": "/health",
-			"destination": "https://api.testnet.tapehost.com/health"
+			"destination": "https://api.tapehost.com/health"
 		},
 		{
 			"source": "/internal/:path*",
-			"destination": "https://api.testnet.tapehost.com/internal/:path*"
+			"destination": "https://api.tapehost.com/internal/:path*"
 		},
 		{
 			"source": "/((?!apps/|vendor/).*)",

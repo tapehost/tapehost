@@ -16,6 +16,8 @@ import {
 	Text,
 } from "@react-email/components";
 import { emailTailwindConfig } from "../tailwind-config";
+import { webAsset, webUrl } from "@tapehost/urls";
+
 
 export type TemplateProps = {
 	userName: string;
@@ -30,7 +32,7 @@ export const TrialExpiringEmail = ({
 	planName = "Hobby",
 	daysRemaining = 3,
 	endsOn = "2024-01-01",
-	billingUrl = "https://app.tapehost.com/dashboard/settings/billing",
+	billingUrl = webUrl("/dashboard/settings/billing"),
 }: TemplateProps) => {
 	const dayLabel = daysRemaining === 1 ? "day" : "days";
 	const previewText =
@@ -47,7 +49,7 @@ export const TrialExpiringEmail = ({
 					<Container className="my-[40px] mx-auto max-w-[520px]">
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://app.tapehost.com/logo.png"
+								src={webAsset("/logo.png")}
 								width="190"
 								height="120"
 								alt="Tapehost"

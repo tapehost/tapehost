@@ -14,6 +14,8 @@ import {
 	Text,
 } from "@react-email/components";
 import { emailTailwindConfig } from "../tailwind-config";
+import { webAsset, webUrl } from "@tapehost/urls";
+
 
 export type TemplateProps = {
 	userName: string;
@@ -33,7 +35,7 @@ export const ServerSetupFailedEmail = ({
 		"Wait for the resize to finish, then open the console as root.",
 		"Run the same command again.",
 	],
-	returnUrl = "https://app.tapehost.com/dashboard/home",
+	returnUrl = webUrl("/dashboard/home"),
 	trialNotStarted = true,
 }: TemplateProps) => {
 	return (
@@ -45,7 +47,7 @@ export const ServerSetupFailedEmail = ({
 					<Container className="my-[40px] mx-auto max-w-[520px]">
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://app.tapehost.com/logo.png"
+								src={webAsset("/logo.png")}
 								width="190"
 								height="120"
 								alt="Tapehost"
