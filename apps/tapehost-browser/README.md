@@ -27,3 +27,5 @@ pnpm --filter tapehost-browser build
 ```
 
 Output: `dist/` (viewer assets + TapeKit kernel). Deploy as a separate Vercel project with domain `browser.testnet.tapehost.com`.
+
+Vercel does not always populate git submodules; `scripts/ensure-tapekit.mjs` fetches `vendor/TapeKit/kernel/src` from the gitlink on `HEAD` (or `TAPEKIT_VENDOR_REF`) before build.

@@ -2,7 +2,7 @@
 	"$schema": "https://openapi.vercel.sh/vercel.json",
 	"buildCommand": "cd ../.. && pnpm install --frozen-lockfile && pnpm --filter tapehost-browser build",
 	"outputDirectory": "dist",
-	"installCommand": "cd ../.. && pnpm install --frozen-lockfile",
+	"installCommand": "cd ../.. && node apps/tapehost-browser/scripts/ensure-tapekit.mjs && pnpm install --frozen-lockfile",
 	"redirects": [
 		{
 			"source": "/",
