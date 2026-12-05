@@ -1,8 +1,10 @@
 import type express from "express";
+import { harmonizeXLayerTestnetRpc } from "./tapehost-build/operator-publish-env.js";
 
-const upstream = () =>
-	process.env.XLAYER_TESTNET_RPC?.trim() ??
-	"https://testrpc.xlayer.tech/berachain_testnet";
+const upstream = () => {
+	harmonizeXLayerTestnetRpc(process.env);
+	return process.env.X_LAYER_TESTNET_RPC!.trim();
+};
 
 /** Browser-safe JSON-RPC proxy for chain 1952 (Tape viewer CSP connect-src 'self'). */
 export const testnetRpcProxy = async (

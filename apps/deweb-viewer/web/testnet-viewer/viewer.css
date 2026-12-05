@@ -221,6 +221,88 @@ body {
 	border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
 }
 
+.net-switch {
+	position: relative;
+	flex-shrink: 0;
+}
+
+.net-switch-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 11.5rem;
+	padding: 6px 10px;
+	border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--accent) 14%, var(--chip));
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.2;
+	cursor: pointer;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.net-switch-btn:hover {
+	border-color: var(--accent-dim);
+	background: color-mix(in srgb, var(--accent) 22%, var(--chip));
+}
+
+.net-switch-btn[aria-expanded="true"] {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.net-switch-chevron {
+	flex-shrink: 0;
+	color: var(--muted);
+}
+
+.net-switch-btn[aria-expanded="true"] .net-switch-chevron {
+	color: var(--accent);
+	transform: rotate(180deg);
+}
+
+.net-switch-menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	z-index: 60;
+	min-width: 12.5rem;
+	margin: 0;
+	padding: 6px;
+	list-style: none;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--panel);
+	box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+.net-switch-option {
+	display: block;
+	width: 100%;
+	padding: 8px 10px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--ink);
+	font-size: 13px;
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+}
+
+.net-switch-option:hover {
+	background: var(--panel-hover);
+}
+
+.net-switch-option[aria-selected="true"] {
+	color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
 /* ——— Details popover (anchored under toolbar, right) ——— */
 .identity {
 	position: fixed;
@@ -494,8 +576,10 @@ body {
 }
 
 @media (max-width: 720px) {
-	.chrome-pill {
-		display: none;
+	.net-switch-btn {
+		max-width: 8.5rem;
+		padding: 6px 8px;
+		font-size: 11px;
 	}
 
 	.chrome-actions .chrome-text {

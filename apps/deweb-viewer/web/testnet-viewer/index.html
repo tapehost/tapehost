@@ -36,7 +36,20 @@
         <path fill="currentColor" d="M11 10h2v7h-2zm0-4h2v2h-2z"/>
       </svg>
     </button>
-    <span class="chrome-pill" id="netPill" hidden>testnet</span>
+    <div class="net-switch" id="netSwitch" hidden>
+      <button type="button" class="net-switch-btn" id="netSwitchBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Network">
+        <span id="netSwitchLabel">X Layer Testnet</span>
+        <svg class="net-switch-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
+      </button>
+      <ul class="net-switch-menu" id="netSwitchMenu" role="listbox" hidden>
+        <li role="presentation">
+          <button type="button" class="net-switch-option" role="option" data-network="testnet">X Layer Testnet</button>
+        </li>
+        <li role="presentation">
+          <button type="button" class="net-switch-option" role="option" data-network="mainnet">X Layer Mainnet</button>
+        </li>
+      </ul>
+    </div>
   </div>
 </header>
 

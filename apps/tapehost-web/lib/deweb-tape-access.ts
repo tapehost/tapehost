@@ -10,8 +10,7 @@ import {
 } from "../../../packages/server/src/lib/deweb-publish/tape-viewer-url";
 
 const TAPE_LINK_BASE = resolveTapeLinkBase(
-	import.meta.env.VITE_TAPE_LINK_BASE?.trim() ||
-		import.meta.env.VITE_TAPE_VIEWER_BASE?.trim(),
+	import.meta.env.VITE_TAPE_LINK_BASE?.trim(),
 );
 
 const TESTNET_PROFILES = new Set([

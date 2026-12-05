@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Local stack: tapehost-api first, wait for /health, then tapehost-web (Vite).
+ * Local stack: tapehost-api first, wait for /health, then tapehost-web + tapehost-browser.
  */
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -71,10 +71,18 @@ try {
 }
 
 const web = spawnPnpm(["--filter", "tapehost-web", "dev"], "tapehost-web");
-children.push(web);
+const browser = spawnPnpm(
+	["--filter", "tapehost-browser", "dev"],
+	"tapehost-browser",
+);
+children.push(web, browser);
 
-web.on("exit", (code, signal) => {
+const onChildExit = (label) => (code, signal) => {
 	if (shuttingDown) return;
+	console.error(`stack:dev: ${label} exited (${code ?? signal})`);
 	shutdown("SIGTERM");
 	process.exit(code ?? (signal ? 1 : 0));
-});
+};
+
+web.on("exit", onChildExit("tapehost-web"));
+browser.on("exit", onChildExit("tapehost-browser"));

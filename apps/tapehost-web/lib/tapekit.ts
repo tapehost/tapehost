@@ -47,10 +47,7 @@ const XLAYER_TESTNET_EXPLORER =
 
 import { tapeViewerUrlForContainer } from "../../../packages/server/src/lib/deweb-publish/tape-viewer-url";
 
-const TAPE_LINK_BASE =
-  import.meta.env.VITE_TAPE_LINK_BASE?.trim() ||
-  import.meta.env.VITE_TAPE_VIEWER_BASE?.trim() ||
-  "";
+const TAPE_LINK_BASE = import.meta.env.VITE_TAPE_LINK_BASE?.trim() || "";
 
 export const xlayerAddressUrl = (address: string) =>
   `${XLAYER_TESTNET_EXPLORER}/address/${address}`;

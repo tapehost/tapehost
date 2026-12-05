@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	tapeViewerLegacyUrlForName,
-	tapeViewerUrlForContainer,
-	tapeViewerUrlForName,
-} from "./tape-viewer-url";
+import { tapeViewerUrlForContainer, tapeViewerUrlForName } from "./tape-viewer-url";
 
 describe("tape-viewer-url", () => {
 	it("builds testnet tape name paths under /testnet", () => {
@@ -48,11 +44,4 @@ describe("tape-viewer-url", () => {
 		).toBe(`/${c}`);
 	});
 
-	it("keeps legacy harness+hash URLs available", () => {
-		const url = tapeViewerLegacyUrlForName("1.2.0.tape", {
-			siteRegistry: "0xabc",
-		} as never);
-		expect(url).toContain("siteRegistry=0xabc");
-		expect(url).toContain("#/1.2.0.tape");
-	});
 });
