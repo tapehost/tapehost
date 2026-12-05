@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"tapeout/apps/deweb-deployer/deployer"
+	"tapeout/apps/deweb-deployer/deployer/publish"
 	"tapeout/apps/tapehost-build/internal/job"
 	"tapeout/apps/tapehost-build/internal/orchestrate"
 	"tapeout/apps/tapehost-build/internal/runnerenv"
@@ -66,6 +67,10 @@ func handleJobs(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
+	log.Printf(
+		"job %s: [stage=queued] Your update is in line — we will start building it shortly.",
+		job.DeploymentID,
+	)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]any{"accepted": true, "deploymentId": job.DeploymentID})
@@ -106,7 +111,11 @@ func handleBuild(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	res, err := runnerenv.Run(ctx, spec, func(level, msg string) {
-		log.Printf("build %s: %s", spec.DeploymentID, msg)
+		log.Printf(
+			"build %s: [stage=build] %s",
+			spec.DeploymentID,
+			msg,
+		)
 		_ = level
 	})
 	if err != nil {
@@ -134,8 +143,27 @@ func handlePublishSite(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	deploymentID := ""
+	var peek struct {
+		DeploymentID string `json:"deploymentId"`
+	}
+	_ = json.Unmarshal(body, &peek)
+	deploymentID = strings.TrimSpace(peek.DeploymentID)
+	if deploymentID == "" {
+		deploymentID = "unknown"
+	}
+	publish.SetExternalLog(func(msg string) {
+		log.Printf("publish %s: %s", deploymentID, msg)
+	})
+	defer publish.SetExternalLog(nil)
+
 	res, err := deployer.PublishSiteFromJSON(body)
 	if err != nil {
+		log.Printf(
+			"publish %s: [stage=publish] technical_error=%q",
+			deploymentID,
+			err.Error(),
+		)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnprocessableEntity)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})

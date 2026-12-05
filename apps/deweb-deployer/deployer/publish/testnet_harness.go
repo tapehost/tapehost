@@ -384,7 +384,11 @@ func fmtBytes(n int) string {
 }
 
 func publishLog(format string, args ...any) {
-	fmt.Fprintln(os.Stderr, fmt.Sprintf(format, args...))
+	line := fmt.Sprintf(format, args...)
+	fmt.Fprintln(os.Stderr, line)
+	if externalLog != nil {
+		externalLog(line)
+	}
 }
 
 func (p *testnetHarnessPublisher) waitMintedToken(ctx context.Context, before uint64) (string, error) {

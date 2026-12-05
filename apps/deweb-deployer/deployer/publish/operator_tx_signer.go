@@ -83,8 +83,20 @@ func (s *operatorTxSigner) sendContractCall(
 	if valueWei != "" {
 		estArgs = append(estArgs, "--value", valueWei)
 	}
+	publishLog(
+		"[stage=gas-estimate] Checking how much network fee this step needs before we send it (contract %s, call %s, from %s).",
+		to,
+		sig,
+		operator,
+	)
 	gasRaw, err := foundry.CastOutput(s.bin, s.rpc, estArgs...)
 	if err != nil {
+		publishLog(
+			"[stage=gas-estimate] technical: cast estimate failed | rpc=%s | args=%q | err=%v",
+			s.rpc,
+			strings.Join(estArgs, " "),
+			err,
+		)
 		return "", fmt.Errorf("gas estimate: %w", err)
 	}
 	gasLimit, err := parseUintDecimal(gasRaw)
@@ -147,6 +159,12 @@ func (s *operatorTxSigner) sendContractCall(
 			tx["maxPriorityFeePerGas"] = priority
 		}
 
+		publishLog(
+			"[stage=sign] Asking Tapehost to securely approve this on-chain step (deployment %s, chain %d, to %s).",
+			s.req.DeploymentID,
+			s.chainID,
+			to,
+		)
 		signed, _, err := s.signing.SignLegacy(ctx, OperatorSignRequest{
 			QueueID:          s.req.QueueID,
 			DeploymentID:     s.req.DeploymentID,
@@ -158,6 +176,17 @@ func (s *operatorTxSigner) sendContractCall(
 			BindIntent:       nil,
 		})
 		if err != nil {
+			publishLog(
+				"[stage=sign] technical: operator signing failed | deploymentId=%s queueId=%s operatorWalletId=%s chainId=%d to=%s nonce=%d gas=%d err=%v",
+				s.req.DeploymentID,
+				s.req.QueueID,
+				s.req.OperatorWalletID,
+				s.chainID,
+				to,
+				nonce,
+				gasLimit,
+				err,
+			)
 			if strings.Contains(strings.ToLower(err.Error()), "nonce") {
 				_ = s.nonce.noteNonceConflict(ctx)
 			}
@@ -244,8 +273,20 @@ func (s *operatorTxSigner) sendContractCallWithOp(
 	if valueWei != "" {
 		estArgs = append(estArgs, "--value", valueWei)
 	}
+	publishLog(
+		"[stage=gas-estimate] Checking how much network fee this step needs before we send it (contract %s, call %s, from %s).",
+		to,
+		sig,
+		operator,
+	)
 	gasRaw, err := foundry.CastOutput(s.bin, s.rpc, estArgs...)
 	if err != nil {
+		publishLog(
+			"[stage=gas-estimate] technical: cast estimate failed | rpc=%s | args=%q | err=%v",
+			s.rpc,
+			strings.Join(estArgs, " "),
+			err,
+		)
 		return "", fmt.Errorf("gas estimate: %w", err)
 	}
 	gasLimit, err := parseUintDecimal(gasRaw)
@@ -313,8 +354,25 @@ func (s *operatorTxSigner) sendContractCallWithOp(
 			Transaction:      tx,
 			BindIntent:       bindIntent,
 		}
+		publishLog(
+			"[stage=sign] Asking Tapehost to securely approve this on-chain step (deployment %s, chain %d, to %s, operation %s).",
+			s.req.DeploymentID,
+			s.chainID,
+			to,
+			operationType,
+		)
 		signed, _, err := s.signing.SignLegacy(ctx, signReq)
 		if err != nil {
+			publishLog(
+				"[stage=sign] technical: operator signing failed | deploymentId=%s queueId=%s operatorWalletId=%s chainId=%d to=%s operation=%s err=%v",
+				s.req.DeploymentID,
+				s.req.QueueID,
+				s.req.OperatorWalletID,
+				s.chainID,
+				to,
+				operationType,
+				err,
+			)
 			if strings.Contains(strings.ToLower(err.Error()), "nonce") {
 				_ = s.nonce.noteNonceConflict(ctx)
 			}

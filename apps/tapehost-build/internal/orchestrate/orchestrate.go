@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"tapeout/apps/tapehost-build/internal/deploylog"
 )
 
 type GithubPlan struct {
@@ -80,13 +82,25 @@ func deployUnitID(job map[string]any) string {
 
 func run(buildBase, buildToken string, job JobRequest) {
 	appID := deployUnitID(job.Job)
-	logFn := func(msg string) {
-		log.Printf("job %s: %s", job.DeploymentID, msg)
-		postLogs(job.Callback, job.DeploymentID, msg)
+	jl := &deploylog.JobLogger{
+		DeploymentID: job.DeploymentID,
+		Post: func(line string) {
+			postLogs(job.Callback, job.DeploymentID, line)
+		},
 	}
-	logFn("started")
-	if err := execute(buildBase, buildToken, job, logFn); err != nil {
-		logFn("failed: " + err.Error())
+	jl.Progress(
+		deploylog.StageDispatch,
+		"Picked up your deployment from the queue and starting the update now.",
+	)
+	stage, err := execute(buildBase, buildToken, job, jl)
+	if err != nil {
+		jl.Fail(
+			stage,
+			"Something went wrong during your deployment — see the technical details below.",
+			err,
+			"",
+		)
+		log.Printf("job %s: failed: %s", job.DeploymentID, err.Error())
 		_, _, _ = apiPost(job.Callback.BaseURL+"/internal/deployment-worker/fail", job.Callback.Token, map[string]string{
 			"queueId":       job.QueueID,
 			"deploymentId":  job.DeploymentID,
@@ -97,8 +111,9 @@ func run(buildBase, buildToken string, job JobRequest) {
 	}
 }
 
-func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) error {
+func execute(buildBase, buildToken string, job JobRequest, jl *deploylog.JobLogger) (deploylog.Stage, error) {
 	appID := deployUnitID(job.Job)
+	stage := deploylog.StageDispatch
 	bindOnly := false
 	if job.OperatorPublish != nil {
 		if v, ok := job.OperatorPublish["tapeBindOnly"].(bool); ok && v {
@@ -108,7 +123,10 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 
 	if job.ExistingPublish != nil {
 		if container, _ := job.ExistingPublish["container"].(string); container != "" && !bindOnly {
-			logFn("skipping publish; deployment already has container " + container)
+			jl.Progress(
+				deploylog.StagePublish,
+				"Your site is already on the Tape network — wrapping up without publishing again.",
+			)
 			_, _, err := apiPost(job.Callback.BaseURL+"/internal/deployment-worker/complete", job.Callback.Token, map[string]any{
 				"queueId":       job.QueueID,
 				"deploymentId":  job.DeploymentID,
@@ -116,19 +134,37 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 				"publish":       SlimPublishForCallback(job.ExistingPublish),
 			})
 			if err != nil {
-				return fmt.Errorf("control plane complete callback: %w", err)
+				return deploylog.StagePublish, fmt.Errorf("control plane complete callback: %w", err)
 			}
-			return nil
+			jl.Progress(deploylog.StageComplete, "Your deployment finished successfully.")
+			return deploylog.StageComplete, nil
 		}
 	}
 
 	if bindOnly {
+		stage = deploylog.StagePublish
 		pubSpec := map[string]any{"artifactDir": ".", "deploymentId": job.DeploymentID, "tapeBindOnly": true}
 		mergePublish(pubSpec, job.OperatorPublish)
-		logFn("tape bind only")
-		pubRes, err := buildHTTP(buildBase+"/v1/publish-site", buildToken, pubSpec)
+		var pubRes map[string]any
+		err := deploylog.RunWithHeartbeats(
+			jl,
+			deploylog.StagePublish,
+			"Linking your Tape name to the live site — this can take a minute.",
+			func(d time.Duration) string {
+				return fmt.Sprintf(
+					"Still linking your Tape name… (%s elapsed).",
+					deploylog.ElapsedUser(d),
+				)
+			},
+			0,
+			func() error {
+				var err error
+				pubRes, err = buildHTTP(buildBase+"/v1/publish-site", buildToken, pubSpec)
+				return err
+			},
+		)
 		if err != nil {
-			return err
+			return deploylog.StagePublish, err
 		}
 		_, _, err = apiPost(job.Callback.BaseURL+"/internal/deployment-worker/complete", job.Callback.Token, map[string]any{
 			"queueId":       job.QueueID,
@@ -137,9 +173,10 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 			"publish":       SlimPublishForCallback(pubRes),
 		})
 		if err != nil {
-			return fmt.Errorf("control plane complete callback: %w", err)
+			return deploylog.StagePublish, fmt.Errorf("control plane complete callback: %w", err)
 		}
-		return nil
+		jl.Progress(deploylog.StageComplete, "Your deployment finished successfully.")
+		return deploylog.StageComplete, nil
 	}
 
 	workRoot := envOr("TAPEHOST_BUILD_WORKSPACE_ROOT", "/var/lib/tapehost-build/workspaces")
@@ -147,22 +184,31 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 	if job.Spec == nil {
 		job.Spec = map[string]any{}
 	}
+	stage = deploylog.StageClone
 	if job.Zip != nil && job.Zip.SourcePath != "" {
 		zipPath := filepath.Join(workRoot, job.DeploymentID, "source.zip")
-		logFn("downloading uploaded source")
+		jl.Progress(deploylog.StageClone, "Downloading the project files you uploaded.")
 		if err := FetchSourceZip(job.Callback.BaseURL+job.Zip.SourcePath, job.Callback.Token, zipPath); err != nil {
-			return err
+			return deploylog.StageClone, err
 		}
 		job.Spec["sourceZipPath"] = zipPath
 	} else {
 		if job.Github == nil || job.Github.Owner == "" || job.Github.Repository == "" {
-			return fmt.Errorf("missing github clone plan or zip source")
+			return stage, fmt.Errorf("missing github clone plan or zip source")
 		}
 		srcRoot := filepath.Join(workRoot, job.DeploymentID, "src")
 		_ = os.RemoveAll(srcRoot)
-		logFn(fmt.Sprintf("cloning %s/%s@%s", job.Github.Owner, job.Github.Repository, job.Github.Branch))
+		jl.Progress(
+			deploylog.StageClone,
+			fmt.Sprintf(
+				"Downloading your site code from GitHub (%s/%s, branch %s).",
+				job.Github.Owner,
+				job.Github.Repository,
+				job.Github.Branch,
+			),
+		)
 		if err := CloneGithub(srcRoot, job.Github.Owner, job.Github.Repository, job.Github.Branch, job.Github.EnableSubmodules); err != nil {
-			return err
+			return deploylog.StageClone, err
 		}
 		srcDir := srcRoot
 		if p := strings.TrimPrefix(strings.TrimSpace(job.Github.BuildPath), "/"); p != "" {
@@ -174,23 +220,57 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 	job.Spec["workspaceRoot"] = workRoot
 	job.Spec["artifactRoot"] = artifactRoot
 
-	logFn("building")
-	buildRes, err := buildHTTP(buildBase+"/v1/build", buildToken, job.Spec)
+	stage = deploylog.StageBuild
+	var buildRes map[string]any
+	err := deploylog.RunWithHeartbeats(
+		jl,
+		deploylog.StageBuild,
+		"Building your site (installing packages and compiling) — usually under a minute.",
+		func(d time.Duration) string {
+			return fmt.Sprintf(
+				"Still building your site… (%s elapsed). Compiler output continues below.",
+				deploylog.ElapsedUser(d),
+			)
+		},
+		0,
+		func() error {
+			var err error
+			buildRes, err = buildHTTP(buildBase+"/v1/build", buildToken, job.Spec)
+			return err
+		},
+	)
 	if err != nil {
-		return err
+		return deploylog.StageBuild, err
 	}
 	bundleRef, _ := buildRes["bundleRef"].(string)
 	if bundleRef == "" {
-		return fmt.Errorf("build missing bundleRef")
+		return deploylog.StageBuild, fmt.Errorf("build missing bundleRef")
 	}
 	pubSpec := map[string]any{"artifactDir": bundleRef, "deploymentId": job.DeploymentID}
 	mergePublish(pubSpec, job.OperatorPublish)
-	logFn("publishing")
-	pubRes, err := buildHTTP(buildBase+"/v1/publish-site", buildToken, pubSpec)
+	stage = deploylog.StagePublish
+	var pubRes map[string]any
+	err = deploylog.RunWithHeartbeats(
+		jl,
+		deploylog.StagePublish,
+		"Publishing your site to the Tape network (on-chain steps and file upload).",
+		func(d time.Duration) string {
+			return fmt.Sprintf(
+				"Still publishing your site… (%s elapsed). Sign, fee checks, and upload may each take a moment.",
+				deploylog.ElapsedUser(d),
+			)
+		},
+		0,
+		func() error {
+			var err error
+			pubRes, err = buildHTTP(buildBase+"/v1/publish-site", buildToken, pubSpec)
+			return err
+		},
+	)
 	if err != nil {
-		return err
+		return deploylog.StagePublish, err
 	}
-	logFn("completing")
+	jl.Progress(deploylog.StageComplete, "Saving results and marking your deployment as finished.")
 	_, _, err = apiPost(job.Callback.BaseURL+"/internal/deployment-worker/complete", job.Callback.Token, map[string]any{
 		"queueId":       job.QueueID,
 		"deploymentId":  job.DeploymentID,
@@ -198,10 +278,10 @@ func execute(buildBase, buildToken string, job JobRequest, logFn func(string)) e
 		"publish":       SlimPublishForCallback(pubRes),
 	})
 	if err != nil {
-		return fmt.Errorf("control plane complete callback: %w", err)
+		return deploylog.StageComplete, fmt.Errorf("control plane complete callback: %w", err)
 	}
-	logFn("complete")
-	return nil
+	jl.Progress(deploylog.StageComplete, "Your deployment finished successfully.")
+	return deploylog.StageComplete, nil
 }
 
 // AttachPublishRepoRoot sets repoRoot on the publish HTTP body when TAPEHOST_REPO_ROOT is set.

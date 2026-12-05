@@ -1,0 +1,56 @@
+# Builds the worker image and rolls Cloud Run tapehost-build on every main push
+# that touches the worker or DeWEB publish code. Requires repo secrets:
+# GCP_PROJECT_ID, GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_SERVICE_ACCOUNT (OIDC), or GCP_SA_KEY.
+name: deploy-tapehost-build-cloudrun
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/tapehost-build/**"
+      - "apps/deweb-deployer/deployer/**"
+      - "apps/shared/**"
+      - "config/**"
+      - "apps/testnet-contracts/config/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/tapehost-build-cloudrun.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Cloud Build worker image
+        run: |
+          gcloud builds submit \
+            --config=apps/tapehost-build/docker/cloudbuild.yaml \
+            --project="${{ secrets.GCP_PROJECT_ID }}" \
+            --region=europe-west1 \
+            .
+      - name: Deploy Cloud Run tapehost-build
+        run: |
+          gcloud run deploy tapehost-build \
+            --image=europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/tapehost/build-service:latest \
+            --region=europe-west1 \
+            --project="${{ secrets.GCP_PROJECT_ID }}" \
+            --min-instances=0 \
+            --max-instances=3 \
+            --concurrency=1 \
+            --no-cpu-throttling \
+            --quiet
+      - name: Report revision
+        run: |
+          gcloud run services describe tapehost-build \
+            --region=europe-west1 \
+            --project="${{ secrets.GCP_PROJECT_ID }}" \
+            --format='value(status.latestReadyRevisionName)'
