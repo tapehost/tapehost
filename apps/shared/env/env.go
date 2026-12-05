@@ -114,10 +114,12 @@ func LoadFromRoot(root string) (*Config, error) {
 		}
 	}
 
+	testnetRPC := harmonizeXLayerTestnetRPC(EnvOr("X_LAYER_TESTNET_RPC", defaultTestnetRPC))
+
 	cfg := &Config{
 		RepoRoot:          root,
 		ChainID:           chainID,
-		XLayerTestnetRPC:  EnvOr("X_LAYER_TESTNET_RPC", defaultTestnetRPC),
+		XLayerTestnetRPC:  testnetRPC,
 		XLayerMainnetRPC:  mainnetRPC,
 		LocalRPC:          EnvOr("LOCAL_RPC", defaultLocalRPC),
 		AnvilForkURL:      EnvOr("ANVIL_FORK_URL", mainnetRPC),
@@ -136,6 +138,18 @@ func EnvOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// harmonizeXLayerTestnetRPC matches tapehost-api operator publish (Terigon path for indexing).
+func harmonizeXLayerTestnetRPC(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return defaultTestnetRPC
+	}
+	if raw == "https://testrpc.xlayer.tech" {
+		return "https://testrpc.xlayer.tech/terigon"
+	}
+	return raw
 }
 
 func loadDotEnv(root string) {

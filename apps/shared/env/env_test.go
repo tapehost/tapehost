@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+func TestHarmonizeXLayerTestnetRPC(t *testing.T) {
+	if got := harmonizeXLayerTestnetRPC(""); got != defaultTestnetRPC {
+		t.Fatalf("empty: got %q", got)
+	}
+	if got := harmonizeXLayerTestnetRPC("https://testrpc.xlayer.tech"); got != "https://testrpc.xlayer.tech/terigon" {
+		t.Fatalf("bare testrpc: got %q", got)
+	}
+	keep := "https://xlayertestrpc.okx.com/terigon"
+	if got := harmonizeXLayerTestnetRPC(keep); got != keep {
+		t.Fatalf("okx: got %q", got)
+	}
+}
+
 func TestResolveRepoRootFromEnv(t *testing.T) {
 	dir := t.TempDir()
 	cfgDir := filepath.Join(dir, "config")

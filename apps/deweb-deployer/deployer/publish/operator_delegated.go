@@ -153,13 +153,11 @@ func (p *operatorDelegatedPublisher) putOne(ctx context.Context, container, regi
 	if len(first) > TestnetHarnessChunkBytes {
 		first = data[:TestnetHarnessChunkBytes]
 	}
-	receiptLag := false
 	tx, err := p.sendContractCall(ctx, registry,
 		"putFile(address,string,string,bytes32,bytes)", "", container, art.RelPath, art.ContentType, shaArg, "0x"+hex.EncodeToString(first))
 	pf.TxHash = tx
 	if err != nil {
 		if isBroadcastIndexerLag(err) {
-			receiptLag = true
 			publishLog("putFile %s: tx %s broadcast; confirming via site registry (receipt/indexer lag)", art.RelPath, tx)
 		} else {
 			pf.PublishErr = err.Error()
@@ -175,7 +173,6 @@ func (p *operatorDelegatedPublisher) putOne(ctx context.Context, container, regi
 			"appendChunk(address,string,uint256,bytes)", "", container, art.RelPath, fmt.Sprintf("%d", expect), "0x"+hex.EncodeToString(data[off:end]))
 		if err != nil {
 			if isBroadcastIndexerLag(err) {
-				receiptLag = true
 				publishLog(
 					"appendChunk %s@%d: tx %s broadcast; confirming via site registry (receipt/indexer lag)",
 					art.RelPath,
@@ -191,22 +188,13 @@ func (p *operatorDelegatedPublisher) putOne(ctx context.Context, container, regi
 			pf.TxHash = chunkTx
 		}
 	}
-	if receiptLag {
-		var waitErr error
-		pf.Verified, waitErr = waitOperatorFileOnRegistry(ctx, p.client, registry, container, art)
-		if waitErr != nil {
-			pf.PublishErr = waitErr.Error()
-			return pf, waitErr
-		}
-		return pf, nil
+	// Receipts often return before SiteRegistry fileInfo reflects the write (X Layer testnet RPC lag).
+	var waitErr error
+	pf.Verified, waitErr = waitOperatorFileOnRegistry(ctx, p.client, registry, container, art)
+	if waitErr != nil {
+		pf.PublishErr = waitErr.Error()
+		return pf, waitErr
 	}
-	info, err := p.client.Call(ctx, registry,
-		"fileInfo(address,string)(uint32,string,bytes32,uint40,uint256)", container, art.RelPath)
-	if err != nil {
-		pf.PublishErr = err.Error()
-		return pf, err
-	}
-	pf.Verified = VerifyFileOnChain(art.SHA256Hex, int64(len(art.Bytes)), info, 3, 1)
 	return pf, nil
 }
 
