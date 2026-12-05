@@ -1,9 +1,16 @@
 import type express from "express";
+import { harmonizeXLayerMainnetRpc } from "./tapehost-build/operator-publish-env.js";
 
-const upstream = () =>
-	process.env.XLAYER_MAINNET_RPC?.trim() ??
-	process.env.TAPEHOST_MAINNET_FORK_RPC?.trim() ??
-	"https://rpc.xlayer.tech";
+const upstream = () => {
+	harmonizeXLayerMainnetRpc(process.env);
+	const explicit =
+		process.env.X_LAYER_MAINNET_RPC?.trim() ??
+		process.env.TAPEHOST_MAINNET_FORK_RPC?.trim();
+	if (explicit) {
+		return explicit;
+	}
+	return process.env.X_LAYER_MAINNET_RPC!.trim();
+};
 
 /** Browser-safe JSON-RPC proxy for chain 196 (Tape viewer CSP connect-src 'self'). */
 export const mainnetRpcProxy = async (
