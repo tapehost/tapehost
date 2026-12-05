@@ -55,6 +55,15 @@ type Props = {
 		renameProject: boolean;
 	}) => Promise<unknown>;
 	onEnsureSandbox: (projectId: string) => Promise<{ url: string }>;
+	onStartExecution: (input: {
+		projectId: string;
+		chatId: string;
+		prompt: string;
+		isEdit: boolean;
+		assistantMessageId: string;
+		userMessage: StudioChatLine;
+	}) => Promise<{ executionId: string; resumed?: boolean }>;
+	activeExecutionId?: string | null;
 	onPublish: () => Promise<void>;
 	publishing?: boolean;
 	appName: string;
@@ -62,7 +71,12 @@ type Props = {
 
 /** Icon for a phase that is actively doing work; null when nothing is running. */
 const phaseToAiStatus = (phase: string): AiStatusState | null => {
-	if (phase === "sandbox" || phase === "creating" || phase === "building") {
+	if (
+		phase === "sandbox" ||
+		phase === "creating" ||
+		phase === "building" ||
+		phase === "verifying"
+	) {
 		return "analyzing";
 	}
 	if (phase === "generating" || phase === "applying") return "writing";
@@ -80,6 +94,8 @@ export function StudioAiShell({
 	onAppendMessages,
 	onAutoName,
 	onEnsureSandbox,
+	onStartExecution,
+	activeExecutionId = null,
 	onPublish,
 	publishing = false,
 }: Props) {
@@ -95,6 +111,7 @@ export function StudioAiShell({
 	const rawStreamRef = useRef<HTMLPreElement>(null);
 	const loadedChatKeyRef = useRef<string | null>(null);
 	const restoredProjectRef = useRef<string | null>(null);
+	const attachedExecutionRef = useRef<string | null>(null);
 
 	const projectId = localProjectId ?? activeProjectId;
 	const chatId = localChatId ?? activeChatId;
@@ -116,7 +133,8 @@ export function StudioAiShell({
 		resetThread,
 		restoreSandbox,
 		runPrompt,
-	} = useStudioCodegen(onEnsureSandbox);
+		attachToExecution,
+	} = useStudioCodegen(onEnsureSandbox, onStartExecution);
 
 	useEffect(() => {
 		setLocalProjectId(activeProjectId);
@@ -159,7 +177,19 @@ export function StudioAiShell({
 		phase === "sandbox" ||
 		phase === "applying" ||
 		phase === "building" ||
+		phase === "verifying" ||
 		streaming;
+
+	useEffect(() => {
+		if (!activeExecutionId || !projectId || busy) return;
+		if (attachedExecutionRef.current === activeExecutionId) return;
+		attachedExecutionRef.current = activeExecutionId;
+		void attachToExecution(activeExecutionId, projectId).finally(() => {
+			if (attachedExecutionRef.current === activeExecutionId) {
+				attachedExecutionRef.current = null;
+			}
+		});
+	}, [activeExecutionId, attachToExecution, busy, projectId]);
 
 	useEffect(() => {
 		if (busy || !activeProjectId || !activeChatId || !activeChatMessages?.length)
@@ -209,6 +239,11 @@ export function StudioAiShell({
 	);
 
 	// Replies the server saved while we were away show up without a manual refresh.
+	useEffect(() => {
+		if (!activeExecutionId || !projectId || busy) return;
+		void attachToExecution(activeExecutionId, projectId);
+	}, [activeExecutionId, attachToExecution, busy, projectId]);
+
 	useEffect(() => {
 		if (busy || !activeChatMessages) return;
 		if (loadedChatKeyRef.current !== `${activeProjectId}:${activeChatId ?? ""}`) {

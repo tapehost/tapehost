@@ -11,6 +11,7 @@ import { trpcMiddleware } from "./trpc.js";
 import { auth } from "../server/lib/auth.js";
 import { IS_SERVERLESS } from "../server/runtime/serverless.js";
 import { registerDeploymentWorkerRoutes } from "../server/internal/deployment-worker-routes.js";
+import { registerStudioExecutionWorkerRoutes } from "../server/internal/studio-execution-routes.js";
 import { registerOperatorSigningRoutes } from "../server/internal/operator-signing-routes.js";
 import { registerCliDeviceRoutes } from "../server/internal/cli-device-routes.js";
 import { registerCliDeployRoutes } from "../server/internal/cli-deploy-routes.js";
@@ -79,6 +80,7 @@ export const prepareApp = async (app: Express): Promise<Express> => {
 	registerOperatorSigningRoutes(app);
 	registerCliDeviceRoutes(app);
 	registerStudioRoutes(app);
+	registerStudioExecutionWorkerRoutes(app);
 	app.use("/api/trpc", trpcMiddleware);
 	registerOpenApiRoutes(app);
 	return app;

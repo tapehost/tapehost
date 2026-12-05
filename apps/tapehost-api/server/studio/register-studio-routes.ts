@@ -8,6 +8,7 @@ import { wrapAppRouteHandler } from "./app-route-bridge.js";
 import { STUDIO_PROJECT_HEADER, studioActorStorage } from "./studio-actor.js";
 import * as applyAiCodeStream from "./handlers/apply-ai-code-stream/route.js";
 import * as generateAiCodeStream from "./handlers/generate-ai-code-stream/route.js";
+import * as executionStream from "./handlers/execution-stream/route.js";
 
 /** Requires a signed-in user and a Studio project in their active organization. */
 const studioAuth = async (req: Request, res: Response, next: NextFunction) => {
@@ -53,5 +54,10 @@ export const registerStudioRoutes = (app: Express) => {
 		"/api/studio/apply-ai-code-stream",
 		studioAuth,
 		wrapAppRouteHandler(applyAiCodeStream.POST),
+	);
+	app.get(
+		"/api/studio/execution-stream",
+		studioAuth,
+		wrapAppRouteHandler(executionStream.GET),
 	);
 };

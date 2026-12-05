@@ -254,7 +254,12 @@ function parseAIResponse(response: string): ParsedResponse {
 
 export async function POST(request: NextRequest) {
   try {
-    const { response, isEdit = false, packages = [] } = await request.json();
+    const {
+      response,
+      isEdit = false,
+      packages = [],
+      skipProductionBuild = false,
+    } = await request.json();
 
     if (!response) {
       return NextResponse.json({
@@ -686,42 +691,42 @@ export async function POST(request: NextRequest) {
         }
         await providerInstance.restartViteServer();
 
-        // Step 4: Verify the production build passes
-        await sendProgress({
-          type: 'build-start',
-          message: 'Running npm run build to verify…'
-        });
-
         let buildPassed = true;
         let buildError: string | undefined;
-        try {
-          const buildResult = await providerInstance.runCommand('npm run build');
-          if (buildResult.exitCode === 0) {
-            await sendProgress({
-              type: 'build-success',
-              message: 'Build passed'
-            });
-          } else {
+        if (!skipProductionBuild) {
+          await sendProgress({
+            type: 'build-start',
+            message: 'Running npm run build to verify…'
+          });
+          try {
+            const buildResult = await providerInstance.runCommand('npm run build');
+            if (buildResult.exitCode === 0) {
+              await sendProgress({
+                type: 'build-success',
+                message: 'Build passed'
+              });
+            } else {
+              buildPassed = false;
+              buildError = [buildResult.stderr, buildResult.stdout]
+                .filter(Boolean)
+                .join('\n')
+                .trim()
+                .slice(-2000) || `Build exited with code ${buildResult.exitCode}`;
+              await sendProgress({
+                type: 'build-error',
+                error: buildError,
+                message: 'Build failed'
+              });
+            }
+          } catch (error) {
             buildPassed = false;
-            buildError = [buildResult.stderr, buildResult.stdout]
-              .filter(Boolean)
-              .join('\n')
-              .trim()
-              .slice(-2000) || `Build exited with code ${buildResult.exitCode}`;
+            buildError = error instanceof Error ? error.message : 'Build command failed';
             await sendProgress({
               type: 'build-error',
               error: buildError,
               message: 'Build failed'
             });
           }
-        } catch (error) {
-          buildPassed = false;
-          buildError = error instanceof Error ? error.message : 'Build command failed';
-          await sendProgress({
-            type: 'build-error',
-            error: buildError,
-            message: 'Build failed'
-          });
         }
 
         // Send final results

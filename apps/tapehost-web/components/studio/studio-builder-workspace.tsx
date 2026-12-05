@@ -47,6 +47,11 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 	const appendMessages = api.studio.appendMessages.useMutation();
 	const autoName = api.studio.autoName.useMutation();
 	const ensureSandbox = api.studio.ensureSandbox.useMutation();
+	const startExecution = api.studio.startExecution.useMutation();
+	const { data: activeExecution } = api.studio.getActiveExecution.useQuery(
+		{ chatId: resolvedChatId ?? "" },
+		{ enabled: Boolean(resolvedChatId), refetchInterval: 5000 },
+	);
 	const publish = api.studio.publish.useMutation();
 
 	const onCreateProject = useCallback(
@@ -129,6 +134,8 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 			onAppendMessages={onAppendMessages}
 			onAutoName={onAutoName}
 			onEnsureSandbox={onEnsureSandbox}
+			onStartExecution={(input) => startExecution.mutateAsync(input)}
+			activeExecutionId={activeExecution?.id ?? null}
 			onPublish={onPublish}
 			publishing={publish.isPending}
 		/>

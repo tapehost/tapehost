@@ -360,6 +360,8 @@ User request: "${prompt}"`;
         
         // Build system prompt with conversation awareness
         let systemPrompt = `You are an expert React developer with perfect memory of the conversation. You maintain context across messages and remember scraped websites, generated components, and applied code. Generate clean, modern React code for Vite applications.
+
+After your code is applied, a separate verification agent on the server runs sandbox tools (including npm run build, preview health checks, and site snapshots). You do not run builds yourself — focus on complete, correct source files.
 ${conversationContext}
 
 🚨 CRITICAL RULES - YOUR MOST IMPORTANT INSTRUCTIONS:
