@@ -13,26 +13,25 @@ const repoRoot = path.join(
 );
 
 describe("harmonizeOperatorSigningAllowlist", () => {
-	it("fills allowlist from testnet addresses in dev", () => {
+	it("fills allowlist from harness pins", () => {
 		const env = { NODE_ENV: "development" } as NodeJS.ProcessEnv;
 		harmonizeOperatorSigningAllowlist(env, repoRoot);
-		expect(env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]).toContain(
-			"0x617b11168176b873abaffa94e8b3512b64523e76",
+		expect(env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]?.toLowerCase()).toContain(
+			"0xfb211b3f1b7df3fdc748d91baba494b8446cb8e0",
 		);
 	});
 
-	it("merges mainnet TapeKit pins in dev", () => {
+	it("merges harness pins with existing allowlist in production", () => {
 		const env = {
-			NODE_ENV: "development",
+			NODE_ENV: "production",
+			[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV]:
+				"0x403966a055ddafa0a6feaf43c2d0eb7d12036e8b",
 		} as NodeJS.ProcessEnv;
 		harmonizeOperatorSigningAllowlist(env, repoRoot);
-		const allowed = env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV] ?? "";
-		expect(allowed).toContain("0x617b11168176b873abaffa94e8b3512b64523e76");
-		expect(allowed.toLowerCase()).toContain(
-			"0xd6efb7adcc9c83dc4924ad56f6a8e4e969b9adb6",
-		);
-		expect(allowed.toLowerCase()).toContain(
-			"0x8e71fc45ff47e5a7ba1ad2960793ebadd2739d9e",
-		);
+		const allowed = (env[TAPEHOST_OPERATOR_SIGNING_ALLOWED_TO_ENV] ?? "").toLowerCase();
+		expect(allowed).toContain("0x403966a055ddafa0a6feaf43c2d0eb7d12036e8b");
+		expect(allowed).toContain("0xfb211b3f1b7df3fdc748d91baba494b8446cb8e0");
+		expect(allowed).toContain("0xd6efb7adcc9c83dc4924ad56f6a8e4e969b9adb6");
+		expect(allowed).toContain("0x8e71fc45ff47e5a7ba1ad2960793ebadd2739d9e");
 	});
 });

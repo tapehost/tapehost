@@ -381,13 +381,12 @@ export default async function handler(
 			const emptyApps = totalApps === 0;
 
 			if (emptyApps) {
-				res.status(200).json({ message: "No apps to deploy" });
-				return;
+				return res.status(200).json({ message: "No apps to deploy" });
 			}
-			res.status(200).json({ message: `Deployed ${totalApps} apps` });
+			return res.status(200).json({ message: `Deployed ${totalApps} apps` });
 		} catch (error) {
 			logWebhookError("Error deploying Application:", error);
-			res.status(400).json({ message: "Error deploying Application" });
+			return res.status(400).json({ message: "Error deploying Application" });
 		}
 	} else if (req.headers["x-github-event"] === "pull_request") {
 		const prId = githubBody?.pull_request?.id;
