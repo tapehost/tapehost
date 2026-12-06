@@ -2,6 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { getAddress } from "viem";
 import { resolveTapekitAddressesForProfile } from "@tapehost/server/lib/operator-publishing/tapekit-addresses";
 
 describe("resolveTapekitAddressesForProfile", () => {
@@ -35,6 +36,6 @@ describe("resolveTapekitAddressesForProfile", () => {
 			"operator-testnet-1952",
 			root,
 		);
-		expect(addrs?.processor).toBe(customProcessor);
+		expect(addrs?.processor).toBe(getAddress(customProcessor));
 	});
 });

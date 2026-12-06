@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { getAddress, isAddress } from "viem";
 import mainnetBundled from "../../../../../config/addresses.mainnet-fork.json";
 import testnetBundled from "../../../../../apps/testnet-contracts/config/addresses.testnet.json";
 
@@ -27,6 +28,13 @@ export type TapekitDeployAddresses = {
 const MAINNET_PINS = "config/addresses.mainnet-fork.json";
 const TESTNET_PINS = "apps/testnet-contracts/config/addresses.testnet.json";
 
+function checksumPinAddress(value: string): string {
+	if (!isAddress(value)) {
+		return value;
+	}
+	return getAddress(value);
+}
+
 function parsePins(raw: Record<string, string>): TapekitDeployAddresses | null {
 	if (
 		!raw.factory ||
@@ -38,12 +46,14 @@ function parsePins(raw: Record<string, string>): TapekitDeployAddresses | null {
 		return null;
 	}
 	return {
-		factory: raw.factory,
-		opener: raw.opener,
-		siteRegistry: raw.siteRegistry,
-		domainBinding: raw.domainBinding,
-		processor: raw.processor,
-		transistors: raw.transistors,
+		factory: checksumPinAddress(raw.factory),
+		opener: checksumPinAddress(raw.opener),
+		siteRegistry: checksumPinAddress(raw.siteRegistry),
+		domainBinding: checksumPinAddress(raw.domainBinding),
+		processor: checksumPinAddress(raw.processor),
+		transistors: raw.transistors
+			? checksumPinAddress(raw.transistors)
+			: undefined,
 	};
 }
 
