@@ -18,6 +18,7 @@ import {
 } from "../lib/cli-request-error";
 import type { TapehostClient } from "../lib/trpc";
 import { withSpinner } from "../lib/with-spinner";
+import { CLI_DEPLOY_NETWORK_TESTNET } from "../lib/deploy-network";
 function linkOutro(name: string) {
 	p.outro(`Linked ${name}`);
 }
@@ -37,7 +38,7 @@ async function linkProject(
 
 	const link: ProjectLink = {
 		projectId: trimmed,
-		defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
+		defaultNetwork: existing?.defaultNetwork ?? CLI_DEPLOY_NETWORK_TESTNET,
 		orgSlug,
 	};
 	saveProjectLink(link);
@@ -161,7 +162,7 @@ export const linkCommand = defineCommand({
 		if (match) {
 			const link: ProjectLink = {
 				projectId: match.projectId,
-				defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
+				defaultNetwork: existing?.defaultNetwork ?? CLI_DEPLOY_NETWORK_TESTNET,
 				orgSlug,
 			};
 			saveProjectLink(link);

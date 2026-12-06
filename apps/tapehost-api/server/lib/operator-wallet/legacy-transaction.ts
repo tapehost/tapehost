@@ -56,6 +56,13 @@ export type OperatorPublishingTransactionInput =
 	| OperatorLegacyTransactionInput
 	| OperatorEip1559TransactionInput;
 
+function parsePublishingTransactionTo(to: string): Hex {
+	if (!isAddress(to, { strict: false })) {
+		throw new OperatorWalletSigningError("invalid transaction destination");
+	}
+	return getAddress(to);
+}
+
 function parsePositiveBigInt(name: string, raw: string): bigint {
 	try {
 		const value = BigInt(raw);
@@ -81,9 +88,7 @@ export function parseOperatorLegacyTransaction(
 	if (!Number.isInteger(input.nonce) || input.nonce < 0) {
 		throw new OperatorWalletSigningError("invalid transaction nonce");
 	}
-	if (!isAddress(input.to)) {
-		throw new OperatorWalletSigningError("invalid transaction destination");
-	}
+	const to = parsePublishingTransactionTo(input.to);
 	if (!input.data.startsWith("0x")) {
 		throw new OperatorWalletSigningError("invalid transaction data");
 	}
@@ -95,7 +100,7 @@ export function parseOperatorLegacyTransaction(
 		type: "legacy",
 		chainId: input.chainId,
 		nonce: input.nonce,
-		to: getAddress(input.to),
+		to,
 		data: input.data as Hex,
 		value: parsePositiveBigInt("transaction value", input.value),
 		gas: parsePositiveBigInt("transaction gas", input.gas),
@@ -116,9 +121,7 @@ export function parseOperatorEip1559Transaction(
 	if (!Number.isInteger(input.nonce) || input.nonce < 0) {
 		throw new OperatorWalletSigningError("invalid transaction nonce");
 	}
-	if (!isAddress(input.to)) {
-		throw new OperatorWalletSigningError("invalid transaction destination");
-	}
+	const to = parsePublishingTransactionTo(input.to);
 	if (!input.data.startsWith("0x") || !/^0x[0-9a-fA-F]*$/.test(input.data)) {
 		throw new OperatorWalletSigningError("invalid transaction data encoding");
 	}
@@ -126,7 +129,7 @@ export function parseOperatorEip1559Transaction(
 		type: "eip1559",
 		chainId: input.chainId,
 		nonce: input.nonce,
-		to: getAddress(input.to),
+		to,
 		data: input.data as Hex,
 		value: parsePositiveBigInt("transaction value", input.value),
 		gas: parsePositiveBigInt("transaction gas", input.gas),

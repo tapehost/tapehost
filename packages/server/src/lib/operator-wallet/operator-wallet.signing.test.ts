@@ -10,6 +10,7 @@ import {
 } from "./signing-service";
 import {
 	parseOperatorLegacyTransaction,
+	parseOperatorPublishingTransaction,
 	assertDestinationAllowedForOperation,
 } from "./legacy-transaction";
 import { OperatorWalletSigningUnauthorizedError } from "./signing-errors";
@@ -35,6 +36,45 @@ vi.mock("../operator-publishing/publishing-authorization", () => ({
 }));
 
 describe("operator legacy transaction parsing", () => {
+	it("accepts publish tx to with non-checksummed mainnet opener pin", () => {
+		const parsed = parseOperatorLegacyTransaction(
+			{
+				type: "legacy",
+				chainId: 196,
+				nonce: 2,
+				to: "0x536add8f30f03b69f6fbF29d425A816A0dC50106",
+				data: "0xbe3d2171",
+				value: "80000000000000000",
+				gas: "200000",
+				gasPrice: "1000000000",
+			},
+			196,
+		);
+		expect(parsed.to).toBe(
+			"0x536adD8F30f03b69f6fbF29d425A816A0dC50106",
+		);
+	});
+
+	it("accepts eip1559 tx to with non-checksummed harness destination", () => {
+		const parsed = parseOperatorPublishingTransaction(
+			{
+				type: "eip1559",
+				chainId: 196,
+				nonce: 3,
+				to: "0x536add8f30f03b69f6fbF29d425A816A0dC50106",
+				data: "0xbe3d2171",
+				value: "0",
+				gas: "200000",
+				maxFeePerGas: "1000000000",
+				maxPriorityFeePerGas: "1000000000",
+			},
+			196,
+		);
+		expect(parsed.to).toBe(
+			"0x536adD8F30f03b69f6fbF29d425A816A0dC50106",
+		);
+	});
+
 	it("rejects chain mismatch in payload", () => {
 		expect(() =>
 			parseOperatorLegacyTransaction(

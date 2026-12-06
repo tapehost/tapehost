@@ -108,8 +108,61 @@ function defaultWebUrl(apiUrl) {
   return bakedWebUrl().replace(/\/$/, "");
 }
 
+// src/lib/deploy-network.ts
+var CLI_DEPLOY_NETWORK_TESTNET = "operator-testnet-1952";
+var CLI_DEPLOY_NETWORK_MAINNET = "operator-mainnet-196";
+function normalizeCliDeployNetworkProfile(value) {
+  const raw = value?.trim();
+  if (!raw) {
+    return void 0;
+  }
+  if (raw === "operator-mainnet-fork") {
+    return CLI_DEPLOY_NETWORK_MAINNET;
+  }
+  if (raw === CLI_DEPLOY_NETWORK_MAINNET || raw === CLI_DEPLOY_NETWORK_TESTNET) {
+    return raw;
+  }
+  return void 0;
+}
+function envRequestsMainnetDeploy() {
+  const raw = process.env.TAPEHOST_DEPLOY_PROD?.trim();
+  return raw === "1" || raw === "true" || raw === "yes";
+}
+function networkProfileFromDeployEnv() {
+  const explicit = normalizeCliDeployNetworkProfile(
+    process.env.TAPEHOST_DEPLOY_NETWORK?.trim()
+  );
+  if (process.env.TAPEHOST_DEPLOY_NETWORK?.trim() && !explicit) {
+    throw new Error(
+      `invalid TAPEHOST_DEPLOY_NETWORK: ${process.env.TAPEHOST_DEPLOY_NETWORK?.trim()} (use operator-testnet-1952 or operator-mainnet-196)`
+    );
+  }
+  return explicit ?? null;
+}
+function resolveDeployNetworkProfile(input) {
+  if (input?.prod === true || envRequestsMainnetDeploy()) {
+    return CLI_DEPLOY_NETWORK_MAINNET;
+  }
+  const fromEnv = networkProfileFromDeployEnv();
+  if (fromEnv) {
+    return fromEnv;
+  }
+  if (input?.linkDefaultNetwork) {
+    return input.linkDefaultNetwork;
+  }
+  return CLI_DEPLOY_NETWORK_TESTNET;
+}
+function deployNetworkUnavailableMessage(profile) {
+  if (profile === CLI_DEPLOY_NETWORK_MAINNET) {
+    return "Mainnet deploy (X Layer 196, live OKB) is not available on this host.";
+  }
+  return "Testnet deploy is not available on this host.";
+}
+function isMainnetDeployProfile(profile) {
+  return profile === CLI_DEPLOY_NETWORK_MAINNET;
+}
+
 // src/lib/config.ts
-var PROJECT_LINK_DEFAULT_NETWORK = "operator-testnet-1952";
 var globalConfigDir = () => path2.join(os.homedir(), ".config", "tapehost");
 var globalCredentialsPath = () => path2.join(globalConfigDir(), "credentials.json");
 var projectLinkPath = (cwd = process.cwd()) => path2.join(cwd, ".tapehost", "project.json");
@@ -212,14 +265,7 @@ function readProjectLinkFile(cwd = process.cwd()) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
 function normalizeProjectLinkDefaultNetwork(value) {
-  const raw = value?.trim();
-  if (!raw || raw === "operator-mainnet-196" || raw === "operator-mainnet-fork") {
-    return raw === "operator-mainnet-196" || raw === "operator-mainnet-fork" ? PROJECT_LINK_DEFAULT_NETWORK : void 0;
-  }
-  if (raw === PROJECT_LINK_DEFAULT_NETWORK) {
-    return PROJECT_LINK_DEFAULT_NETWORK;
-  }
-  return void 0;
+  return normalizeCliDeployNetworkProfile(value);
 }
 function loadProjectLink(cwd = process.cwd()) {
   const raw = readProjectLinkFile(cwd);
@@ -569,6 +615,11 @@ async function runDeployGasPreflight(client, input) {
     process.exit(1);
   }
   printDeploymentGasPreflight(preflight);
+  if (isMainnetDeployProfile(input.networkProfile)) {
+    p4.log.warn(
+      "Mainnet deploy uses live OKB on X Layer (chain 196). Confirm the operator wallet is funded on mainnet."
+    );
+  }
   if (preflight.estimate.status === "unavailable") {
     p4.cancel("Gas estimate unavailable. Try again later.");
     process.exit(1);
@@ -796,7 +847,7 @@ async function ensureProjectLink(client, options) {
   });
   const link = {
     projectId: created.projectId,
-    defaultNetwork: "operator-testnet-1952",
+    defaultNetwork: CLI_DEPLOY_NETWORK_TESTNET,
     ...orgSlug2 ? { orgSlug: orgSlug2 } : {}
   };
   saveProjectLink(link, cwd);
@@ -1195,7 +1246,6 @@ function formatDeploymentWhen(createdAt, now = /* @__PURE__ */ new Date()) {
 }
 
 // src/commands/deploy.ts
-var DEPLOY_NETWORK_PROFILE = "operator-testnet-1952";
 var deployCommand = defineCommand({
   meta: {
     name: "deploy",
@@ -1207,10 +1257,18 @@ var deployCommand = defineCommand({
       type: "boolean",
       description: "Stream build logs in the terminal",
       default: false
+    },
+    prod: {
+      type: "boolean",
+      description: "Publish on X Layer mainnet (chain 196, live OKB). Default: testnet (1952).",
+      default: false
     }
   },
   async run({ args }) {
-    p7.intro("Deploy");
+    const useProd = Boolean(args.prod);
+    p7.intro(
+      useProd ? `Deploy \u2014 ${networkProfileLabel("operator-mainnet-196")}` : "Deploy"
+    );
     let client;
     let webUrl;
     let orgSlug2;
@@ -1220,6 +1278,7 @@ var deployCommand = defineCommand({
     let project;
     let previousTopId;
     let before;
+    let networkProfile;
     try {
       ({
         client,
@@ -1230,7 +1289,8 @@ var deployCommand = defineCommand({
         link,
         project,
         previousTopId,
-        before
+        before,
+        networkProfile
       } = await (async () => {
         const ctx = await resolveTapehostContext({
           orgSlug: resolveOrgSlugForProjectCommands(args)
@@ -1243,14 +1303,20 @@ var deployCommand = defineCommand({
           resolvedLink.projectId,
           ctx.orgSlug
         );
+        const resolvedNetworkProfile = resolveDeployNetworkProfile({
+          prod: useProd,
+          linkDefaultNetwork: resolvedLink.defaultNetwork
+        });
         const resolvedProject = await ctx.client.project.one.query({
           projectId: resolvedLink.projectId
         });
         const networks = await ctx.client.deployment.listDeploymentNetworks.query();
         if (!networks.some(
-          (n) => n.networkProfile === DEPLOY_NETWORK_PROFILE
+          (n) => n.networkProfile === resolvedNetworkProfile
         )) {
-          throw new Error("Testnet deploy is not available on this host.");
+          throw new Error(
+            deployNetworkUnavailableMessage(resolvedNetworkProfile)
+          );
         }
         const deploymentHistory = await ctx.client.deployment.allByProject.query({
           projectId: resolvedLink.projectId
@@ -1260,7 +1326,8 @@ var deployCommand = defineCommand({
           link: resolvedLink,
           project: resolvedProject,
           previousTopId: deploymentHistory[0]?.deploymentId ?? null,
-          before: deploymentHistory
+          before: deploymentHistory,
+          networkProfile: resolvedNetworkProfile
         };
       })());
     } catch (error) {
@@ -1276,10 +1343,15 @@ var deployCommand = defineCommand({
       p7.cancel(error instanceof Error ? error.message : "Prepare failed");
       process.exit(1);
     }
+    if (isMainnetDeployProfile(networkProfile)) {
+      p7.log.message(
+        `Network: ${networkProfileLabel(networkProfile)} (live OKB)`
+      );
+    }
     const useCliSource = project.sourceType === "cli";
     const { gasPreflightAck } = await runDeployGasPreflight(client, {
       projectId: link.projectId,
-      networkProfile: DEPLOY_NETWORK_PROFILE,
+      networkProfile,
       webUrl
     });
     const useRedeploy = !useCliSource && before.some((d) => d.status === "done");
@@ -1288,7 +1360,7 @@ var deployCommand = defineCommand({
       deploymentId = await withSpinner("Uploading and queueing\u2026", async () => {
         const reserved = await client.project.reserveCliDeploy.mutate({
           projectId: link.projectId,
-          networkProfile: DEPLOY_NETWORK_PROFILE,
+          networkProfile,
           gasPreflightAck
         });
         const id = reserved.deploymentId;
@@ -1303,7 +1375,7 @@ var deployCommand = defineCommand({
             projectId: link.projectId,
             deploymentId: id,
             gasPreflightAck,
-            networkProfile: DEPLOY_NETWORK_PROFILE
+            networkProfile
           });
         } finally {
           fs4.unlink(zipPath, () => void 0);
@@ -1315,13 +1387,13 @@ var deployCommand = defineCommand({
         if (useRedeploy) {
           await client.project.redeploy.mutate({
             projectId: link.projectId,
-            networkProfile: DEPLOY_NETWORK_PROFILE,
+            networkProfile,
             gasPreflightAck
           });
         } else {
           await client.project.deploy.mutate({
             projectId: link.projectId,
-            networkProfile: DEPLOY_NETWORK_PROFILE,
+            networkProfile,
             gasPreflightAck
           });
         }
@@ -1677,7 +1749,7 @@ ${connect.installUrl}`);
     });
     saveProjectLink({
       projectId,
-      defaultNetwork: "operator-testnet-1952",
+      defaultNetwork: CLI_DEPLOY_NETWORK_TESTNET,
       orgSlug: orgSlug2
     });
     spinner6.stop("Project created");
@@ -1816,7 +1888,7 @@ async function linkProject(client, projectId, existing, orgSlug2) {
   );
   const link = {
     projectId: trimmed,
-    defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
+    defaultNetwork: existing?.defaultNetwork ?? CLI_DEPLOY_NETWORK_TESTNET,
     orgSlug: orgSlug2
   };
   saveProjectLink(link);
@@ -1933,7 +2005,7 @@ var linkCommand = defineCommand5({
     if (match) {
       const link = {
         projectId: match.projectId,
-        defaultNetwork: existing?.defaultNetwork ?? "operator-testnet-1952",
+        defaultNetwork: existing?.defaultNetwork ?? CLI_DEPLOY_NETWORK_TESTNET,
         orgSlug: orgSlug2
       };
       saveProjectLink(link);

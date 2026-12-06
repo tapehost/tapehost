@@ -6,6 +6,10 @@ import {
   defaultWebUrl,
   isMonorepoDevCli,
 } from "./defaults";
+import {
+  normalizeCliDeployNetworkProfile,
+  type CliDeployNetworkProfile,
+} from "./deploy-network";
 
 export type CliSession = {
   apiUrl: string;
@@ -27,11 +31,9 @@ type LegacyCredentialsFileV2 = {
   profiles: Record<string, CliSession>;
 };
 
-const PROJECT_LINK_DEFAULT_NETWORK = "operator-testnet-1952" as const;
-
 export type ProjectLink = {
   projectId: string;
-  defaultNetwork?: typeof PROJECT_LINK_DEFAULT_NETWORK;
+  defaultNetwork?: CliDeployNetworkProfile;
   /** Org slug when linked; used when --org / TAPEHOST_ORG are unset. */
   orgSlug?: string;
 };
@@ -171,17 +173,8 @@ export function readProjectLinkFile(
 
 function normalizeProjectLinkDefaultNetwork(
   value: string | undefined,
-): typeof PROJECT_LINK_DEFAULT_NETWORK | undefined {
-  const raw = value?.trim();
-  if (!raw || raw === "operator-mainnet-196" || raw === "operator-mainnet-fork") {
-    return raw === "operator-mainnet-196" || raw === "operator-mainnet-fork"
-      ? PROJECT_LINK_DEFAULT_NETWORK
-      : undefined;
-  }
-  if (raw === PROJECT_LINK_DEFAULT_NETWORK) {
-    return PROJECT_LINK_DEFAULT_NETWORK;
-  }
-  return undefined;
+): CliDeployNetworkProfile | undefined {
+  return normalizeCliDeployNetworkProfile(value);
 }
 
 export function loadProjectLink(cwd = process.cwd()): ProjectLink | null {
