@@ -8,7 +8,19 @@ A deployment builds your project source and publishes the result to DeWEB. For G
 
 ## Before you deploy
 
-Your [operator must be funded](/going-live#operator-funding) with enough OKB to cover on-chain publish steps. The dashboard shows a warning when balance is low.
+Your [operator must be funded](/going-live#operator-funding) with enough OKB to cover on-chain publish steps on the network you pick. The dashboard shows a warning when balance is low.
+
+<TestnetOnly>
+
+**Default network:** X Layer testnet (`operator-testnet-1952`). Testnet mirrors mainnet fees and publish steps.
+
+</TestnetOnly>
+
+<MainnetOnly>
+
+**Mainnet deploys:** choose **X Layer Mainnet** in the network picker when you deploy, or use `tapehost deploy --prod` from the [CLI](/). Operator OKB must be on chain **196**.
+
+</MainnetOnly>
 
 ## Auto deploy
 
