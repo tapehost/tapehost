@@ -13,6 +13,10 @@ import {
 	printDeploymentGasPreflight,
 } from "./print-gas-preflight";
 import type { TapehostClient } from "./trpc";
+import {
+	type CliDeployNetworkProfile,
+	isMainnetDeployProfile,
+} from "./deploy-network";
 
 export type DeployGasPreflightOutcome = {
 	preflight: DeploymentGasPreflightResult;
@@ -23,7 +27,7 @@ export async function runDeployGasPreflight(
 	client: TapehostClient,
 	input: {
 		projectId: string;
-		networkProfile: "operator-testnet-1952";
+		networkProfile: CliDeployNetworkProfile;
 		webUrl?: string;
 	},
 ): Promise<DeployGasPreflightOutcome> {
@@ -43,6 +47,12 @@ export async function runDeployGasPreflight(
 	}
 
 	printDeploymentGasPreflight(preflight);
+
+	if (isMainnetDeployProfile(input.networkProfile)) {
+		p.log.warn(
+			"Mainnet deploy uses live OKB on X Layer (chain 196). Confirm the operator wallet is funded on mainnet.",
+		);
+	}
 
 	if (preflight.estimate.status === "unavailable") {
 		p.cancel("Gas estimate unavailable. Try again later.");

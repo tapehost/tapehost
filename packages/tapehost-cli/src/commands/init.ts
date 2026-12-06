@@ -10,6 +10,7 @@ import {
 } from "../lib/org-context";
 import { handleNotSignedIn } from "../lib/cli-auth";
 import { handleUnauthorizedError } from "../lib/cli-request-error";
+import { CLI_DEPLOY_NETWORK_TESTNET } from "../lib/deploy-network";
 
 export const initCommand = defineCommand({
 	meta: {
@@ -156,7 +157,7 @@ export const initCommand = defineCommand({
 
 		saveProjectLink({
 			projectId,
-			defaultNetwork: "operator-testnet-1952",
+			defaultNetwork: CLI_DEPLOY_NETWORK_TESTNET,
 			orgSlug,
 		});
 

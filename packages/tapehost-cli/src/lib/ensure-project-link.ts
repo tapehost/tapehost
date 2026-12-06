@@ -6,6 +6,7 @@ import {
 	type ProjectLink,
 } from "./config";
 import type { TapehostClient } from "./trpc";
+import { CLI_DEPLOY_NETWORK_TESTNET } from "./deploy-network";
 
 function isStaleProjectLinkError(error: unknown): boolean {
 	if (!(error instanceof Error)) {
@@ -49,7 +50,7 @@ export async function ensureProjectLink(
 	});
 	const link: ProjectLink = {
 		projectId: created.projectId,
-		defaultNetwork: "operator-testnet-1952",
+		defaultNetwork: CLI_DEPLOY_NETWORK_TESTNET,
 		...(orgSlug ? { orgSlug } : {}),
 	};
 	saveProjectLink(link, cwd);
