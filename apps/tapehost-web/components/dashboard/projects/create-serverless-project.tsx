@@ -1,6 +1,6 @@
 import { VALID_BRANCH_REGEX } from "@tapehost/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ArrowLeft, CheckIcon, ChevronsUpDown, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckIcon, ChevronsUpDown, Loader2, Unlink } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AddGithubProvider } from "@/components/dashboard/settings/git/github/add-github-provider";
+import { DialogAction } from "@/components/shared/dialog-action";
 import { GithubIcon } from "@/components/icons/data-tools-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -97,6 +98,7 @@ export const CreateServerlessProject = () => {
 		api.github.githubProviders.useQuery();
 	const { data: platformGithub } = api.github.platformGithub.useQuery();
 	const connectPlatform = api.github.connectPlatformGithub.useMutation();
+	const removeGitProvider = api.gitProvider.remove.useMutation();
 
 	const accountDisplayName = useMemo(() => {
 		const counts = new Map<string, number>();
@@ -156,6 +158,32 @@ export const CreateServerlessProject = () => {
 	const owner = form.watch("owner");
 	const repo = form.watch("repo");
 	const branch = form.watch("branch");
+	const selectedProvider = githubProviders?.find((p) => p.githubId === githubId);
+
+	const disconnectGithubAccount = async () => {
+		if (!selectedProvider) return;
+		try {
+			await removeGitProvider.mutateAsync({
+				gitProviderId: selectedProvider.gitProvider.gitProviderId,
+			});
+			form.setValue("githubId", "");
+			form.setValue("owner", "");
+			form.setValue("repo", "");
+			form.setValue("branch", "");
+			await Promise.all([
+				utils.github.githubProviders.invalidate(),
+				utils.github.platformGithub.invalidate(),
+				utils.gitProvider.getAll.invalidate(),
+			]);
+			toast.success("GitHub account disconnected");
+		} catch (err) {
+			toast.error(
+				err instanceof Error
+					? err.message
+					: "Failed to disconnect GitHub account",
+			);
+		}
+	};
 
 	const { data: repositories, isPending: reposLoading } =
 		api.github.getGithubRepositories.useQuery(
@@ -301,7 +329,31 @@ export const CreateServerlessProject = () => {
 								name="githubId"
 								render={({ field }) => (
 									<FormItem className="lg:col-span-1">
-										<FormLabel>GitHub account</FormLabel>
+										<div className="flex items-center justify-between gap-2">
+											<FormLabel>GitHub account</FormLabel>
+											{selectedProvider ? (
+												<DialogAction
+													title="Disconnect GitHub account"
+													description={`Disconnect ${accountDisplayName(selectedProvider)} from this organization? You can reconnect it anytime.`}
+													confirmLabel="Disconnect"
+													disabled={removeGitProvider.isPending}
+													onClick={() => void disconnectGithubAccount()}
+												>
+													<button
+														type="button"
+														disabled={removeGitProvider.isPending}
+														className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+													>
+														{removeGitProvider.isPending ? (
+															<Loader2 className="size-3 animate-spin" />
+														) : (
+															<Unlink className="size-3" />
+														)}
+														Disconnect
+													</button>
+												</DialogAction>
+											) : null}
+										</div>
 										<Select
 											open={accountSelectOpen}
 											onOpenChange={setAccountSelectOpen}

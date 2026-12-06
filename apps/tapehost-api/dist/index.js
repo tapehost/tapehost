@@ -138,6 +138,46 @@ var init_operator_wallet = __esm({
   }
 });
 
+// ../../config/addresses.mainnet-fork.json
+var addresses_mainnet_fork_default;
+var init_addresses_mainnet_fork = __esm({
+  "../../config/addresses.mainnet-fork.json"() {
+    addresses_mainnet_fork_default = {
+      description: "TapeKit L2 pins on live X Layer mainnet (196). Not used on public testnet 1952 harness.",
+      source: "TapeOutProtocol/TapeKit kernel/src/config.js L2_CONTRACTS",
+      factory: "0x1f09daefa827f02cbb40967cc91b259763760761",
+      opener: "0x536add8f30f03b69f6fbF29d425A816A0dC50106",
+      siteRegistry: "0xd6efb7adcc9c83dc4924ad56f6a8e4e969b9adb6",
+      domainBinding: "0x68809fd2fb343aa57d0aeb7f33defe477c9666f9",
+      deWebHubProxy: "0xe61A9C7213a6Aa616C246a2B569e555B417b25ee",
+      create2Deployer: "0x4e59b44847b379c58990000000000000000000000",
+      multicall3: "0xcA11bde05977b3631167028862bE2a173976CA11",
+      processor: "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
+      transistors: "0x8e71FC45ff47E5a7bA1ad2960793ebAdD2739D9e"
+    };
+  }
+});
+
+// ../testnet-contracts/config/addresses.testnet.json
+var addresses_testnet_default;
+var init_addresses_testnet = __esm({
+  "../testnet-contracts/config/addresses.testnet.json"() {
+    addresses_testnet_default = {
+      deploymentMode: "tapekit-l2-parity-1952",
+      chainId: 1952,
+      factory: "0x8133c580539fb606aa3d30766a04755ad47ad041",
+      opener: "0x74b13fc9e985a444e516154f1ff22f87036e59ef",
+      siteRegistry: "0x6b1691d75b0fe4068a3a197e12562bf45d410bea",
+      domainBinding: "0x61275cfbb5b347649da3d994a84e9b28d365c702",
+      processor: "0x403966a055ddafa0a6feaf43c2d0eb7d12036e8b",
+      transistors: "0xfb211b3f1b7df3fdc748d91baba494b8446cb8e0",
+      deployer: "0x74F548d6d654274682933cB896394Bbb855d22E5",
+      deployedAt: "/Users/ugochukwu/Desktop/projects/tapehost/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
+      description: "TapeKit L2 fee-parity DeWEB stack on X Layer testnet 1952 (operator publish matches mainnet steps)."
+    };
+  }
+});
+
 // server/runtime/serverless.ts
 var serverless_exports = {};
 __export(serverless_exports, {
@@ -16486,6 +16526,43 @@ var init_db = __esm({
   }
 });
 
+// server/constants/tapehost-public-urls.ts
+function trimOrigin(url) {
+  if (!url?.trim()) {
+    return "";
+  }
+  return url.trim().replace(/\/+$/, "");
+}
+function joinPath(origin, path25) {
+  const segment = path25.startsWith("/") ? path25 : `/${path25}`;
+  return `${origin}${segment}`;
+}
+function webUrl(path25) {
+  return joinPath(TAPEHOST_ORIGINS.web, path25);
+}
+function webAsset(path25) {
+  return webUrl(path25);
+}
+function resolvePublicWebOrigin(env = process.env) {
+  return trimOrigin(env.TAPEHOST_PUBLIC_URL) || trimOrigin(env.BETTER_AUTH_URL) || TAPEHOST_ORIGINS.web;
+}
+var TAPEHOST_ORIGINS, TAPEHOST_WEB_ORIGIN, TAPEHOST_API_ORIGIN, TAPEHOST_BROWSER_ORIGIN, TAPEHOST_DOCS_ORIGIN;
+var init_tapehost_public_urls = __esm({
+  "server/constants/tapehost-public-urls.ts"() {
+    "use strict";
+    TAPEHOST_ORIGINS = {
+      web: "https://tapehost.com",
+      api: "https://api.tapehost.com",
+      browser: "https://browser.tapehost.com",
+      docs: "https://docs.tapehost.com"
+    };
+    TAPEHOST_WEB_ORIGIN = TAPEHOST_ORIGINS.web;
+    TAPEHOST_API_ORIGIN = TAPEHOST_ORIGINS.api;
+    TAPEHOST_BROWSER_ORIGIN = TAPEHOST_ORIGINS.browser;
+    TAPEHOST_DOCS_ORIGIN = TAPEHOST_ORIGINS.docs;
+  }
+});
+
 // server/services/web-server-settings.ts
 import { and as and2, eq as eq2, isNull, or } from "drizzle-orm";
 var getWebServerSettings, updateWebServerSettings, releaseWebServerAgent;
@@ -16529,6 +16606,7 @@ var findUserById, findOrganizationById, getUserByToken, removeUserById, getTapeh
 var init_admin = __esm({
   "server/services/admin.ts"() {
     "use strict";
+    init_tapehost_public_urls();
     init_db();
     init_schema2();
     init_constants();
@@ -16599,7 +16677,7 @@ var init_admin = __esm({
     };
     getTapehostUrl = async () => {
       if (IS_CLOUD) {
-        return "https://app.tapehost.com";
+        return TAPEHOST_WEB_ORIGIN;
       }
       const settings = await getWebServerSettings();
       if (settings?.host) {
@@ -16920,7 +16998,7 @@ function formatContactDataForHubSpot(contactData, hutk) {
       }
     ],
     context: {
-      pageUri: "https://app.tapehost.com/register",
+      pageUri: webUrl("/register"),
       pageName: "Sign Up"
     }
   };
@@ -16999,6 +17077,7 @@ async function deleteHubSpotContactByEmail(email3, accessToken = process.env.HUB
 var init_hubspot = __esm({
   "server/utils/tracking/hubspot.ts"() {
     "use strict";
+    init_tapehost_public_urls();
   }
 });
 
@@ -17168,6 +17247,7 @@ var init_account_deletion_code = __esm({
   "server/emails/emails/account-deletion-code.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
     AccountDeletionCodeTemplate = ({
       userName = "User",
       code = "123456",
@@ -17177,7 +17257,7 @@ var init_account_deletion_code = __esm({
       return /* @__PURE__ */ React.createElement(Html, null, /* @__PURE__ */ React.createElement(Head, null), /* @__PURE__ */ React.createElement(Preview, null, previewText), /* @__PURE__ */ React.createElement(Tailwind, { config: emailTailwindConfig }, /* @__PURE__ */ React.createElement(Body, { className: "bg-[#f4f4f5] my-auto mx-auto font-sans" }, /* @__PURE__ */ React.createElement(Container, { className: "my-[40px] mx-auto max-w-[520px]" }, /* @__PURE__ */ React.createElement(Section, { className: "bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center" }, /* @__PURE__ */ React.createElement(
         Img,
         {
-          src: "https://app.tapehost.com/logo.png",
+          src: webAsset("/logo.png"),
           width: "190",
           height: "120",
           alt: "Tapehost",
@@ -17217,15 +17297,16 @@ var init_verify_email = __esm({
   "server/emails/emails/verify-email.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
     VerifyEmailTemplate = ({
       userName = "User",
-      verificationUrl = "https://app.tapehost.com/verify"
+      verificationUrl = webUrl("/verify")
     }) => {
       const previewText = "Verify your email address to get started with Tapehost";
       return /* @__PURE__ */ React2.createElement(Html2, null, /* @__PURE__ */ React2.createElement(Head2, null), /* @__PURE__ */ React2.createElement(Preview2, null, previewText), /* @__PURE__ */ React2.createElement(Tailwind2, { config: emailTailwindConfig }, /* @__PURE__ */ React2.createElement(Body2, { className: "bg-[#f4f4f5] my-auto mx-auto font-sans" }, /* @__PURE__ */ React2.createElement(Container2, { className: "my-[40px] mx-auto max-w-[520px]" }, /* @__PURE__ */ React2.createElement(Section2, { className: "bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center" }, /* @__PURE__ */ React2.createElement(
         Img2,
         {
-          src: "https://app.tapehost.com/logo.png",
+          src: webAsset("/logo.png"),
           width: "190",
           height: "120",
           alt: "Tapehost",
@@ -28107,6 +28188,7 @@ var init_build_failed = __esm({
   "server/emails/emails/build-failed.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
     BuildFailedEmail = ({
       projectName = "tapehost",
       applicationName = "frontend",
@@ -28119,7 +28201,7 @@ var init_build_failed = __esm({
       return /* @__PURE__ */ React.createElement(Html3, null, /* @__PURE__ */ React.createElement(Head3, null), /* @__PURE__ */ React.createElement(Preview3, null, previewText), /* @__PURE__ */ React.createElement(Tailwind3, { config: emailTailwindConfig }, /* @__PURE__ */ React.createElement(Body3, { className: "bg-white my-auto mx-auto font-sans px-2" }, /* @__PURE__ */ React.createElement(Container3, { className: "border border-solid border-[#eaeaea] rounded-lg my-[40px] mx-auto p-[20px] max-w-[465px]" }, /* @__PURE__ */ React.createElement(Section3, { className: "mt-[32px]" }, /* @__PURE__ */ React.createElement(
         Img3,
         {
-          src: "https://app.tapehost.com/logo-light.png",
+          src: webAsset("/logo-light.png"),
           width: "100",
           height: "50",
           alt: "Tapehost",
@@ -28608,6 +28690,7 @@ var init_build_success = __esm({
   "server/emails/emails/build-success.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
     BuildSuccessEmail = ({
       projectName = "tapehost",
       applicationName = "frontend",
@@ -28620,7 +28703,7 @@ var init_build_success = __esm({
       return /* @__PURE__ */ React.createElement(Html4, null, /* @__PURE__ */ React.createElement(Head4, null), /* @__PURE__ */ React.createElement(Preview4, null, previewText), /* @__PURE__ */ React.createElement(Tailwind4, { config: emailTailwindConfig }, /* @__PURE__ */ React.createElement(Body4, { className: "bg-white my-auto mx-auto font-sans px-2" }, /* @__PURE__ */ React.createElement(Container4, { className: "border border-solid border-[#eaeaea] rounded-lg my-[40px] mx-auto p-[20px] max-w-[465px]" }, /* @__PURE__ */ React.createElement(Section4, { className: "mt-[32px]" }, /* @__PURE__ */ React.createElement(
         Img4,
         {
-          src: "https://app.tapehost.com/logo-light.png",
+          src: webAsset("/logo-light.png"),
           width: "100",
           height: "50",
           alt: "Tapehost",
@@ -31416,13 +31499,13 @@ echo "Initializing backup
     };
     findDeploymentByLogPath = async (logPath) => {
       return db.query.deployments.findFirst({
-        where: (fields, { eq: eq158 }) => eq158(fields.logPath, logPath),
+        where: (fields, { eq: eq159 }) => eq159(fields.logPath, logPath),
         ...deploymentOwnerQuery
       });
     };
     findDeploymentOwnerById = async (deploymentId) => {
       return db.query.deployments.findFirst({
-        where: (fields, { eq: eq158 }) => eq158(fields.deploymentId, deploymentId),
+        where: (fields, { eq: eq159 }) => eq159(fields.deploymentId, deploymentId),
         ...deploymentOwnerQuery
       });
     };
@@ -34339,7 +34422,7 @@ var init_load_build_manifest = __esm({
 });
 
 // ../../packages/server/src/lib/operator-publishing/tapekit-addresses.ts
-import { readFileSync as readFileSync7, existsSync as existsSync6 } from "node:fs";
+import { existsSync as existsSync6, readFileSync as readFileSync7 } from "node:fs";
 import path18 from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 function defaultRepoRoot2() {
@@ -34352,12 +34435,7 @@ function defaultRepoRoot2() {
     "../../../../../"
   );
 }
-function loadJson(repoRoot2, rel) {
-  const file = path18.join(repoRoot2, rel);
-  if (!existsSync6(file)) {
-    return null;
-  }
-  const raw = JSON.parse(readFileSync7(file, "utf8"));
+function parsePins(raw) {
   if (!raw.factory || !raw.opener || !raw.siteRegistry || !raw.domainBinding || !raw.processor) {
     return null;
   }
@@ -34370,12 +34448,29 @@ function loadJson(repoRoot2, rel) {
     transistors: raw.transistors
   };
 }
-function resolveTapekitAddressesForProfile(profile, repoRoot2 = defaultRepoRoot2()) {
+function loadJson(repoRoot2, rel) {
+  const file = path18.join(repoRoot2, rel);
+  if (!existsSync6(file)) {
+    return null;
+  }
+  const raw = JSON.parse(readFileSync7(file, "utf8"));
+  return parsePins(raw);
+}
+function bundledPinsForProfile(profile) {
   if (profile === "operator-mainnet-196" || profile === "operator-mainnet-fork") {
-    return loadJson(repoRoot2, MAINNET_PINS);
+    return parsePins(addresses_mainnet_fork_default);
   }
   if (profile === "operator-testnet-1952") {
-    return loadJson(repoRoot2, TESTNET_PINS);
+    return parsePins(addresses_testnet_default);
+  }
+  return null;
+}
+function resolveTapekitAddressesForProfile(profile, repoRoot2 = defaultRepoRoot2()) {
+  if (profile === "operator-mainnet-196" || profile === "operator-mainnet-fork") {
+    return loadJson(repoRoot2, MAINNET_PINS) ?? bundledPinsForProfile(profile);
+  }
+  if (profile === "operator-testnet-1952") {
+    return loadJson(repoRoot2, TESTNET_PINS) ?? bundledPinsForProfile(profile);
   }
   return null;
 }
@@ -34383,6 +34478,8 @@ var MAINNET_PINS, TESTNET_PINS;
 var init_tapekit_addresses = __esm({
   "../../packages/server/src/lib/operator-publishing/tapekit-addresses.ts"() {
     "use strict";
+    init_addresses_mainnet_fork();
+    init_addresses_testnet();
     MAINNET_PINS = "config/addresses.mainnet-fork.json";
     TESTNET_PINS = "apps/testnet-contracts/config/addresses.testnet.json";
   }
@@ -40587,6 +40684,7 @@ var init_database_backup = __esm({
   "server/emails/emails/database-backup.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
   }
 });
 
@@ -40622,6 +40720,7 @@ var init_docker_cleanup = __esm({
   "server/emails/emails/docker-cleanup.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
     DockerCleanupEmail = ({
       message = "Docker cleanup for tapehost",
       date = "2023-05-01T00:00:00.000Z"
@@ -40630,7 +40729,7 @@ var init_docker_cleanup = __esm({
       return /* @__PURE__ */ React.createElement(Html6, null, /* @__PURE__ */ React.createElement(Preview6, null, previewText), /* @__PURE__ */ React.createElement(Tailwind6, { config: emailTailwindConfig }, /* @__PURE__ */ React.createElement(Head6, null), /* @__PURE__ */ React.createElement(Body6, { className: "bg-white my-auto mx-auto font-sans px-2" }, /* @__PURE__ */ React.createElement(Container6, { className: "border border-solid border-[#eaeaea] rounded-lg my-[40px] mx-auto p-[20px] max-w-[465px]" }, /* @__PURE__ */ React.createElement(Section6, { className: "mt-[32px]" }, /* @__PURE__ */ React.createElement(
         Img6,
         {
-          src: "https://app.tapehost.com/logo-light.png",
+          src: webAsset("/logo-light.png"),
           width: "100",
           height: "50",
           alt: "Tapehost",
@@ -41050,6 +41149,7 @@ var init_tapehost_backup = __esm({
   "server/emails/emails/tapehost-backup.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
   }
 });
 
@@ -41463,6 +41563,7 @@ var init_tapehost_restart = __esm({
   "server/emails/emails/tapehost-restart.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
   }
 });
 
@@ -41497,6 +41598,7 @@ var init_server_threshold = __esm({
   "server/emails/emails/server-threshold.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
   }
 });
 
@@ -41705,6 +41807,7 @@ var init_volume_backup = __esm({
   "server/emails/emails/volume-backup.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
   }
 });
 
@@ -41772,7 +41875,6 @@ var init_should_deploy = __esm({
 // server/index.ts
 var init_server4 = __esm({
   "server/index.ts"() {
-    "use strict";
     init_random_password();
     init_constants();
     init_serverless();
@@ -42301,7 +42403,7 @@ async function pollCliDevice(code) {
     return { status: "pending" };
   }
   const apiUrl = resolveTapehostApiUrl();
-  const webUrl = process.env.TAPEHOST_PUBLIC_WEB_URL?.trim() || process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || "http://localhost:5173";
+  const webUrl15 = process.env.TAPEHOST_PUBLIC_WEB_URL?.trim() || process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || "http://localhost:5173";
   if (!row.consumedAt) {
     await db.update(cliDeviceAuth).set({
       consumedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -42312,7 +42414,7 @@ async function pollCliDevice(code) {
     status: "completed",
     apiKey: row.apiKey,
     apiUrl: apiUrl.replace(/\/$/, ""),
-    webUrl: webUrl.replace(/\/$/, "")
+    webUrl: webUrl15.replace(/\/$/, "")
   };
 }
 async function confirmCliDevice(code, userId, organizationId) {
@@ -42827,6 +42929,24 @@ var init_tailwind_config2 = __esm({
   }
 });
 
+// ../../packages/server/src/constants/tapehost-public-urls.ts
+var TAPEHOST_ORIGINS2, TAPEHOST_WEB_ORIGIN2, TAPEHOST_API_ORIGIN2, TAPEHOST_BROWSER_ORIGIN2, TAPEHOST_DOCS_ORIGIN2;
+var init_tapehost_public_urls2 = __esm({
+  "../../packages/server/src/constants/tapehost-public-urls.ts"() {
+    "use strict";
+    TAPEHOST_ORIGINS2 = {
+      web: "https://tapehost.com",
+      api: "https://api.tapehost.com",
+      browser: "https://browser.tapehost.com",
+      docs: "https://docs.tapehost.com"
+    };
+    TAPEHOST_WEB_ORIGIN2 = TAPEHOST_ORIGINS2.web;
+    TAPEHOST_API_ORIGIN2 = TAPEHOST_ORIGINS2.api;
+    TAPEHOST_BROWSER_ORIGIN2 = TAPEHOST_ORIGINS2.browser;
+    TAPEHOST_DOCS_ORIGIN2 = TAPEHOST_ORIGINS2.docs;
+  }
+});
+
 // ../../packages/server/src/emails/emails/build-failed.tsx
 import {
   Body as Body11,
@@ -42846,6 +42966,7 @@ var init_build_failed2 = __esm({
   "../../packages/server/src/emails/emails/build-failed.tsx"() {
     "use strict";
     init_tailwind_config2();
+    init_tapehost_public_urls2();
   }
 });
 
@@ -42902,6 +43023,7 @@ var init_build_success3 = __esm({
   "../../packages/server/src/emails/emails/build-success.tsx"() {
     "use strict";
     init_tailwind_config2();
+    init_tapehost_public_urls2();
   }
 });
 
@@ -43169,6 +43291,7 @@ var TRUSTED_ORIGINS_CACHE_TTL_MS2;
 var init_admin3 = __esm({
   "../../packages/server/src/services/admin.ts"() {
     "use strict";
+    init_tapehost_public_urls2();
     init_db2();
     init_schema();
     init_constants3();
@@ -44771,12 +44894,11 @@ function tapeViewerUrlForContainer(container, snap, base) {
   const prefix = tapeViewerPathPrefix(snap);
   return joinTapeViewerPath(root, prefix, c);
 }
-var DEFAULT_TAPE_VIEWER_BASE, TESTNET_VIEWER_PATH_PREFIX;
+var TESTNET_VIEWER_PATH_PREFIX;
 var init_tape_viewer_url = __esm({
   "../../packages/server/src/lib/deweb-publish/tape-viewer-url.ts"() {
     "use strict";
     init_network5();
-    DEFAULT_TAPE_VIEWER_BASE = "/apps/deweb-viewer/web/testnet-viewer/index.html";
     TESTNET_VIEWER_PATH_PREFIX = "/testnet";
   }
 });
@@ -44788,7 +44910,7 @@ function buildDeploymentTapeAccess(deploymentId, raw, options = {}) {
     return null;
   }
   const networkProfile = resolveDeWebNetworkProfile(snap);
-  const base = options.tapeLinkBase ?? options.tapeViewerBase ?? process.env.TAPEHOST_TAPE_LINK_BASE?.trim() ?? "";
+  const base = options.tapeLinkBase ?? options.tapeViewerBase ?? process.env.TAPEHOST_TAPE_LINK_BASE?.trim() ?? process.env.TAPEHOST_TAPE_LINK_BASE_URL?.trim() ?? "";
   const binding = snap.tapeBinding;
   const tapeUrlReady = isTapeUrlReadyForNetwork(networkProfile, snap);
   const tapeName = binding?.tapeName ?? null;
@@ -44832,7 +44954,6 @@ var init_tape_access = __esm({
 // server/lib/deweb-publish/tape-access.ts
 var tape_access_exports = {};
 __export(tape_access_exports, {
-  DEFAULT_TAPE_VIEWER_BASE: () => DEFAULT_TAPE_VIEWER_BASE,
   buildDeploymentTapeAccess: () => buildDeploymentTapeAccess,
   tapeViewerUrlForContainer: () => tapeViewerUrlForContainer,
   tapeViewerUrlForName: () => tapeViewerUrlForName
@@ -47065,8 +47186,8 @@ async function insertOrganizationInvitation(input) {
     inviterId: input.inviterId
   }).returning();
   if (IS_CLOUD && created) {
-    const appOrigin = (process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || (process.env.NODE_ENV === "development" ? "http://localhost:5173" : "https://app.tapehost.com")).replace(/\/$/, "");
-    const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
+    const appOrigin = process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || (process.env.NODE_ENV === "development" ? "http://localhost:5173" : resolvePublicWebOrigin(process.env));
+    const inviteLink = `${appOrigin.replace(/\/$/, "")}/invitation?token=${created.id}`;
     await sendInvitationEmail({
       email: email3,
       inviteLink,
@@ -47081,6 +47202,7 @@ var organizationSlugSchema, memberHasOwnerRole, isOrganizationOwnerForUser, memb
 var init_organization2 = __esm({
   "server/api/routers/organization.ts"() {
     "use strict";
+    init_tapehost_public_urls();
     init_db();
     init_server4();
     init_organization_owner_notify();
@@ -47489,8 +47611,8 @@ var init_organization2 = __esm({
           inviterId: ctx.user.id
         }).returning();
         if (IS_CLOUD && created) {
-          const appOrigin = (process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || (process.env.NODE_ENV === "development" ? "http://localhost:5173" : "https://app.tapehost.com")).replace(/\/$/, "");
-          const inviteLink = `${appOrigin}/invitation?token=${created.id}`;
+          const appOrigin = process.env.TAPEHOST_PUBLIC_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || (process.env.NODE_ENV === "development" ? "http://localhost:5173" : resolvePublicWebOrigin(process.env));
+          const inviteLink = `${appOrigin.replace(/\/$/, "")}/invitation?token=${created.id}`;
           const org = await db.query.organization.findFirst({
             where: eq132(organization2.id, orgId)
           });
@@ -50382,6 +50504,216 @@ var init_studio_chat_merge = __esm({
   }
 });
 
+// server/services/studio-session.ts
+import { TRPCError as TRPCError100 } from "@trpc/server";
+import { generateObject } from "ai";
+import { and as and64, desc as desc26, eq as eq137, inArray as inArray18 } from "drizzle-orm";
+import { z as z107 } from "zod";
+var assertStudioProject, listStudioSessions, createStudioSession, getStudioSession, createStudioChat, getStudioChat, appendStudioChatMessages, autoNameSchema, autoNameStudio, getStudioSandboxRowOptional;
+var init_studio_session2 = __esm({
+  "server/services/studio-session.ts"() {
+    "use strict";
+    init_db();
+    init_schema2();
+    init_project4();
+    init_studio_chat();
+    init_studio_session();
+    init_studio_vercel_sandbox();
+    init_config();
+    init_openrouter();
+    init_studio_chat_merge();
+    assertStudioProject = async (projectId, organizationId) => {
+      const project = await findProjectById(projectId);
+      if (!organizationId?.trim()) {
+        throw new TRPCError100({
+          code: "PRECONDITION_FAILED",
+          message: "Active organization required"
+        });
+      }
+      assertUserCanAccessProject(project, organizationId);
+      if (project.sourceType !== "studio") {
+        throw new TRPCError100({
+          code: "PRECONDITION_FAILED",
+          message: "Not a Studio project"
+        });
+      }
+      const [row] = await db.select().from(studioSession).where(eq137(studioSession.projectId, projectId)).limit(1);
+      if (!row) {
+        throw new TRPCError100({
+          code: "NOT_FOUND",
+          message: "Studio session not found"
+        });
+      }
+      return { project, session: row };
+    };
+    listStudioSessions = async (scope) => {
+      const rows = await db.select({
+        projectId: studioSession.projectId,
+        name: projects.name,
+        createdAt: studioSession.createdAt,
+        previewUrl: studioVercelSandbox.previewUrl,
+        sandboxStatus: studioVercelSandbox.status
+      }).from(studioSession).innerJoin(projects, eq137(projects.projectId, studioSession.projectId)).leftJoin(
+        studioVercelSandbox,
+        eq137(studioVercelSandbox.projectId, studioSession.projectId)
+      ).where(
+        and64(
+          eq137(studioSession.organizationId, scope.organizationId),
+          eq137(studioSession.createdByUserId, scope.ownerUserId)
+        )
+      ).orderBy(desc26(studioSession.createdAt));
+      const projectIds = rows.map((r) => r.projectId);
+      const chatRows = projectIds.length ? await db.select({
+        id: studioChat.id,
+        projectId: studioChat.projectId,
+        title: studioChat.title,
+        updatedAt: studioChat.updatedAt
+      }).from(studioChat).where(inArray18(studioChat.projectId, projectIds)).orderBy(desc26(studioChat.updatedAt)) : [];
+      const chatsByProject = /* @__PURE__ */ new Map();
+      for (const chat of chatRows) {
+        const list = chatsByProject.get(chat.projectId) ?? [];
+        list.push({
+          id: chat.id,
+          title: chat.title,
+          updatedAt: chat.updatedAt
+        });
+        chatsByProject.set(chat.projectId, list);
+      }
+      return rows.map((row) => ({
+        projectId: row.projectId,
+        name: row.name,
+        createdAt: row.createdAt,
+        previewUrl: row.sandboxStatus === "running" ? row.previewUrl ?? null : null,
+        chats: chatsByProject.get(row.projectId) ?? []
+      }));
+    };
+    createStudioSession = async (scope, input) => {
+      const name = input.name?.trim() || "Untitled site";
+      const { project } = await createProject(
+        {
+          name,
+          description: "Created in Tapehost Studio",
+          sourceType: "studio",
+          buildType: "static"
+        },
+        scope
+      );
+      await db.insert(studioSession).values({
+        projectId: project.projectId,
+        organizationId: scope.organizationId,
+        createdByUserId: scope.ownerUserId
+      });
+      const [initialChat] = await db.insert(studioChat).values({
+        projectId: project.projectId,
+        title: name,
+        messages: []
+      }).returning({ id: studioChat.id, title: studioChat.title });
+      return {
+        projectId: project.projectId,
+        chatId: initialChat.id,
+        name: project.name,
+        previewUrl: null,
+        sandboxId: null
+      };
+    };
+    getStudioSession = async (projectId, organizationId) => {
+      const { project } = await assertStudioProject(projectId, organizationId);
+      const sandbox = await getStudioSandboxRowOptional(projectId);
+      const chats = await db.select({
+        id: studioChat.id,
+        title: studioChat.title,
+        updatedAt: studioChat.updatedAt
+      }).from(studioChat).where(eq137(studioChat.projectId, projectId)).orderBy(desc26(studioChat.updatedAt));
+      return {
+        projectId: project.projectId,
+        name: project.name,
+        previewUrl: sandbox?.status === "running" ? sandbox.previewUrl : null,
+        sandboxId: sandbox?.status === "running" ? sandbox.vercelSandboxId : null,
+        chats
+      };
+    };
+    createStudioChat = async (projectId, organizationId, title) => {
+      await assertStudioProject(projectId, organizationId);
+      const [created] = await db.insert(studioChat).values({
+        projectId,
+        title: title?.trim() || "New chat",
+        messages: []
+      }).returning({
+        id: studioChat.id,
+        projectId: studioChat.projectId,
+        title: studioChat.title,
+        updatedAt: studioChat.updatedAt
+      });
+      return created;
+    };
+    getStudioChat = async (chatId, organizationId) => {
+      const [chat] = await db.select({
+        id: studioChat.id,
+        projectId: studioChat.projectId,
+        title: studioChat.title,
+        messages: studioChat.messages,
+        updatedAt: studioChat.updatedAt
+      }).from(studioChat).where(eq137(studioChat.id, chatId)).limit(1);
+      if (!chat) {
+        throw new TRPCError100({ code: "NOT_FOUND", message: "Chat not found" });
+      }
+      await assertStudioProject(chat.projectId, organizationId);
+      return chat;
+    };
+    appendStudioChatMessages = async (chatId, organizationId, incoming, title) => {
+      await getStudioChat(chatId, organizationId);
+      return db.transaction(async (tx) => {
+        const [chat] = await tx.select({ title: studioChat.title, messages: studioChat.messages }).from(studioChat).where(eq137(studioChat.id, chatId)).for("update");
+        const nextMessages = mergeChatMessages(chat.messages, incoming);
+        const nextTitle = title?.trim() && chat.title === "New chat" ? title.trim() : chat.title;
+        await tx.update(studioChat).set({
+          messages: nextMessages,
+          title: nextTitle,
+          updatedAt: /* @__PURE__ */ new Date()
+        }).where(eq137(studioChat.id, chatId));
+        return { id: chatId, title: nextTitle, messages: nextMessages };
+      });
+    };
+    autoNameSchema = z107.object({
+      projectName: z107.string().min(1).max(48).describe("Short 2-4 word brand or site name in Title Case"),
+      chatTitle: z107.string().min(1).max(64).describe("Concise 3-6 word summary of what the user asked for")
+    });
+    autoNameStudio = async (input) => {
+      await assertStudioProject(input.projectId, input.organizationId);
+      const fallback = input.prompt.trim().slice(0, 48).replace(/\s+/g, " ") || "Untitled site";
+      let projectName = fallback;
+      let chatTitle = fallback;
+      try {
+        const { object } = await generateObject({
+          model: createOpenRouter()(studioModel),
+          schema: autoNameSchema,
+          prompt: `Generate a concise project name and chat title for this web app request.
+
+User request: "${input.prompt.slice(0, 400)}"`
+        });
+        if (object.projectName.trim()) projectName = object.projectName.trim();
+        if (object.chatTitle.trim()) chatTitle = object.chatTitle.trim();
+      } catch (error) {
+        console.warn("[studio] autoName fallback:", error);
+      }
+      if (input.renameProject) {
+        await db.update(projects).set({ name: projectName }).where(eq137(projects.projectId, input.projectId));
+      }
+      await db.update(studioChat).set({ title: chatTitle, updatedAt: /* @__PURE__ */ new Date() }).where(
+        and64(
+          eq137(studioChat.id, input.chatId),
+          eq137(studioChat.projectId, input.projectId)
+        )
+      );
+      return { projectName, chatTitle };
+    };
+    getStudioSandboxRowOptional = async (projectId) => {
+      const [row] = await db.select().from(studioVercelSandbox).where(eq137(studioVercelSandbox.projectId, projectId)).limit(1);
+      return row ?? null;
+    };
+  }
+});
+
 // server/studio/sandbox/vercel-provider.ts
 import { Sandbox } from "@vercel/sandbox";
 var VercelProvider;
@@ -50912,48 +51244,54 @@ var prune_vercel_snapshots_exports = {};
 __export(prune_vercel_snapshots_exports, {
   pickSnapshotIdsToPrune: () => pickSnapshotIdsToPrune,
   pruneVercelSandboxSnapshots: () => pruneVercelSandboxSnapshots,
+  snapshotCreatedAtMs: () => snapshotCreatedAtMs,
   studioVercelSnapshotMaxBytes: () => studioVercelSnapshotMaxBytes
 });
 import { Snapshot } from "@vercel/sandbox";
 async function pruneVercelSandboxSnapshots() {
-  const creds = resolveExplicitCredentials();
-  const maxBytes = studioVercelSnapshotMaxBytes();
-  const rows = [];
-  const listed = await Snapshot.list(creds ?? {});
-  for await (const snap of listed) {
-    if (snap.status !== "created") {
-      continue;
+  try {
+    const creds = resolveExplicitCredentials();
+    const maxBytes = studioVercelSnapshotMaxBytes();
+    const rows = [];
+    const listed = await Snapshot.list(creds ?? {});
+    for await (const snap of listed) {
+      if (snap.status !== "created") {
+        continue;
+      }
+      const sizeBytes = snap.sizeBytes ?? 0;
+      rows.push({
+        id: snap.snapshotId,
+        sizeBytes,
+        createdAt: snapshotCreatedAtMs(snap.createdAt)
+      });
     }
-    const sizeBytes = snap.sizeBytes ?? 0;
-    rows.push({
-      id: snap.snapshotId,
-      sizeBytes,
-      createdAt: snap.createdAt.getTime()
-    });
-  }
-  const ids = pickSnapshotIdsToPrune(rows, maxBytes);
-  let deleted = 0;
-  let freedBytes = 0;
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  for (const id of ids) {
-    const row = byId.get(id);
-    try {
-      const snap = await Snapshot.get({ ...creds ?? {}, snapshotId: id });
-      await snap.delete();
-      deleted += 1;
-      freedBytes += row?.sizeBytes ?? 0;
-    } catch (error) {
-      console.warn("[studio] failed to delete snapshot", id, error);
+    const ids = pickSnapshotIdsToPrune(rows, maxBytes);
+    let deleted = 0;
+    let freedBytes = 0;
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    for (const id of ids) {
+      const row = byId.get(id);
+      try {
+        const snap = await Snapshot.get({ ...creds ?? {}, snapshotId: id });
+        await snap.delete();
+        deleted += 1;
+        freedBytes += row?.sizeBytes ?? 0;
+      } catch (error) {
+        console.warn("[studio] failed to delete snapshot", id, error);
+      }
     }
+    if (deleted > 0) {
+      console.info(
+        `[studio] pruned ${deleted} Vercel snapshot(s), ~${Math.round(freedBytes / GIB)} GiB freed (cap ${Math.round(maxBytes / GIB)} GiB)`
+      );
+    }
+    return { deleted, freedBytes };
+  } catch (error) {
+    console.warn("[studio] snapshot prune skipped:", error);
+    return { deleted: 0, freedBytes: 0 };
   }
-  if (deleted > 0) {
-    console.info(
-      `[studio] pruned ${deleted} Vercel snapshot(s), ~${Math.round(freedBytes / GIB)} GiB freed (cap ${Math.round(maxBytes / GIB)} GiB)`
-    );
-  }
-  return { deleted, freedBytes };
 }
-var GIB, studioVercelSnapshotMaxBytes, pickSnapshotIdsToPrune, resolveExplicitCredentials;
+var GIB, studioVercelSnapshotMaxBytes, snapshotCreatedAtMs, pickSnapshotIdsToPrune, resolveExplicitCredentials;
 var init_prune_vercel_snapshots = __esm({
   "server/studio/sandbox/prune-vercel-snapshots.ts"() {
     "use strict";
@@ -50974,6 +51312,19 @@ var init_prune_vercel_snapshots = __esm({
         }
       }
       return 13 * GIB;
+    };
+    snapshotCreatedAtMs = (createdAt) => {
+      if (createdAt instanceof Date) {
+        return createdAt.getTime();
+      }
+      if (typeof createdAt === "number" && Number.isFinite(createdAt)) {
+        return createdAt;
+      }
+      if (typeof createdAt === "string" && createdAt.trim()) {
+        const ms = new Date(createdAt).getTime();
+        return Number.isFinite(ms) ? ms : 0;
+      }
+      return 0;
     };
     pickSnapshotIdsToPrune = (items, maxBytes) => {
       const active = [...items].filter((i) => i.sizeBytes > 0).sort((a, b) => a.createdAt - b.createdAt);
@@ -51001,7 +51352,7 @@ var init_prune_vercel_snapshots = __esm({
 });
 
 // server/services/studio-vercel-sandbox.ts
-import { eq as eq137 } from "drizzle-orm";
+import { eq as eq138, isNotNull as isNotNull12 } from "drizzle-orm";
 var getStudioSandboxRow, markStudioSandboxActivity, isSandboxAlive, ensureInContext, ensureProjectVercelSandbox, killProjectVercelSandbox;
 var init_studio_vercel_sandbox2 = __esm({
   "server/services/studio-vercel-sandbox.ts"() {
@@ -51012,11 +51363,11 @@ var init_studio_vercel_sandbox2 = __esm({
     init_studio_actor();
     init_studio_runtime();
     getStudioSandboxRow = async (projectId) => {
-      const [row] = await db.select().from(studioVercelSandbox).where(eq137(studioVercelSandbox.projectId, projectId)).limit(1);
+      const [row] = await db.select().from(studioVercelSandbox).where(eq138(studioVercelSandbox.projectId, projectId)).limit(1);
       return row ?? null;
     };
     markStudioSandboxActivity = async (projectId) => {
-      await db.update(studioVercelSandbox).set({ lastActivityAt: /* @__PURE__ */ new Date() }).where(eq137(studioVercelSandbox.projectId, projectId));
+      await db.update(studioVercelSandbox).set({ lastActivityAt: /* @__PURE__ */ new Date() }).where(eq138(studioVercelSandbox.projectId, projectId));
     };
     isSandboxAlive = async (provider) => {
       try {
@@ -51031,8 +51382,8 @@ var init_studio_vercel_sandbox2 = __esm({
       const rt = getStudioRuntime();
       if (existing?.status === "running" && rt.activeSandboxProvider && rt.sandboxData?.sandboxId === existing.vercelSandboxId && await isSandboxAlive(rt.activeSandboxProvider)) {
         await markStudioSandboxActivity(actor.projectId);
-        void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then(
-          (m) => m.pruneVercelSandboxSnapshots()
+        void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then((m) => m.pruneVercelSandboxSnapshots()).catch(
+          (error) => console.warn("[studio] snapshot prune failed:", error)
         );
         return {
           sandboxId: existing.vercelSandboxId,
@@ -51049,271 +51400,43 @@ var init_studio_vercel_sandbox2 = __esm({
       rt.sandboxData = { sandboxId: sandboxInfo.sandboxId, url: sandboxInfo.url };
       rt.existingFiles = /* @__PURE__ */ new Set();
       rt.sandboxState = { fileCache: null };
-      const nowDate = /* @__PURE__ */ new Date();
-      if (existing) {
-        await db.update(studioVercelSandbox).set({
+      await db.insert(studioVercelSandbox).values({
+        projectId: actor.projectId,
+        userId: actor.userId,
+        organizationId: actor.organizationId,
+        vercelSandboxId: sandboxInfo.sandboxId,
+        previewUrl: sandboxInfo.url,
+        provider: "vercel",
+        status: "running",
+        lastActivityAt: /* @__PURE__ */ new Date()
+      }).onConflictDoUpdate({
+        target: studioVercelSandbox.projectId,
+        targetWhere: isNotNull12(studioVercelSandbox.projectId),
+        set: {
           vercelSandboxId: sandboxInfo.sandboxId,
           previewUrl: sandboxInfo.url,
           status: "running",
-          lastActivityAt: nowDate
-        }).where(eq137(studioVercelSandbox.id, existing.id));
-      } else {
-        await db.insert(studioVercelSandbox).values({
-          projectId: actor.projectId,
-          userId: actor.userId,
-          organizationId: actor.organizationId,
-          vercelSandboxId: sandboxInfo.sandboxId,
-          previewUrl: sandboxInfo.url,
-          provider: "vercel",
-          status: "running",
-          lastActivityAt: nowDate
-        });
-      }
+          lastActivityAt: /* @__PURE__ */ new Date()
+        }
+      });
       const result = {
         sandboxId: sandboxInfo.sandboxId,
         url: sandboxInfo.url,
         created: true,
         restored: !sandboxInfo.created
       };
-      void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then(
-        (m) => m.pruneVercelSandboxSnapshots()
-      );
+      void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then((m) => m.pruneVercelSandboxSnapshots()).catch((error) => console.warn("[studio] snapshot prune failed:", error));
       return result;
     };
     ensureProjectVercelSandbox = (actor) => runWithStudioActor(actor, () => ensureInContext(actor));
     killProjectVercelSandbox = (actor) => runWithStudioActor(actor, async () => {
       await getStudioRuntime().activeSandboxProvider?.terminate();
       clearStudioRuntime(actor);
-      await db.update(studioVercelSandbox).set({ status: "killed", lastActivityAt: /* @__PURE__ */ new Date() }).where(eq137(studioVercelSandbox.projectId, actor.projectId));
-      void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then(
-        (m) => m.pruneVercelSandboxSnapshots()
+      await db.update(studioVercelSandbox).set({ status: "killed", lastActivityAt: /* @__PURE__ */ new Date() }).where(eq138(studioVercelSandbox.projectId, actor.projectId));
+      void Promise.resolve().then(() => (init_prune_vercel_snapshots(), prune_vercel_snapshots_exports)).then((m) => m.pruneVercelSandboxSnapshots()).catch(
+        (error) => console.warn("[studio] snapshot prune failed:", error)
       );
     });
-  }
-});
-
-// server/services/studio-session.ts
-import { TRPCError as TRPCError100 } from "@trpc/server";
-import { generateObject } from "ai";
-import { and as and64, desc as desc26, eq as eq138, inArray as inArray18 } from "drizzle-orm";
-import { z as z107 } from "zod";
-var assertStudioProject, listStudioSessions, createStudioSession, getStudioSession, createStudioChat, getStudioChat, appendStudioChatMessages, autoNameSchema, autoNameStudio, getStudioSandboxRowOptional;
-var init_studio_session2 = __esm({
-  "server/services/studio-session.ts"() {
-    "use strict";
-    init_db();
-    init_schema2();
-    init_project4();
-    init_studio_chat();
-    init_studio_session();
-    init_studio_vercel_sandbox();
-    init_config();
-    init_openrouter();
-    init_studio_chat_merge();
-    init_studio_vercel_sandbox2();
-    assertStudioProject = async (projectId, organizationId) => {
-      const project = await findProjectById(projectId);
-      if (!organizationId?.trim()) {
-        throw new TRPCError100({
-          code: "PRECONDITION_FAILED",
-          message: "Active organization required"
-        });
-      }
-      assertUserCanAccessProject(project, organizationId);
-      if (project.sourceType !== "studio") {
-        throw new TRPCError100({
-          code: "PRECONDITION_FAILED",
-          message: "Not a Studio project"
-        });
-      }
-      const [row] = await db.select().from(studioSession).where(eq138(studioSession.projectId, projectId)).limit(1);
-      if (!row) {
-        throw new TRPCError100({
-          code: "NOT_FOUND",
-          message: "Studio session not found"
-        });
-      }
-      return { project, session: row };
-    };
-    listStudioSessions = async (scope) => {
-      const rows = await db.select({
-        projectId: studioSession.projectId,
-        name: projects.name,
-        createdAt: studioSession.createdAt,
-        previewUrl: studioVercelSandbox.previewUrl,
-        sandboxStatus: studioVercelSandbox.status
-      }).from(studioSession).innerJoin(projects, eq138(projects.projectId, studioSession.projectId)).leftJoin(
-        studioVercelSandbox,
-        eq138(studioVercelSandbox.projectId, studioSession.projectId)
-      ).where(
-        and64(
-          eq138(studioSession.organizationId, scope.organizationId),
-          eq138(studioSession.createdByUserId, scope.ownerUserId)
-        )
-      ).orderBy(desc26(studioSession.createdAt));
-      const projectIds = rows.map((r) => r.projectId);
-      const chatRows = projectIds.length ? await db.select({
-        id: studioChat.id,
-        projectId: studioChat.projectId,
-        title: studioChat.title,
-        updatedAt: studioChat.updatedAt
-      }).from(studioChat).where(inArray18(studioChat.projectId, projectIds)).orderBy(desc26(studioChat.updatedAt)) : [];
-      const chatsByProject = /* @__PURE__ */ new Map();
-      for (const chat of chatRows) {
-        const list = chatsByProject.get(chat.projectId) ?? [];
-        list.push({
-          id: chat.id,
-          title: chat.title,
-          updatedAt: chat.updatedAt
-        });
-        chatsByProject.set(chat.projectId, list);
-      }
-      return rows.map((row) => ({
-        projectId: row.projectId,
-        name: row.name,
-        createdAt: row.createdAt,
-        previewUrl: row.sandboxStatus === "running" ? row.previewUrl ?? null : null,
-        chats: chatsByProject.get(row.projectId) ?? []
-      }));
-    };
-    createStudioSession = async (scope, input) => {
-      const name = input.name?.trim() || "Untitled site";
-      const { project } = await createProject(
-        {
-          name,
-          description: "Created in Tapehost Studio",
-          sourceType: "studio",
-          buildType: "static"
-        },
-        scope
-      );
-      await db.insert(studioSession).values({
-        projectId: project.projectId,
-        organizationId: scope.organizationId,
-        createdByUserId: scope.ownerUserId
-      });
-      const [initialChat] = await db.insert(studioChat).values({
-        projectId: project.projectId,
-        title: name,
-        messages: []
-      }).returning({ id: studioChat.id, title: studioChat.title });
-      const actor = {
-        userId: scope.ownerUserId,
-        organizationId: scope.organizationId,
-        projectId: project.projectId
-      };
-      let sandbox = null;
-      try {
-        sandbox = await ensureProjectVercelSandbox(actor);
-      } catch (error) {
-        console.warn(
-          "[studio] initial sandbox provisioning failed (user can retry ensureSandbox)",
-          error
-        );
-      }
-      return {
-        projectId: project.projectId,
-        chatId: initialChat.id,
-        name: project.name,
-        previewUrl: sandbox?.url ?? null,
-        sandboxId: sandbox?.sandboxId ?? null
-      };
-    };
-    getStudioSession = async (projectId, organizationId) => {
-      const { project } = await assertStudioProject(projectId, organizationId);
-      const sandbox = await getStudioSandboxRowOptional(projectId);
-      const chats = await db.select({
-        id: studioChat.id,
-        title: studioChat.title,
-        updatedAt: studioChat.updatedAt
-      }).from(studioChat).where(eq138(studioChat.projectId, projectId)).orderBy(desc26(studioChat.updatedAt));
-      return {
-        projectId: project.projectId,
-        name: project.name,
-        previewUrl: sandbox?.status === "running" ? sandbox.previewUrl : null,
-        sandboxId: sandbox?.status === "running" ? sandbox.vercelSandboxId : null,
-        chats
-      };
-    };
-    createStudioChat = async (projectId, organizationId, title) => {
-      await assertStudioProject(projectId, organizationId);
-      const [created] = await db.insert(studioChat).values({
-        projectId,
-        title: title?.trim() || "New chat",
-        messages: []
-      }).returning({
-        id: studioChat.id,
-        projectId: studioChat.projectId,
-        title: studioChat.title,
-        updatedAt: studioChat.updatedAt
-      });
-      return created;
-    };
-    getStudioChat = async (chatId, organizationId) => {
-      const [chat] = await db.select({
-        id: studioChat.id,
-        projectId: studioChat.projectId,
-        title: studioChat.title,
-        messages: studioChat.messages,
-        updatedAt: studioChat.updatedAt
-      }).from(studioChat).where(eq138(studioChat.id, chatId)).limit(1);
-      if (!chat) {
-        throw new TRPCError100({ code: "NOT_FOUND", message: "Chat not found" });
-      }
-      await assertStudioProject(chat.projectId, organizationId);
-      return chat;
-    };
-    appendStudioChatMessages = async (chatId, organizationId, incoming, title) => {
-      await getStudioChat(chatId, organizationId);
-      return db.transaction(async (tx) => {
-        const [chat] = await tx.select({ title: studioChat.title, messages: studioChat.messages }).from(studioChat).where(eq138(studioChat.id, chatId)).for("update");
-        const nextMessages = mergeChatMessages(chat.messages, incoming);
-        const nextTitle = title?.trim() && chat.title === "New chat" ? title.trim() : chat.title;
-        await tx.update(studioChat).set({
-          messages: nextMessages,
-          title: nextTitle,
-          updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq138(studioChat.id, chatId));
-        return { id: chatId, title: nextTitle, messages: nextMessages };
-      });
-    };
-    autoNameSchema = z107.object({
-      projectName: z107.string().min(1).max(48).describe("Short 2-4 word brand or site name in Title Case"),
-      chatTitle: z107.string().min(1).max(64).describe("Concise 3-6 word summary of what the user asked for")
-    });
-    autoNameStudio = async (input) => {
-      await assertStudioProject(input.projectId, input.organizationId);
-      const fallback = input.prompt.trim().slice(0, 48).replace(/\s+/g, " ") || "Untitled site";
-      let projectName = fallback;
-      let chatTitle = fallback;
-      try {
-        const { object } = await generateObject({
-          model: createOpenRouter()(studioModel),
-          schema: autoNameSchema,
-          prompt: `Generate a concise project name and chat title for this web app request.
-
-User request: "${input.prompt.slice(0, 400)}"`
-        });
-        if (object.projectName.trim()) projectName = object.projectName.trim();
-        if (object.chatTitle.trim()) chatTitle = object.chatTitle.trim();
-      } catch (error) {
-        console.warn("[studio] autoName fallback:", error);
-      }
-      if (input.renameProject) {
-        await db.update(projects).set({ name: projectName }).where(eq138(projects.projectId, input.projectId));
-      }
-      await db.update(studioChat).set({ title: chatTitle, updatedAt: /* @__PURE__ */ new Date() }).where(
-        and64(
-          eq138(studioChat.id, input.chatId),
-          eq138(studioChat.projectId, input.projectId)
-        )
-      );
-      return { projectName, chatTitle };
-    };
-    getStudioSandboxRowOptional = async (projectId) => {
-      const [row] = await db.select().from(studioVercelSandbox).where(eq138(studioVercelSandbox.projectId, projectId)).limit(1);
-      return row ?? null;
-    };
   }
 });
 
@@ -51358,7 +51481,7 @@ var init_studio_sandbox_export = __esm({
 
 // server/services/studio-execution-store.ts
 import { and as and65, desc as desc27, eq as eq139, gt as gt3, inArray as inArray19, sql as sql30 } from "drizzle-orm";
-var createStudioExecution, eventSeqCounters, appendExecutionEvent, updateStudioExecution, getStudioExecution, getActiveStudioExecutionForChat, listExecutionEventsSince, claimStudioExecution, clearExecutionEventCache;
+var createStudioExecution, eventSeqCounters, pendingEventQueues, activeEventFlushes, flushEventQueue, queueExecutionEvent, flushExecutionEvents, updateStudioExecution, getStudioExecution, getActiveStudioExecutionForChat, listExecutionEventsSince, claimStudioExecution, clearExecutionEventCache;
 var init_studio_execution_store = __esm({
   "server/services/studio-execution-store.ts"() {
     "use strict";
@@ -51366,40 +51489,83 @@ var init_studio_execution_store = __esm({
     init_studio_execution();
     init_studio_session2();
     createStudioExecution = async (input) => {
-      return db.transaction(async (tx) => {
-        const [row] = await tx.insert(studioExecution).values({
-          projectId: input.projectId,
-          chatId: input.chatId,
-          organizationId: input.organizationId,
-          userId: input.userId,
-          prompt: input.prompt,
-          isEdit: input.isEdit,
-          assistantMessageId: input.assistantMessageId,
-          status: "queued",
-          phase: "queued",
-          checkpoint: { step: "sandbox" }
-        }).returning();
-        await tx.update(studioExecution).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq139(studioExecution.id, row.id));
-        await appendStudioChatMessages(
-          input.chatId,
-          input.organizationId,
-          [input.userMessage]
-        );
-        return row;
-      });
+      const [row] = await db.insert(studioExecution).values({
+        projectId: input.projectId,
+        chatId: input.chatId,
+        organizationId: input.organizationId,
+        userId: input.userId,
+        prompt: input.prompt,
+        isEdit: input.isEdit,
+        assistantMessageId: input.assistantMessageId,
+        status: "queued",
+        phase: "queued",
+        checkpoint: { step: "sandbox" }
+      }).returning();
+      await appendStudioChatMessages(input.chatId, input.organizationId, [
+        input.userMessage
+      ]);
+      return row;
     };
     eventSeqCounters = /* @__PURE__ */ new Map();
-    appendExecutionEvent = async (executionId, type, payload = {}) => {
-      const nextSeq = (eventSeqCounters.get(executionId) ?? (await db.select({ max: sql30`coalesce(max(${studioExecutionEvent.seq}), 0)` }).from(studioExecutionEvent).where(eq139(studioExecutionEvent.executionId, executionId)))[0]?.max ?? 0) + 1;
-      eventSeqCounters.set(executionId, nextSeq);
-      const [event] = await db.insert(studioExecutionEvent).values({
-        executionId,
-        seq: nextSeq,
-        type,
-        payload
-      }).returning();
-      await db.update(studioExecution).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq139(studioExecution.id, executionId));
-      return event;
+    pendingEventQueues = /* @__PURE__ */ new Map();
+    activeEventFlushes = /* @__PURE__ */ new Map();
+    flushEventQueue = async (executionId) => {
+      while (true) {
+        const batch = pendingEventQueues.get(executionId);
+        if (!batch || batch.length === 0) {
+          pendingEventQueues.delete(executionId);
+          return;
+        }
+        pendingEventQueues.set(executionId, []);
+        let baseSeq = eventSeqCounters.get(executionId);
+        if (baseSeq === void 0) {
+          const [row] = await db.select({
+            max: sql30`coalesce(max(${studioExecutionEvent.seq}), 0)`
+          }).from(studioExecutionEvent).where(eq139(studioExecutionEvent.executionId, executionId));
+          baseSeq = row?.max ?? 0;
+        }
+        const rows = batch.map((item, idx) => ({
+          executionId,
+          seq: baseSeq + idx + 1,
+          type: item.type,
+          payload: item.payload
+        }));
+        eventSeqCounters.set(executionId, baseSeq + rows.length);
+        await db.insert(studioExecutionEvent).values(rows);
+        await db.update(studioExecution).set({ updatedAt: /* @__PURE__ */ new Date() }).where(eq139(studioExecution.id, executionId));
+      }
+    };
+    queueExecutionEvent = (executionId, type, payload = {}) => {
+      const queue = pendingEventQueues.get(executionId) ?? [];
+      queue.push({ type, payload });
+      pendingEventQueues.set(executionId, queue);
+      if (!activeEventFlushes.has(executionId)) {
+        const promise = flushEventQueue(executionId).catch((error) => {
+          console.error("[studio-execution] event flush failed", executionId, error);
+        }).finally(() => {
+          activeEventFlushes.delete(executionId);
+          if ((pendingEventQueues.get(executionId)?.length ?? 0) > 0) {
+            void flushExecutionEvents(executionId);
+          }
+        });
+        activeEventFlushes.set(executionId, promise);
+      }
+    };
+    flushExecutionEvents = async (executionId) => {
+      const active = activeEventFlushes.get(executionId);
+      if (active) {
+        await active;
+        return;
+      }
+      if ((pendingEventQueues.get(executionId)?.length ?? 0) > 0) {
+        const promise = flushEventQueue(executionId).catch((error) => {
+          console.error("[studio-execution] event flush failed", executionId, error);
+        }).finally(() => {
+          activeEventFlushes.delete(executionId);
+        });
+        activeEventFlushes.set(executionId, promise);
+        await promise;
+      }
     };
     updateStudioExecution = async (executionId, patch3) => {
       const [row] = await db.update(studioExecution).set({ ...patch3, updatedAt: /* @__PURE__ */ new Date() }).where(eq139(studioExecution.id, executionId)).returning();
@@ -51441,6 +51607,7 @@ var init_studio_execution_store = __esm({
     };
     clearExecutionEventCache = (executionId) => {
       eventSeqCounters.delete(executionId);
+      pendingEventQueues.delete(executionId);
     };
   }
 });
@@ -54947,10 +55114,8 @@ async function readSseJsonLines(body, onData) {
     buffer2 = lines.pop() ?? "";
     for (const line of lines) {
       if (!line.startsWith("data: ")) continue;
-      try {
-        onData(JSON.parse(line.slice(6)));
-      } catch {
-      }
+      const data = JSON.parse(line.slice(6));
+      await onData(data);
     }
   }
 }
@@ -55020,7 +55185,8 @@ var init_studio_agent_tools = __esm({
         const tail = [build.stderr, build.stdout].filter(Boolean).join("\n").trim().slice(-4e3);
         return {
           ok: build.exitCode === 0,
-          summary: build.exitCode === 0 ? "npm run build succeeded" : `npm run build failed (exit ${build.exitCode})`,
+          summary: build.exitCode === 0 ? "npm run build succeeded" : `npm run build failed (exit ${build.exitCode})${tail ? `:
+${tail.slice(-1200)}` : ""}`,
           data: { exitCode: build.exitCode, logTail: tail }
         };
       }
@@ -55030,20 +55196,6 @@ var init_studio_agent_tools = __esm({
           ok: live,
           summary: live ? "Preview dev server responds on port 5173" : "Preview dev server is not responding on port 5173",
           data: { previewUrl, viteListening: live }
-        };
-      }
-      if (name === "fetch_site_snapshot") {
-        if (!previewUrl) {
-          return { ok: false, summary: "No preview URL recorded" };
-        }
-        const fetchRes = await provider.runCommand(
-          `curl -fsSL -m 15 "${previewUrl}" | head -c 12000`
-        );
-        const body = [fetchRes.stdout, fetchRes.stderr].filter(Boolean).join("\n").trim();
-        return {
-          ok: fetchRes.exitCode === 0 && body.length > 0,
-          summary: fetchRes.exitCode === 0 ? `Fetched ${body.length} chars from preview` : "Failed to fetch preview HTML",
-          data: { previewUrl, htmlSnippet: body.slice(0, 12e3) }
         };
       }
       if (name === "diagnose_sandbox") {
@@ -55070,7 +55222,6 @@ var init_studio_agent_tools = __esm({
       "restart_sandbox",
       "run_build",
       "check_preview_live",
-      "fetch_site_snapshot",
       "diagnose_sandbox"
     ];
   }
@@ -55092,7 +55243,6 @@ var init_studio_verify_agent = __esm({
         "restart_sandbox",
         "run_build",
         "check_preview_live",
-        "fetch_site_snapshot",
         "diagnose_sandbox",
         "finish"
       ]),
@@ -55109,8 +55259,7 @@ Rules:
 - Start by checking sandbox status and preview liveness.
 - Run \`run_build\` when you need to verify production build (do not assume build ran earlier).
 - If preview is down, try restart_sandbox then check again.
-- Use fetch_site_snapshot to confirm the page renders meaningful HTML (not blank/error).
-- Call finish only when build passed AND preview is live AND HTML looks like a real page.
+- Call finish with finishVerified=true once \`run_build\` passed AND \`check_preview_live\` passed.
 - If you cannot fix after several tool rounds, call finish with finishVerified=false.`;
     runStudioVerifyAgent = async (actor, onEvent, options) => {
       const maxRounds = options?.maxRounds ?? 8;
@@ -55140,7 +55289,7 @@ ${history.join("\n") || "(none)"}`
         const toolResult = await executeStudioAgentTool(actor, toolName);
         history.push(`${toolName}: ${toolResult.summary}`);
         if (toolName === "run_build" && toolResult.ok) buildPassed = true;
-        if ((toolName === "check_preview_live" || toolName === "fetch_site_snapshot") && toolResult.ok) {
+        if (toolName === "check_preview_live" && toolResult.ok) {
           previewOk = true;
         }
         await onEvent({
@@ -55149,7 +55298,7 @@ ${history.join("\n") || "(none)"}`
           status: toolResult.ok ? "done" : "failed",
           result: toolResult.summary
         });
-        if (buildPassed && previewOk && toolName === "fetch_site_snapshot") {
+        if (buildPassed && previewOk) {
           verified = true;
           break;
         }
@@ -55168,7 +55317,7 @@ ${history.join("\n") || "(none)"}`
 
 // server/studio/lib/studio-execution-runner.ts
 import { NextRequest as NextRequest3 } from "next/server";
-var mirrorProgress, runStudioExecution, kickStudioExecution, studioExecutionTickUrl;
+var readStudioRouteError, mirrorProgress, runningExecutions, runStudioExecution, runStudioExecutionOnce, kickStudioExecution, studioExecutionTickUrl;
 var init_studio_execution_runner = __esm({
   "server/studio/lib/studio-execution-runner.ts"() {
     "use strict";
@@ -55180,13 +55329,48 @@ var init_studio_execution_runner = __esm({
     init_studio_actor();
     init_studio_sse();
     init_studio_verify_agent();
-    mirrorProgress = (executionId) => async (data) => {
-      const type = String(data.type ?? "progress");
-      await appendExecutionEvent(executionId, type, data);
+    readStudioRouteError = async (response, fallback) => {
+      const contentType = response.headers.get("content-type") ?? "";
+      if (contentType.includes("application/json")) {
+        try {
+          const body = await response.json();
+          return body.error ?? body.message ?? `${fallback}: HTTP ${response.status}`;
+        } catch {
+          return `${fallback}: HTTP ${response.status} (invalid JSON body)`;
+        }
+      }
+      try {
+        const text114 = (await response.text()).trim();
+        return text114.slice(0, 500) || `${fallback}: HTTP ${response.status}`;
+      } catch {
+        return `${fallback}: HTTP ${response.status}`;
+      }
     };
+    mirrorProgress = (executionId) => (data) => {
+      const type = String(data.type ?? "progress");
+      queueExecutionEvent(executionId, type, data);
+    };
+    runningExecutions = /* @__PURE__ */ new Set();
     runStudioExecution = async (executionId) => {
+      if (runningExecutions.has(executionId)) return;
+      runningExecutions.add(executionId);
+      try {
+        await runStudioExecutionOnce(executionId);
+      } finally {
+        runningExecutions.delete(executionId);
+      }
+    };
+    runStudioExecutionOnce = async (executionId) => {
+      const startedAtMs = Date.now();
+      const log = (message) => console.log(
+        `[studio-execution] ${executionId} +${Date.now() - startedAtMs}ms ${message}`
+      );
       const execution = await getStudioExecution(executionId);
-      if (!execution) return;
+      if (!execution) {
+        log("execution row not found");
+        return;
+      }
+      log(`runner started (chat=${execution.chatId}, isEdit=${execution.isEdit}, step=${execution.checkpoint.step})`);
       const actor = {
         userId: execution.userId,
         organizationId: execution.organizationId,
@@ -55194,7 +55378,11 @@ var init_studio_execution_runner = __esm({
       };
       await runWithStudioActor(actor, async () => {
         const claimed = await claimStudioExecution(executionId);
-        if (!claimed) return;
+        if (!claimed) {
+          log("not claimed (already completed or failed)");
+          return;
+        }
+        log("claimed, status=running");
         const emit = mirrorProgress(executionId);
         const fresh = await getStudioExecution(executionId);
         let checkpoint = fresh?.checkpoint ?? execution.checkpoint;
@@ -55202,7 +55390,9 @@ var init_studio_execution_runner = __esm({
           if (checkpoint.step === "sandbox") {
             await updateStudioExecution(executionId, { phase: "sandbox" });
             await emit({ type: "status", message: "Starting preview environment\u2026" });
+            log("ensuring sandbox");
             const sandbox = await ensureProjectVercelSandbox(actor);
+            log(`sandbox ready ${sandbox.sandboxId}`);
             await emit({
               type: "sandbox-ready",
               previewUrl: sandbox.url,
@@ -55217,6 +55407,7 @@ var init_studio_execution_runner = __esm({
           let generatedCode = checkpoint.generatedCode ?? "";
           let conversational = checkpoint.conversational ?? "";
           if (checkpoint.step === "generate" && !generatedCode) {
+            log("generating");
             await emit({ type: "status", message: "Generating" });
             const genResponse = await POST2(
               new NextRequest3("http://localhost/api/studio/generate-ai-code-stream", {
@@ -55231,7 +55422,15 @@ var init_studio_execution_runner = __esm({
               })
             );
             if (!genResponse.ok || !genResponse.body) {
-              throw new Error(`Generation failed: HTTP ${genResponse.status}`);
+              throw new Error(
+                await readStudioRouteError(genResponse, "Generation failed")
+              );
+            }
+            const genContentType = genResponse.headers.get("content-type") ?? "";
+            if (genContentType.includes("application/json")) {
+              throw new Error(
+                await readStudioRouteError(genResponse, "Generation failed")
+              );
             }
             let completed = false;
             await readSseJsonLines(genResponse.body, async (data) => {
@@ -55267,6 +55466,7 @@ var init_studio_execution_runner = __esm({
           }
           const appliedFiles = [];
           if (checkpoint.step === "apply" && !checkpoint.applyCompleted) {
+            log("applying");
             await emit({ type: "status", message: "Applying files to preview\u2026" });
             const applyResponse = await POST(
               new NextRequest3("http://localhost/api/studio/apply-ai-code-stream", {
@@ -55281,7 +55481,11 @@ var init_studio_execution_runner = __esm({
               })
             );
             if (!applyResponse.ok || !applyResponse.body) {
-              throw new Error(`Apply failed: HTTP ${applyResponse.status}`);
+              throw new Error(await readStudioRouteError(applyResponse, "Apply failed"));
+            }
+            const applyContentType = applyResponse.headers.get("content-type") ?? "";
+            if (applyContentType.includes("application/json")) {
+              throw new Error(await readStudioRouteError(applyResponse, "Apply failed"));
             }
             await readSseJsonLines(applyResponse.body, async (data) => {
               await emit(data);
@@ -55305,40 +55509,109 @@ var init_studio_execution_runner = __esm({
             checkpoint = { ...checkpoint, step: "verify", applyCompleted: true };
           }
           if (checkpoint.step === "verify") {
-            await emit({
+            const runVerifyRound = async () => {
+              let lastBuildError = "";
+              const result = await runStudioVerifyAgent(actor, async (event) => {
+                if (event.type === "tool" && event.name) {
+                  if (event.name === "run_build" && event.status === "failed" && event.result) {
+                    lastBuildError = event.result;
+                  }
+                  emit({
+                    type: "tool",
+                    name: event.name,
+                    status: event.status,
+                    result: event.result
+                  });
+                }
+                if (event.type === "decision") {
+                  emit({
+                    type: "agent-decision",
+                    tool: event.name,
+                    reasoning: event.result
+                  });
+                }
+              });
+              return { ...result, lastBuildError };
+            };
+            emit({
               type: "status",
               message: "AI verifying build and preview\u2026"
             });
-            const verify = await runStudioVerifyAgent(actor, async (event) => {
-              if (event.type === "tool" && event.name) {
-                await emit({
-                  type: "tool",
-                  name: event.name,
-                  status: event.status,
-                  result: event.result
+            log("verifying");
+            let verify = await runVerifyRound();
+            if (!verify.verified && !verify.buildPassed && verify.lastBuildError) {
+              log("build failed during verify, attempting automatic fix-up pass");
+              emit({ type: "status", message: "Fixing build errors\u2026" });
+              const fixPrompt = `The previous code failed \`npm run build\` with:
+
+${verify.lastBuildError}
+
+Fix the build errors in the project while preserving the user's original request: ${execution.prompt}`;
+              const fixGenRes = await POST2(
+                new NextRequest3("http://localhost/api/studio/generate-ai-code-stream", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    prompt: fixPrompt,
+                    isEdit: true,
+                    chatId: execution.chatId,
+                    assistantMessageId: execution.assistantMessageId
+                  })
+                })
+              );
+              if (fixGenRes.ok && fixGenRes.body) {
+                let fixCode = "";
+                await readSseJsonLines(fixGenRes.body, async (data) => {
+                  emit(data);
+                  if (data.type === "complete" && typeof data.generatedCode === "string") {
+                    fixCode = data.generatedCode;
+                  }
                 });
+                if (fixCode) {
+                  const fixApplyRes = await POST(
+                    new NextRequest3("http://localhost/api/studio/apply-ai-code-stream", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        response: fixCode,
+                        isEdit: true,
+                        packages: [],
+                        skipProductionBuild: true
+                      })
+                    })
+                  );
+                  if (fixApplyRes.ok && fixApplyRes.body) {
+                    await readSseJsonLines(fixApplyRes.body, async (data) => {
+                      emit(data);
+                      if (data.type === "file-complete" && typeof data.fileName === "string" && !appliedFiles.includes(data.fileName)) {
+                        appliedFiles.push(data.fileName);
+                      }
+                    });
+                    emit({
+                      type: "status",
+                      message: "Re-verifying build and preview\u2026"
+                    });
+                    verify = await runVerifyRound();
+                  }
+                }
               }
-              if (event.type === "decision") {
-                await emit({
-                  type: "agent-decision",
-                  tool: event.name,
-                  reasoning: event.result
-                });
-              }
-            });
+            }
             const files = appliedFiles.length > 0 ? appliedFiles : (generatedCode.match(/<file\s+path="([^"]+)">/g) ?? []).map((m) => /path="([^"]+)"/.exec(m)?.[1] ?? "").filter(Boolean);
             const buildPassed = verify.buildPassed;
             const previewOk = verify.previewOk;
             const verified = verify.verified;
-            const aiContent = !verified ? `Files updated, but verification did not pass (build=${buildPassed}, preview=${previewOk}).` : conversational || (files.length > 0 ? `Updated ${files.length} file${files.length === 1 ? "" : "s"} \u2014 verified.` : "Done.");
+            const cleanSummary = conversational && !conversational.includes("path=") && !conversational.includes("className=") ? conversational : "";
+            const aiContent = !verified ? `Files updated, but verification did not pass (build=${buildPassed}, preview=${previewOk}).` : cleanSummary || (files.length > 0 ? `Updated ${files.length} file${files.length === 1 ? "" : "s"} \u2014 build passed and preview is ready.` : "Build passed \u2014 preview is ready.");
+            const assistantMessage = {
+              id: execution.assistantMessageId,
+              role: verified ? "ai" : "error",
+              content: aiContent,
+              files: files.length ? files : void 0
+            };
             await appendStudioChatMessages(execution.chatId, execution.organizationId, [
-              {
-                id: execution.assistantMessageId,
-                role: verified ? "ai" : "error",
-                content: aiContent,
-                files: files.length ? files : void 0
-              }
+              assistantMessage
             ]);
+            await flushExecutionEvents(executionId);
             await updateStudioExecution(executionId, {
               status: verified ? "completed" : "failed",
               phase: verified ? "completed" : "failed",
@@ -55352,23 +55625,28 @@ var init_studio_execution_runner = __esm({
               error: verified ? null : "Verification failed",
               completedAt: /* @__PURE__ */ new Date()
             });
-            await emit({
+            log(`finished verified=${verified}`);
+            emit({
               type: "execution-complete",
               verified,
               buildPassed,
               previewOk,
+              assistantMessage,
               message: verified ? "Build passed \u2014 preview ready" : "Verification failed"
             });
+            await flushExecutionEvents(executionId);
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : "Execution failed";
+          console.error(`[studio-execution] ${executionId} failed`, error);
           await updateStudioExecution(executionId, {
             status: "failed",
             phase: "failed",
             error: message,
             completedAt: /* @__PURE__ */ new Date()
           });
-          await emit({ type: "error", error: message });
+          emit({ type: "error", error: message });
+          await flushExecutionEvents(executionId);
           await appendStudioChatMessages(execution.chatId, execution.organizationId, [
             {
               id: execution.assistantMessageId,
@@ -55377,6 +55655,7 @@ var init_studio_execution_runner = __esm({
             }
           ]);
         } finally {
+          await flushExecutionEvents(executionId);
           clearExecutionEventCache(executionId);
         }
       });
@@ -55407,6 +55686,7 @@ var init_studio_execution2 = __esm({
         executionId
       );
       if (!token) {
+        console.log(`[studio-execution] ${executionId} no DEPLOYMENT_WORKER_TOKEN, running in-process`);
         kickStudioExecution(executionId);
         return;
       }
@@ -55419,9 +55699,11 @@ var init_studio_execution2 = __esm({
       await assertStudioProject(input.projectId, input.organizationId);
       const active = await getActiveStudioExecutionForChat(input.chatId);
       if (active) {
+        console.log(`[studio-execution] resuming active ${active.id} (status=${active.status})`);
         return { executionId: active.id, resumed: true };
       }
       const row = await createStudioExecution(input);
+      console.log(`[studio-execution] queued ${row.id} chat=${input.chatId}`);
       triggerRemoteRunner(row.id);
       return { executionId: row.id, resumed: false };
     };
@@ -57590,6 +57872,7 @@ var init_server_setup_failed = __esm({
   "server/emails/emails/server-setup-failed.tsx"() {
     "use strict";
     init_tailwind_config();
+    init_tapehost_public_urls();
     ServerSetupFailedEmail = ({
       userName = "User",
       title = "This server has less than 2 GB of RAM",
@@ -57599,13 +57882,13 @@ var init_server_setup_failed = __esm({
         "Wait for the resize to finish, then open the console as root.",
         "Run the same command again."
       ],
-      returnUrl = "https://app.tapehost.com/dashboard/home",
+      returnUrl = webUrl("/dashboard/home"),
       trialNotStarted = true
     }) => {
       return /* @__PURE__ */ React.createElement(Html15, null, /* @__PURE__ */ React.createElement(Head15, null), /* @__PURE__ */ React.createElement(Preview15, null, `Server setup stopped: ${title}`), /* @__PURE__ */ React.createElement(Tailwind15, { config: emailTailwindConfig }, /* @__PURE__ */ React.createElement(Body15, { className: "bg-[#f4f4f5] my-auto mx-auto font-sans" }, /* @__PURE__ */ React.createElement(Container15, { className: "my-[40px] mx-auto max-w-[520px]" }, /* @__PURE__ */ React.createElement(Section15, { className: "bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center" }, /* @__PURE__ */ React.createElement(
         Img15,
         {
-          src: "https://app.tapehost.com/logo.png",
+          src: webAsset("/logo.png"),
           width: "190",
           height: "120",
           alt: "Tapehost",
@@ -58280,7 +58563,7 @@ var init_refreshToken2 = __esm({
 });
 
 // server/wss/container-ownership.ts
-import { eq as eq157 } from "drizzle-orm";
+import { eq as eq158 } from "drizzle-orm";
 import { quote as quote65 } from "shell-quote";
 var OWNERSHIP_LABELS, SERVICE_TABLES, findService, findServiceAppName, inspect, taskBelongsToApp, containerBelongsToService;
 var init_container_ownership = __esm({
@@ -58306,7 +58589,7 @@ var init_container_ownership = __esm({
     ];
     findService = async (serviceId) => {
       for (const { table, id } of SERVICE_TABLES) {
-        const [row] = await db.select({ appName: table.appName, serverId: table.serverId }).from(table).where(eq157(id, serviceId)).limit(1);
+        const [row] = await db.select({ appName: table.appName, serverId: table.serverId }).from(table).where(eq158(id, serviceId)).limit(1);
         if (row) return row;
       }
     };
@@ -59270,41 +59553,11 @@ import { config } from "dotenv";
 
 // server/utils/harmonize-operator-signing-allowlist.ts
 init_operator_wallet();
+init_addresses_mainnet_fork();
+init_addresses_testnet();
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { getAddress } from "viem";
-
-// ../../config/addresses.mainnet-fork.json
-var addresses_mainnet_fork_default = {
-  description: "TapeKit L2 pins on live X Layer mainnet (196). Not used on public testnet 1952 harness.",
-  source: "TapeOutProtocol/TapeKit kernel/src/config.js L2_CONTRACTS",
-  factory: "0x1f09daefa827f02cbb40967cc91b259763760761",
-  opener: "0x536add8f30f03b69f6fbF29d425A816A0dC50106",
-  siteRegistry: "0xd6efb7adcc9c83dc4924ad56f6a8e4e969b9adb6",
-  domainBinding: "0x68809fd2fb343aa57d0aeb7f33defe477c9666f9",
-  deWebHubProxy: "0xe61A9C7213a6Aa616C246a2B569e555B417b25ee",
-  create2Deployer: "0x4e59b44847b379c58990000000000000000000000",
-  multicall3: "0xcA11bde05977b3631167028862bE2a173976CA11",
-  processor: "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
-  transistors: "0x8e71FC45ff47E5a7bA1ad2960793ebAdD2739D9e"
-};
-
-// ../testnet-contracts/config/addresses.testnet.json
-var addresses_testnet_default = {
-  deploymentMode: "tapekit-l2-parity-1952",
-  chainId: 1952,
-  factory: "0x8133c580539fb606aa3d30766a04755ad47ad041",
-  opener: "0x74b13fc9e985a444e516154f1ff22f87036e59ef",
-  siteRegistry: "0x6b1691d75b0fe4068a3a197e12562bf45d410bea",
-  domainBinding: "0x61275cfbb5b347649da3d994a84e9b28d365c702",
-  processor: "0x403966a055ddafa0a6feaf43c2d0eb7d12036e8b",
-  transistors: "0xfb211b3f1b7df3fdc748d91baba494b8446cb8e0",
-  deployer: "0x74F548d6d654274682933cB896394Bbb855d22E5",
-  deployedAt: "/Users/ugochukwu/Desktop/projects/tapehost/apps/testnet-contracts/broadcast/DeployTestnet.s.sol/1952/run-latest.json",
-  description: "TapeKit L2 fee-parity DeWEB stack on X Layer testnet 1952 (operator publish matches mainnet steps)."
-};
-
-// server/utils/harmonize-operator-signing-allowlist.ts
 function destinationsFromPins(pins) {
   return [
     pins.processor,
@@ -60549,6 +60802,7 @@ var updateServersBasedOnQuantity = async (userId, newServersQuantity) => {
 
 // server/emails/emails/invoice-notification.tsx
 init_tailwind_config();
+init_tapehost_public_urls();
 import {
   Body as Body13,
   Button as Button6,
@@ -60578,7 +60832,7 @@ var InvoiceNotificationEmail = ({
   return /* @__PURE__ */ React.createElement(Html13, null, /* @__PURE__ */ React.createElement(Head13, null), /* @__PURE__ */ React.createElement(Preview13, null, previewText), /* @__PURE__ */ React.createElement(Tailwind13, { config: emailTailwindConfig }, /* @__PURE__ */ React.createElement(Body13, { className: "bg-[#f4f4f5] my-auto mx-auto font-sans" }, /* @__PURE__ */ React.createElement(Container13, { className: "my-[40px] mx-auto max-w-[520px]" }, /* @__PURE__ */ React.createElement(Section13, { className: "bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center" }, /* @__PURE__ */ React.createElement(
     Img13,
     {
-      src: "https://app.tapehost.com/logo.png",
+      src: webAsset("/logo.png"),
       width: "190",
       height: "120",
       alt: "Tapehost",
@@ -60618,6 +60872,7 @@ var invoice_notification_default = InvoiceNotificationEmail;
 
 // server/emails/emails/payment-failed.tsx
 init_tailwind_config();
+init_tapehost_public_urls();
 import {
   Body as Body14,
   Button as Button7,
@@ -60647,7 +60902,7 @@ var PaymentFailedEmail = ({
   return /* @__PURE__ */ React.createElement(Html14, null, /* @__PURE__ */ React.createElement(Head14, null), /* @__PURE__ */ React.createElement(Preview14, null, previewText), /* @__PURE__ */ React.createElement(Tailwind14, { config: emailTailwindConfig }, /* @__PURE__ */ React.createElement(Body14, { className: "bg-[#f4f4f5] my-auto mx-auto font-sans" }, /* @__PURE__ */ React.createElement(Container14, { className: "my-[40px] mx-auto max-w-[520px]" }, /* @__PURE__ */ React.createElement(Section14, { className: "bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center" }, /* @__PURE__ */ React.createElement(
     Img14,
     {
-      src: "https://app.tapehost.com/logo.png",
+      src: webAsset("/logo.png"),
       width: "190",
       height: "120",
       alt: "Tapehost",
@@ -61683,6 +61938,96 @@ var registerDeploymentWorkerRoutes = (app) => {
   );
 };
 
+// server/services/studio-headless-e2e.ts
+init_db();
+init_studio_session();
+init_studio_execution_store();
+init_studio_session2();
+init_studio_execution2();
+import { eq as eq153 } from "drizzle-orm";
+var sleep5 = (ms) => new Promise((resolve2) => setTimeout(resolve2, ms));
+var resolveHeadlessScope = async (projectId) => {
+  const userId = process.env.STUDIO_HEADLESS_E2E_USER_ID?.trim();
+  const organizationId = process.env.STUDIO_HEADLESS_E2E_ORG_ID?.trim();
+  if (userId && organizationId) {
+    return { ownerUserId: userId, organizationId, projectId };
+  }
+  if (projectId) {
+    const [row2] = await db.select({
+      createdByUserId: studioSession.createdByUserId,
+      organizationId: studioSession.organizationId
+    }).from(studioSession).where(eq153(studioSession.projectId, projectId)).limit(1);
+    if (row2) {
+      return {
+        ownerUserId: row2.createdByUserId,
+        organizationId: row2.organizationId,
+        projectId
+      };
+    }
+  }
+  const [row] = await db.select({
+    projectId: studioSession.projectId,
+    createdByUserId: studioSession.createdByUserId,
+    organizationId: studioSession.organizationId
+  }).from(studioSession).limit(1);
+  if (!row) {
+    throw new Error(
+      "No studio_session row found. Create a Studio project once, or set STUDIO_HEADLESS_E2E_USER_ID and STUDIO_HEADLESS_E2E_ORG_ID."
+    );
+  }
+  return {
+    ownerUserId: row.createdByUserId,
+    organizationId: row.organizationId,
+    projectId: row.projectId
+  };
+};
+var runHeadlessStudioE2e = async (input) => {
+  const timeoutMs = input.timeoutMs ?? Number(process.env.STUDIO_E2E_TIMEOUT_MS ?? 9e5);
+  const scope = await resolveHeadlessScope(input.projectId);
+  let projectId = input.projectId?.trim() || scope.projectId || "";
+  let chatId = input.chatId?.trim() || "";
+  if (!projectId) {
+    const created = await createStudioSession(scope, { name: "Headless E2E" });
+    projectId = created.projectId;
+    chatId = created.chatId;
+  } else if (!chatId) {
+    const createdChat = await createStudioChat(projectId, scope.organizationId, "Headless E2E");
+    chatId = createdChat.id;
+  }
+  const assistantMessageId = `a-headless-${Date.now()}`;
+  const userMessageId = `u-headless-${Date.now()}`;
+  const { executionId } = await startStudioExecution({
+    projectId,
+    chatId,
+    organizationId: scope.organizationId,
+    userId: scope.ownerUserId,
+    prompt: input.prompt,
+    isEdit: false,
+    assistantMessageId,
+    userMessage: {
+      id: userMessageId,
+      role: "user",
+      content: input.prompt
+    }
+  });
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const row = await getStudioExecution(executionId);
+    if (row?.status === "completed" || row?.status === "failed") {
+      return {
+        executionId,
+        projectId,
+        chatId,
+        status: row.status,
+        result: row.result,
+        error: row.error
+      };
+    }
+    await sleep5(2e3);
+  }
+  throw new Error(`Headless E2E timed out after ${timeoutMs}ms (executionId=${executionId})`);
+};
+
 // server/internal/studio-execution-routes.ts
 init_studio_execution_runner();
 var authorizeStudioExecutionWorker = (req, res, next) => {
@@ -61713,6 +62058,35 @@ var registerStudioExecutionWorkerRoutes = (app) => {
       res.json({ ok: true, executionId });
     }
   );
+  app.post(
+    "/internal/studio-execution/headless-e2e",
+    authorizeStudioExecutionWorker,
+    (req, res) => {
+      void (async () => {
+        try {
+          const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+          if (!prompt) {
+            res.status(400).json({ message: "prompt is required" });
+            return;
+          }
+          const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : void 0;
+          const chatId = typeof req.body?.chatId === "string" ? req.body.chatId.trim() : void 0;
+          const timeoutMs = typeof req.body?.timeoutMs === "number" ? req.body.timeoutMs : void 0;
+          const result = await runHeadlessStudioE2e({
+            prompt,
+            projectId,
+            chatId,
+            timeoutMs
+          });
+          res.json(result);
+        } catch (error) {
+          res.status(500).json({
+            message: error instanceof Error ? error.message : "headless-e2e failed"
+          });
+        }
+      })();
+    }
+  );
 };
 
 // server/lib/operator-wallet/signing-service.ts
@@ -61726,17 +62100,17 @@ init_legacy_transaction2();
 init_lifecycle_events2();
 init_manager2();
 import { createHash as createHash9 } from "node:crypto";
-import { eq as eq156 } from "drizzle-orm";
+import { eq as eq157 } from "drizzle-orm";
 
 // server/lib/operator-wallet/publishing-job-auth.ts
 init_deployment_queue2();
 init_signing_errors2();
-import { and as and74, eq as eq153 } from "drizzle-orm";
+import { and as and74, eq as eq154 } from "drizzle-orm";
 async function assertActivePublishingJobAuthorization(database, input) {
   const rows = await database.select().from(deploymentQueue2).where(
     and74(
-      eq153(deploymentQueue2.queueId, input.queueId),
-      eq153(deploymentQueue2.deploymentId, input.deploymentId)
+      eq154(deploymentQueue2.queueId, input.queueId),
+      eq154(deploymentQueue2.deploymentId, input.deploymentId)
     )
   ).limit(1);
   const row = rows[0];
@@ -61777,14 +62151,14 @@ async function assertActivePublishingJobAuthorization(database, input) {
 init_operator_wallet2();
 init_operator_wallet3();
 init_signing_errors();
-import { eq as eq155 } from "drizzle-orm";
+import { eq as eq156 } from "drizzle-orm";
 import { getAddress as getAddress11 } from "viem";
 
 // ../../packages/server/src/lib/tapekit-operator-delegation/load-deweb-context.ts
 init_deployment();
 init_network5();
 init_snapshot();
-import { and as and75, desc as desc29, eq as eq154, isNotNull as isNotNull12 } from "drizzle-orm";
+import { and as and75, desc as desc29, eq as eq155, isNotNull as isNotNull13 } from "drizzle-orm";
 import { getAddress as getAddress10 } from "viem";
 
 // ../../packages/server/src/lib/tapekit-operator-delegation/errors.ts
@@ -61799,9 +62173,9 @@ var TapekitOperatorDelegationError = class extends Error {
 async function loadDewebPublishingContextForApplication(database, applicationId) {
   const row = await database.query.deployments.findFirst({
     where: and75(
-      eq154(deployments.applicationId, applicationId),
-      eq154(deployments.status, "done"),
-      isNotNull12(deployments.dewebPublish)
+      eq155(deployments.applicationId, applicationId),
+      eq155(deployments.status, "done"),
+      isNotNull13(deployments.dewebPublish)
     ),
     orderBy: desc29(deployments.finishedAt)
   });
@@ -61835,9 +62209,9 @@ async function loadDewebPublishingContextForApplication(database, applicationId)
 async function loadDewebPublishingContextForProject(database, projectId) {
   const row = await database.query.deployments.findFirst({
     where: and75(
-      eq154(deployments.projectId, projectId),
-      eq154(deployments.status, "done"),
-      isNotNull12(deployments.dewebPublish)
+      eq155(deployments.projectId, projectId),
+      eq155(deployments.status, "done"),
+      isNotNull13(deployments.dewebPublish)
     ),
     orderBy: desc29(deployments.finishedAt)
   });
@@ -61874,7 +62248,7 @@ init_chain_client();
 init_on_chain();
 async function assertOperatorPublishingAuthorized(input) {
   const walletRows = await input.database.select().from(operatorWallets).where(
-    eq155(operatorWallets.customerUserId, input.customerUserId)
+    eq156(operatorWallets.customerUserId, input.customerUserId)
   ).limit(1);
   const wallet = walletRows[0];
   if (!wallet || wallet.status !== OPERATOR_WALLET_STATUS_ACTIVE2) {
@@ -61993,7 +62367,7 @@ var OperatorWalletSigningService = class {
       request3.applicationId,
       this.database
     );
-    const walletRows = await this.database.select().from(operatorWallets2).where(eq156(operatorWallets2.id, request3.operatorWalletId)).limit(1);
+    const walletRows = await this.database.select().from(operatorWallets2).where(eq157(operatorWallets2.id, request3.operatorWalletId)).limit(1);
     const wallet = walletRows[0];
     if (!wallet) {
       throw new OperatorWalletNotFoundError2();
@@ -62025,7 +62399,7 @@ var OperatorWalletSigningService = class {
       this.allowedDestinations
     );
     const digest = signingRequestDigest(request3);
-    const existing = await this.database.select().from(operatorSigningReceipts2).where(eq156(operatorSigningReceipts2.requestDigest, digest)).limit(1);
+    const existing = await this.database.select().from(operatorSigningReceipts2).where(eq157(operatorSigningReceipts2.requestDigest, digest)).limit(1);
     if (existing[0]) {
       if (existing[0].queueId !== request3.queueId || existing[0].operatorWalletId !== request3.operatorWalletId) {
         throw new OperatorWalletSigningReplayError();
@@ -62424,7 +62798,6 @@ init_route2();
 init_studio_execution_store();
 init_studio_execution2();
 init_studio_actor();
-init_studio_execution_runner();
 async function GET(request3) {
   const executionId = request3.nextUrl.searchParams.get("executionId")?.trim();
   if (!executionId) {
@@ -62449,37 +62822,47 @@ async function GET(request3) {
 
 `));
       };
-      const pushEvents = async () => {
-        const events = await listExecutionEventsSince(executionId, afterSeq);
-        for (const event of events) {
-          afterSeq = event.seq;
-          send2({
-            type: "execution-event",
-            seq: event.seq,
-            eventType: event.type,
-            payload: event.payload
-          });
+      try {
+        const pushEvents = async () => {
+          const events = await listExecutionEventsSince(executionId, afterSeq);
+          for (const event of events) {
+            afterSeq = event.seq;
+            send2({
+              type: "execution-event",
+              seq: event.seq,
+              eventType: event.type,
+              payload: event.payload
+            });
+          }
+          const latest = await getStudioExecution(executionId);
+          if (latest?.status === "completed" || latest?.status === "failed") {
+            send2({
+              type: "execution-done",
+              status: latest.status,
+              result: latest.result,
+              error: latest.error
+            });
+            return true;
+          }
+          return false;
+        };
+        send2({ type: "attached", executionId, afterSeq });
+        let done = await pushEvents();
+        while (!done && !closed) {
+          await new Promise((r) => setTimeout(r, 1500));
+          done = await pushEvents();
         }
-        const latest = await getStudioExecution(executionId);
-        if (latest?.status === "completed" || latest?.status === "failed") {
-          send2({
-            type: "execution-done",
-            status: latest.status,
-            result: latest.result,
-            error: latest.error
-          });
-          return true;
-        }
-        return false;
-      };
-      kickStudioExecution(executionId);
-      send2({ type: "attached", executionId, afterSeq });
-      let done = await pushEvents();
-      while (!done && !closed) {
-        await new Promise((r) => setTimeout(r, 1500));
-        done = await pushEvents();
+        controller.close();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Execution stream failed";
+        send2({ type: "error", error: message });
+        send2({
+          type: "execution-done",
+          status: "failed",
+          error: message
+        });
+        controller.close();
       }
-      controller.close();
     },
     cancel() {
       closed = true;
@@ -62544,15 +62927,46 @@ var registerStudioRoutes = (app) => {
   );
 };
 
-// server/utils/testnet-rpc-proxy.ts
-var upstream = () => process.env.XLAYER_TESTNET_RPC?.trim() ?? "https://testrpc.xlayer.tech/berachain_testnet";
-var testnetRpcProxy = async (req, res) => {
+// server/utils/mainnet-rpc-proxy.ts
+init_operator_publish_env();
+var upstream = () => {
+  harmonizeXLayerMainnetRpc(process.env);
+  const explicit = process.env.X_LAYER_MAINNET_RPC?.trim() ?? process.env.TAPEHOST_MAINNET_FORK_RPC?.trim();
+  if (explicit) {
+    return explicit;
+  }
+  return process.env.X_LAYER_MAINNET_RPC.trim();
+};
+var mainnetRpcProxy = async (req, res) => {
   if (req.method !== "POST") {
     res.status(405).send("POST only");
     return;
   }
   const body = req.body;
   const resUp = await fetch(upstream(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const text114 = await resUp.text();
+  res.status(resUp.status);
+  res.setHeader("Content-Type", "application/json");
+  res.send(text114);
+};
+
+// server/utils/testnet-rpc-proxy.ts
+init_operator_publish_env();
+var upstream2 = () => {
+  harmonizeXLayerTestnetRpc(process.env);
+  return process.env.X_LAYER_TESTNET_RPC.trim();
+};
+var testnetRpcProxy = async (req, res) => {
+  if (req.method !== "POST") {
+    res.status(405).send("POST only");
+    return;
+  }
+  const body = req.body;
+  const resUp = await fetch(upstream2(), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
@@ -62583,11 +62997,29 @@ var corsOrigin = (origin, cb) => {
 };
 var createExpressApp = () => {
   const app = express3();
+  app.use((req, res, next) => {
+    if (req.method === "GET" && req.originalUrl.startsWith("/api/trpc")) {
+      return next();
+    }
+    const startedAt = Date.now();
+    res.on(
+      "close",
+      () => console.log(
+        `[http] ${req.method} ${req.originalUrl.slice(0, 120)} ${res.statusCode} ${Date.now() - startedAt}ms`
+      )
+    );
+    next();
+  });
   app.use(cors({ origin: corsOrigin, credentials: true }));
   app.post(
     "/testnet-rpc",
     express3.json({ limit: "1mb" }),
     (req, res) => void testnetRpcProxy(req, res)
+  );
+  app.post(
+    "/mainnet-rpc",
+    express3.json({ limit: "1mb" }),
+    (req, res) => void mainnetRpcProxy(req, res)
   );
   const nodeAuthHandler = toNodeHandler(auth.handler);
   app.use("/api/auth", (req, res) => {
@@ -62617,6 +63049,24 @@ var prepareApp = async (app) => {
   registerCliDeviceRoutes(app);
   registerStudioRoutes(app);
   registerStudioExecutionWorkerRoutes(app);
+  app.use("/api/trpc", (req, res, next) => {
+    if (req.method !== "POST") return next();
+    const startedAt = Date.now();
+    console.log(`[trpc] -> ${req.originalUrl}`);
+    const pending = setInterval(
+      () => console.warn(
+        `[trpc] still pending after ${Date.now() - startedAt}ms ${req.originalUrl}`
+      ),
+      1e4
+    );
+    res.on("close", () => {
+      clearInterval(pending);
+      console.log(
+        `[trpc] <- ${req.originalUrl} ${res.statusCode} ${Date.now() - startedAt}ms`
+      );
+    });
+    next();
+  });
   app.use("/api/trpc", trpcMiddleware);
   registerOpenApiRoutes(app);
   return app;

@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import { differenceInSeconds } from "date-fns";
 import { toast } from "sonner";
 import { StudioAiShell } from "@/components/studio/studio-ai-shell";
+import { useStaticDeployWithGasPreflight } from "@/components/dashboard/application/deployments/use-static-deploy-with-gas-preflight";
 import type { StudioChatLine } from "@/lib/use-studio-codegen";
 import { api } from "@/utils/api";
 
@@ -54,6 +55,24 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 	const startExecution = api.studio.startExecution.useMutation();
 	const publish = api.studio.publish.useMutation();
 
+	// Publishing goes through the shared gas preflight so a low balance opens the funding modal
+	// instead of surfacing a backend error.
+	const {
+		runPreflightAndMaybeDeploy,
+		modal: publishGasModal,
+		isPreflighting,
+		isDeploying,
+	} = useStaticDeployWithGasPreflight({
+		projectId: projectIdFromQuery ?? undefined,
+		enabled: true,
+		runDeploy: (input) =>
+			publish.mutateAsync({ ...input, projectId: projectIdFromQuery! }),
+		onSuccess: async () => {
+			toast.success("Publish queued");
+			await router.push(`/project/${projectIdFromQuery}?tab=deployments`);
+		},
+	});
+
 	const onCreateProject = useCallback(
 		async (name: string) => {
 			const created = await createSession.mutateAsync({ name });
@@ -100,24 +119,12 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 	);
 
 	const onPublish = useCallback(async () => {
-		const projectId = projectIdFromQuery;
-		if (!projectId) {
+		if (!projectIdFromQuery) {
 			toast.error("Start a build first");
 			return;
 		}
-		try {
-			const result = await publish.mutateAsync({
-				projectId,
-				title: "Studio publish",
-			});
-			toast.success("Publish queued", {
-				description: result.deploymentId,
-			});
-			await router.push(`/project/${projectId}?tab=deployments`);
-		} catch (err) {
-			toast.error(err instanceof Error ? err.message : "Publish failed");
-		}
-	}, [projectIdFromQuery, publish, router]);
+		await runPreflightAndMaybeDeploy({ title: "Studio publish" });
+	}, [projectIdFromQuery, runPreflightAndMaybeDeploy]);
 
 	const onExecutionComplete = useCallback(() => {
 		void refetchChat();
@@ -126,7 +133,9 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 	}, [refetchActiveSession, refetchChat, refetchSessions]);
 
 	return (
-		<StudioAiShell
+		<>
+			{publishGasModal}
+			<StudioAiShell
 			appName={appName}
 			sessions={sessions ?? []}
 			activeProjectId={projectIdFromQuery}
@@ -144,7 +153,8 @@ export function StudioBuilderWorkspace({ appName }: Props) {
 			activeExecutionId={activeExecution?.id ?? null}
 			onExecutionComplete={onExecutionComplete}
 			onPublish={onPublish}
-			publishing={publish.isPending}
+			publishing={publish.isPending || isPreflighting || isDeploying}
 		/>
+		</>
 	);
 }

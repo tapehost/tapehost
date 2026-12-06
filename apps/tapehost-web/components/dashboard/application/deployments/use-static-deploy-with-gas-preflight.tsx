@@ -45,10 +45,8 @@ export function useStaticDeployWithGasPreflight({
 	onDeployFlowCancelled,
 	defaultNetworkProfile,
 }: Options) {
-	const deployUnitId = projectId ?? applicationId;
-	if (!deployUnitId) {
-		throw new Error("useStaticDeployWithGasPreflight requires projectId or applicationId");
-	}
+	// Studio mounts this before a project exists; starting a deploy without one throws below.
+	const deployUnitId = projectId ?? applicationId ?? "";
 	const preflightMutation = api.deploymentGas.preflight.useMutation();
 	const { data: networkOptions } = api.deployment.listDeploymentNetworks.useQuery(
 		undefined,
@@ -120,6 +118,9 @@ export function useStaticDeployWithGasPreflight({
 
 	const runPreflightAndMaybeDeploy = useCallback(
 		async (opts?: { title?: string; description?: string }) => {
+			if (!deployUnitId) {
+				throw new Error("Deploy requires projectId or applicationId");
+			}
 			if (!enabled) {
 				await runDeploy(
 					projectId ? { projectId, ...opts } : { applicationId: applicationId!, ...opts },
