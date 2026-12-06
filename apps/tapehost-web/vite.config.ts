@@ -80,6 +80,18 @@ export default defineConfig(({ mode }) => {
 					tapehostEnv.TAPEHOST_TAPE_LINK_BASE_URL?.trim() ??
 					"",
 			),
+			"import.meta.env.VITE_TAPEHOST_DOCS_URL": JSON.stringify(
+				env.VITE_TAPEHOST_DOCS_URL?.trim() ??
+					tapehostEnv.TAPEHOST_DOCS_URL?.trim() ??
+					"",
+			),
+			"import.meta.env.VITE_TAPEHOST_PUBLIC_URL": JSON.stringify(
+				env.VITE_TAPEHOST_PUBLIC_URL?.trim() ??
+					env.TAPEHOST_PUBLIC_URL?.trim() ??
+					tapehostEnv.TAPEHOST_PUBLIC_URL?.trim() ??
+					tapehostEnv.BETTER_AUTH_URL?.trim() ??
+					"",
+			),
 			"import.meta.env.VITE_TAPEHOST_RUNTIME": JSON.stringify(
 				env.VITE_TAPEHOST_RUNTIME ?? tapehostEnv.TAPEHOST_RUNTIME ?? "",
 			),

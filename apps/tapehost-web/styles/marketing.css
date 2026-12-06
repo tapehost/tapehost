@@ -1,16 +1,9 @@
 .th-site {
-	--th-bg: #07080c;
-	--th-fg: #f4f4f5;
-	--th-muted: rgba(244, 244, 245, 0.64);
-	--th-line: #1c2433;
-	--th-card: #0c0e14;
-	--th-accent: #2fbdae;
 	position: relative;
 	min-height: 100svh;
 	width: 100%;
 	background: var(--th-bg);
 	color: var(--th-fg);
-	color-scheme: dark;
 	font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -36,7 +29,7 @@
 	position: sticky;
 	top: 0;
 	z-index: 40;
-	background: rgba(7, 8, 12, 0.88);
+	background: var(--th-nav-bg);
 	backdrop-filter: blur(16px);
 	border-bottom: 1px solid var(--th-line);
 }
@@ -53,7 +46,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.65rem;
-	color: white;
+	color: var(--th-strong);
 	text-decoration: none;
 	font-weight: 600;
 	letter-spacing: -0.03em;
@@ -106,8 +99,8 @@
 }
 
 .th-nav-link:hover {
-	color: white;
-	background: rgba(255, 255, 255, 0.04);
+	color: var(--th-strong);
+	background: var(--th-hover-surface);
 }
 
 .th-login {
@@ -117,7 +110,7 @@
 }
 
 .th-login:hover {
-	color: white;
+	color: var(--th-strong);
 }
 
 .th-btn {
@@ -135,12 +128,12 @@
 }
 
 .th-btn-primary {
-	background: #f4f4f5;
-	color: #111216;
+	background: var(--th-btn-primary-bg);
+	color: var(--th-btn-primary-fg);
 }
 
 .th-btn-primary:hover {
-	background: white;
+	background: var(--th-btn-primary-hover);
 }
 
 .th-btn-ghost {
@@ -150,8 +143,8 @@
 }
 
 .th-btn-ghost:hover {
-	border-color: rgba(255, 255, 255, 0.28);
-	background: rgba(255, 255, 255, 0.03);
+	border-color: var(--th-hover-border);
+	background: var(--th-hover-surface);
 }
 
 .th-burger,
@@ -283,13 +276,8 @@
 	line-height: 1.45;
 }
 
-/* Portaled to body — must carry tokens; it sits outside .th-site */
+/* Portaled to body — tokens from html.dark / html:not(.dark) in marketing-theme.css */
 .th-mobile {
-	--th-bg: #07080c;
-	--th-fg: #f4f4f5;
-	--th-muted: rgba(244, 244, 245, 0.64);
-	--th-line: #1c2433;
-	--th-accent: #2fbdae;
 	position: fixed;
 	inset: 0;
 	z-index: 100;
@@ -300,7 +288,7 @@
 .th-mobile-backdrop {
 	position: absolute;
 	inset: 0;
-	background-color: #07080c;
+	background-color: var(--th-bg);
 }
 
 .th-mobile-panel {
@@ -311,7 +299,7 @@
 	min-height: 100%;
 	min-height: 100dvh;
 	padding: 0;
-	background-color: #07080c;
+	background-color: var(--th-bg);
 }
 
 .th-mobile-head.th-nav-bar {
@@ -502,7 +490,7 @@
 }
 
 .th-mark path {
-	fill: white;
+	fill: var(--th-mark-fill);
 	transform-box: fill-box;
 	transform-origin: center;
 	animation: th-float 7s ease-in-out infinite;
@@ -990,9 +978,11 @@
 
 .th-term {
 	overflow: hidden;
-	border: 1px solid rgba(255, 255, 255, calc(0.08 + var(--th-cli-p, 1) * 0.1));
+	border: 1px solid var(--th-term-border);
 	border-radius: 1rem;
-	background: #000;
+	background: var(--th-term-bg);
+	box-shadow: var(--th-term-shadow);
+	color: var(--th-term-fg);
 	opacity: calc(0.2 + var(--th-cli-p, 1) * 0.8);
 	transform: translate3d(0, calc((1 - var(--th-cli-p, 1)) * 26px), 0)
 		scale(calc(0.97 + var(--th-cli-p, 1) * 0.03));
@@ -1004,21 +994,21 @@
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.7rem 0.9rem;
-	border-bottom: 1px solid var(--th-line);
+	border-bottom: 1px solid var(--th-term-line);
 }
 
 .th-term-bar i {
 	width: 0.55rem;
 	height: 0.55rem;
 	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.28);
+	background: var(--th-term-dot);
 }
 
 .th-term-bar em {
 	margin-left: 0.35rem;
 	font-style: normal;
 	font-size: 0.75rem;
-	color: var(--th-muted);
+	color: var(--th-term-muted);
 }
 
 .th-term-bar .th-copy {
@@ -1047,7 +1037,7 @@
 
 .th-cmd-ghost {
 	display: block;
-	color: rgba(244, 244, 245, 0.2);
+	color: var(--th-term-ghost);
 	user-select: none;
 	pointer-events: none;
 }
@@ -1055,14 +1045,14 @@
 .th-cmd-lit {
 	position: absolute;
 	inset: 0;
-	color: var(--th-fg);
+	color: var(--th-term-fg);
 	clip-path: inset(0 calc((1 - var(--th-cli-type, 1)) * 100%) 0 0);
 	will-change: clip-path;
 }
 
 .th-prompt {
 	margin-right: 0.55rem;
-	color: rgba(255, 255, 255, 0.4);
+	color: var(--th-term-prompt);
 }
 
 .th-cli-tabs {
@@ -1070,7 +1060,7 @@
 	flex-wrap: wrap;
 	gap: 0.35rem;
 	padding: 0.65rem 0.75rem;
-	border-bottom: 1px solid var(--th-line);
+	border-bottom: 1px solid var(--th-term-line);
 }
 
 .th-cli-tab {
@@ -1081,7 +1071,7 @@
 	border: 1px solid transparent;
 	border-radius: 0.5rem;
 	background: transparent;
-	color: rgba(244, 244, 245, 0.58);
+	color: var(--th-term-tab);
 	font-size: 0.78rem;
 	font-weight: 500;
 	line-height: 1.2;
@@ -1093,14 +1083,14 @@
 }
 
 .th-cli-tab:hover {
-	color: var(--th-fg);
-	background: rgba(255, 255, 255, 0.04);
+	color: var(--th-term-fg);
+	background: var(--th-term-tab-hover-bg);
 }
 
 .th-cli-tab[aria-selected="true"] {
-	border-color: rgba(255, 255, 255, 0.14);
-	background: rgba(255, 255, 255, 0.07);
-	color: var(--th-fg);
+	border-color: var(--th-term-tab-active-border);
+	background: var(--th-term-tab-active-bg);
+	color: var(--th-term-fg);
 }
 
 .th-cli-tab img {
@@ -1119,7 +1109,7 @@
 	margin: 0;
 	padding: 0 1.1rem 1.15rem;
 	font-size: 0.78rem;
-	color: var(--th-muted);
+	color: var(--th-term-muted);
 }
 
 .th-soon {
@@ -1134,7 +1124,7 @@
 	border: 1px solid var(--th-line);
 	border-radius: 0.5rem;
 	background: transparent;
-	color: white;
+	color: var(--th-strong);
 	font: inherit;
 	font-size: 0.82rem;
 	padding: 0.4rem 0.7rem;
@@ -1142,7 +1132,7 @@
 }
 
 .th-copy:hover {
-	border-color: rgba(255, 255, 255, 0.4);
+	border-color: var(--th-hover-border);
 }
 
 .th-steps {
@@ -1199,7 +1189,7 @@
 	--th-tooth-h: clamp(5.5rem, 10vw, 8.5rem);
 	position: relative;
 	overflow: hidden;
-	background: #141417;
+	background: var(--th-band-bg);
 	color: var(--th-fg);
 }
 
@@ -1269,7 +1259,7 @@
 	z-index: 1;
 	width: 100%;
 	min-height: clamp(38rem, 82svh, 54rem);
-	background: #141417;
+	background: var(--th-band-bg);
 }
 
 .th-light-body::after {
@@ -1461,7 +1451,7 @@
 .th-footer {
 	padding: 4.5rem 0 0;
 	border-top: 1px solid var(--th-line);
-	background: #07080c;
+	background: var(--th-bg);
 	overflow: hidden;
 }
 
@@ -1497,7 +1487,7 @@
 
 .th-footer-col a:hover,
 .th-footer-legal a:hover {
-	color: white;
+	color: var(--th-strong);
 }
 
 .th-footer-legal {

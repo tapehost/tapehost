@@ -1,13 +1,15 @@
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useTheme } from "next-themes";
 import { CliInstallPanel } from "@/components/marketing/cli-install-panel";
 import { LandingNav, landingNavLinks } from "@/components/marketing/landing-nav";
-import { tapehostDocsUrl } from "@/lib/tapehost-public-links";
+import { tapehostBrowserHomeUrl } from "@/lib/tapehost-public-links";
 import { MarketingSectionBackdrop } from "@/components/marketing/marketing-section-backdrop";
 import { CircuitBoard } from "@/components/marketing/circuit-board";
 import MagicBento from "@/components/marketing/magic-bento";
 import { TeamsMarketingSection } from "@/components/marketing/teams-marketing-section";
 import "@/styles/marketing.css";
+import "@/styles/marketing-theme.css";
 
 const TAPEHOST_MARK_PATHS = [
 	"M31.6822 29H98.8822L82.2822 94H13.8822L31.6822 29Z",
@@ -195,7 +197,7 @@ const bentoItems = [
 		description: "Open the published release in the browser.",
 		label: "Viewer",
 		visual: "security" as const,
-		href: `${tapehostDocsUrl}/tape-viewer`,
+		href: tapehostBrowserHomeUrl,
 	},
 ];
 
@@ -227,6 +229,8 @@ const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
 export function TapehostLanding() {
+	const { resolvedTheme } = useTheme();
+	const [themeReady, setThemeReady] = useState(false);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const heroRef = useRef<HTMLElement>(null);
 	const productRef = useRef<HTMLElement>(null);
@@ -236,6 +240,15 @@ export function TapehostLanding() {
 	const cliRef = useRef<HTMLElement>(null);
 	const ctaRef = useRef<HTMLElement>(null);
 	const stepRefs = useRef<Array<HTMLLIElement | null>>([]);
+
+	useEffect(() => {
+		setThemeReady(true);
+	}, []);
+
+	const bentoTheme =
+		themeReady && resolvedTheme === "light" ? "light" : "dark";
+	const bentoGlow =
+		bentoTheme === "light" ? "24, 24, 27" : "255, 255, 255";
 
 	useEffect(() => {
 		const root = rootRef.current;
@@ -443,7 +456,8 @@ export function TapehostLanding() {
 							<MagicBento
 								items={bentoItems}
 								radius={8}
-								glowColor="255, 255, 255"
+								theme={bentoTheme}
+								glowColor={bentoGlow}
 							/>
 						</div>
 					</div>

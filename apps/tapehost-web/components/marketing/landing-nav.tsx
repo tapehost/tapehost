@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AuthHeaderBrand } from "@/components/shared/logo";
 import {
+	tapehostBrowserHomeUrl,
 	tapehostDocsUrl,
 	tapehostSocialLinks,
 } from "@/lib/tapehost-public-links";
@@ -10,7 +11,7 @@ import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
 
 export const landingNavLinks = [
 	{ label: "Docs", href: tapehostDocsUrl },
-	{ label: "Tape viewer", href: `${tapehostDocsUrl}/tape-viewer` },
+	{ label: "Tape viewer", href: tapehostBrowserHomeUrl },
 ] as const;
 
 function IconMenu3Line() {

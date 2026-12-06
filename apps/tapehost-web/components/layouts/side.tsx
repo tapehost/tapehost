@@ -200,9 +200,9 @@ const OPERATOR_NAV_ITEM: SingleNavItem = {
 const TAPE_VIEWER_NAV_ITEM: SingleNavItem = {
 	isSingle: true,
 	title: "Tape browser",
-	url: tapeBrowserHomeUrl() ?? "",
+	url: tapeBrowserHomeUrl(),
 	icon: Globe,
-	isEnabled: () => Boolean(tapeBrowserHomeUrl()),
+	isEnabled: () => true,
 };
 
 const STUDIO_NAV_ITEM: SingleNavItem = {

@@ -5,6 +5,14 @@ export default defineConfig({
 	description: "Publish static sites from GitHub to DeWEB.",
 	cleanUrls: true,
 	appearance: true,
+	vite: {
+		server: {
+			port: Number(process.env.VITE_PORT ?? 5174),
+		},
+		preview: {
+			port: Number(process.env.VITE_PORT ?? 5174),
+		},
+	},
 	outline: {
 		level: [2, 3],
 		label: "On this page",
