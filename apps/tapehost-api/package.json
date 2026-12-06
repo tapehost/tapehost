@@ -29,6 +29,8 @@
 		"db:apply-deployment-publish-gas": "tsx scripts/apply-0215.ts",
 		"db:apply-account-project-centric": "tsx scripts/apply-0222.ts",
 		"db:apply-studio-execution": "tsx scripts/apply-0231.ts",
+		"db:apply-auto-deploy-target": "tsx scripts/apply-0232.ts",
+		"db:apply-auto-deploy-network-toggles": "tsx scripts/apply-0233.ts",
 		"test": "vitest run",
 		"test:wallet-auth": "vitest run server/lib/wallet-auth server/constants/wallet-auth-cutover.test.ts",
 		"tapehost": "node ../../scripts/tapehost-dev.mjs"

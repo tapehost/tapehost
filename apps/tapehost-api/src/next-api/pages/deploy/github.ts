@@ -12,6 +12,10 @@ import {
 import { db } from "@tapehost/server/db";
 import { and, eq, inArray } from "drizzle-orm";
 import type { NextApiRequest, NextApiResponse } from "next";
+import {
+	networkProfilesForAutoDeployNetworks,
+	resolveAutoDeployNetworks,
+} from "@tapehost/server/lib/deployment/auto-deploy-target";
 import { applications, compose, github, projects } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
@@ -35,6 +39,42 @@ export const config = {
 };
 
 const previewLocks = new Map<string, Promise<unknown>>();
+
+const enqueueProjectAutoDeployJobs = async (
+	project: {
+		projectId: string;
+		autoDeployTestnet?: boolean | null;
+		autoDeployMainnet?: boolean | null;
+		autoDeployTarget?: string | null;
+	},
+	base: Pick<DeploymentJob, "titleLog" | "descriptionLog" | "type">,
+) => {
+	const profiles = networkProfilesForAutoDeployNetworks(
+		resolveAutoDeployNetworks(project),
+	);
+	if (profiles.length === 0) {
+		return 0;
+	}
+	let queued = 0;
+	for (const networkProfile of profiles) {
+		const jobData: DeploymentJob = {
+			projectId: project.projectId,
+			...base,
+			applicationType: "project",
+			networkProfile,
+		};
+		await myQueue.add(
+			"deployments",
+			{ ...jobData },
+			{
+				removeOnComplete: true,
+				removeOnFail: true,
+			},
+		);
+		queued += 1;
+	}
+	return queued;
+};
 
 const withPreviewLock = async <T>(key: string, task: () => Promise<T>) => {
 	const previous = previewLocks.get(key) ?? Promise.resolve();
@@ -358,26 +398,17 @@ export default async function handler(
 				),
 			});
 
+			let projectDeployJobs = 0;
 			for (const project of projectApps) {
-				const jobData: DeploymentJob = {
-					projectId: project.projectId,
+				projectDeployJobs += await enqueueProjectAutoDeployJobs(project, {
 					titleLog: deploymentTitle,
 					descriptionLog: `Hash: ${deploymentHash}`,
 					type: "deploy",
-					applicationType: "project",
-				};
-				await myQueue.add(
-					"deployments",
-					{ ...jobData },
-					{
-						removeOnComplete: true,
-						removeOnFail: true,
-					},
-				);
+				});
 			}
 
 			const totalApps =
-				apps.length + composeApps.length + projectApps.length;
+				apps.length + composeApps.length + projectDeployJobs;
 			const emptyApps = totalApps === 0;
 
 			if (emptyApps) {

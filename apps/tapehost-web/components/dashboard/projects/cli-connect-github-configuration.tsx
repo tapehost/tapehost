@@ -46,6 +46,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { ProjectAutoDeploySettingsCard } from "@/components/dashboard/projects/project-auto-deploy-settings-card";
 import { api } from "@/utils/api";
 
 const schema = z.object({
@@ -279,8 +280,26 @@ export const CliConnectGithubConfiguration = ({
 		);
 	}
 
+	const showAutoDeploy =
+		Boolean(project?.owner && project.repository) && project?.sourceType === "cli";
+
 	return (
-		<Card className="max-w-xl border bg-background">
+		<div className="grid w-full max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+			{showAutoDeploy && project ? (
+				<ProjectAutoDeploySettingsCard
+					projectId={projectId}
+					autoDeploy={project.autoDeploy ?? true}
+					autoDeployTestnet={project.autoDeployTestnet}
+					autoDeployMainnet={project.autoDeployMainnet}
+					autoDeployTarget={project.autoDeployTarget}
+				/>
+			) : null}
+		<Card
+			className={cn(
+				"w-full min-w-0 border bg-background",
+				!showAutoDeploy && "lg:col-span-2",
+			)}
+		>
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-lg">
 					<Github className="size-5" />
@@ -521,5 +540,6 @@ export const CliConnectGithubConfiguration = ({
 				</Form>
 			</CardContent>
 		</Card>
+		</div>
 	);
 };
