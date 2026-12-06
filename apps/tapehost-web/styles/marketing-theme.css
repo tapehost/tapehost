@@ -1,0 +1,216 @@
+/* Landing tokens follow next-themes (defaultTheme: system) on html.dark / html:not(.dark). */
+
+/* Dark tokens as fallback before next-themes hydrates. */
+.th-site,
+.th-mobile {
+	color-scheme: dark;
+	--th-bg: #07080c;
+	--th-fg: #f4f4f5;
+	--th-muted: rgba(244, 244, 245, 0.64);
+	--th-line: #1c2433;
+	--th-card: #0c0e14;
+	--th-accent: #2fbdae;
+	--th-nav-bg: rgba(7, 8, 12, 0.88);
+	--th-strong: #ffffff;
+	--th-hover-surface: rgba(255, 255, 255, 0.04);
+	--th-hover-border: rgba(255, 255, 255, 0.28);
+	--th-band-bg: #141417;
+	--th-mark-fill: #ffffff;
+	--th-btn-primary-bg: #f4f4f5;
+	--th-btn-primary-fg: #111216;
+	--th-btn-primary-hover: #ffffff;
+	--th-grid-line: rgba(255, 255, 255, 0.05);
+	--th-ambient-glow: rgba(255, 255, 255, 0.05);
+	--th-backdrop-a: rgba(7, 8, 12, 0.92);
+	--th-backdrop-b: rgba(7, 8, 12, 0.5);
+	--th-backdrop-c: rgba(7, 8, 12, 0.78);
+	--th-backdrop-d: rgba(7, 8, 12, 0.65);
+	--th-step-num: rgba(244, 244, 245, calc(0.42 + var(--th-step-p, 1) * 0.58));
+	--th-step-line-a: rgba(255, 255, 255, 0.9);
+	--th-step-line-b: rgba(255, 255, 255, 0.22);
+	--th-footer-stroke: rgba(255, 255, 255, 0.28);
+	--th-teams-console-border: rgba(255, 255, 255, calc(0.08 + var(--th-teams-console-p, 1) * 0.12));
+	--th-teams-console-bg-a: rgba(12, 14, 20, 0.98);
+	--th-teams-console-bg-b: rgba(7, 8, 12, 0.92);
+	--th-teams-console-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+	--th-teams-console-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+	--th-teams-console-dot: rgba(255, 255, 255, 0.22);
+	--th-xlayer-title: #f4f4f5;
+	--th-term-bg: #000000;
+	--th-term-fg: #f4f4f5;
+	--th-term-muted: rgba(244, 244, 245, 0.64);
+	--th-term-line: rgba(255, 255, 255, 0.1);
+	--th-term-border: rgba(255, 255, 255, calc(0.08 + var(--th-cli-p, 1) * 0.1));
+	--th-term-dot: rgba(255, 255, 255, 0.28);
+	--th-term-ghost: rgba(244, 244, 245, 0.2);
+	--th-term-prompt: rgba(255, 255, 255, 0.4);
+	--th-term-tab: rgba(244, 244, 245, 0.58);
+	--th-term-tab-hover-bg: rgba(255, 255, 255, 0.04);
+	--th-term-tab-active-border: rgba(255, 255, 255, 0.14);
+	--th-term-tab-active-bg: rgba(255, 255, 255, 0.07);
+	--th-term-copy-fg: #ffffff;
+	--th-term-copy-border: rgba(255, 255, 255, 0.14);
+	--th-term-copy-hover-border: rgba(255, 255, 255, 0.4);
+	--th-term-shadow: 0 24px 48px -28px rgba(0, 0, 0, 0.75);
+	--th-light-body-scrim: radial-gradient(
+			ellipse 84% 76% at 50% 52%,
+			transparent 52%,
+			rgba(7, 8, 12, 0.56) 100%
+		),
+		linear-gradient(
+			to bottom,
+			rgba(7, 8, 12, 0.65) 0%,
+			rgba(7, 8, 12, 0.14) 20%,
+			transparent 42%,
+			rgba(7, 8, 12, 0.35) 100%
+		);
+}
+
+html:not(.dark) .th-site,
+html:not(.dark) .th-mobile {
+	color-scheme: light;
+	--th-bg: #f8f8fa;
+	--th-fg: #111216;
+	--th-muted: rgba(17, 18, 22, 0.62);
+	--th-line: #e4e4e7;
+	--th-card: #ffffff;
+	--th-accent: #1a9e92;
+	--th-nav-bg: rgba(248, 248, 250, 0.88);
+	--th-strong: #111216;
+	--th-hover-surface: rgba(0, 0, 0, 0.04);
+	--th-hover-border: rgba(0, 0, 0, 0.14);
+	--th-band-bg: #ececee;
+	--th-mark-fill: #111216;
+	--th-btn-primary-bg: #111216;
+	--th-btn-primary-fg: #f4f4f5;
+	--th-btn-primary-hover: #24252b;
+	--th-grid-line: rgba(0, 0, 0, 0.06);
+	--th-ambient-glow: rgba(0, 0, 0, 0.03);
+	--th-backdrop-a: rgba(248, 248, 250, 0.92);
+	--th-backdrop-b: rgba(248, 248, 250, 0.55);
+	--th-backdrop-c: rgba(248, 248, 250, 0.82);
+	--th-backdrop-d: rgba(248, 248, 250, 0.7);
+	--th-step-num: rgba(17, 18, 22, calc(0.42 + var(--th-step-p, 1) * 0.58));
+	--th-step-line-a: rgba(17, 18, 22, 0.85);
+	--th-step-line-b: rgba(17, 18, 22, 0.18);
+	--th-footer-stroke: rgba(17, 18, 22, 0.2);
+	--th-teams-console-border: rgba(24, 24, 27, 0.1);
+	--th-teams-console-bg-a: #ffffff;
+	--th-teams-console-bg-b: #f6f6f8;
+	--th-teams-console-shadow: 0 24px 60px rgba(24, 24, 27, 0.1);
+	--th-teams-console-inset: inset 0 1px 0 rgba(255, 255, 255, 1);
+	--th-teams-console-dot: rgba(24, 24, 27, 0.18);
+	--th-xlayer-title: #111216;
+	--th-term-bg: #ffffff;
+	--th-term-fg: #111216;
+	--th-term-muted: rgba(17, 18, 22, 0.62);
+	--th-term-line: #e4e4e7;
+	--th-term-border: rgba(24, 24, 27, calc(0.1 + var(--th-cli-p, 1) * 0.06));
+	--th-term-dot: rgba(24, 24, 27, 0.16);
+	--th-term-ghost: rgba(17, 18, 22, 0.18);
+	--th-term-prompt: rgba(17, 18, 22, 0.38);
+	--th-term-tab: rgba(17, 18, 22, 0.55);
+	--th-term-tab-hover-bg: rgba(0, 0, 0, 0.04);
+	--th-term-tab-active-border: #e4e4e7;
+	--th-term-tab-active-bg: rgba(0, 0, 0, 0.06);
+	--th-term-copy-fg: #111216;
+	--th-term-copy-border: #e4e4e7;
+	--th-term-copy-hover-border: rgba(0, 0, 0, 0.2);
+	--th-term-shadow:
+		0 0 0 1px rgba(24, 24, 27, 0.06),
+		0 24px 48px -28px rgba(24, 24, 27, 0.18);
+	--th-light-body-scrim: radial-gradient(
+			ellipse 84% 76% at 50% 52%,
+			transparent 52%,
+			rgba(248, 248, 250, 0.65) 100%
+		),
+		linear-gradient(
+			to bottom,
+			rgba(248, 248, 250, 0.75) 0%,
+			rgba(248, 248, 250, 0.2) 20%,
+			transparent 42%,
+			rgba(236, 236, 238, 0.55) 100%
+		);
+}
+
+.th-ambient {
+	background:
+		radial-gradient(circle at 50% -10%, var(--th-ambient-glow), transparent 42%),
+		var(--th-bg);
+}
+
+.th-hero::before {
+	background-image:
+		linear-gradient(var(--th-grid-line) 1px, transparent 1px),
+		linear-gradient(90deg, var(--th-grid-line) 1px, transparent 1px);
+}
+
+.th-backdrop::after {
+	background:
+		linear-gradient(
+			105deg,
+			var(--th-backdrop-a) 0%,
+			var(--th-backdrop-b) 42%,
+			var(--th-backdrop-c) 100%
+		),
+		linear-gradient(to top, var(--th-backdrop-d), transparent 35%);
+}
+
+.th-step b {
+	color: var(--th-step-num);
+}
+
+.th-step::before {
+	background: linear-gradient(90deg, var(--th-step-line-a), var(--th-step-line-b));
+}
+
+.th-teams-console {
+	border: 1px solid var(--th-teams-console-border);
+	background: linear-gradient(
+		165deg,
+		var(--th-teams-console-bg-a),
+		var(--th-teams-console-bg-b)
+	);
+	box-shadow: var(--th-teams-console-shadow), var(--th-teams-console-inset);
+}
+
+.th-teams-console-dots i {
+	background: var(--th-teams-console-dot);
+}
+
+.th-light-body::after {
+	background: var(--th-light-body-scrim);
+}
+
+.th-xlayer-title {
+	color: var(--th-xlayer-title);
+}
+
+html:not(.dark) .th-xlayer-title {
+	text-shadow: 0 2px 16px rgba(255, 255, 255, 0.85);
+}
+
+.th-footer-marquee-word {
+	-webkit-text-stroke: 1px var(--th-footer-stroke);
+}
+
+.th-footer-marquee-mark {
+	border-color: var(--th-footer-stroke);
+}
+
+.th-footer-marquee-logo path {
+	stroke: var(--th-footer-stroke);
+}
+
+html:not(.dark) .th-brand {
+	color: var(--th-strong);
+}
+
+.th-term-bar .th-copy {
+	color: var(--th-term-copy-fg);
+	border-color: var(--th-term-copy-border);
+}
+
+.th-term-bar .th-copy:hover {
+	border-color: var(--th-term-copy-hover-border);
+}

@@ -1,5 +1,42 @@
 :root {
 	--vp-nav-logo-height: 1.75rem;
+	--vp-c-bg: #f8f8fa;
+	--vp-c-bg-alt: #ffffff;
+	--vp-c-bg-elv: #ffffff;
+	--vp-c-bg-soft: #f1f1f4;
+
+	--vp-c-default-1: rgba(17, 18, 22, 0.92);
+	--vp-c-default-2: rgba(17, 18, 22, 0.7);
+	--vp-c-default-3: rgba(17, 18, 22, 0.52);
+
+	--vp-c-brand-1: #111216;
+	--vp-c-brand-2: rgba(17, 18, 22, 0.88);
+	--vp-c-brand-3: rgba(17, 18, 22, 0.64);
+	--vp-c-brand-soft: rgba(17, 18, 22, 0.08);
+
+	--vp-c-divider: #e4e4e7;
+	--vp-c-border: #e4e4e7;
+	--vp-c-gutter: #ececee;
+
+	--vp-c-text-1: #111216;
+	--vp-c-text-2: rgba(17, 18, 22, 0.72);
+	--vp-c-text-3: rgba(17, 18, 22, 0.52);
+
+	--vp-font-family-base: Inter, ui-sans-serif, system-ui, sans-serif;
+	--vp-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		monospace;
+
+	--th-docs-nav-bg: rgba(248, 248, 250, 0.88);
+	--th-docs-link-underline: rgba(17, 18, 22, 0.28);
+	--th-docs-link-underline-hover: rgba(17, 18, 22, 0.55);
+	--th-docs-active-item-bg: rgba(17, 18, 22, 0.06);
+	--th-docs-tip-border: rgba(17, 18, 22, 0.12);
+	--th-docs-tip-bg: rgba(17, 18, 22, 0.03);
+	--th-theme-switch-track-bg: rgba(17, 18, 22, 0.04);
+	--th-theme-switch-thumb-bg: rgba(17, 18, 22, 0.12);
+}
+
+.dark {
 	--vp-c-bg: #07080c;
 	--vp-c-bg-alt: #0c0e14;
 	--vp-c-bg-elv: #101218;
@@ -22,19 +59,19 @@
 	--vp-c-text-2: rgba(244, 244, 245, 0.72);
 	--vp-c-text-3: rgba(244, 244, 245, 0.52);
 
-	--vp-font-family-base: Inter, ui-sans-serif, system-ui, sans-serif;
-	--vp-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-		monospace;
-}
-
-.dark {
-	--vp-c-bg: #07080c;
-	--vp-c-bg-alt: #0c0e14;
+	--th-docs-nav-bg: rgba(7, 8, 12, 0.88);
+	--th-docs-link-underline: rgba(255, 255, 255, 0.28);
+	--th-docs-link-underline-hover: rgba(255, 255, 255, 0.55);
+	--th-docs-active-item-bg: rgba(255, 255, 255, 0.05);
+	--th-docs-tip-border: rgba(255, 255, 255, 0.14);
+	--th-docs-tip-bg: rgba(255, 255, 255, 0.04);
+	--th-theme-switch-track-bg: rgba(255, 255, 255, 0.03);
+	--th-theme-switch-thumb-bg: rgba(255, 255, 255, 0.16);
 }
 
 .VPNav {
 	backdrop-filter: blur(16px);
-	background-color: rgba(7, 8, 12, 0.88) !important;
+	background-color: var(--th-docs-nav-bg) !important;
 	border-bottom: 1px solid var(--vp-c-divider);
 }
 
@@ -59,7 +96,7 @@
 }
 
 .VPSidebarItem.is-active>.item {
-	background-color: rgba(255, 255, 255, 0.05);
+	background-color: var(--th-docs-active-item-bg);
 	border-radius: 0.4rem;
 }
 
@@ -89,12 +126,12 @@
 	font-weight: 500;
 	color: var(--vp-c-text-1);
 	text-decoration: underline;
-	text-decoration-color: rgba(255, 255, 255, 0.28);
+	text-decoration-color: var(--th-docs-link-underline);
 	text-underline-offset: 3px;
 }
 
 .vp-doc a:hover {
-	text-decoration-color: rgba(255, 255, 255, 0.55);
+	text-decoration-color: var(--th-docs-link-underline-hover);
 }
 
 .vp-doc h1 {
@@ -107,8 +144,8 @@
 }
 
 .vp-doc .custom-block.tip {
-	border-color: rgba(255, 255, 255, 0.14);
-	background: rgba(255, 255, 255, 0.04);
+	border-color: var(--th-docs-tip-border);
+	background: var(--th-docs-tip-bg);
 }
 
 .VPDocAsideOutline {
@@ -152,13 +189,23 @@
 }
 
 .th-docs-auth-signup {
-	color: #07080c;
-	background: #f4f4f5;
+	color: #f4f4f5;
+	background: #111216;
 	font-weight: 500;
 }
 
+.dark .th-docs-auth-signup {
+	color: #07080c;
+	background: #f4f4f5;
+}
+
 .th-docs-auth-signup:hover {
+	opacity: 0.92;
+}
+
+.dark .th-docs-auth-signup:hover {
 	background: #fff;
+	opacity: 1;
 }
 
 @media (max-width: 767px) {
@@ -235,7 +282,7 @@
 	height: 28px;
 	border-radius: 999px;
 	border: 1px solid var(--vp-c-divider);
-	background: rgba(255, 255, 255, 0.03);
+	background: var(--th-theme-switch-track-bg);
 	box-sizing: border-box;
 }
 
@@ -247,7 +294,7 @@
 	width: 20px;
 	height: 20px;
 	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.16);
+	background: var(--th-theme-switch-thumb-bg);
 	transition: transform 0.22s cubic-bezier(0.19, 1, 0.22, 1);
 }
 

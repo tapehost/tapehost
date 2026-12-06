@@ -14,8 +14,6 @@ Base URL: **https://browser.tapehost.com**
 - **Mainnet (196):** `https://browser.tapehost.com/{name}.tape` or `/0x…`
 - **Home:** `https://browser.tapehost.com/testnet`
 
-Deployment rows in the dashboard link to the viewer after publish completes (when `VITE_TAPE_LINK_BASE` / `TAPEHOST_TAPE_LINK_BASE` is set).
-
 ## How it loads
 
 Chain reads use `/testnet-rpc` or `/mainnet-rpc` on the **browser origin** (proxied to the API), so the viewer stays same-origin for CSP.
