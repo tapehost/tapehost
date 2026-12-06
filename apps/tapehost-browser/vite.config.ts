@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Connect } from "vite";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
+import { applyTapeKitPatches } from "./scripts/ensure-tapekit.mjs";
 
 const rootDir = path.resolve(import.meta.dirname);
 const repoRoot = path.resolve(rootDir, "../..");
@@ -46,6 +47,16 @@ const serveViewerShell = (
 	res.setHeader("Content-Type", "text/html; charset=utf-8");
 	fs.createReadStream(html).pipe(res);
 };
+
+const tapeKitPatches = (): Plugin => ({
+	name: "tapekit-patches",
+	configureServer() {
+		applyTapeKitPatches();
+	},
+	configurePreviewServer() {
+		applyTapeKitPatches();
+	},
+});
 
 const tapeViewerRoutes = (): Plugin => ({
 	name: "tape-viewer-routes",
@@ -115,7 +126,7 @@ export default defineConfig(({ command }) => {
 	const staticRoot = command === "serve" ? repoRoot : path.join(rootDir, "dist");
 
 	return {
-		plugins: [tapeViewerRoutes(), tapeViewerStatic(staticRoot)],
+		plugins: [tapeKitPatches(), tapeViewerRoutes(), tapeViewerStatic(staticRoot)],
 		server: {
 			port: Number(process.env.VITE_PORT ?? 5180),
 			proxy: {

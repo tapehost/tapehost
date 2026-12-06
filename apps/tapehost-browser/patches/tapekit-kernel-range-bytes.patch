@@ -1,0 +1,41 @@
+diff --git a/kernel/src/kernel.js b/kernel/src/kernel.js
+index 25ac36f..763f5f1 100644
+--- a/kernel/src/kernel.js
++++ b/kernel/src/kernel.js
+@@ -146,6 +146,7 @@ export function createKernel(options = {}) {
+  *   fetchImpl?: typeof fetch, isBlocked?: (x:{container:string,name:string}) => Promise<boolean>|boolean,
+  *   cache?: import('./cache.js').createMemoryCache extends (...a:any)=>infer R ? R : never, cacheBytes?: number,
+  *   resolveTtlMs?: number, skipImplCheck?: boolean, locale?: string,
++ *   rangeBytes?: number,
+  * }} [options]
+  */
+ export function createChainKernel(options = {}) {
+@@ -155,6 +156,10 @@ export function createChainKernel(options = {}) {
+   const isBlocked = options.isBlocked || (() => false);
+   const cache = options.cache || createMemoryCache({ maxBytes: options.cacheBytes ?? 64 * 1024 * 1024 });
+   const resolveTtl = options.resolveTtlMs ?? 60_000;
++  /** Per-chain readRange chunk size (X Layer caps eth_call gas at 50M; smaller chunks stay under). */
++  const rangeBytes = options.rangeBytes != null
++    ? Math.max(1024, Math.min(Number(options.rangeBytes) | 0, LIMITS.rangeBytes))
++    : LIMITS.rangeBytes;
+   const fileKey = (sha) => `file:v1:${sha}`;
+   // 解析结果只放内存（见 resolve 里的说明）：落盘到网站来源的存储里会被网站脚本改写
+   const resolveMem = new Map();
+@@ -315,7 +320,7 @@ export function createChainKernel(options = {}) {
+   // 读若干文件的全部字节：小文件按「每批 ≤ 1 MB」合并请求，大文件分段 readRange（钉在同一块）
+   async function readFiles(res, man, entries, onFile) {
+     const small = [], large = [];
+-    for (const e of entries) (e.info.size <= LIMITS.rangeBytes ? small : large).push(e);
++    for (const e of entries) (e.info.size <= rangeBytes ? small : large).push(e);
+     for (let i = 0; i < small.length;) {
+       const group = []; let bytes = 0;
+       while (i < small.length && (group.length === 0 || bytes + small[i].info.size <= 1024 * 1024) && group.length < 32) { bytes += small[i].info.size; group.push(small[i++]); }
+@@ -324,7 +329,7 @@ export function createChainKernel(options = {}) {
+     }
+     for (const e of large) {
+       const items = [];
+-      for (let o = 0; o < e.info.size; o += LIMITS.rangeBytes) items.push({ to: man.registry, sel: SEL.readRange, types: ['address', 'string', 'uint256', 'uint256'], values: [res.container, e.path, o, LIMITS.rangeBytes], out: ['bytes'] });
++      for (let o = 0; o < e.info.size; o += rangeBytes) items.push({ to: man.registry, sel: SEL.readRange, types: ['address', 'string', 'uint256', 'uint256'], values: [res.container, e.path, o, rangeBytes], out: ['bytes'] });
+       const parts = [];
+       for (let k = 0; k < items.length; k += 8) for (const r of await batch(items.slice(k, k + 8), man.block)) parts.push(must(r, 'readRange')[0]);
+       const all = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));

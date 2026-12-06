@@ -3,7 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "vite",
+		"dev": "node scripts/ensure-tapekit.mjs && vite",
 		"build": "node scripts/build.mjs",
 		"preview": "vite preview"
 	},
