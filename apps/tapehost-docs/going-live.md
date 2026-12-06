@@ -9,8 +9,8 @@ Tapehost builds a static site from your GitHub repository and publishes the outp
 ## Prerequisites
 
 - A [Tapehost account](https://tapehost.com/register)
-- A GitHub repository that produces **static** assets when built (for example Vite, Next.js static export, or plain HTML)
-- Permission to install the Tapehost GitHub app on that repository
+- For GitHub deploys: a repository that produces **static** assets when built (for example Vite, Next.js static export, or plain HTML), and permission to install the Tapehost GitHub app on that repository
+- For [AI Studio](/ai-studio): no GitHub repo required—build in the browser and publish from Studio
 
 ## Steps
 
@@ -48,5 +48,6 @@ Tapehost publishes static files. If your framework needs server rendering at req
 
 ## Next steps
 
+- [AI Studio](/ai-studio) — build without GitHub
 - [Deployments](/deployments) — auto deploy, skip keywords, manual deploys
 - [Organizations](/teams) — invite your team

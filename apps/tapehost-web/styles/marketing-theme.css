@@ -35,6 +35,12 @@
 	--th-teams-console-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 	--th-teams-console-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 	--th-teams-console-dot: rgba(255, 255, 255, 0.22);
+	--th-studio-console-border: rgba(255, 255, 255, calc(0.08 + var(--th-studio-console-p, 1) * 0.12));
+	--th-studio-console-bg-a: rgba(12, 14, 20, 0.98);
+	--th-studio-console-bg-b: rgba(7, 8, 12, 0.92);
+	--th-studio-console-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+	--th-studio-console-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+	--th-studio-console-dot: rgba(255, 255, 255, 0.22);
 	--th-xlayer-title: #f4f4f5;
 	--th-term-bg: #000000;
 	--th-term-fg: #f4f4f5;
@@ -100,6 +106,12 @@ html:not(.dark) .th-mobile {
 	--th-teams-console-shadow: 0 24px 60px rgba(24, 24, 27, 0.1);
 	--th-teams-console-inset: inset 0 1px 0 rgba(255, 255, 255, 1);
 	--th-teams-console-dot: rgba(24, 24, 27, 0.18);
+	--th-studio-console-border: rgba(24, 24, 27, 0.1);
+	--th-studio-console-bg-a: #ffffff;
+	--th-studio-console-bg-b: #f6f6f8;
+	--th-studio-console-shadow: 0 24px 60px rgba(24, 24, 27, 0.1);
+	--th-studio-console-inset: inset 0 1px 0 rgba(255, 255, 255, 1);
+	--th-studio-console-dot: rgba(24, 24, 27, 0.18);
 	--th-xlayer-title: #111216;
 	--th-term-bg: #ffffff;
 	--th-term-fg: #111216;
@@ -176,6 +188,28 @@ html:not(.dark) .th-mobile {
 
 .th-teams-console-dots i {
 	background: var(--th-teams-console-dot);
+}
+
+.th-studio-console {
+	border: 1px solid var(--th-studio-console-border);
+	background: linear-gradient(
+		165deg,
+		var(--th-studio-console-bg-a),
+		var(--th-studio-console-bg-b)
+	);
+	box-shadow: var(--th-studio-console-shadow), var(--th-studio-console-inset);
+}
+
+.th-studio-console-dots i {
+	background: var(--th-studio-console-dot);
+}
+
+html:not(.dark) .th-studio-file-chips li {
+	background: rgba(0, 0, 0, 0.04);
+}
+
+html:not(.dark) .th-studio-preview {
+	background: rgba(0, 0, 0, 0.03);
 }
 
 .th-light-body::after {

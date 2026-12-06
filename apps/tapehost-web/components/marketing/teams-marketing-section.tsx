@@ -15,7 +15,7 @@ const members = [
 const teamPoints = [
 	"One workspace for every project and deployment.",
 	"Invite teammates to collaborate.",
-	"Owner and member roles gate who can ship and manage access.",
+	"You're either an owner or a member.",
 ] as const;
 
 function TeamsConsole() {

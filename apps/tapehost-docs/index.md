@@ -57,4 +57,5 @@ Before your first publish, fund your operator in the dashboard — see [Going LI
 ## Next steps
 
 - [Going LIVE](/going-live) — connect GitHub and publish from the dashboard
+- [AI Studio](/ai-studio) — build in the browser without a repo
 - [Deployments](/deployments) — what happens when you deploy

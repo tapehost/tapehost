@@ -4,7 +4,7 @@ description: Auto deploy on push, manual deploys, and skip keywords for Tapehost
 
 # Deployments
 
-A deployment builds your repository at a specific commit and publishes the result to DeWEB.
+A deployment builds your project source and publishes the result to DeWEB. For GitHub projects that means a specific commit on the connected branch. For [AI Studio](/ai-studio) projects, **Publish** in Studio stages the sandbox and queues the same build-and-publish flow.
 
 ## Before you deploy
 
@@ -31,7 +31,7 @@ A push is skipped when the commit message contains any of these keywords:
 
 ## Deploy manually
 
-Start a deployment from the dashboard, or run `tapehost deploy` with the [CLI](/).
+Start a deployment from the dashboard, run `tapehost deploy` with the [CLI](/), or use **Publish** in [AI Studio](/ai-studio).
 
 ## Progress
 

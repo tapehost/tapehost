@@ -11,6 +11,7 @@ import { tapehostBrowserHomeUrl } from "@/lib/tapehost-public-links";
 import { MarketingSectionBackdrop } from "@/components/marketing/marketing-section-backdrop";
 import { CircuitBoard } from "@/components/marketing/circuit-board";
 import MagicBento from "@/components/marketing/magic-bento";
+import { AiStudioMarketingSection } from "@/components/marketing/ai-studio-marketing-section";
 import { TeamsMarketingSection } from "@/components/marketing/teams-marketing-section";
 import "@/styles/marketing.css";
 import "@/styles/marketing-theme.css";
@@ -203,6 +204,13 @@ const bentoItems = [
 		visual: "security" as const,
 		href: tapehostBrowserHomeUrl,
 	},
+	{
+		title: "AI Studio",
+		description: "Chat, preview in a sandbox, and publish without connecting a repo.",
+		label: "Studio",
+		visual: "collaboration" as const,
+		href: "#ai-studio",
+	},
 ];
 
 const steps = [
@@ -219,7 +227,7 @@ const steps = [
 	{
 		n: "03",
 		title: "Go live",
-		body: "URL and custom domain.",
+		body: "Tape URL",
 	},
 ];
 
@@ -239,6 +247,7 @@ export function TapehostLanding() {
 	const heroRef = useRef<HTMLElement>(null);
 	const productRef = useRef<HTMLElement>(null);
 	const howRef = useRef<HTMLElement>(null);
+	const studioRef = useRef<HTMLElement>(null);
 	const teamsRef = useRef<HTMLElement>(null);
 	const lightRef = useRef<HTMLElement>(null);
 	const cliRef = useRef<HTMLElement>(null);
@@ -259,11 +268,22 @@ export function TapehostLanding() {
 		const hero = heroRef.current;
 		const product = productRef.current;
 		const how = howRef.current;
+		const studio = studioRef.current;
 		const teams = teamsRef.current;
 		const light = lightRef.current;
 		const cli = cliRef.current;
 		const cta = ctaRef.current;
-		if (!root || !hero || !product || !how || !teams || !light || !cli || !cta) {
+		if (
+			!root ||
+			!hero ||
+			!product ||
+			!how ||
+			!studio ||
+			!teams ||
+			!light ||
+			!cli ||
+			!cta
+		) {
 			return;
 		}
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -276,6 +296,7 @@ export function TapehostLanding() {
 		let productTop = 0;
 		let howTop = 0;
 		let howHeight = 1;
+		let studioTop = 0;
 		let teamsTop = 0;
 		let lightTop = 0;
 		let lightHeight = 1;
@@ -294,6 +315,7 @@ export function TapehostLanding() {
 			const howRect = how.getBoundingClientRect();
 			howTop = howRect.top + scrollY;
 			howHeight = Math.max(howRect.height, 1);
+			studioTop = studio.getBoundingClientRect().top + scrollY;
 			teamsTop = teams.getBoundingClientRect().top + scrollY;
 			const lightRect = light.getBoundingClientRect();
 			lightTop = lightRect.top + scrollY;
@@ -348,6 +370,13 @@ export function TapehostLanding() {
 				const stepP = easeOutCubic(clamp01((howStepsRaw - i * 0.22) / 0.56));
 				stepEl.style.setProperty("--th-step-p", stepP.toFixed(4));
 			}
+
+			const studioRaw = sectionProgress(y, studioTop, 0.9, 0.38);
+			style.setProperty("--th-studio-p", easeOutCubic(studioRaw).toFixed(4));
+			style.setProperty(
+				"--th-studio-console-p",
+				clamp01((studioRaw - 0.08) / 0.85).toFixed(4),
+			);
 
 			const teamsRaw = sectionProgress(y, teamsTop, 0.9, 0.38);
 			style.setProperty("--th-teams-p", easeOutCubic(teamsRaw).toFixed(4));
@@ -501,6 +530,8 @@ export function TapehostLanding() {
 					</div>
 				</section>
 
+				<AiStudioMarketingSection sectionRef={studioRef} />
+
 				<TeamsMarketingSection sectionRef={teamsRef} />
 
 				<section className="th-section th-band" id="cli" ref={cliRef}>
@@ -509,7 +540,7 @@ export function TapehostLanding() {
 							<p className="th-kicker">CLI</p>
 							<h2>Deploy from your terminal</h2>
 							<p className="th-lede">
-								Same deploys from terminal or CI. Node.js 22+.
+								It&apos;s that simple.
 							</p>
 						</div>
 						<CliInstallPanel />
