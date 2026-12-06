@@ -2,7 +2,11 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { CliInstallPanel } from "@/components/marketing/cli-install-panel";
-import { LandingNav, landingNavLinks } from "@/components/marketing/landing-nav";
+import {
+	LandingNav,
+	LandingSocialLinks,
+	landingNavLinks,
+} from "@/components/marketing/landing-nav";
 import { tapehostBrowserHomeUrl } from "@/lib/tapehost-public-links";
 import { MarketingSectionBackdrop } from "@/components/marketing/marketing-section-backdrop";
 import { CircuitBoard } from "@/components/marketing/circuit-board";
@@ -576,6 +580,7 @@ export function TapehostLanding() {
 							</a>
 							<h2>GitHub → DeWEB.</h2>
 							<p>Build, publish, manage.</p>
+							<LandingSocialLinks className="th-footer-socials" />
 						</div>
 						<div className="th-footer-col">
 							<h3>Resources</h3>

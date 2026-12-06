@@ -357,7 +357,7 @@
 	padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
 }
 
-.th-mobile-socials {
+.th-socials {
 	display: flex;
 	align-items: center;
 	gap: 1.25rem;
@@ -366,14 +366,18 @@
 	list-style: none;
 }
 
-.th-mobile-socials a {
+.th-socials a {
 	display: inline-flex;
 	color: var(--th-muted);
 	transition: color 0.2s ease;
 }
 
-.th-mobile-socials a:hover {
+.th-socials a:hover {
 	color: var(--th-accent);
+}
+
+.th-footer-socials {
+	margin-top: 1.25rem;
 }
 
 .th-hero {

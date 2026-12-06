@@ -72,6 +72,28 @@ const landingSocials = [
 	},
 ] as const;
 
+export function LandingSocialLinks({ className }: { className?: string }) {
+	return (
+		<ul
+			className={className ? `th-socials ${className}` : "th-socials"}
+			aria-label="Social"
+		>
+			{landingSocials.map(({ label, href, Icon }) => (
+				<li key={label}>
+					<a
+						href={href}
+						target="_blank"
+						rel="noreferrer noopener"
+						aria-label={label}
+					>
+						<Icon />
+					</a>
+				</li>
+			))}
+		</ul>
+	);
+}
+
 function MarketingNavBrand({
 	logoUrl,
 	logoLightUrl,
@@ -162,20 +184,7 @@ function MobileMenu({
 				</div>
 
 				<div className="th-wrap th-mobile-bar">
-					<ul className="th-mobile-socials">
-						{landingSocials.map(({ label, href, Icon }) => (
-							<li key={label}>
-								<a
-									href={href}
-									target="_blank"
-									rel="noreferrer noopener"
-									aria-label={label}
-								>
-									<Icon />
-								</a>
-							</li>
-						))}
-					</ul>
+					<LandingSocialLinks />
 				</div>
 			</div>
 		</div>,
