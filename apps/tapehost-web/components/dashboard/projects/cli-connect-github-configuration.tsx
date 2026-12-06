@@ -1,11 +1,12 @@
 import { VALID_BRANCH_REGEX } from "@tapehost/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CheckIcon, ChevronsUpDown, Github, Loader2 } from "lucide-react";
+import { CheckIcon, ChevronsUpDown, Github, Loader2, Unlink } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AddGithubProvider } from "@/components/dashboard/settings/git/github/add-github-provider";
+import { DialogAction } from "@/components/shared/dialog-action";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -84,6 +85,7 @@ export const CliConnectGithubConfiguration = ({
 	const { data: platformGithub, isPending: platformGithubLoading } =
 		api.github.platformGithub.useQuery();
 	const connectPlatform = api.github.connectPlatformGithub.useMutation();
+	const removeGitProvider = api.gitProvider.remove.useMutation();
 	const saveGithub = api.project.saveGithub.useMutation();
 
 	const accountDisplayName = useMemo(() => {
@@ -157,6 +159,32 @@ export const CliConnectGithubConfiguration = ({
 	const githubId = form.watch("githubId");
 	const owner = form.watch("owner");
 	const repo = form.watch("repo");
+	const selectedProvider = githubProviders?.find((p) => p.githubId === githubId);
+
+	const disconnectGithubAccount = async () => {
+		if (!selectedProvider) return;
+		try {
+			await removeGitProvider.mutateAsync({
+				gitProviderId: selectedProvider.gitProvider.gitProviderId,
+			});
+			form.setValue("githubId", "");
+			form.setValue("owner", "");
+			form.setValue("repo", "");
+			form.setValue("branch", "");
+			await Promise.all([
+				utils.github.githubProviders.invalidate(),
+				utils.github.platformGithub.invalidate(),
+				utils.gitProvider.getAll.invalidate(),
+			]);
+			toast.success("GitHub account disconnected");
+		} catch (err) {
+			toast.error(
+				err instanceof Error
+					? err.message
+					: "Failed to disconnect GitHub account",
+			);
+		}
+	};
 
 	const { data: repositories, isPending: reposLoading } =
 		api.github.getGithubRepositories.useQuery(
@@ -275,7 +303,31 @@ export const CliConnectGithubConfiguration = ({
 							name="githubId"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>GitHub account</FormLabel>
+									<div className="flex items-center justify-between gap-2">
+										<FormLabel>GitHub account</FormLabel>
+										{selectedProvider ? (
+											<DialogAction
+												title="Disconnect GitHub account"
+												description={`Disconnect ${accountDisplayName(selectedProvider)} from this organization? You can reconnect it anytime.`}
+												confirmLabel="Disconnect"
+												disabled={removeGitProvider.isPending}
+												onClick={() => void disconnectGithubAccount()}
+											>
+												<button
+													type="button"
+													disabled={removeGitProvider.isPending}
+													className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+												>
+													{removeGitProvider.isPending ? (
+														<Loader2 className="size-3 animate-spin" />
+													) : (
+														<Unlink className="size-3" />
+													)}
+													Disconnect
+												</button>
+											</DialogAction>
+										) : null}
+									</div>
 									<Select
 										open={accountSelectOpen}
 										onOpenChange={setAccountSelectOpen}

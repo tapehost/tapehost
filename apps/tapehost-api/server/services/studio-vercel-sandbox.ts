@@ -1,5 +1,5 @@
 import { db } from "@tapehost/server/db";
-import { eq } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { studioVercelSandbox } from "@/server/db/schema/studio-vercel-sandbox";
 import { VercelProvider } from "@/server/studio/sandbox/vercel-provider";
 import {
@@ -72,19 +72,12 @@ const ensureInContext = async (actor: StudioActor) => {
 	rt.existingFiles = new Set();
 	rt.sandboxState = { fileCache: null };
 
-	const nowDate = new Date();
-	if (existing) {
-		await db
-			.update(studioVercelSandbox)
-			.set({
-				vercelSandboxId: sandboxInfo.sandboxId,
-				previewUrl: sandboxInfo.url,
-				status: "running",
-				lastActivityAt: nowDate,
-			})
-			.where(eq(studioVercelSandbox.id, existing.id));
-	} else {
-		await db.insert(studioVercelSandbox).values({
+	// Serverless instances don't share memory, so concurrent callers can all reach this point.
+	// The sandbox is a named getOrCreate (same name for every caller), so an upsert on the
+	// project's partial unique index keeps the row consistent without any in-process lock.
+	await db
+		.insert(studioVercelSandbox)
+		.values({
 			projectId: actor.projectId,
 			userId: actor.userId,
 			organizationId: actor.organizationId,
@@ -92,9 +85,18 @@ const ensureInContext = async (actor: StudioActor) => {
 			previewUrl: sandboxInfo.url,
 			provider: "vercel",
 			status: "running",
-			lastActivityAt: nowDate,
+			lastActivityAt: new Date(),
+		})
+		.onConflictDoUpdate({
+			target: studioVercelSandbox.projectId,
+			targetWhere: isNotNull(studioVercelSandbox.projectId),
+			set: {
+				vercelSandboxId: sandboxInfo.sandboxId,
+				previewUrl: sandboxInfo.url,
+				status: "running",
+				lastActivityAt: new Date(),
+			},
 		});
-	}
 
 	const result = {
 		sandboxId: sandboxInfo.sandboxId,

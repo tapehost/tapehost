@@ -120,6 +120,8 @@ export function StudioAiShell({
 	const [bootstrapping, setBootstrapping] = useState(false);
 	const [restartingSandbox, setRestartingSandbox] = useState(false);
 	const [streamBlurring, setStreamBlurring] = useState(false);
+	// Below lg the chat and preview can't sit side by side, so one is shown at a time.
+	const [mobileTab, setMobileTab] = useState<"chat" | "preview">("chat");
 	const iframeRef = useRef<HTMLIFrameElement>(null);
 	const chatScrollRef = useRef<HTMLDivElement>(null);
 	const rawStreamRef = useRef<HTMLPreElement>(null);
@@ -469,13 +471,35 @@ export function StudioAiShell({
 						onClick={() => void onPublish()}
 					>
 						<UploadCloud className="size-3.5" />
-						{publishing ? "Publishing…" : "Publish"}
+						<span className="hidden sm:inline">
+							{publishing ? "Publishing…" : "Publish"}
+						</span>
 					</Button>
 				) : null}
 			</header>
 
+			{hasThread || messages.length > 0 ? (
+				<div className="flex shrink-0 border-b border-border lg:hidden">
+					{(["chat", "preview"] as const).map((tab) => (
+						<button
+							key={tab}
+							type="button"
+							onClick={() => setMobileTab(tab)}
+							className={cn(
+								"flex-1 py-2 text-sm font-medium capitalize transition-colors",
+								mobileTab === tab
+									? "border-b-2 border-primary text-foreground"
+									: "text-muted-foreground",
+							)}
+						>
+							{tab}
+						</button>
+					))}
+				</div>
+			) : null}
+
 			{!hasThread && messages.length === 0 ? (
-				<div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10">
+				<div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8 sm:px-6 sm:py-10">
 					<div className="w-full max-w-2xl">
 						<div className="mb-8 flex flex-col items-center text-center">
 							<MatrixOrb
@@ -521,11 +545,16 @@ export function StudioAiShell({
 					</div>
 				</div>
 			) : (
-				<div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-2">
-					<div className="flex min-h-0 flex-col overflow-hidden border-b border-border lg:border-b-0 lg:border-r">
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-2">
+					<div
+						className={cn(
+							"min-h-0 flex-1 flex-col overflow-hidden lg:flex lg:border-r lg:border-border",
+							mobileTab === "chat" ? "flex" : "hidden",
+						)}
+					>
 						<div
 							ref={chatScrollRef}
-							className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+							className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4"
 						>
 							<div className="mx-auto flex max-w-xl flex-col gap-4">
 								{loadingChat ? (
@@ -692,7 +721,8 @@ export function StudioAiShell({
 						return (
 							<div
 								className={cn(
-									"relative flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30",
+									"relative min-h-0 flex-1 flex-col overflow-hidden bg-muted/30 lg:flex",
+									mobileTab === "preview" ? "flex" : "hidden",
 									!showPreview && "items-center justify-center",
 								)}
 							>
