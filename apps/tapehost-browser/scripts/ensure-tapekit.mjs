@@ -44,6 +44,27 @@ function trySubmodule() {
 	}
 }
 
+const RANGE_BYTES_PATCH = path.join(
+	browserRoot,
+	"patches/tapekit-kernel-range-bytes.patch",
+);
+
+/** Tapehost-owned deltas until upstream TapeKit ships them (see patches/*.patch). */
+export function applyTapeKitPatches() {
+	if (!fs.existsSync(RANGE_BYTES_PATCH)) return;
+	const kernelFile = path.join(kernelSrc, "kernel.js");
+	if (!fs.existsSync(kernelFile)) return;
+	if (fs.readFileSync(kernelFile, "utf8").includes("options.rangeBytes != null")) {
+		return;
+	}
+	const tapekitRoot = path.join(repoRoot, "vendor/TapeKit");
+	execSync(`git apply --whitespace=nowarn "${RANGE_BYTES_PATCH}"`, {
+		cwd: tapekitRoot,
+		stdio: "inherit",
+	});
+	console.log("tapehost-browser: applied TapeKit kernel patch (rangeBytes)");
+}
+
 function sparseCheckoutTapekit(ref) {
 	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tapekit-vendor-"));
 	try {
@@ -71,10 +92,12 @@ function sparseCheckoutTapekit(ref) {
 
 export function ensureTapeKitVendor() {
 	if (kernelReady()) {
+		applyTapeKitPatches();
 		return;
 	}
 	trySubmodule();
 	if (kernelReady()) {
+		applyTapeKitPatches();
 		return;
 	}
 	const ref =
@@ -85,6 +108,7 @@ export function ensureTapeKitVendor() {
 	if (!kernelReady()) {
 		throw new Error("ensure TapeKit: vendor/TapeKit/kernel/src still missing");
 	}
+	applyTapeKitPatches();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

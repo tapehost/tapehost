@@ -604,11 +604,18 @@ async function open(input, opts = {}) {
     });
   } catch (e) {
     if (seq !== openSeq) return;
+    const rpcHints = e?.detail?.errors?.filter(Boolean) ?? [];
+    const main =
+      rpcHints.length === 1 && /nodes must agree/i.test(String(e.message))
+        ? rpcHints[0]
+        : e.message;
     const hint =
-      e?.detail?.errors?.length
-        ? `<p class="hint">${esc(e.detail.errors.join(' · '))}</p>`
-        : '';
-    return message('bad', 'Read failed', `<p>${esc(e.message)}</p>${hint}`);
+      rpcHints.length && main !== e.message
+        ? `<p class="hint">${esc(e.message)}</p>`
+        : rpcHints.length > 1
+          ? `<p class="hint">${esc(rpcHints.join(' · '))}</p>`
+          : '';
+    return message('bad', 'Read failed', `<p>${esc(main)}</p>${hint}`);
   }
   if (seq !== openSeq) return;
 
