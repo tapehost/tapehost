@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Vercel often clones without submodules. Ensure vendor/TapeKit/kernel/src exists
  * before copying into dist (same layout as submodule checkout).
