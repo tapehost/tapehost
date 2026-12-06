@@ -51,6 +51,8 @@ export const projects = pgTable("project", {
 		onDelete: "set null",
 	}),
 	autoDeploy: boolean("autoDeploy").notNull().default(true),
+	autoDeployTestnet: boolean("autoDeployTestnet").notNull().default(true),
+	autoDeployMainnet: boolean("autoDeployMainnet").notNull().default(false),
 	enableSubmodules: boolean("enableSubmodules").notNull().default(false),
 	deployStatus: applicationStatus("deployStatus").notNull().default("idle"),
 });
@@ -101,6 +103,8 @@ export const apiUpdateProject = z.object({
 	owner: z.string().optional(),
 	repository: z.string().optional(),
 	autoDeploy: z.boolean().optional(),
+	autoDeployTestnet: z.boolean().optional(),
+	autoDeployMainnet: z.boolean().optional(),
 });
 
 export const apiSaveProjectGithub = z.object({

@@ -11,8 +11,6 @@ import { UpdateApplication } from "@/components/dashboard/application/update-app
 import { DeleteService } from "@/components/dashboard/compose/delete-service";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
 	Card,
 	CardContent,
@@ -114,7 +112,6 @@ export const ServerlessProjectDetail = () => {
 		return permissions?.service.create ? "configuration" : "deployments";
 	})();
 	const updateApplication = api.application.update.useMutation();
-	const updateProject = api.project.update.useMutation();
 	const { config: whitelabeling } = useWhitelabeling();
 	const appName = whitelabeling?.appName || "Tapehost";
 
@@ -371,36 +368,6 @@ export const ServerlessProjectDetail = () => {
 										Connect Git repository
 									</Link>
 								</Button>
-							) : null}
-							{permissions?.service.create &&
-							project.owner &&
-							project.repository ? (
-								<div className="flex items-center gap-2 rounded-lg border bg-muted/20 px-3 py-1.5">
-									<Label
-										htmlFor={`auto-deploy-project-${projectId}`}
-										className="text-sm font-normal text-muted-foreground"
-									>
-										Auto deploy
-									</Label>
-									<Switch
-										id={`auto-deploy-project-${projectId}`}
-										aria-label="Toggle auto deploy"
-										checked={project.autoDeploy ?? false}
-										disabled={updateProject.isPending}
-										onCheckedChange={async (enabled) => {
-											try {
-												await updateProject.mutateAsync({
-													projectId,
-													autoDeploy: enabled,
-												});
-												toast.success("Auto deploy updated");
-												await utils.project.one.invalidate({ projectId });
-											} catch {
-												toast.error("Error updating auto deploy");
-											}
-										}}
-									/>
-								</div>
 							) : null}
 						</div>
 					</CardHeader>

@@ -33,6 +33,7 @@ import {
 import { api } from "@/utils/api";
 import { useStaticDeployWithGasPreflight } from "@/components/dashboard/application/deployments/use-static-deploy-with-gas-preflight";
 import { CliConnectGithubConfiguration } from "@/components/dashboard/projects/cli-connect-github-configuration";
+import { ProjectAutoDeploySettingsCard } from "@/components/dashboard/projects/project-auto-deploy-settings-card";
 
 const schema = z.object({
 	branch: z
@@ -203,7 +204,15 @@ export const ServerlessProjectConfiguration = ({
 	return (
 		<>
 			{deployGasModal}
-		<Card className="max-w-xl border bg-background">
+			<div className="grid w-full max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+				<ProjectAutoDeploySettingsCard
+					projectId={projectId}
+					autoDeploy={project.autoDeploy ?? true}
+					autoDeployTestnet={project.autoDeployTestnet}
+					autoDeployMainnet={project.autoDeployMainnet}
+					autoDeployTarget={project.autoDeployTarget}
+				/>
+		<Card className="w-full min-w-0 border bg-background">
 			<CardHeader>
 				<CardTitle className="text-lg">Build configuration</CardTitle>
 				<CardDescription>
@@ -294,6 +303,7 @@ export const ServerlessProjectConfiguration = ({
 				</Form>
 			</CardContent>
 		</Card>
+			</div>
 		</>
 	);
 };
