@@ -1,6 +1,6 @@
 {
 	"name": "@tapehost/cli",
-	"version": "0.2.6",
+	"version": "0.2.7",
 	"description": "Tapehost CLI — deploy static apps to TapeOut DeWEB",
 	"type": "module",
 	"bin": {

@@ -2483,7 +2483,7 @@ var main = defineCommand12({
   meta: {
     name: "tapehost",
     description: "Tapehost CLI \u2014 deploy static apps to TapeOut DeWEB",
-    version: "0.2.6"
+    version: "0.2.7"
   },
   subCommands: {
     init: initCommand,
@@ -2505,7 +2505,7 @@ void (async () => {
     return;
   }
   if (rawArgs.length === 1 && isVersionArg(rawArgs[0])) {
-    console.log("0.2.6");
+    console.log("0.2.7");
     return;
   }
   if (rawArgs.includes("--help") || rawArgs.includes("-h") || rawArgs.includes("--version") || rawArgs.includes("-v") || rawArgs.includes("-V")) {
