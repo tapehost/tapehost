@@ -17,7 +17,7 @@ Code size at mainnet-pinned addresses on chain **1952**:
 | Contract        | Address                                      | Bytes |
 |-----------------|----------------------------------------------|-------|
 | Factory         | `0x1f09daefa827f02cbb40967cc91b259763760761` | **0** |
-| Container opener| `0x536add8f30f03b69f6fbF29d425A816A0dC50106` | **0** |
+| Container opener| `0x536adD8F30f03b69f6fbF29d425A816A0dC50106` | **0** |
 | SiteRegistry    | `0xd6efb7adcc9c83dc4924ad56f6a8e4e969b9adb6` | **0** |
 | DomainBinding   | `0x68809fd2fb343aa57d0aeb7f33defe477c9666f9` | **0** |
 | CREATE2 deployer| `0x4e59b44847b379c58990000000000000000000000` | **0** |
