@@ -52,7 +52,9 @@ function setNetSwitchOpen(open) {
 
 function syncNetSwitchUi() {
   const mode = viewerNetworkMode();
-  $('netSwitchLabel').textContent = networkDisplayLabel(mode);
+  const label = networkDisplayLabel(mode);
+  $('netSwitchLabel').textContent = label;
+  $('netSwitchBtn').setAttribute('aria-label', `Network: ${label}`);
   for (const el of document.querySelectorAll('.net-switch-option')) {
     const active = el.dataset.network === mode;
     el.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -297,6 +299,29 @@ function message(kind, title, html = '', actions = []) {
     box.append(row);
   }
   $('stage').replaceChildren(box);
+  return box;
+}
+
+const DOT_LOADER_HTML =
+  '<span class="dot-loader" role="status" aria-label="Loading"><span></span><span></span><span></span></span>';
+
+const STAGE_LOADER_HTML =
+  '<div class="stage-loader" role="status" aria-label="Loading"></div>';
+
+function showResolving(tapeInput) {
+  return message(
+    'resolve',
+    'Resolving…',
+    `<p class="load-inline"><span class="load-target">${esc(tapeInput)}</span>${DOT_LOADER_HTML}</p>`,
+  );
+}
+
+function showReadingFromChain() {
+  return message(
+    'load',
+    'Reading files from chain…',
+    `<p class="load-status">Preparing…</p>${STAGE_LOADER_HTML}`,
+  );
 }
 
 const isHtml = (f) => /html/i.test(f.contentType) || /\.html?$/i.test(f.path);
@@ -309,6 +334,24 @@ function setDetailsOpen(open) {
   if (open) panel.removeAttribute('hidden');
   else panel.setAttribute('hidden', '');
   $('detailsBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  const backdrop = $('identityBackdrop');
+  if (backdrop) {
+    const sheet = window.matchMedia('(max-width: 720px)').matches;
+    const showBackdrop = open && sheet;
+    backdrop.hidden = !showBackdrop;
+    backdrop.setAttribute('aria-hidden', showBackdrop ? 'false' : 'true');
+  }
+  document.body.classList.toggle(
+    'details-open',
+    open && window.matchMedia('(max-width: 720px)').matches,
+  );
+}
+
+function syncChromeHeight() {
+  const chrome = document.querySelector('.chrome');
+  if (!chrome) return;
+  const h = chrome.getBoundingClientRect().height;
+  document.documentElement.style.setProperty('--chrome-h', `${Math.ceil(h)}px`);
 }
 
 function toggleDetails() {
@@ -563,7 +606,7 @@ async function open(input, opts = {}) {
   $('addr').value = input;
   $('detailsBtn').disabled = true;
   setDetailsOpen(false);
-  message('', 'Resolving…', `<p>${esc(input)}</p><p class="hint">${esc(cfg.networkKey)}</p>`);
+  showResolving(input);
 
   let parsed;
   try {
@@ -592,16 +635,12 @@ async function open(input, opts = {}) {
     return message('bad', statusText(res.status) || 'Cannot open', `<p>${esc(res.name || input)}</p>`);
   }
 
-  message('', 'Reading from chain…', `<p>${esc(res.name || res.container)}</p><div class="progress"><div id="bar"></div></div>`);
+  showReadingFromChain();
   let site;
   try {
     site = await kernel.openSite(res);
     const entryPath = res.path || '';
-    await loadEntry(site, entryPath, ({ done, total, files }) => {
-      const b = document.getElementById('bar');
-      if (b) b.style.width = (total ? Math.round((done / total) * 100) : 5) + '%';
-      message('', 'Reading from chain…', `<p>${esc(res.name || res.container)}</p><p class="hint">${files} file(s)…</p><div class="progress"><div id="bar" style="width:${total ? Math.round((done / total) * 100) : 5}%"></div></div>`);
-    });
+    await loadEntry(site, entryPath, () => {});
   } catch (e) {
     if (seq !== openSeq) return;
     const rpcHints = e?.detail?.errors?.filter(Boolean) ?? [];
@@ -764,6 +803,11 @@ $('detailsClose').addEventListener('click', (e) => {
   setDetailsOpen(false);
 });
 
+$('identityBackdrop')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setDetailsOpen(false);
+});
+
 document.addEventListener('click', (e) => {
   if (detailsOpen && current) {
     const panel = $('identity');
@@ -807,6 +851,16 @@ addEventListener('popstate', () => {
   open(target, { history: 'none' });
 });
 
+syncChromeHeight();
+addEventListener('resize', () => {
+  syncChromeHeight();
+  if (detailsOpen) setDetailsOpen(true);
+});
+if (typeof ResizeObserver !== 'undefined') {
+  const chromeEl = document.querySelector('.chrome');
+  if (chromeEl) new ResizeObserver(syncChromeHeight).observe(chromeEl);
+}
+
 try {
   await loadConfig();
   $('netSwitch').hidden = false;
@@ -815,7 +869,7 @@ try {
     tapeFromLocation()
     || new URLSearchParams(location.search).get('container')
     || cfg.defaultContainer;
-  $('addr').placeholder = '6.2.0 or 0x… container';
+  $('addr').placeholder = 'Tape name or 0x…';
   visitUrls = [currentHistoryUrl()];
   visitAt = 0;
   syncNavButtons();
