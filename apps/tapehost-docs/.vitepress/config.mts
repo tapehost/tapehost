@@ -63,6 +63,7 @@ export default defineConfig({
 					{ text: "Domains", link: "/domains" },
 					{ text: "Build workers", link: "/build-workers" },
 					{ text: "Tape viewer", link: "/tape-viewer" },
+					{ text: "AI Studio", link: "/ai-studio" },
 				],
 			},
 			{
