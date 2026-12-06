@@ -41,7 +41,8 @@ bun install -g @tapehost/cli
 ```sh
 tapehost login
 tapehost operator
-tapehost deploy
+tapehost deploy          # X Layer testnet (default)
+tapehost deploy --prod   # X Layer mainnet (live OKB)
 ```
 
 Run without a global install:

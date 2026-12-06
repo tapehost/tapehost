@@ -28,10 +28,26 @@ Create a project from that repository and select the branch to deploy (often `ma
 
 ### 4. Fund your operator {#operator-funding}
 
-Publishing runs from your **operator** (publishing wallet). On-chain mint, open, and upload steps need OKB on X Layer testnet.
+Publishing runs from your **operator** (publishing wallet). On-chain mint, open, and upload steps need OKB on the network you deploy to.
+
+<TestnetOnly>
+
+**X Layer testnet (chain 1952)** — default for new deploys. Fund with testnet OKB (faucet OKB). Fees mirror mainnet, so budget for first-container costs (open, tapeout, transistor, and gas).
+
+</TestnetOnly>
+
+<MainnetOnly>
+
+**X Layer mainnet (chain 196)** — live OKB. Pick **X Layer Mainnet** in the deploy network picker or use `tapehost deploy --prod`. First deploy on mainnet has the same fee shape as testnet; redeploys to an existing container are mostly upload gas.
+
+::: warning Live OKB
+Mainnet publishes spend real OKB on chain 196. Confirm the network in the dashboard before you deploy.
+:::
+
+</MainnetOnly>
 
 1. Open **Operator** in the dashboard (or go to [Operator](https://tapehost.com/operator)).
-2. Send OKB to the address shown for your operator.
+2. Send OKB to the address shown for your operator on <NetworkDetail testnet="testnet (1952)" mainnet="mainnet (196)" />.
 3. Confirm the balance meets the recommendation before you deploy. The dashboard warns you when funds are low.
 
 ### 5. Deploy

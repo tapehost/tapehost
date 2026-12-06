@@ -8,13 +8,13 @@ A published site lives in an on-chain container. You can open it by container ad
 
 ## Tape names
 
-On testnet, names follow this pattern:
+Bound names use this pattern on <NetworkDetail testnet="testnet" mainnet="mainnet" />:
 
 ```
 {tokenId}.2.0.tape
 ```
 
-`2` is the testnet area and `0` is the processor index.
+`2` is the TapeKit area code for X Layer; `0` is the processor index.
 
 ## Binding a name
 
@@ -22,7 +22,17 @@ A name is bound with `DomainBinding.bind(name, container, months)`. The call mus
 
 ## Open a bound name
 
+<TestnetOnly>
+
 Open `https://browser.tapehost.com/testnet/{name}.tape` in the [Tape viewer](/tape-viewer).
+
+</TestnetOnly>
+
+<MainnetOnly>
+
+Open `https://browser.tapehost.com/{name}.tape` in the [Tape viewer](/tape-viewer).
+
+</MainnetOnly>
 
 ## Next steps
 

@@ -10,13 +10,27 @@ The Tape browser loads published sites from DeWEB on-chain. It runs on a **dedic
 
 Base URL: **https://browser.tapehost.com**
 
-- **Testnet (1952):** `https://browser.tapehost.com/testnet/{name}.tape` or `/testnet/0x…`
-- **Mainnet (196):** `https://browser.tapehost.com/{name}.tape` or `/0x…`
+<TestnetOnly>
+
+- **Chain:** X Layer testnet (1952)
+- **By .tape name:** `https://browser.tapehost.com/testnet/{name}.tape`
+- **By container:** `https://browser.tapehost.com/testnet/0x…`
 - **Home:** `https://browser.tapehost.com/testnet`
 
-## How it loads
+Chain reads use `/testnet-rpc` on the **browser origin** (proxied to the API), so the viewer stays same-origin for CSP.
 
-Chain reads use `/testnet-rpc` or `/mainnet-rpc` on the **browser origin** (proxied to the API), so the viewer stays same-origin for CSP.
+</TestnetOnly>
+
+<MainnetOnly>
+
+- **Chain:** X Layer mainnet (196)
+- **By .tape name:** `https://browser.tapehost.com/{name}.tape`
+- **By container:** `https://browser.tapehost.com/0x…`
+- **Home:** `https://browser.tapehost.com`
+
+Chain reads use `/mainnet-rpc` on the **browser origin** (proxied to the API), so the viewer stays same-origin for CSP.
+
+</MainnetOnly>
 
 ## Next steps
 

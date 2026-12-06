@@ -34,6 +34,8 @@
 	--th-docs-tip-bg: rgba(17, 18, 22, 0.03);
 	--th-theme-switch-track-bg: rgba(17, 18, 22, 0.04);
 	--th-theme-switch-thumb-bg: rgba(17, 18, 22, 0.12);
+	--th-network-switch-active-bg: #111216;
+	--th-network-switch-active-fg: #f4f4f5;
 }
 
 .dark {
@@ -67,6 +69,8 @@
 	--th-docs-tip-bg: rgba(255, 255, 255, 0.04);
 	--th-theme-switch-track-bg: rgba(255, 255, 255, 0.03);
 	--th-theme-switch-thumb-bg: rgba(255, 255, 255, 0.16);
+	--th-network-switch-active-bg: #f4f4f5;
+	--th-network-switch-active-fg: #07080c;
 }
 
 .VPNav {
@@ -160,12 +164,64 @@
 	display: none !important;
 }
 
+.th-docs-nav-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	margin-left: auto;
+	pointer-events: auto;
+	flex-wrap: nowrap;
+	justify-content: flex-end;
+}
+
 .th-docs-auth-actions {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
-	margin-left: auto;
-	pointer-events: auto;
+	padding-left: 0.875rem;
+	border-left: 1px solid var(--vp-c-divider);
+}
+
+.th-network-switch {
+	display: inline-flex;
+	align-items: stretch;
+	gap: 0.25rem;
+	flex: 0 0 auto;
+	padding: 3px;
+	border-radius: 0.5rem;
+	border: 1px solid var(--vp-c-divider);
+	background: var(--vp-c-bg-soft);
+}
+
+.th-network-switch-option {
+	margin: 0;
+	padding: 0.4rem 0.85rem;
+	appearance: none;
+	border: 0;
+	border-radius: 0.35rem;
+	background: transparent;
+	color: var(--vp-c-text-2);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	line-height: 1.25rem;
+	cursor: pointer;
+	white-space: nowrap;
+	transition:
+		color 0.15s ease,
+		background 0.15s ease;
+}
+
+.th-network-switch-option:hover:not(.active) {
+	color: var(--vp-c-text-1);
+}
+
+.th-network-switch-option.active {
+	background: var(--th-network-switch-active-bg);
+	color: var(--th-network-switch-active-fg);
+}
+
+.th-network-only :last-child {
+	margin-bottom: 0;
 }
 
 .th-docs-auth-login,
@@ -209,6 +265,19 @@
 }
 
 @media (max-width: 767px) {
+	.th-docs-nav-actions {
+		gap: 0.625rem;
+	}
+
+	.th-docs-auth-actions {
+		padding-left: 0.625rem;
+	}
+
+	.th-network-switch-option {
+		padding: 0.35rem 0.65rem;
+		font-size: 0.75rem;
+	}
+
 	.th-docs-auth-login {
 		padding: 0.35rem 0.5rem;
 	}
