@@ -340,7 +340,7 @@ export const ShowHome = () => {
 
 					<div
 						className={cn(
-							"grid grid-cols-1 sm:grid-cols-2 gap-4",
+							"grid grid-cols-2 gap-4",
 							isServerless ? "lg:grid-cols-2" : "lg:grid-cols-4",
 						)}
 					>
@@ -350,30 +350,47 @@ export const ShowHome = () => {
 							))
 						) : (
 							<>
-								<StatCard
-									label="Projects"
-									value={String(totals.projects)}
-									delta={
-										isServerless
-											? undefined
-											: `${totals.environments} ${totals.environments === 1 ? "environment" : "environments"}`
-									}
-									href="/projects"
-								/>
-								{!isServerless && (
+								<div
+									className={cn(
+										"h-full",
+										!isServerless && "order-1 lg:order-none",
+									)}
+								>
 									<StatCard
-										label="Services"
-										value={String(totals.services)}
-										delta={`${totals.applications} apps · ${totals.compose} compose · ${totals.databases} db`}
+										label="Projects"
+										value={String(totals.projects)}
+										delta={
+											isServerless
+												? undefined
+												: `${totals.environments} ${totals.environments === 1 ? "environment" : "environments"}`
+										}
+										href="/projects"
 									/>
-								)}
-								<StatCard
-									label="Deploys / 7d"
-									value={deployStats.value}
-									delta={deployStats.delta}
-								/>
+								</div>
 								{!isServerless && (
-									<StatusListCard
+									<div className="order-3 h-full lg:order-none">
+										<StatCard
+											label="Services"
+											value={String(totals.services)}
+											delta={`${totals.applications} apps · ${totals.compose} compose · ${totals.databases} db`}
+										/>
+									</div>
+								)}
+								<div
+									className={cn(
+										"h-full",
+										!isServerless && "order-2 lg:order-none",
+									)}
+								>
+									<StatCard
+										label="Deploys / 7d"
+										value={deployStats.value}
+										delta={deployStats.delta}
+									/>
+								</div>
+								{!isServerless && (
+									<div className="order-4 h-full lg:order-none">
+										<StatusListCard
 										label="Status"
 										items={[
 											{
@@ -393,6 +410,7 @@ export const ShowHome = () => {
 											},
 										]}
 									/>
+									</div>
 								)}
 							</>
 						)}

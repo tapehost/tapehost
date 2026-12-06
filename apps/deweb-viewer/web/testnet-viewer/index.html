@@ -24,7 +24,7 @@
   </div>
   <form id="go" class="chrome-address address" autocomplete="off">
     <span class="chrome-scheme" aria-hidden="true">tape://</span>
-    <input id="addr" spellcheck="false" aria-label="Tape name or container address" placeholder="6.2.0 or 0x… container">
+    <input id="addr" spellcheck="false" aria-label="Tape name or container address" placeholder="Tape name or 0x…">
     <button type="submit" id="goBtn" class="chrome-submit" title="Open" aria-label="Open">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 12h12m0 0-5-5m5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
@@ -38,7 +38,11 @@
     </button>
     <div class="net-switch" id="netSwitch" hidden>
       <button type="button" class="net-switch-btn" id="netSwitchBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Network">
-        <span id="netSwitchLabel">X Layer Testnet</span>
+        <svg class="net-switch-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+          <path fill="currentColor" d="M3 12h18M12 3c2.5 2.8 4 6.2 4 9s-1.5 6.2-4 9M12 3C9.5 5.8 8 9.2 8 12s1.5 6.2 4 9"/>
+        </svg>
+        <span class="net-switch-label" id="netSwitchLabel">X Layer Testnet</span>
         <svg class="net-switch-chevron" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
       </button>
       <ul class="net-switch-menu" id="netSwitchMenu" role="listbox" hidden>
@@ -53,7 +57,10 @@
   </div>
 </header>
 
+<div id="identityBackdrop" class="identity-backdrop" hidden aria-hidden="true"></div>
+
 <section id="identity" class="identity" hidden>
+  <div class="identity-handle" aria-hidden="true"></div>
   <button type="button" class="identity-close" id="detailsClose" aria-label="Close details">×</button>
   <div class="id-main">
     <div class="id-name"><span id="idName"></span><span id="idTitle" class="id-title"></span></div>
