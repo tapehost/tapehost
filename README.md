@@ -1,3 +1,109 @@
+# Tapehost
+
+Build and deploy to the decentralised web, without the complexity.
+
+We make deploying websites to the decentralised web simple.
+Today, deploying to DeWeb can be complicated, especially for developers unfamiliar with the process.
+We’re solving this by bringing building and deployment into one platform. Developers can connect their GitHub repositories for automatic deployments, deploy directly through our CLI, or build and deploy websites from their dashboard using AI Studio.
+Our free plan supports deployments from public repositories and includes a limited allocation of AI credits to get started. Pro users get access to private repository and organisation deployments, alongside an increased allocation of AI credits.
+By removing the complexity of DeWeb deployment, we’re making it easier for developers, startups, teams and organisations to bring their projects to the decentralised web.
+Our goal is simple: make building and deploying to DeWeb as easy as pushing code. We’re building the infrastructure and developer tools to make that vision possible.
+
+## About Tapehost
+
+Tapehost is a platform for building and deploying websites to the decentralised web. It currently supports deployment to X Layer.
+Users can choose the workflow that suits them, whether that’s connecting a GitHub repository, working from the terminal or building directly through AI Studio.
+Our focus is to make publishing a website on decentralised infrastructure easier, without requiring users to figure out several different tools and processes.
+
+## The Problem
+
+Building a website is only part of the process. Getting it online can be another challenge, particularly when working with decentralised infrastructure.
+Developers may have to learn unfamiliar tools, configure deployment environments and work through processes that are different from traditional website hosting.
+For people who simply want to publish their work, this creates an unnecessary barrier.
+
+## Our Solution
+
+Tapehost brings three ways to build and deploy websites into one platform:
+
+- **GitHub Integration:** Connect a repository and automatically deploy updates when changes are pushed.
+- **Tapehost CLI:** Deploy websites directly from the terminal using our command-line tool. Installation and usage instructions are available on our docs.
+- **AI Studio:** Build websites using AI from the Tapehost dashboard and deploy them without leaving the platform.
+
+Whether someone prefers writing code, using the terminal or building with AI, Tapehost gives them a way to publish their work.
+
+## Who Are Our Target Users?
+
+Tapehost is built for people and organisations that want to publish websites on the decentralised web, with greater control over their publishing presence and fewer dependencies on traditional hosting platforms.
+
+Our target users include:
+
+- **Independent journalists and media organisations:** Those whose investigations and reporting may challenge powerful interests. They need an alternative publishing route that does not leave their websites entirely dependent on one hosting provider.
+- **Human rights organisations:** Organisations documenting abuses, publishing investigations and sharing information that may be suppressed or removed. DeWeb offers them an alternative way to publish and maintain access to their online information.
+- **Independent film and series publishers:** Publishers who want to own their publishing presence rather than depend entirely on platforms that control how their work is presented or accessed. They can publish their film catalogues and project websites on DeWeb, while delivering video content separately.
+
+## How We Plan to Reach Our Users
+
+- **Research potential users:** Find independent newsrooms, human rights organisations and film publishers that already operate websites and regularly publish reports, campaigns or film catalogues.
+- **Contact the people responsible for publishing:** Reach out to newsroom editors, digital communications managers and independent film producers through their publicly listed contacts.
+- **Demonstrate a relevant use case:** Show journalists how to publish an investigation, human rights organisations how to publish a public report, and filmmakers how to publish a film catalogue on DeWeb using Tapehost.
+- **Bring in our first users:** Offer interested organisations help with deploying one suitable website or project, without requiring them to abandon their existing hosting.
+- **Grow through proven use cases:** Use completed deployments and user feedback to approach similar organisations and demonstrate what Tapehost can do.
+
+## Revenue Model
+
+Tapehost operates on a subscription model with Free and Pro plans.
+
+### Free Plan
+
+- Deploy websites from public GitHub repositories.
+- Access AI Studio with a limited allocation of AI credits.
+- Get started without an upfront subscription.
+
+### Pro Plan
+
+- Deploy from private GitHub repositories.
+- Access organisation deployments.
+- Get an increased allocation of AI Studio credits.
+- Choose between monthly and annual subscriptions.
+
+The Free plan gives users a way to try Tapehost before paying. Pro is for individuals and teams who need additional deployment options and more AI credits.
+
+## Why Users Would Pay for Tapehost
+
+Tapehost saves users the time and effort involved in figuring out how to publish their projects on decentralised infrastructure.
+
+Instead of working through different deployment processes, they can use:
+
+- GitHub integration to deploy projects directly from their repositories.
+- CLI to publish projects from their development environment.
+- AI Studio to build and deploy websites.
+
+Users who work with private repositories, manage organisation projects or need more AI credits have a reason to move to the Pro plan.
+
+## Why Users Will Keep Using Tapehost
+
+Deploying a website is rarely a one-time task. Projects change, new features are added and updates need to be published.
+
+- With GitHub integration, users can continue deploying changes as they work.
+- The CLI gives developers a way to publish projects directly.
+- AI Studio allows users to build and deploy new websites.
+- As their projects or teams grow, they may need additional features available on the Pro plan.
+
+This makes Tapehost useful beyond a user's first deployment.
+
+## Network Support
+
+Tapehost currently supports deployment to X Layer.
+Our initial focus is to provide a straightforward and reliable way for users to build and publish websites on this network.
+
+## Our Goal
+
+We want to make building and deploying to the decentralised web as easy as pushing code.
+By bringing website building and deployment together, we hope to make it easier for more people to publish their projects on decentralised infrastructure.
+Tapehost is making that process easier, one deployment at a time.
+
+---
+
 # TapeOut — X Layer Testnet (Stage 1)
 
 Practice TapeOut / DeWEB workflows against **chain ID 1952** without spending mainnet OKB.
