@@ -1,0 +1,115 @@
+{
+	"text": "And after a short while, we're LIVE on mainnet! We can open our dedicated browser and see the website running on DeWeb.",
+	"words": [
+		{
+			"w": "And",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "after",
+			"start": 0.3754,
+			"end": 0.7508
+		},
+		{
+			"w": "a",
+			"start": 0.7508,
+			"end": 1.1262
+		},
+		{
+			"w": "short",
+			"start": 1.1262,
+			"end": 1.5016
+		},
+		{
+			"w": "while,",
+			"start": 1.5016,
+			"end": 1.877
+		},
+		{
+			"w": "we're",
+			"start": 1.877,
+			"end": 2.2525
+		},
+		{
+			"w": "LIVE",
+			"start": 2.2525,
+			"end": 2.6279
+		},
+		{
+			"w": "on",
+			"start": 2.6279,
+			"end": 3.0033
+		},
+		{
+			"w": "mainnet!",
+			"start": 3.0033,
+			"end": 3.3787
+		},
+		{
+			"w": "We",
+			"start": 3.3787,
+			"end": 3.7541
+		},
+		{
+			"w": "can",
+			"start": 3.7541,
+			"end": 4.1295
+		},
+		{
+			"w": "open",
+			"start": 4.1295,
+			"end": 4.5049
+		},
+		{
+			"w": "our",
+			"start": 4.5049,
+			"end": 4.8803
+		},
+		{
+			"w": "dedicated",
+			"start": 4.8803,
+			"end": 5.2557
+		},
+		{
+			"w": "browser",
+			"start": 5.2557,
+			"end": 5.6311
+		},
+		{
+			"w": "and",
+			"start": 5.6311,
+			"end": 6.0065
+		},
+		{
+			"w": "see",
+			"start": 6.0065,
+			"end": 6.382
+		},
+		{
+			"w": "the",
+			"start": 6.382,
+			"end": 6.7574
+		},
+		{
+			"w": "website",
+			"start": 6.7574,
+			"end": 7.1328
+		},
+		{
+			"w": "running",
+			"start": 7.1328,
+			"end": 7.5082
+		},
+		{
+			"w": "on",
+			"start": 7.5082,
+			"end": 7.8836
+		},
+		{
+			"w": "DeWeb.",
+			"start": 7.8836,
+			"end": 8.259
+		}
+	]
+}

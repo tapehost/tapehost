@@ -1,0 +1,40 @@
+{
+	"text": "And there's a lot more to come.",
+	"words": [
+		{
+			"w": "And",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "there's",
+			"start": 0.3754,
+			"end": 0.7509
+		},
+		{
+			"w": "a",
+			"start": 0.7509,
+			"end": 1.1263
+		},
+		{
+			"w": "lot",
+			"start": 1.1263,
+			"end": 1.5017
+		},
+		{
+			"w": "more",
+			"start": 1.5017,
+			"end": 1.8771
+		},
+		{
+			"w": "to",
+			"start": 1.8771,
+			"end": 2.2526
+		},
+		{
+			"w": "come.",
+			"start": 2.2526,
+			"end": 2.628
+		}
+	]
+}

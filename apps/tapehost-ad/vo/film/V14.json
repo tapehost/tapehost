@@ -1,0 +1,60 @@
+{
+	"text": "Build and deploy on DeWeb with Tapehost. Get started at tapehost.com.",
+	"words": [
+		{
+			"w": "Build",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "and",
+			"start": 0.3754,
+			"end": 0.7507
+		},
+		{
+			"w": "deploy",
+			"start": 0.7507,
+			"end": 1.1261
+		},
+		{
+			"w": "on",
+			"start": 1.1261,
+			"end": 1.5015
+		},
+		{
+			"w": "DeWeb",
+			"start": 1.5015,
+			"end": 1.8768
+		},
+		{
+			"w": "with",
+			"start": 1.8768,
+			"end": 2.2522
+		},
+		{
+			"w": "Tapehost.",
+			"start": 2.2522,
+			"end": 2.6275
+		},
+		{
+			"w": "Get",
+			"start": 2.6275,
+			"end": 3.0029
+		},
+		{
+			"w": "started",
+			"start": 3.0029,
+			"end": 3.3783
+		},
+		{
+			"w": "at",
+			"start": 3.3783,
+			"end": 3.7536
+		},
+		{
+			"w": "tapehost.com.",
+			"start": 3.7536,
+			"end": 4.129
+		}
+	]
+}

@@ -1,0 +1,85 @@
+{
+	"text": "Building with a team? You can invite collaborators to work together on projects and manage deployments.",
+	"words": [
+		{
+			"w": "Building",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "with",
+			"start": 0.3754,
+			"end": 0.7509
+		},
+		{
+			"w": "a",
+			"start": 0.7509,
+			"end": 1.1263
+		},
+		{
+			"w": "team?",
+			"start": 1.1263,
+			"end": 1.5017
+		},
+		{
+			"w": "You",
+			"start": 1.5017,
+			"end": 1.8772
+		},
+		{
+			"w": "can",
+			"start": 1.8772,
+			"end": 2.2526
+		},
+		{
+			"w": "invite",
+			"start": 2.2526,
+			"end": 2.6281
+		},
+		{
+			"w": "collaborators",
+			"start": 2.6281,
+			"end": 3.0035
+		},
+		{
+			"w": "to",
+			"start": 3.0035,
+			"end": 3.3789
+		},
+		{
+			"w": "work",
+			"start": 3.3789,
+			"end": 3.7544
+		},
+		{
+			"w": "together",
+			"start": 3.7544,
+			"end": 4.1298
+		},
+		{
+			"w": "on",
+			"start": 4.1298,
+			"end": 4.5052
+		},
+		{
+			"w": "projects",
+			"start": 4.5052,
+			"end": 4.8807
+		},
+		{
+			"w": "and",
+			"start": 4.8807,
+			"end": 5.2561
+		},
+		{
+			"w": "manage",
+			"start": 5.2561,
+			"end": 5.6316
+		},
+		{
+			"w": "deployments.",
+			"start": 5.6316,
+			"end": 6.007
+		}
+	]
+}

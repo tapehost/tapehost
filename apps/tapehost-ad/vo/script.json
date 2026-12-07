@@ -1,0 +1,76 @@
+{
+	"voiceId": "ifeoma-elevenlabs-export",
+	"modelId": "eleven_multilingual_v2",
+	"lines": [
+		{
+			"id": "V1",
+			"text": "The web shouldn't depend entirely on a handful of companies deciding what gets hosted, where it lives, and whether it stays online. DeWeb offers an alternative. And Tapehost is building the developer tools and infrastructure to make building on this new web as easy as...",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V2",
+			"text": "Tapehost. Deploy. Let's take a look.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V3",
+			"text": "Here's a Vite website I've built locally. To get started, I'll simply sign in with Google, make sure my operator is sufficiently funded, and deploy my project.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V4",
+			"text": "And after a short while, we're LIVE on mainnet! We can open our dedicated browser and see the website running on DeWeb.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V5",
+			"text": "But deploying manually isn't something you'll need to do every time you make an update. Simply connect your GitHub repository, and Tapehost will automatically deploy your changes whenever you push new commits.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V6",
+			"text": "Prefer working from the terminal? We've got you covered with the Tapehost CLI. You can manage your projects and deployments entirely from your terminal, without needing to open the web dashboard.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V7",
+			"text": "Building with a team? You can invite collaborators to work together on projects and manage deployments.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V8",
+			"text": "And if you aren't a developer, there's AI Studio. You can build and launch websites directly from AI Studio, without writing a single line of code.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V9",
+			"text": "Whether you're an experienced developer, working with a team, or a vibecoder, Tapehost gives you the tools to build and deploy on DeWeb.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V10",
+			"text": "And we're just getting started. We're continuously expanding our developer tooling and infrastructure to make building on DeWeb easier.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V11",
+			"text": "We've built dedicated testnet infrastructure, allowing you to deploy and test your websites without spending real money. You can experiment, iterate, and verify your deployments before taking them live on mainnet.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V12",
+			"text": "We're also expanding our framework support, starting with Vite, one of the most popular frontend build tools, with deployment options for both testnet and mainnet on X Layer.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V13",
+			"text": "And there's a lot more to come.",
+			"direction": "[bold, warm, product demo]"
+		},
+		{
+			"id": "V14",
+			"text": "Build and deploy on DeWeb with Tapehost. Get started at tapehost.com.",
+			"direction": "[bold, warm, product demo]"
+		}
+	]
+}

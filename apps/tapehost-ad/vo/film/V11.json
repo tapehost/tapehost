@@ -1,0 +1,160 @@
+{
+	"text": "We've built dedicated testnet infrastructure, allowing you to deploy and test your websites without spending real money. You can experiment, iterate, and verify your deployments before taking them live on mainnet.",
+	"words": [
+		{
+			"w": "We've",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "built",
+			"start": 0.3754,
+			"end": 0.7508
+		},
+		{
+			"w": "dedicated",
+			"start": 0.7508,
+			"end": 1.1262
+		},
+		{
+			"w": "testnet",
+			"start": 1.1262,
+			"end": 1.5015
+		},
+		{
+			"w": "infrastructure,",
+			"start": 1.5015,
+			"end": 1.8769
+		},
+		{
+			"w": "allowing",
+			"start": 1.8769,
+			"end": 2.2523
+		},
+		{
+			"w": "you",
+			"start": 2.2523,
+			"end": 2.6277
+		},
+		{
+			"w": "to",
+			"start": 2.6277,
+			"end": 3.0031
+		},
+		{
+			"w": "deploy",
+			"start": 3.0031,
+			"end": 3.3785
+		},
+		{
+			"w": "and",
+			"start": 3.3785,
+			"end": 3.7539
+		},
+		{
+			"w": "test",
+			"start": 3.7539,
+			"end": 4.1293
+		},
+		{
+			"w": "your",
+			"start": 4.1293,
+			"end": 4.5046
+		},
+		{
+			"w": "websites",
+			"start": 4.5046,
+			"end": 4.88
+		},
+		{
+			"w": "without",
+			"start": 4.88,
+			"end": 5.2554
+		},
+		{
+			"w": "spending",
+			"start": 5.2554,
+			"end": 5.6308
+		},
+		{
+			"w": "real",
+			"start": 5.6308,
+			"end": 6.0062
+		},
+		{
+			"w": "money.",
+			"start": 6.0062,
+			"end": 6.3816
+		},
+		{
+			"w": "You",
+			"start": 6.3816,
+			"end": 6.757
+		},
+		{
+			"w": "can",
+			"start": 6.757,
+			"end": 7.1324
+		},
+		{
+			"w": "experiment,",
+			"start": 7.1324,
+			"end": 7.5077
+		},
+		{
+			"w": "iterate,",
+			"start": 7.5077,
+			"end": 7.8831
+		},
+		{
+			"w": "and",
+			"start": 7.8831,
+			"end": 8.2585
+		},
+		{
+			"w": "verify",
+			"start": 8.2585,
+			"end": 8.6339
+		},
+		{
+			"w": "your",
+			"start": 8.6339,
+			"end": 9.0093
+		},
+		{
+			"w": "deployments",
+			"start": 9.0093,
+			"end": 9.3847
+		},
+		{
+			"w": "before",
+			"start": 9.3847,
+			"end": 9.7601
+		},
+		{
+			"w": "taking",
+			"start": 9.7601,
+			"end": 10.1355
+		},
+		{
+			"w": "them",
+			"start": 10.1355,
+			"end": 10.5108
+		},
+		{
+			"w": "live",
+			"start": 10.5108,
+			"end": 10.8862
+		},
+		{
+			"w": "on",
+			"start": 10.8862,
+			"end": 11.2616
+		},
+		{
+			"w": "mainnet.",
+			"start": 11.2616,
+			"end": 11.637
+		}
+	]
+}

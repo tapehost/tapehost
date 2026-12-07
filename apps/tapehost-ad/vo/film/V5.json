@@ -1,0 +1,165 @@
+{
+	"text": "But deploying manually isn't something you'll need to do every time you make an update. Simply connect your GitHub repository, and Tapehost will automatically deploy your changes whenever you push new commits.",
+	"words": [
+		{
+			"w": "But",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "deploying",
+			"start": 0.3754,
+			"end": 0.7508
+		},
+		{
+			"w": "manually",
+			"start": 0.7508,
+			"end": 1.1261
+		},
+		{
+			"w": "isn't",
+			"start": 1.1261,
+			"end": 1.5015
+		},
+		{
+			"w": "something",
+			"start": 1.5015,
+			"end": 1.8769
+		},
+		{
+			"w": "you'll",
+			"start": 1.8769,
+			"end": 2.2523
+		},
+		{
+			"w": "need",
+			"start": 2.2523,
+			"end": 2.6276
+		},
+		{
+			"w": "to",
+			"start": 2.6276,
+			"end": 3.003
+		},
+		{
+			"w": "do",
+			"start": 3.003,
+			"end": 3.3784
+		},
+		{
+			"w": "every",
+			"start": 3.3784,
+			"end": 3.7538
+		},
+		{
+			"w": "time",
+			"start": 3.7538,
+			"end": 4.1291
+		},
+		{
+			"w": "you",
+			"start": 4.1291,
+			"end": 4.5045
+		},
+		{
+			"w": "make",
+			"start": 4.5045,
+			"end": 4.8799
+		},
+		{
+			"w": "an",
+			"start": 4.8799,
+			"end": 5.2553
+		},
+		{
+			"w": "update.",
+			"start": 5.2553,
+			"end": 5.6306
+		},
+		{
+			"w": "Simply",
+			"start": 5.6306,
+			"end": 6.006
+		},
+		{
+			"w": "connect",
+			"start": 6.006,
+			"end": 6.3814
+		},
+		{
+			"w": "your",
+			"start": 6.3814,
+			"end": 6.7568
+		},
+		{
+			"w": "GitHub",
+			"start": 6.7568,
+			"end": 7.1321
+		},
+		{
+			"w": "repository,",
+			"start": 7.1321,
+			"end": 7.5075
+		},
+		{
+			"w": "and",
+			"start": 7.5075,
+			"end": 7.8829
+		},
+		{
+			"w": "Tapehost",
+			"start": 7.8829,
+			"end": 8.2583
+		},
+		{
+			"w": "will",
+			"start": 8.2583,
+			"end": 8.6336
+		},
+		{
+			"w": "automatically",
+			"start": 8.6336,
+			"end": 9.009
+		},
+		{
+			"w": "deploy",
+			"start": 9.009,
+			"end": 9.3844
+		},
+		{
+			"w": "your",
+			"start": 9.3844,
+			"end": 9.7598
+		},
+		{
+			"w": "changes",
+			"start": 9.7598,
+			"end": 10.1351
+		},
+		{
+			"w": "whenever",
+			"start": 10.1351,
+			"end": 10.5105
+		},
+		{
+			"w": "you",
+			"start": 10.5105,
+			"end": 10.8859
+		},
+		{
+			"w": "push",
+			"start": 10.8859,
+			"end": 11.2613
+		},
+		{
+			"w": "new",
+			"start": 11.2613,
+			"end": 11.6366
+		},
+		{
+			"w": "commits.",
+			"start": 11.6366,
+			"end": 12.012
+		}
+	]
+}

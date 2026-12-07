@@ -1,0 +1,100 @@
+{
+	"text": "And we're just getting started. We're continuously expanding our developer tooling and infrastructure to make building on DeWeb easier.",
+	"words": [
+		{
+			"w": "And",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "we're",
+			"start": 0.3754,
+			"end": 0.7507
+		},
+		{
+			"w": "just",
+			"start": 0.7507,
+			"end": 1.1261
+		},
+		{
+			"w": "getting",
+			"start": 1.1261,
+			"end": 1.5015
+		},
+		{
+			"w": "started.",
+			"start": 1.5015,
+			"end": 1.8768
+		},
+		{
+			"w": "We're",
+			"start": 1.8768,
+			"end": 2.2522
+		},
+		{
+			"w": "continuously",
+			"start": 2.2522,
+			"end": 2.6276
+		},
+		{
+			"w": "expanding",
+			"start": 2.6276,
+			"end": 3.0029
+		},
+		{
+			"w": "our",
+			"start": 3.0029,
+			"end": 3.3783
+		},
+		{
+			"w": "developer",
+			"start": 3.3783,
+			"end": 3.7537
+		},
+		{
+			"w": "tooling",
+			"start": 3.7537,
+			"end": 4.1291
+		},
+		{
+			"w": "and",
+			"start": 4.1291,
+			"end": 4.5044
+		},
+		{
+			"w": "infrastructure",
+			"start": 4.5044,
+			"end": 4.8798
+		},
+		{
+			"w": "to",
+			"start": 4.8798,
+			"end": 5.2552
+		},
+		{
+			"w": "make",
+			"start": 5.2552,
+			"end": 5.6305
+		},
+		{
+			"w": "building",
+			"start": 5.6305,
+			"end": 6.0059
+		},
+		{
+			"w": "on",
+			"start": 6.0059,
+			"end": 6.3813
+		},
+		{
+			"w": "DeWeb",
+			"start": 6.3813,
+			"end": 6.7566
+		},
+		{
+			"w": "easier.",
+			"start": 6.7566,
+			"end": 7.132
+		}
+	]
+}

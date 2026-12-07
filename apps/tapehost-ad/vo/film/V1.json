@@ -1,0 +1,230 @@
+{
+	"text": "The web shouldn't depend entirely on a handful of companies deciding what gets hosted, where it lives, and whether it stays online. DeWeb offers an alternative. And Tapehost is building the developer tools and infrastructure to make building on this new web as easy as...",
+	"words": [
+		{
+			"w": "The",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "web",
+			"start": 0.3754,
+			"end": 0.7508
+		},
+		{
+			"w": "shouldn't",
+			"start": 0.7508,
+			"end": 1.1262
+		},
+		{
+			"w": "depend",
+			"start": 1.1262,
+			"end": 1.5016
+		},
+		{
+			"w": "entirely",
+			"start": 1.5016,
+			"end": 1.877
+		},
+		{
+			"w": "on",
+			"start": 1.877,
+			"end": 2.2524
+		},
+		{
+			"w": "a",
+			"start": 2.2524,
+			"end": 2.6278
+		},
+		{
+			"w": "handful",
+			"start": 2.6278,
+			"end": 3.0032
+		},
+		{
+			"w": "of",
+			"start": 3.0032,
+			"end": 3.3786
+		},
+		{
+			"w": "companies",
+			"start": 3.3786,
+			"end": 3.754
+		},
+		{
+			"w": "deciding",
+			"start": 3.754,
+			"end": 4.1294
+		},
+		{
+			"w": "what",
+			"start": 4.1294,
+			"end": 4.5048
+		},
+		{
+			"w": "gets",
+			"start": 4.5048,
+			"end": 4.8802
+		},
+		{
+			"w": "hosted,",
+			"start": 4.8802,
+			"end": 5.2556
+		},
+		{
+			"w": "where",
+			"start": 5.2556,
+			"end": 5.631
+		},
+		{
+			"w": "it",
+			"start": 5.631,
+			"end": 6.0064
+		},
+		{
+			"w": "lives,",
+			"start": 6.0064,
+			"end": 6.3818
+		},
+		{
+			"w": "and",
+			"start": 6.3818,
+			"end": 6.7572
+		},
+		{
+			"w": "whether",
+			"start": 6.7572,
+			"end": 7.1326
+		},
+		{
+			"w": "it",
+			"start": 7.1326,
+			"end": 7.508
+		},
+		{
+			"w": "stays",
+			"start": 7.508,
+			"end": 7.8834
+		},
+		{
+			"w": "online.",
+			"start": 7.8834,
+			"end": 8.2588
+		},
+		{
+			"w": "DeWeb",
+			"start": 8.2588,
+			"end": 8.6342
+		},
+		{
+			"w": "offers",
+			"start": 8.6342,
+			"end": 9.0096
+		},
+		{
+			"w": "an",
+			"start": 9.0096,
+			"end": 9.385
+		},
+		{
+			"w": "alternative.",
+			"start": 9.385,
+			"end": 9.7604
+		},
+		{
+			"w": "And",
+			"start": 9.7604,
+			"end": 10.1358
+		},
+		{
+			"w": "Tapehost",
+			"start": 10.1358,
+			"end": 10.5112
+		},
+		{
+			"w": "is",
+			"start": 10.5112,
+			"end": 10.8866
+		},
+		{
+			"w": "building",
+			"start": 10.8866,
+			"end": 11.262
+		},
+		{
+			"w": "the",
+			"start": 11.262,
+			"end": 11.6374
+		},
+		{
+			"w": "developer",
+			"start": 11.6374,
+			"end": 12.0128
+		},
+		{
+			"w": "tools",
+			"start": 12.0128,
+			"end": 12.3882
+		},
+		{
+			"w": "and",
+			"start": 12.3882,
+			"end": 12.7636
+		},
+		{
+			"w": "infrastructure",
+			"start": 12.7636,
+			"end": 13.139
+		},
+		{
+			"w": "to",
+			"start": 13.139,
+			"end": 13.5144
+		},
+		{
+			"w": "make",
+			"start": 13.5144,
+			"end": 13.8898
+		},
+		{
+			"w": "building",
+			"start": 13.8898,
+			"end": 14.2652
+		},
+		{
+			"w": "on",
+			"start": 14.2652,
+			"end": 14.6406
+		},
+		{
+			"w": "this",
+			"start": 14.6406,
+			"end": 15.016
+		},
+		{
+			"w": "new",
+			"start": 15.016,
+			"end": 15.3914
+		},
+		{
+			"w": "web",
+			"start": 15.3914,
+			"end": 15.7668
+		},
+		{
+			"w": "as",
+			"start": 15.7668,
+			"end": 16.1422
+		},
+		{
+			"w": "easy",
+			"start": 16.1422,
+			"end": 16.5176
+		},
+		{
+			"w": "as...",
+			"start": 16.5176,
+			"end": 16.893
+		}
+	]
+}

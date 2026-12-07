@@ -1,0 +1,120 @@
+{
+	"text": "Whether you're an experienced developer, working with a team, or a vibecoder, Tapehost gives you the tools to build and deploy on DeWeb.",
+	"words": [
+		{
+			"w": "Whether",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "you're",
+			"start": 0.3754,
+			"end": 0.7508
+		},
+		{
+			"w": "an",
+			"start": 0.7508,
+			"end": 1.1262
+		},
+		{
+			"w": "experienced",
+			"start": 1.1262,
+			"end": 1.5016
+		},
+		{
+			"w": "developer,",
+			"start": 1.5016,
+			"end": 1.877
+		},
+		{
+			"w": "working",
+			"start": 1.877,
+			"end": 2.2523
+		},
+		{
+			"w": "with",
+			"start": 2.2523,
+			"end": 2.6277
+		},
+		{
+			"w": "a",
+			"start": 2.6277,
+			"end": 3.0031
+		},
+		{
+			"w": "team,",
+			"start": 3.0031,
+			"end": 3.3785
+		},
+		{
+			"w": "or",
+			"start": 3.3785,
+			"end": 3.7539
+		},
+		{
+			"w": "a",
+			"start": 3.7539,
+			"end": 4.1293
+		},
+		{
+			"w": "vibecoder,",
+			"start": 4.1293,
+			"end": 4.5047
+		},
+		{
+			"w": "Tapehost",
+			"start": 4.5047,
+			"end": 4.8801
+		},
+		{
+			"w": "gives",
+			"start": 4.8801,
+			"end": 5.2555
+		},
+		{
+			"w": "you",
+			"start": 5.2555,
+			"end": 5.6309
+		},
+		{
+			"w": "the",
+			"start": 5.6309,
+			"end": 6.0063
+		},
+		{
+			"w": "tools",
+			"start": 6.0063,
+			"end": 6.3817
+		},
+		{
+			"w": "to",
+			"start": 6.3817,
+			"end": 6.757
+		},
+		{
+			"w": "build",
+			"start": 6.757,
+			"end": 7.1324
+		},
+		{
+			"w": "and",
+			"start": 7.1324,
+			"end": 7.5078
+		},
+		{
+			"w": "deploy",
+			"start": 7.5078,
+			"end": 7.8832
+		},
+		{
+			"w": "on",
+			"start": 7.8832,
+			"end": 8.2586
+		},
+		{
+			"w": "DeWeb.",
+			"start": 8.2586,
+			"end": 8.634
+		}
+	]
+}

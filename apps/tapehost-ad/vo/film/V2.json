@@ -1,0 +1,35 @@
+{
+	"text": "Tapehost. Deploy. Let's take a look.",
+	"words": [
+		{
+			"w": "Tapehost.",
+			"start": 0,
+			"end": 0.3753
+		},
+		{
+			"w": "Deploy.",
+			"start": 0.3753,
+			"end": 0.7507
+		},
+		{
+			"w": "Let's",
+			"start": 0.7507,
+			"end": 1.126
+		},
+		{
+			"w": "take",
+			"start": 1.126,
+			"end": 1.5013
+		},
+		{
+			"w": "a",
+			"start": 1.5013,
+			"end": 1.8767
+		},
+		{
+			"w": "look.",
+			"start": 1.8767,
+			"end": 2.252
+		}
+	]
+}

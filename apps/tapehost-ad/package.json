@@ -1,0 +1,33 @@
+{
+	"name": "tapehost-ad",
+	"private": true,
+	"version": "1.0.0",
+	"type": "module",
+	"scripts": {
+		"dev": "remotion studio",
+		"build": "remotion bundle",
+		"render": "remotion render TapehostAd out/tapehost-ad.mp4",
+		"render:hq": "remotion render TapehostAd out/tapehost-ad.mp4 --codec h264 --crf 18",
+		"still": "remotion still TapehostAd out/poster.png --frame=0",
+		"sync:motion-film": "node scripts/sync-motion-film.mjs",
+		"sync:clock": "node scripts/sync-motion-film-clock.mjs",
+		"sync:voiceover": "node scripts/sync-voiceover.mjs",
+		"sync:assets": "node scripts/sync-assets.mjs",
+		"postinstall": "node scripts/sync-motion-film.mjs && node scripts/sync-voiceover.mjs && node scripts/sync-assets.mjs"
+	},
+	"dependencies": {
+		"@remotion/cli": "4.0.290",
+		"@remotion/media-utils": "4.0.290",
+		"@remotion/noise": "4.0.290",
+		"motion-film": "github:arhen/motion-film",
+		"react": "19.1.0",
+		"react-dom": "19.1.0",
+		"remotion": "4.0.290",
+		"zod": "3.24.2"
+	},
+	"devDependencies": {
+		"@types/react": "19.1.0",
+		"@types/react-dom": "19.1.0",
+		"typescript": "5.8.3"
+	}
+}

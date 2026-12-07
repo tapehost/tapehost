@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 48" fill="none" aria-hidden="true">
+  <path
+    stroke="#F8FAFC"
+    stroke-width="7"
+    stroke-linejoin="miter"
+    d="M4 2 42 18 42 30 4 46Z"
+  />
+  <path
+    stroke="#F8FAFC"
+    stroke-width="7"
+    stroke-linejoin="miter"
+    d="M96 2 58 18 58 30 96 46Z"
+  />
+</svg>

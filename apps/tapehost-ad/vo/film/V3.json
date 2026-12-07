@@ -1,0 +1,140 @@
+{
+	"text": "Here's a Vite website I've built locally. To get started, I'll simply sign in with Google, make sure my operator is sufficiently funded, and deploy my project.",
+	"words": [
+		{
+			"w": "Here's",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "a",
+			"start": 0.3754,
+			"end": 0.7507
+		},
+		{
+			"w": "Vite",
+			"start": 0.7507,
+			"end": 1.1261
+		},
+		{
+			"w": "website",
+			"start": 1.1261,
+			"end": 1.5015
+		},
+		{
+			"w": "I've",
+			"start": 1.5015,
+			"end": 1.8769
+		},
+		{
+			"w": "built",
+			"start": 1.8769,
+			"end": 2.2522
+		},
+		{
+			"w": "locally.",
+			"start": 2.2522,
+			"end": 2.6276
+		},
+		{
+			"w": "To",
+			"start": 2.6276,
+			"end": 3.003
+		},
+		{
+			"w": "get",
+			"start": 3.003,
+			"end": 3.3783
+		},
+		{
+			"w": "started,",
+			"start": 3.3783,
+			"end": 3.7537
+		},
+		{
+			"w": "I'll",
+			"start": 3.7537,
+			"end": 4.1291
+		},
+		{
+			"w": "simply",
+			"start": 4.1291,
+			"end": 4.5044
+		},
+		{
+			"w": "sign",
+			"start": 4.5044,
+			"end": 4.8798
+		},
+		{
+			"w": "in",
+			"start": 4.8798,
+			"end": 5.2552
+		},
+		{
+			"w": "with",
+			"start": 5.2552,
+			"end": 5.6306
+		},
+		{
+			"w": "Google,",
+			"start": 5.6306,
+			"end": 6.0059
+		},
+		{
+			"w": "make",
+			"start": 6.0059,
+			"end": 6.3813
+		},
+		{
+			"w": "sure",
+			"start": 6.3813,
+			"end": 6.7567
+		},
+		{
+			"w": "my",
+			"start": 6.7567,
+			"end": 7.132
+		},
+		{
+			"w": "operator",
+			"start": 7.132,
+			"end": 7.5074
+		},
+		{
+			"w": "is",
+			"start": 7.5074,
+			"end": 7.8828
+		},
+		{
+			"w": "sufficiently",
+			"start": 7.8828,
+			"end": 8.2581
+		},
+		{
+			"w": "funded,",
+			"start": 8.2581,
+			"end": 8.6335
+		},
+		{
+			"w": "and",
+			"start": 8.6335,
+			"end": 9.0089
+		},
+		{
+			"w": "deploy",
+			"start": 9.0089,
+			"end": 9.3843
+		},
+		{
+			"w": "my",
+			"start": 9.3843,
+			"end": 9.7596
+		},
+		{
+			"w": "project.",
+			"start": 9.7596,
+			"end": 10.135
+		}
+	]
+}

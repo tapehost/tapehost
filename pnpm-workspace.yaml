@@ -3,6 +3,7 @@ packages:
   - "apps/tapehost-docs"
   - "apps/tapehost-web"
   - "apps/tapehost-browser"
+  - "apps/tapehost-ad"
   - "packages/server"
   - "packages/trpc-openapi"
   - "packages/tapehost-cli"

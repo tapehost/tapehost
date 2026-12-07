@@ -1,0 +1,145 @@
+{
+	"text": "We're also expanding our framework support, starting with Vite, one of the most popular frontend build tools, with deployment options for both testnet and mainnet on X Layer.",
+	"words": [
+		{
+			"w": "We're",
+			"start": 0,
+			"end": 0.3754
+		},
+		{
+			"w": "also",
+			"start": 0.3754,
+			"end": 0.7508
+		},
+		{
+			"w": "expanding",
+			"start": 0.7508,
+			"end": 1.1262
+		},
+		{
+			"w": "our",
+			"start": 1.1262,
+			"end": 1.5016
+		},
+		{
+			"w": "framework",
+			"start": 1.5016,
+			"end": 1.877
+		},
+		{
+			"w": "support,",
+			"start": 1.877,
+			"end": 2.2524
+		},
+		{
+			"w": "starting",
+			"start": 2.2524,
+			"end": 2.6277
+		},
+		{
+			"w": "with",
+			"start": 2.6277,
+			"end": 3.0031
+		},
+		{
+			"w": "Vite,",
+			"start": 3.0031,
+			"end": 3.3785
+		},
+		{
+			"w": "one",
+			"start": 3.3785,
+			"end": 3.7539
+		},
+		{
+			"w": "of",
+			"start": 3.7539,
+			"end": 4.1293
+		},
+		{
+			"w": "the",
+			"start": 4.1293,
+			"end": 4.5047
+		},
+		{
+			"w": "most",
+			"start": 4.5047,
+			"end": 4.8801
+		},
+		{
+			"w": "popular",
+			"start": 4.8801,
+			"end": 5.2555
+		},
+		{
+			"w": "frontend",
+			"start": 5.2555,
+			"end": 5.6309
+		},
+		{
+			"w": "build",
+			"start": 5.6309,
+			"end": 6.0063
+		},
+		{
+			"w": "tools,",
+			"start": 6.0063,
+			"end": 6.3817
+		},
+		{
+			"w": "with",
+			"start": 6.3817,
+			"end": 6.7571
+		},
+		{
+			"w": "deployment",
+			"start": 6.7571,
+			"end": 7.1325
+		},
+		{
+			"w": "options",
+			"start": 7.1325,
+			"end": 7.5079
+		},
+		{
+			"w": "for",
+			"start": 7.5079,
+			"end": 7.8832
+		},
+		{
+			"w": "both",
+			"start": 7.8832,
+			"end": 8.2586
+		},
+		{
+			"w": "testnet",
+			"start": 8.2586,
+			"end": 8.634
+		},
+		{
+			"w": "and",
+			"start": 8.634,
+			"end": 9.0094
+		},
+		{
+			"w": "mainnet",
+			"start": 9.0094,
+			"end": 9.3848
+		},
+		{
+			"w": "on",
+			"start": 9.3848,
+			"end": 9.7602
+		},
+		{
+			"w": "X",
+			"start": 9.7602,
+			"end": 10.1356
+		},
+		{
+			"w": "Layer.",
+			"start": 10.1356,
+			"end": 10.511
+		}
+	]
+}

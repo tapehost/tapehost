@@ -1,0 +1,6 @@
+out/
+node_modules/
+.remotion/
+public/voiceover.mp3
+.agents/
+.DS_Store

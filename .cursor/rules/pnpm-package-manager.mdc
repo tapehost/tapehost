@@ -1,0 +1,11 @@
+---
+description: Use pnpm exclusively for Node dependencies and scripts in this monorepo
+alwaysApply: true
+---
+
+# Package manager
+
+- **pnpm only** for installs, scripts, and adding dependencies (`pnpm install`, `pnpm add`, `pnpm --filter …`).
+- Do **not** use `npm`, `npx`, or `yarn` as package managers.
+- Do **not** use `npx` to run one-off CLIs; use `pnpm exec`, `pnpm dlx`, or project scripts instead.
+- Agent skills from GitHub: add with `pnpm add <name>@git+https://github.com/<owner>/<repo>.git` in the relevant package, then sync skill files into `.agents/skills` via that package's `postinstall` script (do not commit `.agents/` when postinstall regenerates them).
